@@ -3199,16 +3199,17 @@ function renderShortlistTab(
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
           <label for="mentor-shortlist-q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
           <input id="mentor-shortlist-q" type="text" maxlength="280" placeholder="${esc(t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}" style="flex: 1 1 220px; min-height: 40px; padding: 0.4rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
-          <button type="button" id="mentor-shortlist-submit" class="btn-action" style="min-height: 40px; background: #0f766e; color: #fff; border: none; border-radius: 6px; padding: 0.45rem 0.9rem; font-weight: 700; cursor: pointer;" onclick="(function(btn){var out=document.getElementById('mentor-shortlist-out');var q=document.getElementById('mentor-shortlist-q');if(!out)return;out.textContent='${esc(t("விளக்கம் தயாராகிறது...", "Preparing explanation..."))}';fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:'EXPLAIN_SHORTLIST',language:'${lang}',question:q?q.value:'',contextIds:${esc(JSON.stringify(shortIds.slice(0, 6)))}})}).then(function(r){return r.json();}).then(function(d){out.textContent=(d.reply||'')+' — '+(d.provenance||'');}).catch(function(){out.textContent='${esc(t("தற்போது விளக்கம் கிடைக்கவில்லை.", "Explanation unavailable right now."))}';});})(this)">
-            ${t("விளக்கவும்", "Explain")}
+          <button type="button" id="mentor-shortlist-submit" class="btn-action" style="min-height: 40px; background: #0f766e; color: #fff; border: none; border-radius: 6px; padding: 0.45rem 0.9rem; font-weight: 700; cursor: pointer;" onclick="(function(btn){var out=document.getElementById('mentor-shortlist-out');var q=document.getElementById('mentor-shortlist-q');if(!out)return;out.textContent='${esc(t("விளக்கம் தயாராகிறது...", "Preparing explanation..."))}';fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:'EXPLAIN_SHORTLIST',activePage:'shortlist',language:'${lang}',question:q?q.value:'',contextIds:${esc(JSON.stringify(shortIds.slice(0, 6)))},shortlistIdsInOrder:${esc(JSON.stringify(shortIds.slice(0, 6)))},conversationState:window.__mentorConvState||undefined})}).then(function(r){return r.json();}).then(function(d){if(d.conversationState){window.__mentorConvState=d.conversationState;}var html=(d.reply||'')+' — '+(d.provenance||'');if(d.officialEscalation&&d.officialEscalation.explanation){html+=' ['+d.officialEscalation.explanation+']';}out.textContent=html;var actBox=document.getElementById('mentor-shortlist-actions');if(actBox){actBox.innerHTML='';(d.suggestedActions||[]).slice(0,3).forEach(function(a){var b=document.createElement('button');b.type='button';b.className='mentor-action-btn';b.style.cssText='font-size:0.76rem;padding:0.28rem 0.55rem;border-radius:6px;border:1px solid #0f766e;background:#fff;color:#0f766e;cursor:pointer;margin-right:6px;margin-top:4px;';b.textContent=a.displayLabel||a.actionKind;b.onclick=function(){if(a.actionKind==='RESET_TOPIC'){window.__mentorConvState=undefined;if(q)q.value='';out.textContent='';actBox.innerHTML='';}else if(a.actionKind==='SHOW_OFFICIAL_GUIDANCE'&&a.payload&&a.payload.url==='https://www.tneaonline.org/'){window.open('https://www.tneaonline.org/','_blank','noopener');}};actBox.appendChild(b);});}}).catch(function(){out.textContent='${esc(t("தற்போது விளக்கம் கிடைக்கவில்லை.", "Explanation unavailable right now."))}';});})(this)">
+            ${t("விளக்கவும்", "Ask Mentor")}
           </button>
         </div>
         <div class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.5rem;">
           ${[
-            t("என் பெற்றோருக்கு இதை எப்படி விளக்குவது?", "How to explain this to my parents?"),
+            t("இந்த முடிவை விளக்கவும்", "Explain this"),
+            t("தேர்ந்தெடுத்த விருப்பங்களை ஒப்பிடவும்", "Compare selected options"),
+            t("என் பெற்றோருக்கு இதை எப்படி விளக்குவது?", "Explain to parent"),
+            t("ஏன் தரவு இல்லை?", "Why no data?"),
             t("Upward Movement எனக்கு உதவுமா?", "How does Upward Movement work?"),
-            t("7.5% திட்டத்தில் என்னென்ன சலுகைகள் உண்டு?", "What does 7.5% quota cover?"),
-            t("இந்த கல்லூரிகளை பற்றி சுருக்கமாக கூறுங்கள்", "Summarize these colleges simply"),
           ]
             .map(
               (promptText) =>
@@ -3217,6 +3218,7 @@ function renderShortlistTab(
             .join("")}
         </div>
         <div id="mentor-shortlist-out" role="status" aria-live="polite" style="margin-top: 0.55rem; font-size: 0.85rem; color: #1e293b; line-height: 1.5;"></div>
+        <div id="mentor-shortlist-actions" class="mentor-actions-bar" style="margin-top: 0.35rem;"></div>
       </details>
     `
     : "";
