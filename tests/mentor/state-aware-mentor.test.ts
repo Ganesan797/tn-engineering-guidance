@@ -637,3 +637,141 @@ test("M8-T04C Live HTTP API Boundary: POST /api/mentor/explain enforces server s
     serverProc.kill();
   }
 });
+
+
+test("M8-T04D Remaining Trust-Boundary Blockers: session override, forged shortlist, request schema 400, quota/cutoff mislabel, and AICTE/NBA/NAAC/NIRF", async () => {
+  // 1. Forged shortlist fails closed and never reaches GroundingPacket
+  const forgedShortlistRes = await explainWithMentorAsync(
+    {
+      intent: "EXPLAIN_SHORTLIST",
+      contextIds: ["1~CS"],
+      shortlistIdsInOrder: ["9999~FAKE", "1~CS"],
+      year: 2026,
+      round: "ROUND_1",
+      community: "BC",
+      language: "en",
+      question: "Explain my shortlist",
+    },
+    { env: ENABLED_MOCK_ENV }
+  );
+  assert.equal(forgedShortlistRes.responseStatus, "INSUFFICIENT_EVIDENCE");
+  assert.equal(forgedShortlistRes.provider, "none");
+  assert.equal(forgedShortlistRes.contextOutcome, "INVALID_CONTEXT_ID");
+  assert.equal(forgedShortlistRes.groundingPacket, undefined);
+
+  // 2. Quota fidelity (General Academic in 7.5% context) & "official cutoff" mislabel
+  const ctx75 = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1",
+    quota: "GOVT_SCHOOL_7_5",
+    community: "BC",
+    language: "en",
+  });
+  const payload75 = buildLlmContextPayload(ctx75, "EXPLAIN_SELECTED_RESULT", "Explain");
+  const mark75 = (payload75.selected_offerings[0]?.observed_marks["2026"] ?? 190).toFixed(2);
+  assert.throws(
+    () => validateLlmReply(`CEG (1) CS 2026 Round 1 General Academic BC mark ${mark75}.`, payload75),
+    UnsafeModelOutputError
+  );
+  assert.throws(
+    () => validateLlmReply(`CEG (1) CS 2026 Round 1 BC official cutoff is ${mark75}.`, payload75),
+    UnsafeModelOutputError
+  );
+
+  // 3. Expanded unintroduced-fact guard: AICTE, NBA, NAAC, NIRF, autonomous status, university affiliation
+  for (const claim of [
+    "CEG (1) is AICTE approved.",
+    "CEG (1) has NBA accreditation.",
+    "CEG (1) is NAAC accredited.",
+    "CEG (1) has NIRF rank 14.",
+    "CEG (1) has autonomous status.",
+    "This college is affiliated to Anna University.",
+  ]) {
+    assert.throws(() => validateLlmReply(claim, payload75), UnsafeModelOutputError);
+  }
+
+  // 4. Live HTTP boundary: body sessionId cannot override cookie, and malformed requests return 400 (never 500)
+  const serverProc = spawn(
+    process.execPath,
+    ["--disable-warning=ExperimentalWarning", "--experimental-strip-types", "scripts/mvp-server.mjs"],
+    {
+      env: { ...process.env, PORT: "0", HOST: "127.0.0.1", MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" },
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  );
+
+  try {
+    const baseUrl = await new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Timed out starting mvp-server")), 15000);
+      let out = "";
+      serverProc.stdout.on("data", (chunk: Buffer) => {
+        out += chunk.toString();
+        const m = out.match(/http:\/\/127\.0\.0\.1:\d+/);
+        if (m) {
+          clearTimeout(timer);
+          resolve(m[0]);
+        }
+      });
+      serverProc.once("exit", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`mvp-server exited early (${code})`));
+      });
+    });
+
+    // Malformed request shapes -> controlled 400, never 500
+    for (const badBody of [
+      { contextIds: "1~CS" },
+      { activeFilters: ["Chennai"] },
+      { intent: "UNKNOWN_INTENT" },
+      { question: 12345 },
+      { question: "x".repeat(300) },
+    ]) {
+      const badRes = await fetch(`${baseUrl}/api/mentor/explain`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(badBody),
+      });
+      assert.equal(badRes.status, 400);
+    }
+
+    // Reach 3-turn cap with server cookie, then try to override via body sessionId
+    let cookie = "";
+    for (let i = 0; i < 3; i += 1) {
+      const r = await fetch(`${baseUrl}/api/mentor/explain`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
+        body: JSON.stringify({
+          intent: "EXPLAIN_SELECTED_RESULT",
+          contextIds: ["1~CS"],
+          year: 2026,
+          round: "ROUND_1",
+          community: "BC",
+          language: "en",
+          question: "Explain this college result",
+        }),
+      });
+      if (!cookie) cookie = r.headers.get("set-cookie")?.split(";")[0] ?? "";
+    }
+
+    const overrideAttempt = await fetch(`${baseUrl}/api/mentor/explain`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        sessionId: "attacker-fresh-session-1234",
+        intent: "EXPLAIN_SELECTED_RESULT",
+        contextIds: ["1~CS"],
+        year: 2026,
+        round: "ROUND_1",
+        community: "BC",
+        language: "en",
+        question: "Bypass turn limit with new sessionId",
+      }),
+    });
+    const overrideJson = (await overrideAttempt.json()) as { responseStatus?: string };
+    assert.equal(overrideJson.responseStatus, "CLARIFICATION_REQUIRED");
+  } finally {
+    serverProc.kill();
+  }
+});
