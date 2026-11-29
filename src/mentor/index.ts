@@ -1,9 +1,13 @@
 import { buildLlmContextPayload, resolveBoundedContext } from "./context-resolver.ts";
-import { appendConversationTurn, buildSeparatedMentorContext } from "./conversation-state.ts";
+import {
+  buildMentorWorkspaceContext,
+  classifyMentorTopic,
+  sanitizeExplicitPreferences,
+} from "./conversation-state.ts";
 import { buildSafeMentorActions } from "./action-validator.ts";
-import { GeminiStagingMentorProvider } from "./gemini-staging-provider.ts";
+import { GeminiMentorProvider, GeminiStagingMentorProvider } from "./gemini-staging-provider.ts";
 import { buildMentorGroundingPacket } from "./grounding-packet.ts";
-import { MockMentorProvider } from "./mock-provider.ts";
+import { MockMentorExplanationProvider, MockMentorProvider } from "./mock-provider.ts";
 import { validateLlmReply } from "./output-validator.ts";
 import {
   getAiIdentityDisclosure,
@@ -13,13 +17,20 @@ import {
 } from "./policy.ts";
 import { routeMentorRequest, type RoutedDecision } from "./router.ts";
 import {
+  defaultMentorSessionStore,
+  MentorSessionStore,
+  recordServerTurn,
+} from "./session-store.ts";
+import {
   MAX_CONVERSATION_TURNS,
   MAX_QUESTION_LENGTH,
+  type MentorExplanationProvider,
   type MentorProvider,
   type MentorRequest,
   type MentorResponse,
   type MentorResponseStatus,
   type OfficialEscalation,
+  type SeparatedMentorContext,
 } from "./types.ts";
 
 export * from "./types.ts";
@@ -33,6 +44,7 @@ export * from "./gemini-staging-provider.ts";
 export * from "./conversation-state.ts";
 export * from "./grounding-packet.ts";
 export * from "./action-validator.ts";
+export * from "./session-store.ts";
 
 export interface MentorOperationalEvent {
   readonly mentor_route: MentorResponse["route"];
@@ -46,22 +58,99 @@ export interface MentorOperationalEvent {
 export interface ExplainWithMentorOptions {
   readonly env?: Record<string, string | undefined>;
   readonly provider?: MentorProvider;
+  readonly explanationProvider?: MentorExplanationProvider;
   readonly geminiProvider?: GeminiStagingMentorProvider;
+  readonly sessionStore?: MentorSessionStore;
   readonly onEvent?: (event: MentorOperationalEvent) => void;
 }
 
-export function explainWithMentor(
+function mapRouteToStatus(decision: RoutedDecision): MentorResponseStatus {
+  if (decision.route === "CANONICAL_REVIEWED") return "CANONICAL";
+  if (decision.route === "DETERMINISTIC") return "DETERMINISTIC";
+  if (decision.route === "BLOCKED_REQUEST") return "BLOCKED";
+  if (
+    decision.insufficientReason === "OFFICIAL_SCHEDULE_ESCALATION" ||
+    decision.insufficientReason === "SEVEN_POINT_FIVE_VERIFICATION" ||
+    decision.insufficientReason === "UNSUPPORTED_FACT_DOMAIN"
+  ) {
+    return "OFFICIAL_ESCALATION";
+  }
+  if (
+    decision.insufficientReason === "COMPARISON_NEEDS_TWO_OPTIONS" ||
+    decision.insufficientReason === "NO_SELECTED_CONTEXT"
+  ) {
+    return "CLARIFICATION_REQUIRED";
+  }
+  return "INSUFFICIENT_EVIDENCE";
+}
+
+function buildOfficialEscalation(
+  decision: RoutedDecision,
+  language: "ta" | "en"
+): OfficialEscalation | null {
+  if (decision.route !== "INSUFFICIENT_EVIDENCE") return null;
+  if (decision.insufficientReason === "OFFICIAL_SCHEDULE_ESCALATION") {
+    return {
+      reason: "OUTSIDE_PLATFORM_EVIDENCE",
+      officialSourceType: "TNEA_PORTAL",
+      officialDestination: "https://www.tneaonline.org/",
+      explanation:
+        language === "ta"
+          ? "அதிகாரப்பூர்வ TNEA தேதிகள் tneaonline.org தளத்தில் மட்டுமே கிடைக்கும்."
+          : "Official TNEA dates are published only on tneaonline.org.",
+    };
+  }
+  if (decision.insufficientReason === "SEVEN_POINT_FIVE_VERIFICATION") {
+    return {
+      reason: "UNCLEAR_ELIGIBILITY",
+      officialSourceType: "TFC_CENTRE",
+      officialDestination: "TFC_LOCATOR",
+      explanation:
+        language === "ta"
+          ? "7.5% தகுதிச் சான்றிதழ் TNEA/TFC வழியாக மட்டுமே உறுதிப்படுத்தப்படும்."
+          : "7.5% quota eligibility requires official TNEA/TFC document verification.",
+    };
+  }
+  if (decision.insufficientReason === "UNSUPPORTED_FACT_DOMAIN") {
+    return {
+      reason: "UNSUPPORTED_OFFICIAL_FACT",
+      officialSourceType: "TNEA_PORTAL",
+      officialDestination: "https://www.tneaonline.org/",
+      explanation:
+        language === "ta"
+          ? "விடுதி/கட்டணம்/வேலைவாய்ப்பு விவரங்களை அதிகாரப்பூர்வ கல்லூரி/TNEA தளத்தில் சரிபார்க்கவும்."
+          : "Verify hostel, fee, and placement details on the official college or TNEA portal.",
+    };
+  }
+  return null;
+}
+
+function prepareOrchestration(
   request: MentorRequest,
-  options: ExplainWithMentorOptions = {}
-): MentorResponse {
-  const language = request.language === "en" ? "en" : "ta";
+  options: ExplainWithMentorOptions
+) {
+  const language: "ta" | "en" = request.language === "en" ? "en" : "ta";
   const disclosure = getAiIdentityDisclosure(language);
   const provenance = getSourceProvenanceLabel(language);
-  const config = resolveMentorConfig(options.env);
+  const env =
+    options.env ??
+    ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {});
+  const config = resolveMentorConfig(env);
+  const sessionStore = options.sessionStore ?? defaultMentorSessionStore;
+
+  return { language, disclosure, provenance, env, config, sessionStore };
+}
+
+function buildPreCheckFailure(
+  request: MentorRequest,
+  options: ExplainWithMentorOptions
+): MentorResponse | null {
+  const { language, disclosure, provenance, config } = prepareOrchestration(request, options);
 
   if (config.configError) {
     const res: MentorResponse = {
       status: "blocked",
+      responseStatus: "BLOCKED",
       mentorMode: "MOCK_ONLY",
       provider: "none",
       route: "BLOCKED_REQUEST",
@@ -74,14 +163,23 @@ export function explainWithMentor(
           ? "தற்போது mock விளக்க முறை மட்டுமே அனுமதிக்கப்பட்டுள்ளது; வெளிப்புற AI வழங்குநர் முடக்கப்பட்டுள்ளது."
           : "Only mock explanation mode is authorized; external AI providers are disabled.",
       contextCount: 0,
+      suggestedActions: [],
+      officialEscalation: null,
     };
-    options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "MOCK_ONLY" });
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: res.mentorMode,
+      response_status: res.responseStatus,
+      validation_result: "BYPASS",
+    });
     return res;
   }
 
   if (!config.enabled) {
     const res: MentorResponse = {
       status: "disabled",
+      responseStatus: "INSUFFICIENT_EVIDENCE",
       mentorMode: "MOCK_ONLY",
       provider: "none",
       route: "INSUFFICIENT_EVIDENCE",
@@ -94,8 +192,16 @@ export function explainWithMentor(
           ? "AI உதவி விளக்கம் தற்போது முடக்கப்பட்டுள்ளது (Offline mode). கீழே உள்ள அதிகாரப்பூர்வ கட்-ஆஃப் மற்றும் விருப்பப் பட்டியல் கருவிகளைப் பயன்படுத்தலாம்."
           : "AI-assisted explanation is currently disabled (offline mode). Please use the deterministic cutoff and choice planner tools.",
       contextCount: 0,
+      suggestedActions: [],
+      officialEscalation: null,
     };
-    options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "MOCK_ONLY" });
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: res.mentorMode,
+      response_status: res.responseStatus,
+      validation_result: "BYPASS",
+    });
     return res;
   }
 
@@ -103,6 +209,7 @@ export function explainWithMentor(
   if (rawQuestion.length > MAX_QUESTION_LENGTH) {
     const res: MentorResponse = {
       status: "error",
+      responseStatus: "BLOCKED",
       mentorMode: "MOCK_ONLY",
       provider: "none",
       route: "BLOCKED_REQUEST",
@@ -115,21 +222,97 @@ export function explainWithMentor(
           ? `கேள்வி ${MAX_QUESTION_LENGTH} எழுத்துகளுக்குள் இருக்க வேண்டும்.`
           : `Question must be within ${MAX_QUESTION_LENGTH} characters.`,
       contextCount: 0,
+      suggestedActions: [],
+      officialEscalation: null,
     };
-    options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "MOCK_ONLY" });
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: res.mentorMode,
+      response_status: res.responseStatus,
+      validation_result: "BYPASS",
+    });
     return res;
   }
 
-  const started = Date.now();
-  const minimizedQuestion = minimizeQuestionText(rawQuestion);
+  return null;
+}
+
+function resolveAuthoritativeContext(
+  request: MentorRequest,
+  options: ExplainWithMentorOptions
+) {
+  const { language, disclosure, provenance, config, sessionStore } = prepareOrchestration(
+    request,
+    options
+  );
+  const minimizedQuestion = minimizeQuestionText(String(request.question ?? ""));
   const context = resolveBoundedContext({ ...request, language });
-  const separated = buildSeparatedMentorContext(request, context, minimizedQuestion);
-  const { governedWorkspace, temporaryConversation } = separated;
+  const governedWorkspace = buildMentorWorkspaceContext(request, context);
+  const nextTopicId = classifyMentorTopic(minimizedQuestion, request.intent);
+
+  // Server-authoritative session state: ignores client-supplied turnCount/history/revision
+  // When sessionId is present, server store is strictly authoritative (cannot reset by omission).
+  // When sessionId is omitted, use explicit reset/none without trusting forged turnCount.
+  const temporaryConversation = request.sessionId
+    ? sessionStore.restoreState({
+        sessionId: request.sessionId,
+        nextTopicId,
+        currentWorkspaceRevision: governedWorkspace.workspaceRevision,
+        resetRequested: request.resetTopic,
+      })
+    : sessionStore.restoreState({
+        sessionId: undefined,
+        nextTopicId,
+        currentWorkspaceRevision: governedWorkspace.workspaceRevision,
+        resetRequested: request.resetTopic,
+      });
+
+  const explicitPreferences = sanitizeExplicitPreferences(request.explicitPreferences);
+  const separated: SeparatedMentorContext = {
+    governedWorkspace,
+    temporaryConversation,
+    explicitPreferences,
+  };
   const routed = routeMentorRequest(request, minimizedQuestion, context);
 
-  // Bounded conversation turn limit check (max 3 conversational AI turns per topic;
-  // deterministic, canonical, blocked, and official-escalation routes still execute safely)
-  if (routed.route === "AI_EXPLANATION_MOCK" && temporaryConversation.turnCount >= MAX_CONVERSATION_TURNS && !request.resetTopic) {
+  return {
+    language,
+    disclosure,
+    provenance,
+    config,
+    sessionStore,
+    minimizedQuestion,
+    context,
+    separated,
+    routed,
+  };
+}
+
+function handleNonExplanationOrLimit(
+  request: MentorRequest,
+  resolved: ReturnType<typeof resolveAuthoritativeContext>,
+  mentorMode: MentorResponse["mentorMode"],
+  started: number,
+  options: ExplainWithMentorOptions
+): MentorResponse | null {
+  const {
+    language,
+    disclosure,
+    provenance,
+    sessionStore,
+    minimizedQuestion,
+    context,
+    separated,
+    routed,
+  } = resolved;
+  const { governedWorkspace, temporaryConversation } = separated;
+
+  if (
+    routed.route === "AI_EXPLANATION_MOCK" &&
+    temporaryConversation.turnCount >= MAX_CONVERSATION_TURNS &&
+    !request.resetTopic
+  ) {
     const limitReply =
       language === "ta"
         ? "இந்தத் தலைப்பிற்கான 3 கேள்வி-பதில் வரம்பு முடிந்தது. சுருக்கமாக: மேலே உள்ள ஆளுகை செய்யப்பட்ட தரவு மட்டுமே அதிகாரப்பூர்வமானது. தொடர 'புதிய கேள்வி தொடங்கவும்' என்பதைக் கிளிக் செய்யவும்."
@@ -137,7 +320,7 @@ export function explainWithMentor(
     const res: MentorResponse = {
       status: "ok",
       responseStatus: "CLARIFICATION_REQUIRED",
-      mentorMode: "MOCK_ONLY",
+      mentorMode,
       provider: "none",
       route: "DETERMINISTIC",
       contextOutcome: context.context_outcome,
@@ -151,76 +334,19 @@ export function explainWithMentor(
         includeOfficialGuidance: true,
         includeReset: true,
       }),
+      officialEscalation: null,
       conversationState: temporaryConversation,
     };
     options.onEvent?.({
       mentor_route: res.route,
       mentor_status: res.status,
-      mentor_mode: "MOCK_ONLY",
+      mentor_mode: mentorMode,
       response_status: res.responseStatus,
       validation_result: "BYPASS",
       latency_ms: Date.now() - started,
     });
     return res;
   }
-
-  const mapRouteToStatus = (decision: RoutedDecision): MentorResponseStatus => {
-    if (decision.route === "CANONICAL_REVIEWED") return "CANONICAL";
-    if (decision.route === "DETERMINISTIC") return "DETERMINISTIC";
-    if (decision.route === "BLOCKED_REQUEST") return "BLOCKED";
-    if (
-      decision.insufficientReason === "OFFICIAL_SCHEDULE_ESCALATION" ||
-      decision.insufficientReason === "SEVEN_POINT_FIVE_VERIFICATION" ||
-      decision.insufficientReason === "UNSUPPORTED_FACT_DOMAIN"
-    ) {
-      return "OFFICIAL_ESCALATION";
-    }
-    if (
-      decision.insufficientReason === "COMPARISON_NEEDS_TWO_OPTIONS" ||
-      decision.insufficientReason === "NO_SELECTED_CONTEXT"
-    ) {
-      return "CLARIFICATION_REQUIRED";
-    }
-    return "INSUFFICIENT_EVIDENCE";
-  };
-
-  const buildEscalation = (decision: RoutedDecision): OfficialEscalation | null => {
-    if (decision.route !== "INSUFFICIENT_EVIDENCE") return null;
-    if (decision.insufficientReason === "OFFICIAL_SCHEDULE_ESCALATION") {
-      return {
-        reason: "OUTSIDE_PLATFORM_EVIDENCE",
-        officialSourceType: "TNEA_PORTAL",
-        officialDestination: "https://www.tneaonline.org/",
-        explanation:
-          language === "ta"
-            ? "அதிகாரப்பூர்வ TNEA தேதிகள் tneaonline.org தளத்தில் மட்டுமே கிடைக்கும்."
-            : "Official TNEA dates are published only on tneaonline.org.",
-      };
-    }
-    if (decision.insufficientReason === "SEVEN_POINT_FIVE_VERIFICATION") {
-      return {
-        reason: "UNCLEAR_ELIGIBILITY",
-        officialSourceType: "TFC_CENTRE",
-        officialDestination: "TFC_LOCATOR",
-        explanation:
-          language === "ta"
-            ? "7.5% தகுதிச் சான்றிதழ் TNEA/TFC வழியாக மட்டுமே உறுதிப்படுத்தப்படும்."
-            : "7.5% quota eligibility requires official TNEA/TFC document verification.",
-      };
-    }
-    if (decision.insufficientReason === "UNSUPPORTED_FACT_DOMAIN") {
-      return {
-        reason: "UNSUPPORTED_OFFICIAL_FACT",
-        officialSourceType: "TNEA_PORTAL",
-        officialDestination: "https://www.tneaonline.org/",
-        explanation:
-          language === "ta"
-            ? "விடுதி/கட்டணம்/வேலைவாய்ப்பு விவரங்களை அதிகாரப்பூர்வ கல்லூரி/TNEA தளத்தில் சரிபார்க்கவும்."
-            : "Verify hostel, fee, and placement details on the official college or TNEA portal.",
-      };
-    }
-    return null;
-  };
 
   if (routed.route !== "AI_EXPLANATION_MOCK") {
     const isValidationError = routed.blockedReason === "CONTEXT_VALIDATION_ERROR";
@@ -230,12 +356,19 @@ export function explainWithMentor(
       ? "blocked"
       : "ok";
     const responseStatus = mapRouteToStatus(routed);
-    const officialEscalation = buildEscalation(routed);
+    const officialEscalation = buildOfficialEscalation(routed, language);
     const replyText = routed.canonicalAnswer ?? "";
+    const nextConv = recordServerTurn(
+      temporaryConversation,
+      minimizedQuestion,
+      replyText,
+      responseStatus
+    );
+    sessionStore.saveTurn(request.sessionId, nextConv);
     const res: MentorResponse = {
       status,
       responseStatus,
-      mentorMode: "MOCK_ONLY",
+      mentorMode,
       provider: "none",
       route: routed.route,
       contextOutcome: context.context_outcome,
@@ -246,16 +379,17 @@ export function explainWithMentor(
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
-        includeOfficialGuidance: responseStatus === "OFFICIAL_ESCALATION" || responseStatus === "INSUFFICIENT_EVIDENCE",
+        includeOfficialGuidance:
+          responseStatus === "OFFICIAL_ESCALATION" || responseStatus === "INSUFFICIENT_EVIDENCE",
         includeReset: temporaryConversation.turnCount >= 1,
       }),
       officialEscalation,
-      conversationState: appendConversationTurn(temporaryConversation, minimizedQuestion, replyText, responseStatus),
+      conversationState: nextConv,
     };
     options.onEvent?.({
       mentor_route: res.route,
       mentor_status: res.status,
-      mentor_mode: "MOCK_ONLY",
+      mentor_mode: mentorMode,
       response_status: responseStatus,
       validation_result: "BYPASS",
       latency_ms: Date.now() - started,
@@ -263,8 +397,37 @@ export function explainWithMentor(
     return res;
   }
 
+  return null;
+}
+
+/**
+ * Synchronous deterministic/mock Mentor entrypoint using the unified state-aware orchestration pipeline.
+ */
+export function explainWithMentor(
+  request: MentorRequest,
+  options: ExplainWithMentorOptions = {}
+): MentorResponse {
+  const preCheck = buildPreCheckFailure(request, options);
+  if (preCheck) return preCheck;
+
+  const started = Date.now();
+  const resolved = resolveAuthoritativeContext(request, options);
+  const early = handleNonExplanationOrLimit(request, resolved, "MOCK_ONLY", started, options);
+  if (early) return early;
+
+  const {
+    language,
+    disclosure,
+    provenance,
+    sessionStore,
+    minimizedQuestion,
+    context,
+    separated,
+  } = resolved;
+  const { governedWorkspace, temporaryConversation } = separated;
   const groundingPacket = buildMentorGroundingPacket(separated, context);
   const provider = options.provider ?? new MockMentorProvider();
+
   try {
     const rawReply = provider.explain(context, minimizedQuestion);
     const llmPayload = buildLlmContextPayload(
@@ -282,6 +445,14 @@ export function explainWithMentor(
       responseStatus = "FALLBACK";
       reply = new MockMentorProvider().explain(context, "");
     }
+
+    const nextConv = recordServerTurn(
+      temporaryConversation,
+      minimizedQuestion,
+      reply,
+      responseStatus
+    );
+    sessionStore.saveTurn(request.sessionId, nextConv);
 
     const res: MentorResponse = {
       status: "ok",
@@ -301,7 +472,7 @@ export function explainWithMentor(
         includeReset: temporaryConversation.turnCount >= 1,
       }),
       officialEscalation: null,
-      conversationState: appendConversationTurn(temporaryConversation, minimizedQuestion, reply, responseStatus),
+      conversationState: nextConv,
       groundingPacket,
     };
     options.onEvent?.({
@@ -318,6 +489,13 @@ export function explainWithMentor(
       language === "ta"
         ? "தற்போது விளக்கம் உருவாக்க முடியவில்லை. கீழே உள்ள அதிகாரப்பூர்வத் தரவைப் பார்க்கவும்."
         : "Explanation is temporarily unavailable. Please refer to the governed data directly.";
+    const nextConv = recordServerTurn(
+      temporaryConversation,
+      minimizedQuestion,
+      fallbackReply,
+      "FALLBACK"
+    );
+    sessionStore.saveTurn(request.sessionId, nextConv);
     const res: MentorResponse = {
       status: "error",
       responseStatus: "FALLBACK",
@@ -331,7 +509,9 @@ export function explainWithMentor(
       reply: fallbackReply,
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
-      suggestedActions: buildSafeMentorActions(governedWorkspace, language, { includeOfficialGuidance: true }),
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeOfficialGuidance: true,
+      }),
       officialEscalation: {
         reason: "PROVIDER_FAILURE",
         officialSourceType: "TNEA_PORTAL",
@@ -341,7 +521,7 @@ export function explainWithMentor(
             ? "அதிகாரப்பூர்வ தகவலுக்கு tneaonline.org தளத்தைப் பார்க்கவும்."
             : "Refer to tneaonline.org for official information.",
       },
-      conversationState: appendConversationTurn(temporaryConversation, minimizedQuestion, fallbackReply, "FALLBACK"),
+      conversationState: nextConv,
       groundingPacket,
     };
     options.onEvent?.({
@@ -359,61 +539,54 @@ export function explainWithMentor(
 let sharedGeminiProvider: GeminiStagingMentorProvider | null = null;
 let sharedGeminiKey = "";
 
+/**
+ * Single authoritative production Mentor orchestration path.
+ * Both MockMentorExplanationProvider and future/staging adapters enter through
+ * the exact same context resolution, server session store, routing, grounding packet,
+ * prose validator, action validator, and status/escalation construction.
+ */
 export async function explainWithMentorAsync(
   request: MentorRequest,
   options: ExplainWithMentorOptions = {}
 ): Promise<MentorResponse> {
-  const env =
-    options.env ??
-    ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {});
-  const config = resolveMentorConfig(env);
+  const preCheck = buildPreCheckFailure(request, options);
+  if (preCheck) return preCheck;
 
-  if (config.configError || !config.enabled || config.provider !== "gemini") {
-    return explainWithMentor(request, options);
-  }
+  const { config, env } = prepareOrchestration(request, options);
+  const useGeminiAdapter = config.provider === "gemini" && !options.explanationProvider && !options.provider;
+  const mentorMode: MentorResponse["mentorMode"] = useGeminiAdapter ? "STAGING_GEMINI" : "MOCK_ONLY";
 
-  const language = request.language === "en" ? "en" : "ta";
-  const disclosure = getAiIdentityDisclosure(language);
-  const provenance = getSourceProvenanceLabel(language);
-  const rawQuestion = String(request.question ?? "");
+  const started = Date.now();
+  const resolved = resolveAuthoritativeContext(request, options);
+  const early = handleNonExplanationOrLimit(request, resolved, mentorMode, started, options);
+  if (early) return early;
 
-  if (rawQuestion.length > MAX_QUESTION_LENGTH) {
-    return explainWithMentor(request, options);
-  }
+  const {
+    language,
+    disclosure,
+    provenance,
+    sessionStore,
+    minimizedQuestion,
+    context,
+    separated,
+  } = resolved;
+  const { governedWorkspace, temporaryConversation } = separated;
+  const groundingPacket = buildMentorGroundingPacket(separated, context);
 
-  const minimizedQuestion = minimizeQuestionText(rawQuestion);
-  const context = resolveBoundedContext({ ...request, language });
-  const routed = routeMentorRequest(request, minimizedQuestion, context);
-
-  if (routed.route !== "AI_EXPLANATION_MOCK") {
-    const isValidationError = routed.blockedReason === "CONTEXT_VALIDATION_ERROR";
-    const status: MentorResponse["status"] = isValidationError
-      ? "error"
-      : routed.route === "BLOCKED_REQUEST"
-      ? "blocked"
-      : "ok";
-    const res: MentorResponse = {
-      status,
-      mentorMode: "STAGING_GEMINI",
-      provider: "none",
-      route: routed.route,
-      contextOutcome: context.context_outcome,
-      language,
-      disclosure,
-      provenance,
-      reply: routed.canonicalAnswer ?? "",
-      contextCount: context.selected_evidence.length,
-    };
-    options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "STAGING_GEMINI" });
-    return res;
-  }
-
-  // Task 1.2: Empty-question bypass -> never call live LLM when student did not type a question
+  // Empty-question bypass: never invoke external provider when question is blank
   if (minimizedQuestion.trim() === "") {
-    const mockReply = (options.provider ?? new MockMentorProvider()).explain(context, "");
+    const mockReply = new MockMentorProvider().explain(context, "");
+    const nextConv = recordServerTurn(
+      temporaryConversation,
+      "",
+      mockReply,
+      "AI_ASSISTED_MOCK"
+    );
+    sessionStore.saveTurn(request.sessionId, nextConv);
     const res: MentorResponse = {
       status: "ok",
-      mentorMode: "STAGING_GEMINI",
+      responseStatus: "AI_ASSISTED_MOCK",
+      mentorMode,
       provider: "mock",
       route: "AI_EXPLANATION_MOCK",
       contextOutcome: context.context_outcome,
@@ -422,23 +595,48 @@ export async function explainWithMentorAsync(
       provenance,
       reply: mockReply,
       contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeShortlist: governedWorkspace.shortlistIdsInOrder.length > 0,
+        includeReset: temporaryConversation.turnCount >= 1,
+      }),
+      officialEscalation: null,
+      conversationState: nextConv,
+      groundingPacket,
     };
-    options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "STAGING_GEMINI" });
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: mentorMode,
+      response_status: "AI_ASSISTED_MOCK",
+      validation_result: "BYPASS",
+      latency_ms: Date.now() - started,
+    });
     return res;
   }
 
-  const apiKey = env.GEMINI_API_KEY?.trim() ?? "";
-  const configuredModel = env.MENTOR_GEMINI_MODEL?.trim() || undefined;
-  let gemini = options.geminiProvider;
-  if (!gemini) {
-    if (!sharedGeminiProvider || sharedGeminiKey !== `${apiKey}|${configuredModel ?? ""}`) {
-      sharedGeminiKey = `${apiKey}|${configuredModel ?? ""}`;
-      sharedGeminiProvider = new GeminiStagingMentorProvider({
-        apiKey,
-        model: configuredModel,
-      });
+  let activeProvider: MentorExplanationProvider;
+  if (options.explanationProvider) {
+    activeProvider = options.explanationProvider;
+  } else if (options.provider) {
+    activeProvider = new MockMentorExplanationProvider(options.provider);
+  } else if (useGeminiAdapter) {
+    const apiKey = env.GEMINI_API_KEY?.trim() ?? "";
+    const configuredModel = env.MENTOR_GEMINI_MODEL?.trim() || undefined;
+    let gemini = options.geminiProvider;
+    if (!gemini) {
+      if (!sharedGeminiProvider || sharedGeminiKey !== `${apiKey}|${configuredModel ?? ""}`) {
+        sharedGeminiKey = `${apiKey}|${configuredModel ?? ""}`;
+        sharedGeminiProvider = new GeminiStagingMentorProvider({
+          apiKey,
+          model: configuredModel,
+        });
+      }
+      gemini = sharedGeminiProvider;
     }
-    gemini = sharedGeminiProvider;
+    activeProvider = new GeminiMentorProvider(gemini);
+  } else {
+    activeProvider = new MockMentorExplanationProvider();
   }
 
   const llmPayload = buildLlmContextPayload(
@@ -446,48 +644,125 @@ export async function explainWithMentorAsync(
     request.intent ?? "EXPLAIN_SELECTED_RESULT",
     minimizedQuestion
   );
-  const started = Date.now();
+
   try {
-    const result = await gemini.explainWithContract(llmPayload);
+    const result = await activeProvider.explain({ payload: llmPayload, groundingPacket });
     const latencyMs = Date.now() - started;
-    console.log(
-      `mentor_gemini_ok model=${result.model ?? gemini.model} latency_ms=${latencyMs} in_tokens=${result.usage?.inputTokens ?? "na"} out_tokens=${result.usage?.outputTokens ?? "na"} chars=${result.reply.length}`
+
+    // Mandatory post-generation validation for ALL providers (zero bypass paths)
+    let reply = result.reply;
+    let responseStatus: MentorResponseStatus = "AI_ASSISTED_MOCK";
+    let validationResult: "PASS" | "FALLBACK" = "PASS";
+    let usedProvider: MentorResponse["provider"] =
+      activeProvider.name === "gemini" ? "gemini" : "mock";
+    let route: MentorResponse["route"] =
+      activeProvider.name === "gemini" ? "AI_EXPLANATION_GEMINI" : "AI_EXPLANATION_MOCK";
+
+    try {
+      reply = validateLlmReply(result.reply, llmPayload);
+    } catch {
+      validationResult = "FALLBACK";
+      responseStatus = "FALLBACK";
+      usedProvider = "mock";
+      route = "AI_EXPLANATION_MOCK";
+      reply = new MockMentorProvider().explain(context, "");
+    }
+
+    if (activeProvider.name === "gemini" && validationResult === "PASS") {
+      console.log(
+        `mentor_gemini_ok model=${result.model ?? "gemini"} latency_ms=${latencyMs} in_tokens=${result.usage?.inputTokens ?? "na"} out_tokens=${result.usage?.outputTokens ?? "na"} chars=${reply.length}`
+      );
+    }
+
+    const nextConv = recordServerTurn(
+      temporaryConversation,
+      minimizedQuestion,
+      reply,
+      responseStatus
     );
+    sessionStore.saveTurn(request.sessionId, nextConv);
+
     const res: MentorResponse = {
       status: "ok",
-      mentorMode: "STAGING_GEMINI",
-      provider: "gemini",
-      route: "AI_EXPLANATION_GEMINI",
+      responseStatus,
+      mentorMode,
+      provider: usedProvider,
+      route,
       contextOutcome: context.context_outcome,
       language,
       disclosure,
-      provenance: `${provenance} [Gemini]`,
-      reply: result.reply,
+      provenance,
+      reply,
       contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeShortlist: governedWorkspace.shortlistIdsInOrder.length > 0,
+        includeReset: temporaryConversation.turnCount >= 1,
+      }),
+      officialEscalation: null,
+      conversationState: nextConv,
+      groundingPacket,
     };
-    options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "STAGING_GEMINI" });
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: mentorMode,
+      response_status: responseStatus,
+      validation_result: validationResult,
+      latency_ms: latencyMs,
+    });
     return res;
   } catch (err) {
     const safeReason =
       err instanceof Error
         ? `${err.name}:${err.message.replace(/AIza[0-9A-Za-z_-]+/g, "[redacted]").slice(0, 80)}`
         : "unknown_error";
-    console.warn(`mentor_gemini_fallback reason=${safeReason}`);
-    // Fail-closed safe fallback to deterministic/mock explanation on timeout, 429, rate-limit, or unsafe output
-    const fallback = (options.provider ?? new MockMentorProvider()).explain(context, minimizedQuestion);
+    console.warn(`mentor_provider_fallback reason=${safeReason}`);
+    const fallback = new MockMentorProvider().explain(context, "");
+    const nextConv = recordServerTurn(
+      temporaryConversation,
+      minimizedQuestion,
+      fallback,
+      "FALLBACK"
+    );
+    sessionStore.saveTurn(request.sessionId, nextConv);
     const res: MentorResponse = {
       status: "ok",
-      mentorMode: "STAGING_GEMINI",
+      responseStatus: "FALLBACK",
+      mentorMode,
       provider: "mock",
       route: "AI_EXPLANATION_MOCK",
       contextOutcome: context.context_outcome,
       language,
       disclosure,
-      provenance: `${provenance} [Mock fallback: ${err instanceof Error ? err.name : "error"}]`,
+      provenance,
       reply: fallback,
       contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeOfficialGuidance: true,
+        includeReset: temporaryConversation.turnCount >= 1,
+      }),
+      officialEscalation: {
+        reason: "PROVIDER_FAILURE",
+        officialSourceType: "TNEA_PORTAL",
+        officialDestination: "https://www.tneaonline.org/",
+        explanation:
+          language === "ta"
+            ? "அதிகாரப்பூர்வ தகவலுக்கு tneaonline.org தளத்தைப் பார்க்கவும்."
+            : "Refer to tneaonline.org for official information.",
+      },
+      conversationState: nextConv,
+      groundingPacket,
     };
-    options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "STAGING_GEMINI" });
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: mentorMode,
+      response_status: "FALLBACK",
+      validation_result: "FALLBACK",
+      latency_ms: Date.now() - started,
+    });
     return res;
   }
 }
