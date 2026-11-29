@@ -113,11 +113,12 @@ flowchart TD
 ### Milestone 6: Student Decision-Support Completion (Choice List Journey)
 - **Unified Flow:** Search → Understand → Explore Alternatives → Add → Review → Arrange → Export / Use.
 - **Manual Ordering Primacy:** The student retains 100% manual control over choice ordering.
-- **Deterministic Choice Order Auditor:**
-  - Flag look-alike college code confusions (e.g. 1 vs 1399 vs 1111).
-  - Flag duplicate branch additions.
-  - Flag extreme cutoff inversions (e.g. placing a 198 cutoff college below a 140 cutoff college in upward movement).
+- **Deterministic Choice-List Safety (Core / M7 Follow-Up — not M8):**
+  - Retain look-alike college code detection (shared-acronym/campus codes) and duplicate branch detection.
+  - Hidden ranking/order heuristics are **not** part of the mission; any Upward Movement inversion heuristic requires correction/removal before core-product acceptance.
   - Strictly prohibit "safe/target/dream" labels or auto-optimizing choice reorder algorithms.
+
+> **Milestone Reconciliation Note (2026-11-29):** The AI Supporting Track is formally designated **M8 — State-Aware TNEA Mentor** (`M8_STATUS = PLANNED`, tasks `M8-T01` through `M8-T09` in [Project Status](../../PROJECT_STATUS.md#m8--state-aware-tnea-mentor-official-plan-m8_status--planned)), running in parallel with **M7 (`ACTIVE`, Wave 2)**. Planning M8 does not authorize student-facing AI (`REAL_STUDENT_AI_VALIDATION = NOT_AUTHORIZED`, `PUBLICATION = NOT_AUTHORIZED`).
 
 ### Milestone 7: Trust, Privacy & Operational Readiness
 - **Governance Requirements Before Real-Student AI:**
