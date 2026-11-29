@@ -1,4 +1,4 @@
-import { resolveBoundedContext } from "./context-resolver.ts";
+import { buildLlmContextPayload, resolveBoundedContext } from "./context-resolver.ts";
 import { GeminiStagingMentorProvider } from "./gemini-staging-provider.ts";
 import { MockMentorProvider } from "./mock-provider.ts";
 import {
@@ -15,6 +15,7 @@ export * from "./policy.ts";
 export * from "./context-resolver.ts";
 export * from "./router.ts";
 export * from "./mock-provider.ts";
+export * from "./output-validator.ts";
 export * from "./gemini-staging-provider.ts";
 
 export interface MentorOperationalEvent {
@@ -217,22 +218,51 @@ export async function explainWithMentorAsync(
     return res;
   }
 
+  // Task 1.2: Empty-question bypass -> never call live LLM when student did not type a question
+  if (minimizedQuestion.trim() === "") {
+    const mockReply = (options.provider ?? new MockMentorProvider()).explain(context, "");
+    const res: MentorResponse = {
+      status: "ok",
+      mentorMode: "STAGING_GEMINI",
+      provider: "mock",
+      route: "AI_EXPLANATION_MOCK",
+      contextOutcome: context.context_outcome,
+      language,
+      disclosure,
+      provenance,
+      reply: mockReply,
+      contextCount: context.selected_evidence.length,
+    };
+    options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "STAGING_GEMINI" });
+    return res;
+  }
+
   const apiKey = env.GEMINI_API_KEY?.trim() ?? "";
+  const configuredModel = env.MENTOR_GEMINI_MODEL?.trim() || undefined;
   let gemini = options.geminiProvider;
   if (!gemini) {
-    if (!sharedGeminiProvider || sharedGeminiKey !== apiKey) {
-      sharedGeminiKey = apiKey;
+    if (!sharedGeminiProvider || sharedGeminiKey !== `${apiKey}|${configuredModel ?? ""}`) {
+      sharedGeminiKey = `${apiKey}|${configuredModel ?? ""}`;
       sharedGeminiProvider = new GeminiStagingMentorProvider({
         apiKey,
-        model: env.MENTOR_GEMINI_MODEL?.trim() || undefined,
+        model: configuredModel,
       });
     }
     gemini = sharedGeminiProvider;
   }
 
+  const llmPayload = buildLlmContextPayload(
+    context,
+    request.intent ?? "EXPLAIN_SELECTED_RESULT",
+    minimizedQuestion
+  );
+  const started = Date.now();
   try {
-    const reply = await gemini.explainAsync(context, minimizedQuestion);
-    console.log(`mentor_gemini_ok chars=${reply.length}`);
+    const result = await gemini.explainWithContract(llmPayload);
+    const latencyMs = Date.now() - started;
+    console.log(
+      `mentor_gemini_ok model=${result.model ?? gemini.model} latency_ms=${latencyMs} in_tokens=${result.usage?.inputTokens ?? "na"} out_tokens=${result.usage?.outputTokens ?? "na"} chars=${result.reply.length}`
+    );
     const res: MentorResponse = {
       status: "ok",
       mentorMode: "STAGING_GEMINI",
@@ -242,7 +272,7 @@ export async function explainWithMentorAsync(
       language,
       disclosure,
       provenance: `${provenance} [Gemini]`,
-      reply,
+      reply: result.reply,
       contextCount: context.selected_evidence.length,
     };
     options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "STAGING_GEMINI" });

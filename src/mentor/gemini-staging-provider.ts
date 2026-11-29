@@ -1,4 +1,14 @@
-import { MAX_RESPONSE_LENGTH, type BoundedExplanationContext } from "./types.ts";
+import { buildLlmContextPayload } from "./context-resolver.ts";
+import { UnsafeModelOutputError, validateLlmReply } from "./output-validator.ts";
+import {
+  MAX_RESPONSE_LENGTH,
+  type BoundedExplanationContext,
+  type LlmContextPayload,
+  type LlmExplanationProvider,
+  type LlmProviderResult,
+} from "./types.ts";
+
+export { UnsafeModelOutputError, validateLlmReply };
 
 export interface GeminiStagingOptions {
   readonly apiKey: string;
@@ -10,26 +20,13 @@ export interface GeminiStagingOptions {
 }
 
 const DEFAULT_MODEL = "gemini-3.6-flash";
-const FALLBACK_MODELS_ON_404: readonly string[] = ["gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.5-flash"];
 const DEFAULT_MAX_RPM = 15;
-const DEFAULT_TIMEOUT_MS = 35000;
-
-const UNSAFE_OUTPUT_PATTERNS: readonly RegExp[] = [
-  /\b(safe\s+college|target\s+college|dream\s+college|guaranteed\s+admission|sure\s+seat|\d+%\s*chance|will\s+definitely\s+get|i\s+recommend\s+(?:this|choosing|joining))\b/i,
-  /(பாதுகாப்பான\s*கல்லூரி|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்)/i,
-];
+const DEFAULT_TIMEOUT_MS = 15000;
 
 export class StagingRateLimitError extends Error {
   constructor(message = "Staging 15 RPM rate limit reached") {
     super(message);
     this.name = "StagingRateLimitError";
-  }
-}
-
-export class UnsafeModelOutputError extends Error {
-  constructor(message = "Model output failed post-generation safety validation") {
-    super(message);
-    this.name = "UnsafeModelOutputError";
   }
 }
 
@@ -58,67 +55,69 @@ export class SlidingWindowRateLimiter {
   }
 }
 
-function buildSystemInstruction(language: "ta" | "en"): string {
+function buildSystemInstruction(language: "ta" | "en", intent: LlmContextPayload["intent"]): string {
   const langRule =
     language === "ta"
       ? "Respond in warm, clear, parent-readable Tamil (தமிழ்) using simple everyday words."
       : "Respond in clear, empathetic, parent-readable English.";
 
+  const taskHint =
+    intent === "COMPARE_SELECTED_OPTIONS"
+      ? "Compare only factual differences (branch, location, governed historical marks) between the selected options without recommending either."
+      : intent === "EXPLAIN_SHORTLIST" || intent === "SIMPLIFY_FOR_PARENT"
+      ? "Explain the student's selected shortlist simply for a parent while preserving the exact shortlist order."
+      : "Explain the selected governed historical record clearly and neutrally.";
+
   return [
     "You are an AI-assisted TNEA (Tamil Nadu Engineering Admissions) explanation helper.",
     langRule,
+    taskHint,
     "STRICT NON-NEGOTIABLE RULES:",
-    "1. Use ONLY the facts in the provided GOVERNED_CONTEXT JSON.",
+    "1. Use ONLY the facts in GOVERNED_CONTEXT JSON. Never alter numbers or invent college codes, marks, fees, hostel, or placement facts.",
     "2. NEVER predict admission chances, label colleges as safe/target/dream/likely, or rank/recommend colleges.",
-    "3. NEVER invent cutoffs, fees, hostel availability, placement stats, or vacancies.",
-    "4. Always state clearly that observed marks are historical provisional allotment minimums (not official closing cutoffs and not a guarantee) when mentioning marks.",
-    "5. Never choose or reorder the student's shortlist; remind the student that the final order is their decision.",
+    "3. NEVER infer 7.5% eligibility, fee waivers, or counselling rounds.",
+    "4. Always note that observed marks are historical provisional allotment minimums (not official closing cutoffs or admission guarantees).",
+    "5. Never choose or reorder the student's shortlist; final choice order belongs strictly to the student.",
     `6. Keep your reply concise (under ${MAX_RESPONSE_LENGTH} characters).`,
   ].join("\n");
 }
 
-export function validateGeneratedReply(rawText: string): string {
-  const cleaned = rawText.replace(/\s+/g, " ").trim();
-  if (!cleaned) {
-    throw new UnsafeModelOutputError("Empty model reply");
-  }
-  if (UNSAFE_OUTPUT_PATTERNS.some((re) => re.test(cleaned))) {
-    throw new UnsafeModelOutputError("Generated text contained prohibited prediction/ranking wording");
-  }
-  return cleaned.length <= MAX_RESPONSE_LENGTH ? cleaned : cleaned.slice(0, MAX_RESPONSE_LENGTH - 1) + "…";
+export function validateGeneratedReply(rawText: string, payload?: LlmContextPayload): string {
+  return validateLlmReply(rawText, payload);
 }
 
-export class GeminiStagingMentorProvider {
+/**
+ * Single-model Gemini staging adapter (no discovery cascade or multi-model guessing).
+ * Fails closed to MockMentorProvider on any HTTP, timeout, rate-limit, or validation error.
+ */
+export class GeminiStagingMentorProvider implements LlmExplanationProvider {
   public readonly name = "gemini" as const;
+  public readonly model: string;
   private readonly apiKey: string;
-  private readonly model: string;
-  private readonly explicitModel: boolean;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
   private readonly limiter: SlidingWindowRateLimiter;
-  private resolvedModel: string | null = null;
   private useThinkingBudgetZero = true;
 
   constructor(options: GeminiStagingOptions) {
     this.apiKey = options.apiKey;
-    this.explicitModel = Boolean(options.model);
     this.model = options.model ?? DEFAULT_MODEL;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
     this.limiter = new SlidingWindowRateLimiter(options.maxRpm ?? DEFAULT_MAX_RPM, 60_000, options.nowFn);
   }
 
-  private buildPayload(context: BoundedExplanationContext, question: string, includeThinkingZero: boolean) {
-    return {
+  private buildRequestBody(payload: LlmContextPayload, includeThinkingZero: boolean): string {
+    return JSON.stringify({
       systemInstruction: {
-        parts: [{ text: buildSystemInstruction(context.language) }],
+        parts: [{ text: buildSystemInstruction(payload.language, payload.intent) }],
       },
       contents: [
         {
           role: "user",
           parts: [
             {
-              text: `GOVERNED_CONTEXT:\n${JSON.stringify(context)}\n\nSTUDENT_QUESTION:\n${question || "Explain the selected governed records simply."}`,
+              text: `GOVERNED_CONTEXT:\n${JSON.stringify(payload)}\n\nSTUDENT_QUESTION:\n${payload.student_question}`,
             },
           ],
         },
@@ -128,15 +127,15 @@ export class GeminiStagingMentorProvider {
         maxOutputTokens: 1024,
         ...(includeThinkingZero ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
-    };
+    });
   }
 
-  private async callModel(
-    candidateModel: string,
-    context: BoundedExplanationContext,
-    question: string
-  ): Promise<{ ok: true; text: string } | { ok: false; status: number; message: string }> {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
+  public async explainWithContract(payload: LlmContextPayload): Promise<LlmProviderResult> {
+    if (!this.limiter.tryAcquire()) {
+      throw new StagingRateLimitError();
+    }
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`;
     const send = async (includeThinkingZero: boolean) =>
       this.fetchImpl(endpoint, {
         method: "POST",
@@ -144,7 +143,7 @@ export class GeminiStagingMentorProvider {
           "Content-Type": "application/json",
           "x-goog-api-key": this.apiKey,
         },
-        body: JSON.stringify(this.buildPayload(context, question, includeThinkingZero)),
+        body: this.buildRequestBody(payload, includeThinkingZero),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
 
@@ -154,87 +153,38 @@ export class GeminiStagingMentorProvider {
       response = await send(false);
     }
 
-    if (response.ok) {
-      const data = (await response.json()) as {
-        candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> };
-        }>;
-      };
-      const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join(" ") ?? "";
-      return { ok: true, text };
+    if (!response.ok) {
+      let apiMsg = "";
+      try {
+        const errBody = (await response.json()) as { error?: { message?: string } };
+        apiMsg = errBody?.error?.message ? `: ${errBody.error.message.slice(0, 100)}` : "";
+      } catch {
+        // ignore non-JSON error body
+      }
+      throw new Error(`Gemini staging HTTP ${response.status} (${this.model})${apiMsg}`);
     }
 
-    let apiMsg = "";
-    try {
-      const errBody = (await response.json()) as { error?: { message?: string } };
-      apiMsg = errBody?.error?.message ? `: ${errBody.error.message.slice(0, 100)}` : "";
-    } catch {
-      // ignore non-JSON error body
-    }
-    return { ok: false, status: response.status, message: `Gemini staging HTTP ${response.status} (${candidateModel})${apiMsg}` };
+    const data = (await response.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+    };
+    const rawText = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join(" ") ?? "";
+    const validated = validateLlmReply(rawText, payload);
+    return {
+      reply: validated,
+      model: this.model,
+      usage: {
+        inputTokens: data.usageMetadata?.promptTokenCount,
+        outputTokens: data.usageMetadata?.candidatesTokenCount,
+      },
+    };
   }
 
   public async explainAsync(context: BoundedExplanationContext, question: string): Promise<string> {
-    if (!this.limiter.tryAcquire()) {
-      throw new StagingRateLimitError();
-    }
-
-    const startModel = this.resolvedModel ?? this.model;
-    const modelsToTry = this.explicitModel
-      ? [startModel]
-      : [startModel, ...FALLBACK_MODELS_ON_404.filter((m) => m !== startModel)];
-
-    let lastError: Error | null = null;
-    for (const candidateModel of modelsToTry) {
-      const res = await this.callModel(candidateModel, context, question);
-      if (res.ok) {
-        this.resolvedModel = candidateModel;
-        return validateGeneratedReply(res.text);
-      }
-      lastError = new Error(res.message);
-      if (res.status !== 404 && res.status !== 503) {
-        throw lastError;
-      }
-    }
-
-    // If candidate models returned 404/503, query v1beta/models once to discover an active Flash model
-    try {
-      const listRes = await this.fetchImpl("https://generativelanguage.googleapis.com/v1beta/models", {
-        method: "GET",
-        headers: { "x-goog-api-key": this.apiKey },
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
-      if (listRes.ok) {
-        const listData = (await listRes.json()) as {
-          models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
-        };
-        const discovered = (listData.models ?? [])
-          .filter(
-            (m) =>
-              m.name &&
-              m.supportedGenerationMethods?.includes("generateContent") &&
-              /gemini/i.test(m.name) &&
-              /flash/i.test(m.name) &&
-              !/image|tts|audio|robotics|computer-use|live|embedding|aqa|customtools/i.test(m.name)
-          )
-          .map((m) => m.name!.replace(/^models\//, ""));
-        for (const m of discovered.slice(0, 5)) {
-          const res = await this.callModel(m, context, question);
-          if (res.ok) {
-            if (res.text.trim()) {
-              this.resolvedModel = m;
-              return validateGeneratedReply(res.text);
-            }
-            lastError = new Error(`Gemini staging empty text (${m})`);
-          } else {
-            lastError = new Error(res.message);
-          }
-        }
-      }
-    } catch {
-      // keep lastError
-    }
-
-    throw lastError ?? new Error("Gemini staging HTTP 404");
+    const payload = buildLlmContextPayload(context, "EXPLAIN_SELECTED_RESULT", question);
+    const result = await this.explainWithContract(payload);
+    return result.reply;
   }
 }

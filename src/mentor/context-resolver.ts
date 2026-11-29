@@ -9,6 +9,9 @@ import {
   type BoundedExplanationContext,
   type ContextResolutionOutcome,
   type ContextValidationErrorCode,
+  type LlmContextPayload,
+  type LlmOfferingContextEntry,
+  type MentorIntent,
   type MentorRequest,
   type SelectedEvidenceSummary,
 } from "./types.ts";
@@ -197,5 +200,63 @@ export function resolveBoundedContext(request: MentorRequest): BoundedExplanatio
     shortlist_items_selected_by_student: shortlistIds,
     relevant_reviewed_guidance: [],
     source_provenance: [...provenanceSet],
+  };
+}
+
+/**
+ * Builds the minimal LLM_CONTEXT_SCHEMA payload, stripping internal engine flags,
+ * provenance arrays, and unverified eligibility/fee-waiver claims.
+ */
+export function buildLlmContextPayload(
+  context: BoundedExplanationContext,
+  intent: MentorIntent,
+  minimizedQuestion: string
+): LlmContextPayload {
+  const lookupMark = (item: SelectedEvidenceSummary, targetYear: number): number | null => {
+    if (item.evidenceState === "HELD_NEEDS_REVIEW") return null;
+    if (targetYear === item.year) return item.observedMinimumMark;
+    const res = compareOffering({
+      studentCutoff: null,
+      year: targetYear,
+      stage: "PROVISIONAL_ALLOTMENT",
+      round: item.round,
+      quota: item.quota,
+      community: item.community,
+      collegeCode: item.collegeCode,
+      programmeCode: item.programmeCode,
+      metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+    });
+    return res.isHeld ? null : res.historicalMin;
+  };
+
+  const selected_offerings: LlmOfferingContextEntry[] = context.selected_evidence.map((item, idx) => ({
+    order: idx + 1,
+    college_code: item.collegeCode,
+    college_name: item.collegeName,
+    district: item.district,
+    branch_code: item.programmeCode,
+    branch_name: item.programmeName,
+    evidence_type: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+    is_official_closing_cutoff: false,
+    round: item.round,
+    quota: item.quota,
+    community: item.community,
+    evidence_state: item.evidenceState,
+    observed_marks: {
+      "2024": lookupMark(item, 2024),
+      "2025": lookupMark(item, 2025),
+      "2026": lookupMark(item, 2026),
+    },
+    hold_notice: item.holdNotice,
+  }));
+
+  return {
+    intent,
+    language: context.language,
+    student_question: minimizedQuestion,
+    selected_offerings,
+    shortlist_order_immutable: context.shortlist_items_selected_by_student,
+    truth_boundary:
+      "Derived provisional allotment minimum marks only; not official closing cutoffs, not admission predictions, and final choice order belongs strictly to the student.",
   };
 }

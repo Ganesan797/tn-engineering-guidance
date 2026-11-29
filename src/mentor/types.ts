@@ -108,6 +108,50 @@ export interface MentorProvider {
   explain(context: BoundedExplanationContext, question: string): string;
 }
 
+export interface LlmOfferingContextEntry {
+  readonly order: number;
+  readonly college_code: string;
+  readonly college_name: string;
+  readonly district: string;
+  readonly branch_code: string;
+  readonly branch_name: string;
+  readonly evidence_type: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK";
+  readonly is_official_closing_cutoff: false;
+  readonly round: AllotmentRoundOrAll;
+  readonly quota: QuotaStream;
+  readonly community: CommunityCategory;
+  readonly evidence_state: "AVAILABLE" | "NO_HISTORICAL_DATA" | "HELD_NEEDS_REVIEW";
+  readonly observed_marks: {
+    readonly "2024": number | null;
+    readonly "2025": number | null;
+    readonly "2026": number | null;
+  };
+  readonly hold_notice: string | null;
+}
+
+export interface LlmContextPayload {
+  readonly intent: MentorIntent;
+  readonly language: SupportedLanguage;
+  readonly student_question: string;
+  readonly selected_offerings: readonly LlmOfferingContextEntry[];
+  readonly shortlist_order_immutable: readonly string[];
+  readonly truth_boundary: string;
+}
+
+export interface LlmProviderResult {
+  readonly reply: string;
+  readonly model?: string;
+  readonly usage?: {
+    readonly inputTokens?: number;
+    readonly outputTokens?: number;
+  };
+}
+
+export interface LlmExplanationProvider {
+  readonly name: MentorProviderName;
+  explainWithContract(payload: LlmContextPayload): Promise<LlmProviderResult>;
+}
+
 export interface MentorConfig {
   readonly enabled: boolean;
   readonly provider: MentorProviderName;

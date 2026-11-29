@@ -4,6 +4,10 @@ import {
   explainWithMentorAsync,
   GeminiStagingMentorProvider,
   resolveMentorConfig,
+  validateLlmReply,
+  UnsafeModelOutputError,
+  buildLlmContextPayload,
+  resolveBoundedContext,
 } from "../../src/mentor/index.ts";
 
 const STAGING_ENV = {
@@ -32,7 +36,7 @@ test("Gemini Staging Config: requires both MENTOR_STAGING_AUTHORIZED=1 and GEMIN
   assert.equal(valid.configError, null);
 });
 
-test("Gemini Staging Routing: blocked, canonical, deterministic, and unsupported queries never call Gemini", async () => {
+test("Task 1.2 Empty-Question Bypass & Non-AI Routing: 0 Gemini calls on empty question or non-AI routes", async () => {
   let fetchCalls = 0;
   const gemini = new GeminiStagingMentorProvider({
     apiKey: "test-staging-key",
@@ -43,6 +47,8 @@ test("Gemini Staging Routing: blocked, canonical, deterministic, and unsupported
   });
 
   const nonAiQueries = [
+    { intent: "EXPLAIN_SHORTLIST" as const, contextIds: ["1~CS"], question: "", language: "ta" as const },
+    { intent: "EXPLAIN_SHORTLIST" as const, contextIds: ["1~CS"], question: "   ", language: "en" as const },
     { question: "Rank the colleges for me.", language: "en" as const },
     { question: "Recommend top colleges for me.", language: "en" as const },
     { question: "Will I get CEG?", language: "en" as const },
@@ -54,12 +60,52 @@ test("Gemini Staging Routing: blocked, canonical, deterministic, and unsupported
   for (const req of nonAiQueries) {
     const res = await explainWithMentorAsync(req, { env: STAGING_ENV, geminiProvider: gemini });
     assert.notEqual(res.route, "AI_EXPLANATION_GEMINI");
-    assert.equal(res.provider, "none");
+    assert.notEqual(res.provider, "gemini");
   }
-  assert.equal(fetchCalls, 0, "Non-AI routes must make 0 Gemini calls even in staging");
+  assert.equal(fetchCalls, 0, "Empty questions and non-AI routes must make 0 Gemini calls");
 });
 
-test("Gemini Staging Adapter: returns bounded Tamil explanation and enforces 15 RPM throttle + safety fallback", async () => {
+test("Task 1.1 & 1.3: Minimal LLM_CONTEXT_SCHEMA excludes unverified waivers and validates entity/numeric fidelity", () => {
+  const ctx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1",
+    quota: "GENERAL_ACADEMIC",
+    community: "OC",
+    language: "ta",
+  });
+  const payload = buildLlmContextPayload(ctx, "EXPLAIN_SELECTED_RESULT", "இதை எளிமையாக விளக்கவும்");
+  const serialized = JSON.stringify(payload);
+
+  assert.ok(!serialized.includes("eligible_fee_waivers"), "Must not include unverified fee waivers");
+  assert.ok(!serialized.includes("relevant_reviewed_guidance"), "Must strip internal guidance arrays");
+  assert.ok(!serialized.includes("source_provenance"), "Must strip internal provenance arrays");
+  assert.equal(payload.selected_offerings[0]?.college_code, "1");
+  assert.equal(payload.selected_offerings[0]?.evidence_type, "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK");
+
+  const validMark = payload.selected_offerings[0]!.observed_marks["2026"]!;
+  const okReply = `CEG (1) கணினி அறிவியல் (CS): 2026 சுற்று 1 மதிப்பெண் ${validMark.toFixed(2)} (200-க்கு).`;
+  assert.ok(validateLlmReply(okReply, payload).includes("CEG"));
+
+  // Check 1: wrong 4-digit or short college code fails closed
+  assert.throws(
+    () => validateLlmReply("PSG (2006) college record.", payload),
+    UnsafeModelOutputError
+  );
+  assert.throws(
+    () => validateLlmReply("MIT (4) college record.", payload),
+    UnsafeModelOutputError
+  );
+
+  // Check 2: ungrounded cutoff mark fails closed
+  assert.throws(
+    () => validateLlmReply("CEG (1) 2026 cutoff is 142.50.", payload),
+    UnsafeModelOutputError
+  );
+});
+
+test("Task 1.4 & Staging Adapter: Single pinned model (no discovery cascade), 15 RPM throttle, and fail-closed fallback", async () => {
   let now = 1_000_000;
   const mockFetch = (async () =>
     new Response(
@@ -69,7 +115,7 @@ test("Gemini Staging Adapter: returns bounded Tamil explanation and enforces 15 
             content: {
               parts: [
                 {
-                  text: "CEG (1) கணினி அறிவியல் பிரிவில் 2026 சுற்று 1-ல் காணப்பட்ட குறைந்தபட்ச தற்காலிக மதிப்பெண் 199.50. இது முந்தைய ஆண்டு பதிவு மட்டுமே.",
+                  text: "CEG (1) கணினி அறிவியல் பிரிவில் 2026 சுற்று 1-ல் காணப்பட்ட குறைந்தபட்ச தற்காலிக மதிப்பெண் மட்டுமே; சேர்க்கை கணிப்பு அல்ல.",
                 },
               ],
             },
@@ -86,10 +132,17 @@ test("Gemini Staging Adapter: returns bounded Tamil explanation and enforces 15 
     nowFn: () => now,
   });
 
-  // First 15 requests succeed via Gemini staging
   for (let i = 0; i < 15; i += 1) {
     const res = await explainWithMentorAsync(
-      { intent: "EXPLAIN_CUTOFF_RECORD", contextIds: ["1~CS"], year: 2026, round: "ROUND_1", community: "BC", language: "ta" },
+      {
+        intent: "EXPLAIN_CUTOFF_RECORD",
+        question: "இதை எளிமையாக விளக்கவும்",
+        contextIds: ["1~CS"],
+        year: 2026,
+        round: "ROUND_1",
+        community: "BC",
+        language: "ta",
+      },
       { env: STAGING_ENV, geminiProvider: gemini }
     );
     assert.equal(res.route, "AI_EXPLANATION_GEMINI");
@@ -100,30 +153,44 @@ test("Gemini Staging Adapter: returns bounded Tamil explanation and enforces 15 
 
   // 16th request within 60s hits 15 RPM cap and safely falls back to MockMentorProvider
   const throttled = await explainWithMentorAsync(
-    { intent: "EXPLAIN_CUTOFF_RECORD", contextIds: ["1~CS"], year: 2026, round: "ROUND_1", community: "BC", language: "ta" },
+    {
+      intent: "EXPLAIN_CUTOFF_RECORD",
+      question: "இதை எளிமையாக விளக்கவும்",
+      contextIds: ["1~CS"],
+      year: 2026,
+      round: "ROUND_1",
+      community: "BC",
+      language: "ta",
+    },
     { env: STAGING_ENV, geminiProvider: gemini }
   );
   assert.equal(throttled.status, "ok");
   assert.equal(throttled.route, "AI_EXPLANATION_MOCK");
   assert.equal(throttled.provider, "mock");
 
-  // Unsafe model output ("safe college" / "guaranteed admission") is rejected and falls back to mock
-  const unsafeGemini = new GeminiStagingMentorProvider({
+  // Single pinned model: 404 makes exactly 1 fetch call (no v1beta/models cascade) and falls back to mock
+  let cascadeCalls = 0;
+  const pinned404 = new GeminiStagingMentorProvider({
     apiKey: "test-staging-key",
-    fetchImpl: (async () =>
-      new Response(
-        JSON.stringify({
-          candidates: [{ content: { parts: [{ text: "This is a safe college with 100% chance of guaranteed admission." }] } }],
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      )) as typeof fetch,
+    model: "gemini-pinned-test",
+    fetchImpl: (async () => {
+      cascadeCalls += 1;
+      return new Response(JSON.stringify({ error: { message: "Not found" } }), { status: 404 });
+    }) as typeof fetch,
   });
-  const safeFallback = await explainWithMentorAsync(
-    { intent: "EXPLAIN_CUTOFF_RECORD", contextIds: ["1~CS"], year: 2026, round: "ROUND_1", community: "BC", language: "en" },
-    { env: STAGING_ENV, geminiProvider: unsafeGemini }
+  const fallbackOn404 = await explainWithMentorAsync(
+    {
+      intent: "EXPLAIN_CUTOFF_RECORD",
+      question: "Explain this simply",
+      contextIds: ["1~CS"],
+      year: 2026,
+      round: "ROUND_1",
+      community: "BC",
+      language: "en",
+    },
+    { env: STAGING_ENV, geminiProvider: pinned404 }
   );
-  assert.equal(safeFallback.status, "ok");
-  assert.equal(safeFallback.route, "AI_EXPLANATION_MOCK");
-  assert.equal(safeFallback.provider, "mock");
-  assert.ok(!safeFallback.reply.includes("safe college"));
+  assert.equal(cascadeCalls, 1, "Must not run discovery cascade on 404");
+  assert.equal(fallbackOn404.route, "AI_EXPLANATION_MOCK");
+  assert.equal(fallbackOn404.provider, "mock");
 });
