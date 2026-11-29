@@ -1,3 +1,4 @@
+import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import { MAX_RESPONSE_LENGTH, type LlmContextPayload } from "./types.ts";
 
 export class UnsafeModelOutputError extends Error {
@@ -12,8 +13,11 @@ const UNSAFE_OUTPUT_PATTERNS: readonly RegExp[] = [
   /(பாதுகாப்பான\s*கல்லூரி|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்|இதைத்\s*தேர்ந்தெடுக்கவும்)/i,
 ];
 
-const GOVERNED_YEARS = new Set(["2024", "2025", "2026"]);
 const CANONICAL_DECIMALS_OR_TOTALS = new Set([7.5, 200]);
+
+function getGovernedYearStrings(): Set<string> {
+  return new Set(HISTORICAL_OBSERVATIONS.getAvailableYears().map((y) => String(y)));
+}
 
 /**
  * Provider-independent post-generation validator checking:
@@ -32,6 +36,7 @@ export function validateLlmReply(rawText: string, payload?: LlmContextPayload): 
   }
 
   if (payload) {
+    const governedYears = getGovernedYearStrings();
     const allowedCodes = new Set<string>();
     const allowedMarks: number[] = [];
 
@@ -41,8 +46,7 @@ export function validateLlmReply(rawText: string, payload?: LlmContextPayload): 
       allowedCodes.add(normalized);
       allowedCodes.add(normalized.padStart(4, "0"));
 
-      for (const yr of ["2024", "2025", "2026"] as const) {
-        const mark = off.observed_marks[yr];
+      for (const mark of Object.values(off.observed_marks)) {
         if (mark !== null && Number.isFinite(mark)) {
           allowedMarks.push(mark);
         }
@@ -50,10 +54,10 @@ export function validateLlmReply(rawText: string, payload?: LlmContextPayload): 
     }
 
     // Check 1 (College Codes):
-    // a) Any standalone 4-digit number that is not a governed year (2024/2025/2026)
+    // a) Any standalone 4-digit number that is not a governed year
     const fourDigitMatches = cleaned.match(/\b\d{4}\b/g) ?? [];
     for (const token of fourDigitMatches) {
-      if (GOVERNED_YEARS.has(token)) continue;
+      if (governedYears.has(token)) continue;
       if (!allowedCodes.has(token)) {
         throw new UnsafeModelOutputError(`Entity mismatch: ungrounded 4-digit code ${token}`);
       }
@@ -64,7 +68,7 @@ export function validateLlmReply(rawText: string, payload?: LlmContextPayload): 
     let codeMatch: RegExpExecArray | null;
     while ((codeMatch = explicitCodeRegex.exec(cleaned)) !== null) {
       const num = codeMatch[1];
-      if (GOVERNED_YEARS.has(num) || num === "200") continue;
+      if (governedYears.has(num) || num === "200") continue;
       const normalized = String(parseInt(num, 10));
       if (!allowedCodes.has(num) && !allowedCodes.has(normalized)) {
         throw new UnsafeModelOutputError(`Entity mismatch: ungrounded college code ${num}`);

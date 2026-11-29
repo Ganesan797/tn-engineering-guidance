@@ -391,8 +391,10 @@ export function renderM5GuidancePage(
       ? (rawRound as AllotmentRoundOrAll)
       : "ROUND_1";
 
-  const rawYear = inputState.year ?? (params.get("year") ? Number(params.get("year")) : 2026);
-  const year: number = rawYear === 2024 ? 2024 : rawYear === 2025 ? 2025 : 2026;
+  const availableYears = HISTORICAL_OBSERVATIONS.getAvailableYears();
+  const defaultYear = availableYears[0] ?? 2026;
+  const rawYear = inputState.year ?? (params.get("year") ? Number(params.get("year")) : defaultYear);
+  const year: number = availableYears.includes(rawYear) ? rawYear : defaultYear;
 
   // Non-sensitive navigation / search filters from URL
   const query = (params.get("q") ?? "").trim().toLowerCase();
@@ -2181,9 +2183,22 @@ function renderComparisonTab(
           <div class="form-group">
             <label for="year-select">${t("ஆண்டு", "Year")}</label>
             <select id="year-select" name="year" aria-label="${t("கலந்தாய்வு ஆண்டு", "Counselling Year")}">
-              <option value="2026" ${year === 2026 ? "selected" : ""}>${t("2026 (300 கல்லூரிகள் · 2,627/2,628 படிப்புகள்)", "2026 (300 Colleges · 2,627/2,628 Offerings)")}</option>
-              <option value="2025" ${year === 2025 ? "selected" : ""}>${t("2025 (298/300 கல்லூரிகள் · 2,526/2,628 படிப்புகள்)", "2025 (298/300 Colleges · 2,526/2,628 Offerings)")}</option>
-              <option value="2024" ${year === 2024 ? "selected" : ""}>${t("2024 (296/300 கல்லூரிகள் · 2,420/2,628 படிப்புகள்)", "2024 (296/300 Colleges · 2,420/2,628 Offerings)")}</option>
+              ${HISTORICAL_OBSERVATIONS.getAvailableYears()
+                .map((yr) => {
+                  const cov = HISTORICAL_OBSERVATIONS.getYearCoverageSummary(yr);
+                  const totalColleges = Object.keys(COHORT_300_METADATA).length || 300;
+                  const collegeText =
+                    cov.collegeCount >= totalColleges
+                      ? String(cov.collegeCount)
+                      : `${cov.collegeCount}/${totalColleges}`;
+                  const offText = `${cov.offeringCount.toLocaleString("en-US")}/${cov.totalOfferings.toLocaleString("en-US")}`;
+                  const label = t(
+                    `${yr} (${collegeText} கல்லூரிகள் · ${offText} படிப்புகள்)`,
+                    `${yr} (${collegeText} Colleges · ${offText} Offerings)`
+                  );
+                  return `<option value="${yr}" ${year === yr ? "selected" : ""}>${esc(label)}</option>`;
+                })
+                .join("")}
             </select>
           </div>
         </div>
@@ -2994,9 +3009,10 @@ function renderOfferingRow(
     if (yearResult.isHeld || yearResult.historicalMin === null) return "—";
     return yearResult.historicalMin.toFixed(1);
   };
-  const val26 = getYearTrendVal(2026);
-  const val25 = getYearTrendVal(2025);
-  const val24 = getYearTrendVal(2024);
+  const trendYears = HISTORICAL_OBSERVATIONS.getAvailableYears().slice(0, 3);
+  const trendPillSpans = trendYears
+    .map((yr) => `<span><strong>'${String(yr).slice(-2)}:</strong> ${getYearTrendVal(yr)}</span>`)
+    .join('<span style="color: #cbd5e1;">|</span>');
 
   return `
     <tr class="offering-row ${isGrouped ? "offering-grouped" : ""} ${isFirstInGroup ? "offering-first-in-group" : ""} ${isLastInGroup ? "offering-last-in-group" : ""}" data-college-code="${esc(college.code)}">
@@ -3012,11 +3028,7 @@ function renderOfferingRow(
             : "—"
         }</span>
         <div class="multiyear-trend-pill" style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.72rem; color: #475569; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 2px 5px; margin-top: 3px; width: fit-content; max-width: 100%;">
-          <span><strong>'26:</strong> ${val26}</span>
-          <span style="color: #cbd5e1;">|</span>
-          <span><strong>'25:</strong> ${val25}</span>
-          <span style="color: #cbd5e1;">|</span>
-          <span><strong>'24:</strong> ${val24}</span>
+          ${trendPillSpans}
         </div>
         ${
           !result.isHeld && result.historicalMin !== null && result.round
@@ -3308,9 +3320,10 @@ function renderShortlistTab(
                   if (res.isHeld || res.historicalMin === null) return "—";
                   return res.historicalMin.toFixed(1);
                 };
-                const pm26 = getPrintMin(2026);
-                const pm25 = getPrintMin(2025);
-                const pm24 = getPrintMin(2024);
+                const printMinSummary = HISTORICAL_OBSERVATIONS.getAvailableYears()
+                  .slice(0, 3)
+                  .map((yr) => `'${String(yr).slice(-2)}: ${getPrintMin(yr)}`)
+                  .join(" | ");
 
                 return `
                   <tr>
@@ -3323,7 +3336,7 @@ function renderShortlistTab(
                     <td class="print-only">${esc(item.collegeName)}</td>
                     <td class="print-only"><strong>${esc(item.programmeCode)}</strong></td>
                     <td class="print-only">${esc(item.programmeName)}</td>
-                    <td class="print-only" style="white-space: nowrap;">'26: ${pm26} | '25: ${pm25} | '24: ${pm24}</td>
+                    <td class="print-only" style="white-space: nowrap;">${printMinSummary}</td>
                     <td class="print-only" style="text-align: center; font-size: 12pt;">☐</td>
                     <td class="screen-only">
                       <div class="shortlist-actions" style="align-items: center;">

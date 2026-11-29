@@ -22,8 +22,9 @@ const VALID_ROUNDS = new Set<AllotmentRoundOrAll>(["ROUND_1", "ROUND_2", "ROUND_
 const CONTEXT_ID_PATTERN = /^[0-9]+~[A-Z0-9]+$/;
 
 function normalizeYear(raw?: number): number {
-  if (raw === 2024 || raw === 2025 || raw === 2026) return raw;
-  return 2026;
+  const available = HISTORICAL_OBSERVATIONS.getAvailableYears();
+  if (raw !== undefined && available.includes(raw)) return raw;
+  return available[0] ?? 2026;
 }
 
 function isFilteredOut(
@@ -229,26 +230,29 @@ export function buildLlmContextPayload(
     return res.isHeld ? null : res.historicalMin;
   };
 
-  const selected_offerings: LlmOfferingContextEntry[] = context.selected_evidence.map((item, idx) => ({
-    order: idx + 1,
-    college_code: item.collegeCode,
-    college_name: item.collegeName,
-    district: item.district,
-    branch_code: item.programmeCode,
-    branch_name: item.programmeName,
-    evidence_type: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
-    is_official_closing_cutoff: false,
-    round: item.round,
-    quota: item.quota,
-    community: item.community,
-    evidence_state: item.evidenceState,
-    observed_marks: {
-      "2024": lookupMark(item, 2024),
-      "2025": lookupMark(item, 2025),
-      "2026": lookupMark(item, 2026),
-    },
-    hold_notice: item.holdNotice,
-  }));
+  const availableYears = HISTORICAL_OBSERVATIONS.getAvailableYears().slice().sort((a, b) => a - b);
+  const selected_offerings: LlmOfferingContextEntry[] = context.selected_evidence.map((item, idx) => {
+    const observed_marks: Record<string, number | null> = {};
+    for (const yr of availableYears) {
+      observed_marks[String(yr)] = lookupMark(item, yr);
+    }
+    return {
+      order: idx + 1,
+      college_code: item.collegeCode,
+      college_name: item.collegeName,
+      district: item.district,
+      branch_code: item.programmeCode,
+      branch_name: item.programmeName,
+      evidence_type: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+      is_official_closing_cutoff: false,
+      round: item.round,
+      quota: item.quota,
+      community: item.community,
+      evidence_state: item.evidenceState,
+      observed_marks,
+      hold_notice: item.holdNotice,
+    };
+  });
 
   return {
     intent,

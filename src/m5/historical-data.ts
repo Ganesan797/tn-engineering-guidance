@@ -296,6 +296,36 @@ export class HistoricalRepository {
     return this.getLowestObservedRoundObservation(params);
   }
 
+  public getAvailableYears(): readonly number[] {
+    const years = new Set<number>();
+    for (const obs of this.observations) {
+      years.add(obs.year);
+    }
+    return [...years].sort((a, b) => b - a);
+  }
+
+  public getYearCoverageSummary(year: number): {
+    readonly year: number;
+    readonly collegeCount: number;
+    readonly offeringCount: number;
+    readonly totalOfferings: number;
+  } {
+    const colleges = new Set<string>();
+    const offerings = new Set<string>();
+    for (const obs of this.observations) {
+      if (obs.year === year) {
+        colleges.add(obs.collegeCode);
+        offerings.add(buildOfferingKey(obs.collegeCode, obs.programmeCode));
+      }
+    }
+    return {
+      year,
+      collegeCount: colleges.size,
+      offeringCount: offerings.size,
+      totalOfferings: this.governedOfferings.length,
+    };
+  }
+
   public getOtherRoundObservation(params: {
     year: number;
     quota: QuotaStream;
@@ -421,64 +451,14 @@ export interface GateAApprovedDatasetSpec {
   cohort: "55" | "66" | "79" | "100" | "300";
 }
 
-export const GATE_A_APPROVED_DATASETS: readonly GateAApprovedDatasetSpec[] = Object.freeze([
-  {
-    relPath: "../../experiments/m5-derived-minimum-candidates/run-2025-cohort-55/candidates.json",
-    sha256: "1c6659838e848eaaf636a7c4ca70d895243ac9f32d6fe16eff94a092a2bb74c7",
-    sha256Lf: "1c6659838e848eaaf636a7c4ca70d895243ac9f32d6fe16eff94a092a2bb74c7",
-    recordCount: 4332,
-    year: 2025,
-    cohort: "55",
-  },
-  {
-    relPath: "../../experiments/m5-derived-minimum-candidates/run-2026-cohort-55/candidates.json",
-    sha256: "7e328a4644085c48372ff93739248d3c729189f49ed14e48812df72033467e84",
-    sha256Lf: "f273ae8af0c53a0646d2b318bdca09090fe29b084938149a84aa42fe523f6f66",
-    recordCount: 6308,
-    year: 2026,
-    cohort: "55",
-  },
-  {
-    relPath: "../../experiments/m5-derived-minimum-candidates/run-2026-cohort-65-additions/candidates.json",
-    sha256: "a1bc06bcf0cdf50e3b68ee827fa7d668763704419007d8562eed03761b61cced",
-    sha256Lf: "9899e40aba0c2380ca28c84efa90c2816e19d03a5132ab6055dd20575099d801",
-    recordCount: 7057,
-    year: 2026,
-    cohort: "66",
-  },
-  {
-    relPath: "../../experiments/m5-derived-minimum-candidates/run-2026-cohort-79-additions/candidates.json",
-    sha256: "65eeb06afc7a42837e7be5822f30dc7f9d631fa1542cd337b7d865aab57fb64b",
-    sha256Lf: "e42a65efe9a6b7bfef9daac3f66f932db2d9f9254bf9e7d2d61e3201a23a0ba1",
-    recordCount: 6186,
-    year: 2026,
-    cohort: "79",
-  },
-  {
-    relPath: "../../experiments/m5-derived-minimum-candidates/run-2026-cohort-100-additions/candidates.json",
-    sha256: "a1e7565265c2da8bd7facc436ad62a9a536b4903deb4295c5de019f61a685dac",
-    sha256Lf: "a1e7565265c2da8bd7facc436ad62a9a536b4903deb4295c5de019f61a685dac",
-    recordCount: 6288,
-    year: 2026,
-    cohort: "100",
-  },
-  {
-    relPath: "../../experiments/m5-derived-minimum-candidates/run-2025-cohort-300-additions/candidates.json",
-    sha256: "c079423a4fb4c5513ac66f6b602db680ac8566062b3e0cf78d19a5c7bab63559",
-    sha256Lf: "c079423a4fb4c5513ac66f6b602db680ac8566062b3e0cf78d19a5c7bab63559",
-    recordCount: 20697,
-    year: 2025,
-    cohort: "300",
-  },
-  {
-    relPath: "../../experiments/m5-derived-minimum-candidates/run-2024-cohort-300/candidates.json",
-    sha256: "594580faa510c89b116b42a920afcdd248bed6c30bf78ec50eb1469af8fb1a53",
-    sha256Lf: "594580faa510c89b116b42a920afcdd248bed6c30bf78ec50eb1469af8fb1a53",
-    recordCount: 22360,
-    year: 2024,
-    cohort: "300",
-  },
-]);
+function loadCyclesManifest(): readonly GateAApprovedDatasetSpec[] {
+  const manifestUrl = new URL("./gate_a_cycles_manifest_v1.json", import.meta.url);
+  const raw = readFileSync(fileURLToPath(manifestUrl), "utf-8");
+  const parsed = JSON.parse(raw) as GateAApprovedDatasetSpec[];
+  return Object.freeze(parsed);
+}
+
+export const GATE_A_APPROVED_DATASETS: readonly GateAApprovedDatasetSpec[] = loadCyclesManifest();
 
 export function parseVerifiedCandidateRecord(
   r: RawCandidateRecord,

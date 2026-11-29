@@ -121,11 +121,7 @@ export interface LlmOfferingContextEntry {
   readonly quota: QuotaStream;
   readonly community: CommunityCategory;
   readonly evidence_state: "AVAILABLE" | "NO_HISTORICAL_DATA" | "HELD_NEEDS_REVIEW";
-  readonly observed_marks: {
-    readonly "2024": number | null;
-    readonly "2025": number | null;
-    readonly "2026": number | null;
-  };
+  readonly observed_marks: Readonly<Record<string, number | null>>;
   readonly hold_notice: string | null;
 }
 

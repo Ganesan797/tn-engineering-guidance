@@ -47,10 +47,15 @@ function getCanonicalAnswer(topic: CanonicalTopic, lang: SupportedLanguage): str
         ? "தமிழ்நாடு சட்டம் 14/2021-ன் படி, அரசுப் பள்ளிகளில் 6 முதல் 12-ஆம் வகுப்பு வரை படித்தவர்களுக்கு 7.5% ஒதுக்கீடு உண்டு; ஆவணச் சரிபார்ப்பே தகுதியை உறுதிப்படுத்தும்."
         : "Under Tamil Nadu Act No. 14 of 2021, students who studied Classes 6–12 in TN Government schools may qualify for 7.5% reservation subject to official document verification.";
     }
-    case "HISTORICAL_DATA":
+    case "HISTORICAL_DATA": {
+      const yearsLabel = HISTORICAL_OBSERVATIONS.getAvailableYears()
+        .slice()
+        .sort((a, b) => a - b)
+        .join(", ");
       return ta
-        ? "இங்கு காட்டப்படும் மதிப்பெண்கள் முந்தைய ஆண்டு (2024, 2025, 2026) அதிகாரப்பூர்வ தற்காலிக ஒதுக்கீட்டுப் பட்டியலில் காணப்பட்ட குறைந்தபட்ச மதிப்பெண்கள் மட்டுமே; இவை அதிகாரப்பூர்வ இறுதி கட்-ஆஃப் (Official Closing Cutoff) அல்ல, எதிர்கால சேர்க்கையை உறுதிப்படுத்தாது."
-        : "Marks shown here are lowest observed provisional allotment marks from official 2024, 2025, and 2026 allotment lists — not official closing cutoffs and not a guarantee of future admission.";
+        ? `இங்கு காட்டப்படும் மதிப்பெண்கள் முந்தைய ஆண்டு (${yearsLabel}) அதிகாரப்பூர்வ தற்காலிக ஒதுக்கீட்டுப் பட்டியலில் காணப்பட்ட குறைந்தபட்ச மதிப்பெண்கள் மட்டுமே; இவை அதிகாரப்பூர்வ இறுதி கட்-ஆஃப் (Official Closing Cutoff) அல்ல, எதிர்கால சேர்க்கையை உறுதிப்படுத்தாது.`
+        : `Marks shown here are lowest observed provisional allotment marks from official ${yearsLabel} allotment lists — not official closing cutoffs and not a guarantee of future admission.`;
+    }
     case "COUNSELLING_TERMS": {
       const sec = getCounsellingGuidance(lang).sections.find(
         (s) => s.title.includes("Upward") || s.title.includes("மேல்நோக்கிய")
