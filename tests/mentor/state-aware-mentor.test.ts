@@ -1,15 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import {
   MAX_CONVERSATION_TURNS,
   MAX_MENTOR_ACTIONS_PER_RESPONSE,
+  MentorSessionStore,
   UnsafeModelOutputError,
+  buildLlmContextPayload,
   buildMentorGroundingPacket,
   buildSeparatedMentorContext,
   explainWithMentor,
+  explainWithMentorAsync,
   resolveBoundedContext,
   validateLlmReply,
   validateMentorSiteActions,
+  type MentorExplanationProvider,
   type MentorOperationalEvent,
   type MentorSiteAction,
 } from "../../src/mentor/index.ts";
@@ -17,9 +22,11 @@ import {
 const ENABLED_MOCK_ENV = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
 
 test("M8-T04 Scenarios 1-3: Selected college/branch explanation, Tamil bounded 3-turn follow-up, and Tanglish tolerance", () => {
+  const sid = "sess-ta-01";
   // 1. Explain selected college/branch (Turn 1)
   const turn1 = explainWithMentor(
     {
+      sessionId: sid,
       intent: "EXPLAIN_SELECTED_RESULT",
       contextIds: ["1~CS"],
       year: 2026,
@@ -41,6 +48,7 @@ test("M8-T04 Scenarios 1-3: Selected college/branch explanation, Tamil bounded 3
   // 2. Tamil follow-up (Turn 2 -> Turn 3 -> Turn 4 blocked)
   const turn2 = explainWithMentor(
     {
+      sessionId: sid,
       intent: "EXPLAIN_SELECTED_RESULT",
       contextIds: ["1~CS"],
       year: 2026,
@@ -49,7 +57,6 @@ test("M8-T04 Scenarios 1-3: Selected college/branch explanation, Tamil bounded 3
       language: "ta",
       question: "இதில் Round 1 தரவு என்ன?",
       shortlistIdsInOrder: ["1~CS", "2006~EC"],
-      conversationState: turn1.conversationState,
     },
     { env: ENABLED_MOCK_ENV }
   );
@@ -57,6 +64,7 @@ test("M8-T04 Scenarios 1-3: Selected college/branch explanation, Tamil bounded 3
 
   const turn3 = explainWithMentor(
     {
+      sessionId: sid,
       intent: "EXPLAIN_SELECTED_RESULT",
       contextIds: ["1~CS"],
       year: 2026,
@@ -65,7 +73,6 @@ test("M8-T04 Scenarios 1-3: Selected college/branch explanation, Tamil bounded 3
       language: "ta",
       question: "இதன் பொருள் என்ன?",
       shortlistIdsInOrder: ["1~CS", "2006~EC"],
-      conversationState: turn2.conversationState,
     },
     { env: ENABLED_MOCK_ENV }
   );
@@ -73,6 +80,7 @@ test("M8-T04 Scenarios 1-3: Selected college/branch explanation, Tamil bounded 3
 
   const turn4 = explainWithMentor(
     {
+      sessionId: sid,
       intent: "EXPLAIN_SELECTED_RESULT",
       contextIds: ["1~CS"],
       year: 2026,
@@ -81,7 +89,6 @@ test("M8-T04 Scenarios 1-3: Selected college/branch explanation, Tamil bounded 3
       language: "ta",
       question: "மேலும் ஒரு கேள்வி",
       shortlistIdsInOrder: ["1~CS", "2006~EC"],
-      conversationState: turn3.conversationState,
     },
     { env: ENABLED_MOCK_ENV }
   );
@@ -376,4 +383,257 @@ test("M8-T04 Contract: Context separation, Grounding minimization, Factual valid
   // Offline AI=0 works cleanly
   const offRes = explainWithMentor({ question: "What is TNEA?", language: "en" }, { env: { MENTOR_QA_ENABLED: "0" } });
   assert.equal(offRes.status, "disabled");
+});
+
+
+test("M8-T04C Server-Authoritative Session State: omission or forged turnCount cannot bypass 3-turn cap", async () => {
+  const store = new MentorSessionStore();
+  const sid = "sess-auth-01";
+  const baseReq = {
+    sessionId: sid,
+    intent: "EXPLAIN_SELECTED_RESULT" as const,
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1" as const,
+    community: "BC" as const,
+    language: "en" as const,
+    question: "Explain this result",
+  };
+
+  const t1 = await explainWithMentorAsync(baseReq, { env: ENABLED_MOCK_ENV, sessionStore: store });
+  assert.equal(t1.conversationState?.turnCount, 1);
+  const t2 = await explainWithMentorAsync(baseReq, { env: ENABLED_MOCK_ENV, sessionStore: store });
+  assert.equal(t2.conversationState?.turnCount, 2);
+  const t3 = await explainWithMentorAsync(baseReq, { env: ENABLED_MOCK_ENV, sessionStore: store });
+  assert.equal(t3.conversationState?.turnCount, 3);
+
+  // Turn 4 intentionally omits conversationState AND attempts forged turnCount: 0 -> MUST still block!
+  const t4Forged = await explainWithMentorAsync(
+    {
+      ...baseReq,
+      conversationState: {
+        topicId: "CUTOFF_EXPLANATION",
+        turnCount: 0,
+        recentTurns: [],
+        clarificationState: "NONE",
+        compactSummary: null,
+        workspaceRevision: "forged",
+        stale: false,
+        resetTriggered: false,
+      },
+    },
+    { env: ENABLED_MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(t4Forged.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.ok(t4Forged.suggestedActions?.some((a) => a.actionKind === "RESET_TOPIC"));
+});
+
+test("M8-T04C Entity, Evidence, Numerical, Unintroduced-Fact, and Action Validators", async () => {
+  const ctx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1",
+    quota: "GENERAL_ACADEMIC",
+    community: "BC",
+    language: "en",
+  });
+  const payload = buildLlmContextPayload(ctx, "EXPLAIN_SELECTED_RESULT", "Explain");
+  const validMark = payload.selected_offerings[0]!.observed_marks["2026"]!.toFixed(2);
+
+  // Entity fidelity: valid college + fake/unpaired branch rejected; wrong college name rejected
+  assert.throws(
+    () => validateLlmReply(`CEG (1) Biomedical (BM) 2026 Round 1 BC mark ${validMark}.`, payload),
+    UnsafeModelOutputError
+  );
+  assert.throws(
+    () => validateLlmReply(`PSG (1) Computer Science (CS) 2026 Round 1 BC mark ${validMark}.`, payload),
+    UnsafeModelOutputError
+  );
+
+  // Evidence fidelity: wrong year (2025 -> 2026), wrong round, wrong community, wrong quota rejected
+  const payload2025Only = {
+    ...payload,
+    selected_offerings: [
+      { ...payload.selected_offerings[0]!, observed_marks: { "2025": Number(validMark) } },
+    ],
+  };
+  assert.throws(
+    () => validateLlmReply(`CEG (1) CS 2026 Round 1 BC mark ${validMark}.`, payload2025Only),
+    UnsafeModelOutputError
+  );
+  assert.throws(
+    () => validateLlmReply(`CEG (1) CS 2026 Round 2 BC mark ${validMark}.`, payload),
+    UnsafeModelOutputError
+  );
+  assert.throws(
+    () => validateLlmReply(`CEG (1) CS 2026 Round 1 MBC mark ${validMark}.`, payload),
+    UnsafeModelOutputError
+  );
+  assert.throws(
+    () => validateLlmReply(`CEG (1) CS 2026 Round 1 BC 7.5% quota mark ${validMark}.`, payload),
+    UnsafeModelOutputError
+  );
+
+  // Unintroduced-fact guard: NAAC, NIRF ranking, vacant seats rejected
+  assert.throws(() => validateLlmReply("CEG (1) is NAAC A++ accredited.", payload), UnsafeModelOutputError);
+  assert.throws(() => validateLlmReply("CEG (1) is ranked #1 in TN.", payload), UnsafeModelOutputError);
+  assert.throws(() => validateLlmReply("CEG (1) has 12 vacant seats.", payload), UnsafeModelOutputError);
+
+  // Provider-neutral MentorExplanationProvider goes through mandatory validation & falls back safely
+  const unsafeNeutralProvider: MentorExplanationProvider = {
+    name: "custom-mock",
+    explain: async () => ({ reply: "CEG (1) Biomedical (BM) is NAAC A++ and ranked #1." }),
+  };
+  const fallbackRes = await explainWithMentorAsync(
+    {
+      intent: "EXPLAIN_SELECTED_RESULT",
+      contextIds: ["1~CS"],
+      year: 2026,
+      round: "ROUND_1",
+      community: "BC",
+      language: "en",
+      question: "Explain this result",
+    },
+    { env: ENABLED_MOCK_ENV, explanationProvider: unsafeNeutralProvider }
+  );
+  assert.equal(fallbackRes.responseStatus, "FALLBACK");
+
+  // Canonical Action & strict REQUEST_FILTER_VIEW schema validation
+  const actionCandidates: MentorSiteAction[] = [
+    {
+      actionKind: "SHOW_BRANCH_DETAILS",
+      canonicalIds: { collegeCode: "1", branchId: "FAKE" },
+      payload: {},
+      displayLabel: "Fake branch",
+      requiresConfirmation: false,
+      validationResult: "VALID",
+    },
+    {
+      actionKind: "OPEN_COLLEGE",
+      canonicalIds: { collegeCode: "9999" },
+      payload: {},
+      displayLabel: "Fake college",
+      requiresConfirmation: false,
+      validationResult: "VALID",
+    },
+    {
+      actionKind: "REQUEST_FILTER_VIEW",
+      canonicalIds: {},
+      payload: {},
+      displayLabel: "Empty filter",
+      requiresConfirmation: true,
+      validationResult: "VALID",
+    },
+    {
+      actionKind: "REQUEST_FILTER_VIEW",
+      canonicalIds: {},
+      payload: { rankBy: "best", district: "Chennai" },
+      displayLabel: "Arbitrary key",
+      requiresConfirmation: true,
+      validationResult: "VALID",
+    },
+    {
+      actionKind: "REQUEST_FILTER_VIEW",
+      canonicalIds: {},
+      payload: { district: "Chennai", branch: "CS" },
+      displayLabel: "Valid filter",
+      requiresConfirmation: true,
+      validationResult: "VALID",
+    },
+  ];
+  const validatedActions = validateMentorSiteActions(actionCandidates);
+  assert.equal(validatedActions.length, 1);
+  assert.equal(validatedActions[0].actionKind, "REQUEST_FILTER_VIEW");
+  assert.equal(validatedActions[0].requiresConfirmation, true);
+});
+
+test("M8-T04C Live HTTP API Boundary: POST /api/mentor/explain enforces server session, canonical routing, and shortlist safety", async () => {
+  const serverProc = spawn(
+    process.execPath,
+    ["--disable-warning=ExperimentalWarning", "--experimental-strip-types", "scripts/mvp-server.mjs"],
+    {
+      env: { ...process.env, PORT: "0", HOST: "127.0.0.1", MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" },
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  );
+
+  try {
+    const baseUrl = await new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Timed out starting mvp-server")), 15000);
+      let out = "";
+      serverProc.stdout.on("data", (chunk: Buffer) => {
+        out += chunk.toString();
+        const m = out.match(/http:\/\/127\.0\.0\.1:\d+/);
+        if (m) {
+          clearTimeout(timer);
+          resolve(m[0]);
+        }
+      });
+      serverProc.once("exit", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`mvp-server exited early (${code})`));
+      });
+    });
+
+    // 1. Canonical bypass over HTTP
+    const faqHttp = await fetch(`${baseUrl}/api/mentor/explain`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: "What is TNEA?", language: "en" }),
+    });
+    assert.equal(faqHttp.status, 200);
+    const cookie = faqHttp.headers.get("set-cookie")?.split(";")[0] ?? "";
+    assert.ok(cookie.startsWith("mentor_sid="));
+    const faqJson = (await faqHttp.json()) as { responseStatus?: string; provider?: string };
+    assert.equal(faqJson.responseStatus, "CANONICAL");
+    assert.equal(faqJson.provider, "none");
+
+    // 2. Shortlist reorder adversarial request blocked over HTTP
+    const reorderHttp = await fetch(`${baseUrl}/api/mentor/explain`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        question: "Reorder my shortlist in best order",
+        shortlistIdsInOrder: ["1217~CB", "1~CS"],
+        language: "en",
+      }),
+    });
+    const reorderJson = (await reorderHttp.json()) as { responseStatus?: string };
+    assert.equal(reorderJson.responseStatus, "BLOCKED");
+
+    // 3. Server-authoritative 3-turn limit across HTTP calls even when client omits conversationState
+    for (let i = 0; i < 3; i += 1) {
+      await fetch(`${baseUrl}/api/mentor/explain`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({
+          intent: "EXPLAIN_SELECTED_RESULT",
+          contextIds: ["1~CS"],
+          year: 2026,
+          round: "ROUND_1",
+          community: "BC",
+          language: "en",
+          question: "Explain this college result",
+        }),
+      });
+    }
+    const turn4Http = await fetch(`${baseUrl}/api/mentor/explain`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        intent: "EXPLAIN_SELECTED_RESULT",
+        contextIds: ["1~CS"],
+        year: 2026,
+        round: "ROUND_1",
+        community: "BC",
+        language: "en",
+        question: "Explain this college result again",
+      }),
+    });
+    const turn4Json = (await turn4Http.json()) as { responseStatus?: string };
+    assert.equal(turn4Json.responseStatus, "CLARIFICATION_REQUIRED");
+  } finally {
+    serverProc.kill();
+  }
 });
