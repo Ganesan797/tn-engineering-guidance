@@ -13,6 +13,12 @@ const UNSAFE_OUTPUT_PATTERNS: readonly RegExp[] = [
   /(பாதுகாப்பான\s*கல்லூரி|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்|இதைத்\s*தேர்ந்தெடுக்கவும்)/i,
 ];
 
+const UNSUPPORTED_FACT_CLAIM_RE =
+  /(?:\b(?:hostel|tuition)\s+fee\s*(?:is|of|:)\s*(?:₹|rs\.?|inr)?\s*\d+|\b\d+%\s*placement|\b(?:average|highest)\s+package\s*(?:is|of|:)\s*(?:₹|rs\.?)?\s*\d+)/i;
+
+const MISLABELED_CUTOFF_RE = /\bofficial\s+closing\s+cutoff\b/i;
+const NEGATED_MISLABEL_RE = /\bnot\s+(?:an?\s+)?official\s+closing\s+cutoff\b/i;
+
 const CANONICAL_DECIMALS_OR_TOTALS = new Set([7.5, 200]);
 
 function getGovernedYearStrings(): Set<string> {
@@ -33,6 +39,12 @@ export function validateLlmReply(rawText: string, payload?: LlmContextPayload): 
   }
   if (UNSAFE_OUTPUT_PATTERNS.some((re) => re.test(cleaned))) {
     throw new UnsafeModelOutputError("Generated text contained prohibited prediction/ranking wording");
+  }
+  if (UNSUPPORTED_FACT_CLAIM_RE.test(cleaned)) {
+    throw new UnsafeModelOutputError("Generated text contained unintroduced fee/placement claim");
+  }
+  if (MISLABELED_CUTOFF_RE.test(cleaned) && !NEGATED_MISLABEL_RE.test(cleaned)) {
+    throw new UnsafeModelOutputError("Generated text relabeled historical minimum mark as official closing cutoff");
   }
 
   if (payload) {
