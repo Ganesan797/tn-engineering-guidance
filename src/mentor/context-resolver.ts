@@ -54,6 +54,31 @@ function isFilteredOut(
   return false;
 }
 
+function resolveGovernedShortlist(
+  rawShortlist?: readonly string[]
+): { valid: boolean; resolvedIds: string[] } {
+  if (!rawShortlist || rawShortlist.length === 0) {
+    return { valid: true, resolvedIds: [] };
+  }
+  const resolvedIds: string[] = [];
+  for (const raw of rawShortlist) {
+    const trimmed = String(raw).trim();
+    const parts = trimmed.split("~");
+    const norm = parts.length === 2 ? `${parts[0].trim()}~${parts[1].trim().toUpperCase()}` : trimmed;
+    if (!CONTEXT_ID_PATTERN.test(norm)) {
+      return { valid: false, resolvedIds: [] };
+    }
+    const [collegeCode, programmeCode] = norm.split("~");
+    const meta = COHORT_300_METADATA[collegeCode];
+    const offering = HISTORICAL_OBSERVATIONS.getGovernedOffering(collegeCode, programmeCode);
+    if (!meta || !offering) {
+      return { valid: false, resolvedIds: [] };
+    }
+    resolvedIds.push(`${offering.collegeCode}~${offering.programmeCode}`);
+  }
+  return { valid: true, resolvedIds };
+}
+
 /**
  * Resolves authoritative context strictly on the server from offering/shortlist IDs.
  * Note: Performs bounded governed lookup on server-known IDs; does not prove prior UI visibility
@@ -94,12 +119,20 @@ export function resolveBoundedContext(request: MentorRequest): BoundedExplanatio
     source_provenance: [],
   });
 
+  const shortlistCheck = resolveGovernedShortlist(request.shortlistIdsInOrder);
+  if (!shortlistCheck.valid) {
+    return makeEmpty("INVALID_CONTEXT_ID", "INVALID_CONTEXT_ID");
+  }
+
   if (!yearInfo.available) {
     return makeEmpty("NO_HISTORICAL_DATA", null, "NO_HISTORICAL_DATA");
   }
 
   if (rawIds.length === 0) {
-    return makeEmpty("NO_CONTEXT", null);
+    const empty = makeEmpty("NO_CONTEXT", null);
+    return shortlistCheck.resolvedIds.length > 0
+      ? { ...empty, shortlist_items_selected_by_student: shortlistCheck.resolvedIds }
+      : empty;
   }
 
   // Reject excessive IDs rather than silently truncating
@@ -206,7 +239,8 @@ export function resolveBoundedContext(request: MentorRequest): BoundedExplanatio
     evidence_state: overallState,
     context_outcome: contextOutcome,
     context_error_code: null,
-    shortlist_items_selected_by_student: shortlistIds,
+    shortlist_items_selected_by_student:
+      shortlistCheck.resolvedIds.length > 0 ? shortlistCheck.resolvedIds : shortlistIds,
     relevant_reviewed_guidance: [],
     source_provenance: [...provenanceSet],
   };

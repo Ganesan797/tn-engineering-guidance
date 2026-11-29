@@ -95,9 +95,7 @@ export function buildMentorWorkspaceContext(
   const firstEvidence = bounded.selected_evidence[0] ?? null;
   const selectedCollegeCode = firstEvidence?.collegeCode ?? null;
   const selectedBranchCode = firstEvidence?.programmeCode ?? null;
-  const shortlistIdsInOrder = (
-    request.shortlistIdsInOrder ?? bounded.shortlist_items_selected_by_student
-  ).slice();
+  const shortlistIdsInOrder = bounded.shortlist_items_selected_by_student.slice();
 
   const activePage: AllowedMentorPage =
     request.activePage && VALID_PAGES.has(request.activePage) ? request.activePage : "guidance";
