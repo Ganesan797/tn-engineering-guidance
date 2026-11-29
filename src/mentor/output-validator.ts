@@ -15,10 +15,10 @@ const UNSAFE_OUTPUT_PATTERNS: readonly RegExp[] = [
 ];
 
 const UNSUPPORTED_FACT_CLAIM_RE =
-  /(?:\b(?:hostel|tuition|annual|semester)\s+fee\s*(?:is|of|:)\s*(?:₹|rs\.?|inr)?\s*\d+|(?:₹|rs\.?)\s*\d+|\b\d+(?:\.\d+)?\s*lpa\b|\b\d+%\s*placement|\b(?:average|highest)\s+package\s*(?:is|of|:)\s*(?:₹|rs\.?)?\s*\d+|\b(?:hostel\s+(?:rooms?|mess|available|facilities)|naac\s+a\+*|nba\s+accredited|nirf\s+rank(?:ed|ing)?\s*#?\d+|ranked\s+#?\d+|top\s+\d+\s+college|\d+\s+vacant\s+seats?|seats?\s+vacant)\b)/i;
+  /(?:\b(?:hostel|tuition|annual|semester)\s+fee\s*(?:is|of|:)\s*(?:₹|rs\.?|inr)?\s*\d+|(?:₹|rs\.?)\s*\d+|\b\d+(?:\.\d+)?\s*lpa\b|\b\d+%\s*placement|\b(?:average|highest)\s+package\s*(?:is|of|:)\s*(?:₹|rs\.?)?\s*\d+|\b(?:hostel\s+(?:rooms?|mess|available|facilities)|(?:bus|transport|lab|campus)\s+facilities?|smart\s+classrooms?|aicte\s+approved|approved\s+by\s+aicte|autonomous\s+(?:status|college|institution)|affiliated\s+to\s+[a-z\s]+university|university\s+affiliation|\bnba\b|\bnaac\b|\bnirf\b|ranked\s+#?\d+|top\s+\d+\s+college|\d+\s+vacant\s+seats?|seats?\s+vacant)\b)/i;
 
-const MISLABELED_CUTOFF_RE = /\bofficial\s+closing\s+cutoff\b/i;
-const NEGATED_MISLABEL_RE = /\bnot\s+(?:an?\s+)?official\s+closing\s+cutoff\b/i;
+const MISLABELED_CUTOFF_RE = /\bofficial\s+(?:closing\s+)?cutoff\b|அதிகாரப்பூர்வ\s+(?:இறுதி\s+)?கட்-ஆஃப்/i;
+const NEGATED_MISLABEL_RE = /\bnot\s+(?:an?\s+)?official\s+(?:closing\s+)?cutoff\b|அதிகாரப்பூர்வ\s+(?:இறுதி\s+)?கட்-ஆஃப்\s+அல்ல/i;
 
 const KNOWN_BRANCH_NAMES: readonly { code: string; pattern: RegExp }[] = [
   { code: "CS", pattern: /\bcomputer\s+science\b/i },
@@ -194,6 +194,9 @@ export function validateLlmReply(rawText: string, payload?: LlmContextPayload): 
 
       if (/(?:7\.5%|அரசுப்\s*பள்ளி)/i.test(cleaned) && !allowedQuotas.has("GOVT_SCHOOL_7_5")) {
         throw new UnsafeModelOutputError("Evidence mismatch: ungrounded 7.5% quota reference");
+      }
+      if (/(?:general\s+academic|பொதுக்\s*கல்விப்\s*பிரிவு)/i.test(cleaned) && !allowedQuotas.has("GENERAL_ACADEMIC")) {
+        throw new UnsafeModelOutputError("Evidence mismatch: ungrounded General Academic quota reference");
       }
     }
 
