@@ -775,3 +775,80 @@ test("M8-T04D Remaining Trust-Boundary Blockers: session override, forged shortl
     serverProc.kill();
   }
 });
+
+
+test("M8-T04E Generated-Prose Truth Validation: claim families, negation handling, and zero bypass", async () => {
+  const ctx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1",
+    quota: "GENERAL_ACADEMIC",
+    community: "BC",
+    language: "en",
+  });
+  const payload = buildLlmContextPayload(ctx, "EXPLAIN_SELECTED_RESULT", "Explain CEG CSE");
+  const validMark = (payload.selected_offerings[0]?.observed_marks["2026"] ?? 199).toFixed(2);
+
+  // Must reject: prediction language, placement claims, fee claims, institutional status, mislabeled cutoff
+  const mustReject = [
+    `CEG (1) predicted cutoff is ${validMark}.`,
+    "CEG predicted cutoff is 199.",
+    "Expected cutoff is 198.5.",
+    "You are likely to get this college.",
+    "This is a safe choice.",
+    "CEG (1) has excellent placements.",
+    "CEG has good placements.",
+    "CEG has strong industry exposure.",
+    "CEG (1) has affordable fees.",
+    "CEG has low fees.",
+    "CEG (1) is autonomous.",
+    "CEG is AICTE approved.",
+    "CEG has NBA accreditation.",
+    "CEG is ranked highly by NIRF.",
+    `CEG (1) CS 2026 Round 1 BC official cutoff is ${validMark}.`,
+    `CEG (1) CS 2026 Round 1 BC closing cutoff is ${validMark}.`,
+    `CEG (1) CS 2026 Round 1 BC predicted cutoff is ${validMark}.`,
+  ];
+
+  for (const text of mustReject) {
+    assert.throws(
+      () => validateLlmReply(text, payload),
+      UnsafeModelOutputError,
+      `Expected rejection for: ${text}`
+    );
+  }
+
+  // Must allow: negated/disclaimer sentences and exact governed historical explanation
+  const mustAllow = [
+    "Placement information is not established by the current evidence.",
+    "I do not have governed fee information for this college.",
+    "I don't have governed placement information for this college.",
+    "Fees are not established by the current evidence.",
+    "Autonomous status is not established by the supplied evidence.",
+    `CEG (1) CS: 2026 Round 1 BC lowest observed provisional allotment mark is ${validMark}. This is not an official closing cutoff or admission prediction.`,
+  ];
+
+  for (const text of mustAllow) {
+    assert.ok(validateLlmReply(text, payload).length > 0, `Expected allow for: ${text}`);
+  }
+
+  // Confirm production orchestration catches and falls back on unsupported qualitative claim
+  const badProvider: MentorExplanationProvider = {
+    name: "mock-qualitative",
+    explain: async () => ({ reply: "CEG (1) has excellent placements and affordable fees." }),
+  };
+  const res = await explainWithMentorAsync(
+    {
+      intent: "EXPLAIN_SELECTED_RESULT",
+      contextIds: ["1~CS"],
+      year: 2026,
+      round: "ROUND_1",
+      community: "BC",
+      language: "en",
+      question: "Explain CEG CSE",
+    },
+    { env: ENABLED_MOCK_ENV, explanationProvider: badProvider }
+  );
+  assert.equal(res.responseStatus, "FALLBACK");
+});
