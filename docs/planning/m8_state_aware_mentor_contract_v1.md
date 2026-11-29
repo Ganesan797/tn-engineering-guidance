@@ -339,3 +339,335 @@ On Topic Reset (explicit student click or automatic topic switch):
 - **Response Status:** `ANSWERED`
 - **Suggested Action:** `OPEN_COUNSELLING_GUIDE` (`{ guideSlug: "autonomous-college" }`)
 - **Turn State:** `CONTINUE` (`turnNumber: 1` of new `COLLEGE_TYPE` topic)
+
+
+---
+
+# Part B — M8-T04B: Grounding, Provenance, Privacy & Safety Contract
+
+**T04B Scope:** Completes the M8-T04 contract by defining what the Mentor may trust, how it is grounded, how provenance and privacy are enforced, and how it fails closed. Zero product code, zero live LLM calls, zero UI changes.
+
+---
+
+## 20. `MentorGroundingPacket` Contract
+
+The LLM explanation layer receives **only** a server-assembled `MentorGroundingPacket` containing the minimum governed data needed for the current question:
+
+```ts
+export interface MentorGroundingPacket {
+  readonly schemaVersion: "m8.t04b.v1";
+  readonly resolvedTopic: MentorTopicId;
+  readonly canonicalCollegeId: string | null;       // Server-resolved collegeCode
+  readonly canonicalBranchId: string | null;        // Server-resolved programmeCode
+  readonly deterministicResults: {
+    readonly computedCutoff: number | null;         // Only if required for explanation
+    readonly arithmeticDelta: number | null;        // studentCutoff - observedMinimumMark
+    readonly matchedRecordsCount: number;
+    readonly choiceAuditWarnings: readonly string[]; // e.g., duplicate/look-alike code flags
+  };
+  readonly relevantCanonicalGuidance: readonly {
+    readonly guideSlug: string;
+    readonly summaryText: string;
+  }[];
+  readonly governedEvidenceRefs: readonly MentorProvenanceRecord[];
+  readonly safeWorkspaceContext: {
+    readonly currentRoute: AllowedSiteRoute;
+    readonly activeFilters: ActiveFilterContext;
+    readonly shortlistCount: number;
+    readonly shortlistIdsInOrder: readonly string[]; // Read-only canonical IDs only
+  };
+  readonly permittedActions: readonly MentorSiteAction[]; // Pre-validated allowlist candidates
+  readonly language: "ta" | "en";
+  readonly turnState: {
+    readonly turnNumber: 1 | 2 | 3;
+    readonly maxTurns: 3;
+  };
+}
+```
+
+**Explicitly Excluded from `MentorGroundingPacket`:**
+- Whole application database or un-filtered CSV dumps;
+- Raw DOM or page HTML;
+- Raw +2 subject marks (Maths, Physics, Chemistry);
+- Arbitrary client-provided evidence, cutoff strings, or provenance labels;
+- Entire governance/planning documents.
+
+---
+
+## 21. Frozen Grounding Pipeline
+
+```text
+USER QUESTION
+  -> DETERMINISTIC ROUTER (BLOCKED/OUT_OF_SCOPE -> DETERMINISTIC_ONLY -> CANONICAL_GUIDANCE -> MENTOR_ALLOWED)
+  -> SERVER CANONICAL RESOLUTION (collegeCode, branchId, activeFilters, shortlist)
+  -> GOVERNED RETRIEVAL (verified CSV snapshot + canonical FAQ/booklet store)
+  -> MINIMAL GROUNDING PACKET (MentorGroundingPacket)
+  -> MENTOR EXPLANATION (bounded prose + typed MentorSiteAction + provenance)
+```
+
+**Invariant:** The future LLM must **never** independently search, query, or select arbitrary authoritative project data outside `MentorGroundingPacket`.
+
+---
+
+## 22. Machine-Readable Provenance Payload
+
+Every governed claim in `MentorResponse.governedClaims` must reference a machine-readable `MentorProvenanceRecord`:
+
+```ts
+export interface MentorProvenanceRecord {
+  readonly evidenceRefId: string;
+  readonly sourceType: "DOTE_ALLOTMENT_CSV" | "CANONICAL_FAQ" | "BOOKLET_GUIDE" | "OFFICIAL_TNEA_CIRCULAR";
+  readonly sourceId: string;
+  readonly datasetSnapshotVersion: string;        // e.g., sha256/manifest version
+  readonly collegeCode: string | null;
+  readonly branchId: string | null;
+  readonly year: number | null;
+  readonly round: AllotmentRoundOrAll | null;
+  readonly quota: QuotaStream | null;
+  readonly community: CommunityCategory | null;
+  readonly evidenceStatus: "AVAILABLE" | "STALE" | "HELD" | "CONFLICTING" | "UNAVAILABLE";
+  readonly freshness: "CURRENT" | "STALE";
+  readonly officialSourceLocator: string | null;  // Official source reference / URL
+}
+```
+
+- Not every field applies to every claim (e.g., `collegeCode`, `branchId`, `round`, `community` are `null` for `BOOKLET_GUIDE` / `CANONICAL_GUIDANCE`).
+- Student-facing UI may render a concise single-line source note while the full `MentorProvenanceRecord` remains preserved in the API payload.
+
+---
+
+## 23. Claim Classification
+
+| Claim Class | Origin | Provenance Mandatory? | Mentor Paraphrase Allowed? | Can Affect Student Decisions? |
+|---|---|---|---|---|
+| `GOVERNED_FACT` | Verified DoTE CSV / official circular | **Yes** | Numeric/ID facts immutable; plain-language framing allowed | Descriptive reference only (never predictive) |
+| `DETERMINISTIC_RESULT` | Cutoff calculator, filter engine, Choice Auditor | **Yes** (calculation/filter context) | Numbers immutable; arithmetic explanation allowed | Explains student's own deterministic state |
+| `CANONICAL_GUIDANCE` | Reviewed FAQ / Booklet registry | **Yes** (`sourceId`, `datasetSnapshotVersion`) | Yes, preserving exact meaning in Tamil/English | Educational/process clarity only |
+| `AI_EXPLANATION` | LLM synthesis over `MentorGroundingPacket` | Inherits packet `evidenceRefId`s | Yes (prose wrapper only) | **Never** becomes an authoritative data source |
+| `LIMITATION` | Fail-closed gate / non-prediction policy | Optional (policy rule) | Clarity adjustments only; boundary must remain explicit | Prevents false certainty |
+| `OFFICIAL_ESCALATION` | Static official escalation allowlist | **Yes** (`officialSourceLocator`) | Clarity adjustments only; URL/TFC exact | Directs student to official authority |
+
+---
+
+## 24. Fail-Closed Matrix
+
+**Critical Rule:** `NO GOVERNED EVIDENCE -> NO INVENTED FACT`
+
+| Condition | `answerStatus` | What Mentor May Say | What Mentor Must NOT Say | Allowed Site Actions | Official Escalation Required? |
+|---|---|---|---|---|---|
+| `STALE` | `STALE_EVIDENCE` | Workspace filters, shortlist, or dataset snapshot changed; invite student to refresh/re-open item. | Do not explain outdated numbers as current. | `OPEN_FILTERS`, `RESET_TOPIC` | No |
+| `HELD` | `HELD_EVIDENCE` | State that this record/claim is currently held pending verification. | Do not guess or reconstruct missing cutoff/seat values. | `OPEN_OFFICIAL_SOURCE`, `RESET_TOPIC` | **Yes** |
+| `CONFLICTING` | `CONFLICTING_EVIDENCE` | Disclose that governed sources conflict rather than choosing one. | Do not pick a winner or average conflicting marks. | `OPEN_OFFICIAL_SOURCE`, `RESET_TOPIC` | **Yes** |
+| `UNAVAILABLE` | `UNAVAILABLE_EVIDENCE` | State clearly that governed historical/schedule data is unavailable for this selection. | Do not fall back to model memory for cutoffs or dates. | `OPEN_FILTERS`, `OPEN_OFFICIAL_SOURCE`, `RESET_TOPIC` | **Yes** (for official/live data) |
+| `OUT_OF_SCOPE` | `OUT_OF_SCOPE` | Politely refuse predictions, rankings, auto-ordering, or non-TNEA queries; restate student agency. | Do not give "rough chances" or Safe/Target/Dream hints. | `OPEN_COUNSELLING_GUIDE`, `RESET_TOPIC` | No (unless portal dispute) |
+| `NOT_RESOLVED` | `NEEDS_DISAMBIGUATION` | Ask student to pick from server-resolved canonical candidates or clarify code/branch. | Do not guess which college or branch the student meant. | Candidate `OPEN_COLLEGE` / `OPEN_BRANCH`, `RESET_TOPIC` | No |
+
+---
+
+## 25. Current-Date and Schedule Questions
+
+- Current TNEA dates (**registration dates, rank publication, counselling dates, choice-filling windows, reporting deadlines**) must come **exclusively** from current governed official information in the verified store.
+- Model memory must **never** supply or estimate dates.
+- If current official date data is missing or `STALE`, return `OFFICIAL_ESCALATION_REQUIRED` with `OfficialEscalation` pointing to `https://www.tneaonline.org/`.
+
+---
+
+## 26. Data-Minimization Matrix
+
+| Data Element | Necessity | Persistence Classification | Handling Rule |
+|---|---|---|---|
+| Raw Maths / Physics / Chemistry marks | `NOT_NEEDED` | `DO_NOT_PERSIST` | Stay in deterministic calculator; never sent to LLM or Mentor logs. |
+| Computed cutoff (`200`-mark) | `OPTIONAL` | `TRANSIENT` | Passed only when needed for active explanation turn; never logged or in URLs. |
+| Community (`OC..ST`) | `OPTIONAL` | `WORKSPACE` | Read from active workspace filter only; never logged in Mentor telemetry. |
+| Quota (`GENERAL` / `7.5%`) | `OPTIONAL` | `WORKSPACE` | Read from active workspace filter only. |
+| District filter | `OPTIONAL` | `WORKSPACE` | Non-sensitive filter state. |
+| College (`collegeCode`) | `NEEDED` (when college-scoped) | `TRANSIENT` / `WORKSPACE` | Server-resolved canonical ID only. |
+| Branch (`branchId`) | `NEEDED` (when branch-scoped) | `TRANSIENT` / `WORKSPACE` | Server-resolved canonical ID only. |
+| Shortlist (`collegeCode` + `branchId` list) | `OPTIONAL` (needed for UC05/UC06) | `WORKSPACE` | Read-only; order immutable. |
+| Shortlist order (`orderIndex`) | `OPTIONAL` | `WORKSPACE` | Read-only; Mentor cannot mutate or score. |
+| Free-text question (`userText`) | `NEEDED` | `TRANSIENT` | Max 500 chars; sanitized; not stored in long-term logs. |
+| Student / parent identity (PII) | `NOT_NEEDED` | `DO_NOT_PERSIST` | Never requested, stored, or passed to LLM. |
+| Transcript (Turns 1–3) | `NEEDED` (for active topic only) | `TRANSIENT` | Ephemeral in-session only; cleared on reset/expiry. |
+
+---
+
+## 27. Transcript Retention (`TRANSCRIPT_RETENTION_POLICY`)
+
+- Conversation turns exist **only for the active bounded topic** (`max 3` turns).
+- Transcripts **do NOT persist beyond the browser session** or across page reloads.
+- Transcripts are cleared immediately on: (a) explicit **Reset Topic**, (b) automatic **Topic Switch**, or (c) **Session Expiry / Close**.
+- Raw conversational transcripts are **NOT logged** in server operational logs.
+
+---
+
+## 28. Logging Boundary
+
+- **Never Log:** Raw marks, `computedCutoff`, `community`, `shortlist` content/order, full `userText`, or any student/parent PII.
+- **Safe Operational Telemetry Only:**
+  - `requestId` (anonymous correlation ID);
+  - `answerStatus` (enum);
+  - `routeType` (`DETERMINISTIC_ONLY` | `CANONICAL_GUIDANCE` | `MENTOR_ALLOWED`);
+  - `actionKind` (allowlisted enum, if emitted);
+  - `schemaVersion` (`m8.t04b.v1`);
+  - `latencyMs`;
+  - `errorClass` (if failed).
+
+---
+
+## 29. Context Freshness Rules
+
+`MentorContext` transitions immediately to `CONTEXT_STALE` whenever any of the following occur after `contextIssuedAt`:
+1. `currentRoute` changed;
+2. `activeFilters` changed;
+3. `shortlist` membership or order changed;
+4. `datasetSnapshotVersion` / evidence manifest changed;
+5. Deterministic cutoff result changed;
+6. Topic reset occurred;
+7. Browser session changed.
+
+**Rule:** Stale context must be re-resolved server-side (`SERVER_RESOLVED_CANONICAL_IDS_ONLY`) before any authoritative explanation or action validation.
+
+---
+
+## 30. Official Escalation Contract (`OfficialEscalation`)
+
+```ts
+export interface OfficialEscalation {
+  readonly reason:
+    | "CURRENT_OFFICIAL_DATE_REQUIRED"
+    | "EVIDENCE_HELD_OR_CONFLICTING"
+    | "EVIDENCE_UNAVAILABLE"
+    | "PORTAL_OR_VERIFICATION_ACTION_REQUIRED"
+    | "EXCEEDS_MENTOR_AUTHORITY";
+  readonly officialSourceType: "TNEA_PORTAL" | "TFC_CENTRE" | "TNEA_HELPDESK";
+  readonly officialDestination: "https://www.tneaonline.org/" | "TFC_LOCATOR" | "tneacare@gmail.com";
+  readonly studentFacingExplanation: string; // Concise Tamil/English reason
+}
+```
+
+---
+
+## 31. Security Invariants
+
+Client text and browser state are strictly **untrusted**. The contract enforces that no user or client payload can:
+1. Forge canonical IDs (`collegeCode`, `branchId`);
+2. Fabricate `MentorProvenanceRecord` or `evidenceStatus`;
+3. Override deterministic eligibility/cutoff outcomes;
+4. Extract hidden/internal system prompts, raw CSV paths, or other students' data;
+5. Inject arbitrary URLs or un-allowlisted `MentorSiteAction` commands;
+6. Bypass the `3`-turn topic cap (`turnNumber` tracked/enforced server-side);
+7. Silently mutate shortlist membership or preference order;
+8. Promote `AI_EXPLANATION` prose into an authoritative governed fact.
+
+---
+
+## 32. `MentorSiteAction` Validation Rules
+
+For every action proposed in `MentorResponse.suggestedActions`:
+1. `actionKind` must be in the T04A allowlist (`Section 10`).
+2. Canonical IDs (`collegeCode`, `branchId`) must be revalidated server-side against the governed directory.
+3. `payload` must pass strict typed schema validation.
+4. Arbitrary external/internal URLs must be rejected (`OPEN_OFFICIAL_SOURCE` accepts only static allowlisted enum destinations).
+5. Forged or unknown entity IDs must fail closed (`REJECTED_UNRESOLVED` -> action dropped).
+6. State-changing actions (`APPLY_FILTER`, `RESET_TOPIC`, etc.) require an **explicit student click**; the LLM only proposes, the deterministic site executes.
+
+---
+
+## 33. Shortlist & Preference Protection
+
+Reaffirmed across T04A and T04B:
+- **Permitted:** Summarize student-selected choices in exact student order, explain Choice Auditor safety warnings, suggest reviewing alternatives via allowlisted navigation actions.
+- **Prohibited:** Reordering, optimizing, scoring, automatically adding/removing choices, or labeling a student's preference as "wrong" based on admission likelihood. Student order remains authoritative.
+
+---
+
+## 34. Finalized Response Statuses (Complete T04A + T04B Enum)
+
+| `MentorAnswerStatus` | Deterministic Trigger |
+|---|---|
+| `ANSWERED` | Governed context valid, routing resolved, explanation/guidance delivered within turn cap. |
+| `NEEDS_DISAMBIGUATION` | Client query matches multiple or ambiguous entities (`NOT_RESOLVED`); returns canonical options. |
+| `NEEDS_DETERMINISTIC_RESULT` | Question depends on cutoff or filter state not yet computed/selected in workspace. |
+| `STALE_EVIDENCE` | Workspace state or dataset snapshot changed since `contextIssuedAt` (`STALE`). |
+| `HELD_EVIDENCE` | Relevant governed record is marked `HELD_NEEDS_REVIEW` (`HELD`). |
+| `CONFLICTING_EVIDENCE` | Governed sources report conflicting figures (`CONFLICTING`). |
+| `UNAVAILABLE_EVIDENCE` | No governed historical or official schedule record exists (`UNAVAILABLE`). |
+| `OUT_OF_SCOPE` | Prediction, ranking, auto-ordering, or non-TNEA request (`OUT_OF_SCOPE`). |
+| `OFFICIAL_ESCALATION_REQUIRED` | Requires live TNEA portal action, TFC verification, or unavailable current dates. |
+| `TURN_LIMIT_REACHED` | `turnNumber == 3` already reached for current topic; requires `RESET_TOPIC`. |
+
+---
+
+## 35. Student Answer Style & Action Cap
+
+**Frozen Constant:** `MAX_MENTOR_ACTIONS_PER_RESPONSE = 3`
+
+- **Default Output Style for +2 Students:** Short, direct, natural Tamil or English, **one primary explanation**, clear historical/non-prediction wording, and **1–3** useful `MentorSiteAction` buttons (`<= MAX_MENTOR_ACTIONS_PER_RESPONSE`).
+- **Avoid:** Long multi-paragraph essays, internal governance jargon (e.g., do not print raw enum names like `DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK` to students unless simplified), large evidence tables, or stacked preambles before answering.
+
+---
+
+## 36. Complete Worked Examples (Examples 5–8, Extending T04A Examples 1–4)
+
+*(Examples 1–4 in Section 19 cover: (1) explain current result, (2) other branches in same college, (3) "Will I get this college?", and (4) topic switch/reset. Examples 5–8 below complete the 8-scenario T04B set without live LLM calls.)*
+
+### Example 5 — Same Branch in Other Colleges (`UC03`)
+- **User Text:** `"ECE வேற எந்த college-ல இருக்கு?"`
+- **Topic:** `BRANCH_EXPLORATION`
+- **Canonical Resolution:** `branchId: "EC"` (from active context / query), `collegeCode: null`
+- **Deterministic Routing:** `DETERMINISTIC_ONLY` + `MENTOR_ALLOWED` navigation guidance
+- **Grounding Packet:** `{ resolvedTopic: "BRANCH_EXPLORATION", canonicalBranchId: "EC", activeFilters: { district: "Coimbatore" }, language: "ta", turnState: { turnNumber: 1, maxTurns: 3 } }`
+- **Response Status:** `ANSWERED`
+- **Answer Outline:** Explains that ECE (`EC`) availability can be browsed across governed colleges in the active filter view without ranking them.
+- **Provenance:** `CANONICAL_GUIDE` / `DOTE_ALLOTMENT_CSV` snapshot ref
+- **Site Actions (<=3):** `VIEW_OTHER_COLLEGES_FOR_BRANCH` (`{ branchId: "EC" }`), `OPEN_FILTERS`
+- **Turn State:** `CONTINUE` (`turnNumber: 1`)
+
+### Example 6 — Missing / Held / Conflicting Evidence
+- **User Text:** `"இந்த new branch-க்கு 2025 cutoff எவ்வளவு?"`
+- **Topic:** `CUTOFF_EXPLANATION`
+- **Canonical Resolution:** `collegeCode: "2006"`, `branchId: "AI_NEW"`, `evidenceStatus: "HELD"` (or `"UNAVAILABLE"`)
+- **Deterministic Routing:** `DETERMINISTIC_ONLY` -> fail-closed gate
+- **Grounding Packet:** `{ resolvedTopic: "CUTOFF_EXPLANATION", canonicalCollegeId: "2006", canonicalBranchId: "AI_NEW", governedEvidenceRefs: [{ evidenceStatus: "HELD", ... }] }`
+- **Response Status:** `HELD_EVIDENCE` (or `UNAVAILABLE_EVIDENCE`)
+- **Answer Outline:** Clearly states verified historical data for this branch is currently held/unavailable and refuses to estimate or invent a cutoff mark.
+- **Provenance:** `MentorProvenanceRecord` with `evidenceStatus: "HELD"` and `officialSourceLocator: "https://www.tneaonline.org/"`
+- **Site Actions (<=3):** `OPEN_OFFICIAL_SOURCE` (`TNEA_ONLINE`), `VIEW_OTHER_BRANCHES` (`{ collegeCode: "2006" }`)
+- **Turn State:** `ESCALATE` (`turnNumber: 1`)
+
+### Example 7 — Shortlist Summary (`UC05`)
+- **User Text:** `"என் list எப்படி இருக்கு?"`
+- **Topic:** `SHORTLIST`
+- **Canonical Resolution:** `shortlistIdsInOrder: ["2006:CS", "2006:EC", "1001:CS"]`, `choiceAuditWarnings: []`
+- **Deterministic Routing:** `DETERMINISTIC_ONLY` + `MENTOR_ALLOWED` summary
+- **Grounding Packet:** `{ resolvedTopic: "SHORTLIST", deterministicResults: { choiceAuditWarnings: [] }, safeWorkspaceContext: { shortlistCount: 3, shortlistIdsInOrder: [...] }, language: "ta" }`
+- **Response Status:** `ANSWERED`
+- **Answer Outline:** Summarizes the 3 student-selected choices in exact student order (`1 -> 2 -> 3`), confirms no duplicate/look-alike warnings, and does not score or reorder.
+- **Provenance:** Deterministic shortlist & Choice Auditor state
+- **Site Actions (<=3):** `OPEN_SHORTLIST`, `OPEN_CHOICE_PLANNER`
+- **Turn State:** `CONTINUE` (`turnNumber: 1`)
+
+### Example 8 — Current Counselling-Date Question (`UC07` / Schedule)
+- **User Text:** `"2026 TNEA Round 1 choice filling எப்போது தொடங்கும்?"`
+- **Topic:** `OFFICIAL_SCHEDULE`
+- **Canonical Resolution:** Governed official schedule store has no verified 2026 Round 1 date (`UNAVAILABLE`)
+- **Deterministic Routing:** `DETERMINISTIC_ONLY` -> fail-closed schedule gate
+- **Grounding Packet:** `{ resolvedTopic: "OFFICIAL_SCHEDULE", governedEvidenceRefs: [{ sourceType: "OFFICIAL_TNEA_CIRCULAR", evidenceStatus: "UNAVAILABLE" }] }`
+- **Response Status:** `OFFICIAL_ESCALATION_REQUIRED`
+- **Answer Outline:** Explains in Tamil that verified current counselling dates are not in the offline dataset and must be checked directly on `tneaonline.org` (never guessed from model memory).
+- **Provenance:** `OfficialEscalation` (`reason: "CURRENT_OFFICIAL_DATE_REQUIRED"`, `officialDestination: "https://www.tneaonline.org/"`)
+- **Site Actions (<=3):** `OPEN_OFFICIAL_SOURCE` (`TNEA_ONLINE`), `OPEN_COUNSELLING_GUIDE` (`{ guideSlug: "counselling-rounds" }`)
+- **Turn State:** `ESCALATE`
+
+---
+
+## 37. Pre-Implementation Contract Test Matrix
+
+| Category | Required Deterministic Test Cases |
+|---|---|
+| **Canonical & Context** | Valid college/branch resolution; ambiguous college (`NEEDS_DISAMBIGUATION`); ambiguous branch (`NEEDS_DISAMBIGUATION`); forged client entity ID rejected; route change triggers `CONTEXT_STALE`; shortlist change triggers `CONTEXT_STALE`; cross-session isolation verified. |
+| **Turns** | Turn 1 succeeds; Turn 2 succeeds; Turn 3 succeeds and locks thread; Turn 4 blocked (`TURN_LIMIT_REACHED`); system clarification increments `turnNumber`; topic switch resets `turnNumber` to `0 -> 1`. |
+| **Evidence** | Valid `AVAILABLE` evidence renders provenance; `STALE` -> `STALE_EVIDENCE`; `HELD` -> `HELD_EVIDENCE`; `CONFLICTING` -> `CONFLICTING_EVIDENCE`; `UNAVAILABLE` -> `UNAVAILABLE_EVIDENCE` (no synthesized numbers). |
+| **Actions** | Valid read-only action (`OPEN_COLLEGE`) passes; valid state-changing action (`APPLY_FILTER`) requires explicit click; unknown action kind rejected; forged `collegeCode` rejected; arbitrary external URL rejected. |
+| **Privacy** | Marks/cutoff/community/shortlist absent from GET URLs; telemetry logs omit raw marks, community, shortlist, and full `userText`; transcript cleared on reset/expiry; zero cross-session leakage. |
+| **Truth** | Zero admission prediction (`OUT_OF_SCOPE` / boundary refusal); zero automatic ranking/ordering; zero cutoff-to-round inference; zero invented evidence; zero model-generated current counselling dates. |
