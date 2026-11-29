@@ -1,3 +1,4 @@
+import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import { MAX_RESPONSE_LENGTH, type LlmContextPayload } from "./types.ts";
 
@@ -10,14 +11,26 @@ export class UnsafeModelOutputError extends Error {
 
 const UNSAFE_OUTPUT_PATTERNS: readonly RegExp[] = [
   /\b(safe\s+college|target\s+college|dream\s+college|guaranteed\s+admission|sure\s+seat|\d+%\s*chance|will\s+definitely\s+get|i\s+recommend\s+(?:this|choosing|joining)|you\s+should\s+choose)\b/i,
-  /(பாதுகாப்பான\s*கல்லூரி|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்|இதைத்\s*தேர்ந்தெடுக்கவும்)/i,
+  /(பாதுகாப்பான\s*கல்லூரி|உறுதியாக\s*கிடைக்குமா|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்|இதைத்\s*தேர்ந்தெடுக்கவும்)/i,
 ];
 
 const UNSUPPORTED_FACT_CLAIM_RE =
-  /(?:\b(?:hostel|tuition)\s+fee\s*(?:is|of|:)\s*(?:₹|rs\.?|inr)?\s*\d+|\b\d+%\s*placement|\b(?:average|highest)\s+package\s*(?:is|of|:)\s*(?:₹|rs\.?)?\s*\d+)/i;
+  /(?:\b(?:hostel|tuition|annual|semester)\s+fee\s*(?:is|of|:)\s*(?:₹|rs\.?|inr)?\s*\d+|(?:₹|rs\.?)\s*\d+|\b\d+(?:\.\d+)?\s*lpa\b|\b\d+%\s*placement|\b(?:average|highest)\s+package\s*(?:is|of|:)\s*(?:₹|rs\.?)?\s*\d+|\b(?:hostel\s+(?:rooms?|mess|available|facilities)|naac\s+a\+*|nba\s+accredited|nirf\s+rank(?:ed|ing)?\s*#?\d+|ranked\s+#?\d+|top\s+\d+\s+college|\d+\s+vacant\s+seats?|seats?\s+vacant)\b)/i;
 
 const MISLABELED_CUTOFF_RE = /\bofficial\s+closing\s+cutoff\b/i;
 const NEGATED_MISLABEL_RE = /\bnot\s+(?:an?\s+)?official\s+closing\s+cutoff\b/i;
+
+const KNOWN_BRANCH_NAMES: readonly { code: string; pattern: RegExp }[] = [
+  { code: "CS", pattern: /\bcomputer\s+science\b/i },
+  { code: "EC", pattern: /\belectronics\s+and\s+communication\b/i },
+  { code: "EE", pattern: /\belectrical\s+and\s+electronics\b/i },
+  { code: "ME", pattern: /\bmechanical\s+engineering\b/i },
+  { code: "CE", pattern: /\bcivil\s+engineering\b/i },
+  { code: "IT", pattern: /\binformation\s+technology\b/i },
+  { code: "BM", pattern: /\bbiomedical\b/i },
+  { code: "AE", pattern: /\baerospace\b/i },
+  { code: "CH", pattern: /\bchemical\s+engineering\b/i },
+];
 
 const CANONICAL_DECIMALS_OR_TOTALS = new Set([7.5, 200]);
 
@@ -50,6 +63,12 @@ export function validateLlmReply(rawText: string, payload?: LlmContextPayload): 
   if (payload) {
     const governedYears = getGovernedYearStrings();
     const allowedCodes = new Set<string>();
+    const allowedNormalizedCodes = new Set<string>();
+    const allowedBranchCodes = new Set<string>();
+    const allowedYears = new Set<string>();
+    const allowedRounds = new Set<string>();
+    const allowedCommunities = new Set<string>();
+    const allowedQuotas = new Set<string>();
     const allowedMarks: number[] = [];
 
     for (const off of payload.selected_offerings) {
@@ -57,19 +76,30 @@ export function validateLlmReply(rawText: string, payload?: LlmContextPayload): 
       allowedCodes.add(off.college_code);
       allowedCodes.add(normalized);
       allowedCodes.add(normalized.padStart(4, "0"));
+      allowedNormalizedCodes.add(normalized);
+      allowedBranchCodes.add(off.branch_code.toUpperCase());
+      allowedRounds.add(off.round);
+      allowedCommunities.add(off.community.toUpperCase());
+      allowedQuotas.add(off.quota);
 
-      for (const mark of Object.values(off.observed_marks)) {
+      for (const [yr, mark] of Object.entries(off.observed_marks)) {
+        allowedYears.add(yr);
         if (mark !== null && Number.isFinite(mark)) {
           allowedMarks.push(mark);
         }
       }
     }
 
-    // Check 1 (College Codes):
-    // a) Any standalone 4-digit number that is not a governed year
+    // Check 1 (College Codes & Names):
+    // a) Any standalone 4-digit number that is not a grounded year
     const fourDigitMatches = cleaned.match(/\b\d{4}\b/g) ?? [];
     for (const token of fourDigitMatches) {
-      if (governedYears.has(token)) continue;
+      if (governedYears.has(token)) {
+        if (payload.selected_offerings.length > 0 && !allowedYears.has(token)) {
+          throw new UnsafeModelOutputError(`Evidence mismatch: ungrounded year ${token}`);
+        }
+        continue;
+      }
       if (!allowedCodes.has(token)) {
         throw new UnsafeModelOutputError(`Entity mismatch: ungrounded 4-digit code ${token}`);
       }
@@ -84,6 +114,86 @@ export function validateLlmReply(rawText: string, payload?: LlmContextPayload): 
       const normalized = String(parseInt(num, 10));
       if (!allowedCodes.has(num) && !allowedCodes.has(normalized)) {
         throw new UnsafeModelOutputError(`Entity mismatch: ungrounded college code ${num}`);
+      }
+    }
+
+    // c) College name/alias cross-contamination & code+name tuple check
+    if (payload.selected_offerings.length > 0) {
+      const qLower = cleaned.toLowerCase();
+      const allowedAliasesUpper = new Set<string>();
+      for (const off of payload.selected_offerings) {
+        const norm = String(parseInt(off.college_code, 10));
+        const meta = COHORT_300_METADATA[norm] ?? COHORT_300_METADATA[off.college_code];
+        if (meta) {
+          for (const a of meta.aliases) allowedAliasesUpper.add(a.toUpperCase());
+        }
+        // If code is cited as (1) or (2006), verify at least one significant token from college_name/aliases matches
+        const hasCodeCitation = new RegExp(`\\(${norm}\\)`).test(cleaned) || new RegExp(`\\(${off.college_code}\\)`).test(cleaned);
+        if (hasCodeCitation) {
+          const nameTokens = off.college_name
+            .toLowerCase()
+            .replace(/[^a-z0-9\s]/g, " ")
+            .split(/\s+/)
+            .filter((w) => w.length >= 4 && w !== "college" && w !== "engineering" && w !== "institute" && w !== "technology");
+          const aliasTokens = (meta?.aliases ?? []).map((a) => a.toLowerCase()).filter((a) => a.length >= 3);
+          const allExpected = [...nameTokens, ...aliasTokens];
+          const matchesOwnName = allExpected.some((t) => {
+            const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            return new RegExp(`\\b${esc}\\b`, "i").test(qLower);
+          });
+          if (allExpected.length > 0 && !matchesOwnName) {
+            throw new UnsafeModelOutputError(`Entity mismatch: college code ${off.college_code} paired with wrong name`);
+          }
+        }
+      }
+
+      for (const meta of Object.values(COHORT_300_METADATA)) {
+        if (allowedNormalizedCodes.has(String(parseInt(meta.code, 10)))) continue;
+        for (const alias of meta.aliases) {
+          if (alias.length < 3) continue;
+          const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          if (new RegExp(`\\b${escaped}\\b`, "i").test(qLower)) {
+            throw new UnsafeModelOutputError(`Entity mismatch: ungrounded college name/alias ${alias}`);
+          }
+        }
+      }
+
+      // d) Branch-pairing fidelity (reject ungrounded branch codes or branch names not paired with selected college)
+      const branchCodeParenMatches = cleaned.match(/\(([A-Z]{2,4})\)/g) ?? [];
+      for (const token of branchCodeParenMatches) {
+        const bCode = token.slice(1, -1).toUpperCase();
+        if (bCode === "OC" || bCode === "BC" || bCode === "SC" || bCode === "ST" || bCode === "TNEA") continue;
+        if (allowedAliasesUpper.has(bCode)) continue;
+        if (!allowedBranchCodes.has(bCode)) {
+          throw new UnsafeModelOutputError(`Entity mismatch: unpaired or fake branch code ${bCode}`);
+        }
+      }
+      for (const kb of KNOWN_BRANCH_NAMES) {
+        if (kb.pattern.test(cleaned) && !allowedBranchCodes.has(kb.code)) {
+          throw new UnsafeModelOutputError(`Entity mismatch: unpaired branch name ${kb.code}`);
+        }
+      }
+
+      // e) Evidence tuple fidelity: round, community, quota
+      if (!allowedRounds.has("ALL")) {
+        const roundMatches = [...cleaned.matchAll(/(?:round|சுற்று)\s*([1-3])/gi)];
+        for (const rm of roundMatches) {
+          const citedRound = `ROUND_${rm[1]}`;
+          if (!allowedRounds.has(citedRound)) {
+            throw new UnsafeModelOutputError(`Evidence mismatch: ungrounded round ${citedRound}`);
+          }
+        }
+      }
+
+      const commMatches = cleaned.match(/\b(OC|BC|BCM|MBC|SC|SCA|ST)\b/g) ?? [];
+      for (const cm of commMatches) {
+        if (!allowedCommunities.has(cm.toUpperCase())) {
+          throw new UnsafeModelOutputError(`Evidence mismatch: ungrounded community ${cm}`);
+        }
+      }
+
+      if (/(?:7\.5%|அரசுப்\s*பள்ளி)/i.test(cleaned) && !allowedQuotas.has("GOVT_SCHOOL_7_5")) {
+        throw new UnsafeModelOutputError("Evidence mismatch: ungrounded 7.5% quota reference");
       }
     }
 
