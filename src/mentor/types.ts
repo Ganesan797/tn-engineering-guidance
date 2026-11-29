@@ -78,6 +78,7 @@ export interface BoundedExplanationContext {
 }
 
 export interface MentorRequest {
+  readonly sessionId?: string;
   readonly intent?: MentorIntent;
   readonly language?: SupportedLanguage;
   readonly question?: string;
@@ -264,6 +265,25 @@ export interface MentorResponse {
 
 export const MAX_MENTOR_ACTIONS_PER_RESPONSE = 3;
 export const MAX_CONVERSATION_TURNS = 3;
+
+export interface MentorProviderRequest {
+  readonly payload: LlmContextPayload;
+  readonly groundingPacket: MentorGroundingPacket;
+}
+
+export interface MentorProviderResult {
+  readonly reply: string;
+  readonly model?: string;
+  readonly usage?: {
+    readonly inputTokens?: number;
+    readonly outputTokens?: number;
+  };
+}
+
+export interface MentorExplanationProvider {
+  readonly name: string;
+  explain(request: MentorProviderRequest): Promise<MentorProviderResult>;
+}
 
 export interface MentorProvider {
   readonly name: MentorProviderName;

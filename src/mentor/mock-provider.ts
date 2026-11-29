@@ -1,4 +1,11 @@
-import { MAX_RESPONSE_LENGTH, type BoundedExplanationContext, type MentorProvider } from "./types.ts";
+import {
+  MAX_RESPONSE_LENGTH,
+  type BoundedExplanationContext,
+  type MentorExplanationProvider,
+  type MentorProvider,
+  type MentorProviderRequest,
+  type MentorProviderResult,
+} from "./types.ts";
 
 function roundLabel(round: string, ta: boolean): string {
   if (round === "ROUND_1") return ta ? "சுற்று 1" : "Round 1";
@@ -101,5 +108,41 @@ export class MockMentorProvider implements MentorProvider {
         ? `${item.collegeName} (${item.collegeCode}, ${item.district}) - ${item.programmeName} (${item.programmeCode}): ${item.year} ${roundLabel(item.round, true)}, ${quotaLabel(item.quota, true)} (${item.community}) பட்டியலில் காணப்பட்ட குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண் ${markStr}. இது முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவு மட்டுமே; அதிகாரப்பூர்வ இறுதி கட்-ஆஃப் அல்ல, சேர்க்கை கணிப்பும் அல்ல.`
         : `${item.collegeName} (${item.collegeCode}, ${item.district}) - ${item.programmeName} (${item.programmeCode}): Lowest observed provisional allotment mark in ${item.year} ${roundLabel(item.round, false)} (${quotaLabel(item.quota, false)}, ${item.community}) is ${markStr}. This is a historical observation only, not an official closing cutoff or admission prediction.`
     );
+  }
+}
+
+/**
+ * Provider-neutral adapter wrapping MockMentorProvider for unified Mentor orchestration.
+ */
+export class MockMentorExplanationProvider implements MentorExplanationProvider {
+  public readonly name = "mock";
+  private readonly legacyProvider: MentorProvider;
+
+  constructor(legacyProvider: MentorProvider = new MockMentorProvider()) {
+    this.legacyProvider = legacyProvider;
+  }
+
+  public async explain(request: MentorProviderRequest): Promise<MentorProviderResult> {
+    const { payload, groundingPacket } = request;
+    const bounded: BoundedExplanationContext = {
+      language: payload.language,
+      knowledge_stage: "EXPLORING",
+      selected_college: groundingPacket.selectedEntities[0]?.collegeName ?? null,
+      selected_branch: groundingPacket.selectedEntities[0]?.programmeName ?? null,
+      selected_evidence: groundingPacket.selectedEntities,
+      historical_year: groundingPacket.selectedEntities[0]?.year ?? 2026,
+      historical_round: groundingPacket.selectedEntities[0]?.round ?? "ROUND_1",
+      quota_context: groundingPacket.selectedEntities[0]?.quota ?? "GENERAL_ACADEMIC",
+      neutral_arithmetic_delta: null,
+      evidence_state: groundingPacket.selectedEntities.length > 0 ? "AVAILABLE" : "NONE_SELECTED",
+      context_outcome: groundingPacket.selectedEntities.length > 0 ? "VALID_CONTEXT" : "NO_CONTEXT",
+      context_error_code: null,
+      shortlist_items_selected_by_student: groundingPacket.shortlistIdsInOrder,
+      relevant_reviewed_guidance: groundingPacket.canonicalGuidance,
+      source_provenance: groundingPacket.provenanceRecords.map((p) => p.sourceLocator ?? p.sourceId),
+    };
+    return {
+      reply: this.legacyProvider.explain(bounded, payload.student_question),
+    };
   }
 }

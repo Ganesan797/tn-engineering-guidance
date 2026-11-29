@@ -6,6 +6,9 @@ import {
   type LlmContextPayload,
   type LlmExplanationProvider,
   type LlmProviderResult,
+  type MentorExplanationProvider,
+  type MentorProviderRequest,
+  type MentorProviderResult,
 } from "./types.ts";
 
 export { UnsafeModelOutputError, validateLlmReply };
@@ -194,5 +197,22 @@ export class GeminiStagingMentorProvider implements LlmExplanationProvider {
     const payload = buildLlmContextPayload(context, "EXPLAIN_SELECTED_RESULT", question);
     const result = await this.explainWithContract(payload);
     return result.reply;
+  }
+}
+
+/**
+ * Provider-neutral adapter isolating Gemini-specific configuration and HTTP logic
+ * behind MentorExplanationProvider. Never enabled unless explicitly authorized.
+ */
+export class GeminiMentorProvider implements MentorExplanationProvider {
+  public readonly name = "gemini";
+  private readonly inner: GeminiStagingMentorProvider;
+
+  constructor(inner: GeminiStagingMentorProvider) {
+    this.inner = inner;
+  }
+
+  public async explain(request: MentorProviderRequest): Promise<MentorProviderResult> {
+    return this.inner.explainWithContract(request.payload);
   }
 }
