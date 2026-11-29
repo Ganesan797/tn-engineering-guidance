@@ -1,3 +1,4 @@
+import { auditChoiceOrder } from "../m5/choice-auditor.ts";
 import {
   HISTORICAL_OBSERVATIONS,
   compareOffering,
@@ -3145,6 +3146,30 @@ function renderShortlistTab(
   const plainTextExport = formatShortlistPlainText(shortlistState, lang);
   const csvExport = formatShortlistCsv(shortlistState, lang);
 
+  const auditFindings = auditChoiceOrder({
+    rawShortIds: shortIds,
+    lang,
+    round: benchmarkCtx.round,
+    quota: benchmarkCtx.quota,
+    community: benchmarkCtx.community,
+  });
+  const auditorPanelHtml =
+    auditFindings.length > 0
+      ? `
+      <div class="choice-auditor-panel screen-only" style="margin-bottom: 1rem; padding: 0.75rem 1rem; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #d97706; border-radius: 8px;">
+        <h3 style="margin: 0 0 0.4rem; font-size: 0.95rem; color: #92400e;">${t("🔍 விருப்ப வரிசை சரிபார்ப்புக் குறிப்புகள் (Choice Order Auditor)", "🔍 Choice Order Audit Notes (Informational)")}</h3>
+        <ul style="margin: 0; padding-left: 1.15rem; font-size: 0.85rem; color: #78350f; line-height: 1.45;">
+          ${auditFindings
+            .map(
+              (f) =>
+                `<li style="margin-bottom: 0.3rem;"><strong>${esc(f.title)}:</strong> ${esc(f.message)}</li>`
+            )
+            .join("")}
+        </ul>
+      </div>
+    `
+      : "";
+
   const mentorEnabled =
     (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.MENTOR_QA_ENABLED === "1";
   const mentorShortlistWidget = mentorEnabled
@@ -3212,6 +3237,7 @@ function renderShortlistTab(
         </div>
       </div>
 
+      ${auditorPanelHtml}
       <div class="table-responsive">
         <table class="comparison-table shortlist-table" role="table" aria-label="Shortlist reordering table">
           <thead>

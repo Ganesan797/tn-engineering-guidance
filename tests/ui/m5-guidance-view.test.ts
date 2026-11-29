@@ -1222,3 +1222,12 @@ test("Task 3.1: Printable 1-page shortlist worksheet includes Past Minimums, ☐
   assert.ok(htmlTa.includes("கடந்த குறைந்தபட்சம் (R1 · OC)"), "Must display Tamil Past Min column header");
   assert.ok(htmlTa.includes(">பதிவு சரி<"), "Must display Tamil tick-box column header");
 });
+
+test("Milestone M8: Choice Order Auditor panel renders informational warnings on shortlist tab", () => {
+  const html = renderM5GuidancePage(
+    new URLSearchParams({ tab: "shortlist", lang: "en", shortlist: "1399~CS,1399~CS" })
+  );
+  assert.ok(html.includes('class="choice-auditor-panel screen-only"'), "Must render screen-only auditor panel");
+  assert.ok(html.includes("Duplicate College–Branch Entry Detected"), "Must surface duplicate entry notice");
+  assert.ok(html.includes("2007"), "Must surface look-alike code 2007 for 1399");
+});
