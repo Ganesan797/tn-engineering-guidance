@@ -9,11 +9,12 @@
 
 ## 1. Exact Repository State
 
-- **`HEAD`:** `738066c778f19e63f04d0eaaca07248d82090d76`
+- **`PRE_REPORT_BRANCH_STATE`:** `738066c778f19e63f04d0eaaca07248d82090d76` *(branch/setup predecessor SHA before introducing this report)*
+- **`REPORT_REVIEW_HEAD`:** `a67ef3cdac7bc5914015bc4a18ad15b3871d8c89` *(commit that introduced this report; reconciled in the subsequent T01 documentation-correction commit on `m8-state-aware-mentor`)*
 - **`ORIGIN_MAIN`:** `5fedcf38c8423ebbd109ac11822cf01e93a73b87`
 - **`CURRENT_BRANCH`:** `m8-state-aware-mentor`
 - **`BRANCH_BASE_SHA`:** `5fedcf38c8423ebbd109ac11822cf01e93a73b87` (matches latest `origin/main`)
-- **`WORKTREE`:** `CLEAN`
+- **`WORKTREE`:** `CLEAN` (prior to T01 edits)
 
 ### Relevant Recent Commits
 - `738066c` — `docs(m8): create m8-state-aware-mentor baseline and record M7/M8 plan`
@@ -98,7 +99,10 @@
 ## 7. Server-Side Deterministic Pre-Work
 
 - **`PRE_LLM_DETERMINISTIC_BOUNDARY = PASS`**
-- **`LLM_FACT_AUTHORITY = NONE`**
+- **`DETERMINISTIC_APPLICATION_STATE_AUTHORITY = PASS`** — The LLM cannot alter eligibility, historical evidence, year, round, quota/community, college/programme identity in application state, filters, shortlist membership, or shortlist order.
+- **`GENERATED_PROSE_FACT_CONSTRAINT = PARTIAL`** — Current output validation (`src/mentor/output-validator.ts`) does not yet fully verify college names, branch names, round/quota/community claims, arbitrary unsupported factual prose, all numerical claims, or parent-explanation order semantics.
+- **`LLM_FACT_AUTHORITY = PARTIAL`**
+  > The LLM has no authority over deterministic application state, but generated student-visible prose is not yet fully constrained by post-generation factual validation. *(This is an output-boundary gap, not a deterministic-state gap.)*
 - `resolveBoundedContext()` (`src/mentor/context-resolver.ts:57-201`) resolves canonical college ID/name/district/type, programme ID/name, governed year, round, quota, community, `DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK`, observed historical mark, `evidenceState` (`AVAILABLE` / `NO_HISTORICAL_DATA` / `HELD_NEEDS_REVIEW`), held/no-data flags, immutable shortlist order, and official source locator before any LLM call.
 
 ---
@@ -290,9 +294,20 @@ Router (PASS: blocks predictions/ranking; bypasses canonical/FAQ/deterministic/e
 
 ## 25. Exact Next Work (Separated by Gate)
 
-### `BLOCKERS_BEFORE_M8_T02` *(Cost/Provider Feasibility Measurement)*
-1. Add structured non-PII telemetry fields (`thinking_tokens`, `http_status`, `validation_outcome`, `%` LLM-bypassed turns) so `M8-T02` can compute `cost per successfully guided student session`.
-2. Decide candidate model & free/paid tier assumptions for `M8-T02` projections.
+### `BLOCKERS_BEFORE_M8_T02`
+- **`BLOCKERS_BEFORE_M8_T02 = NONE`** *(telemetry and model-assumption items are M8-T02 preflight/deliverables to investigate during T02, not blockers to beginning T02)*.
+
+#### `M8_T02_PREFLIGHT_ITEMS`
+- Structured non-PII telemetry requirements
+- Latency metrics (`p50` / `p95`)
+- Input/output/thinking token accounting where provider exposes them
+- HTTP/provider status tracking (`200`, `400`, `404`, `429`, `503`, timeout)
+- Validation outcome tracking
+- Fallback reason tracking
+- Percentage of turns bypassing the LLM
+- Candidate model definition
+- Free-tier synthetic-test assumptions
+- Paid-tier cost assumptions
 
 ### `BLOCKERS_BEFORE_M8_T04` *(Freezing the Grounded Conversation Contract)*
 1. Define bounded `ConversationState` (`current_topic`, `recent_turns[]`, `student_preferences` non-ranking boundary, Mentor → Site deterministic action schema).
@@ -305,3 +320,12 @@ Router (PASS: blocks predictions/ranking; bypasses canonical/FAQ/deterministic/e
 2. Make `normalizeYear()` fail explicitly on invalid years rather than silently defaulting.
 3. Expand `tamil-regression.test.ts` with multi-turn ambiguous/clarification cases and Tamil entity/numeric-fidelity checks.
 4. Pin a verified active `MENTOR_GEMINI_MODEL` in staging env for synthetic-only evaluation.
+
+#### `PRE_M8_T05_LIVE_CALL_REQUIREMENTS` *(Not Authorized by This Report)*
+1. Explicit owner authorization for synthetic external-provider calls
+2. Synthetic-only scope
+3. Zero real-student data
+4. Bounded request/call budget
+5. Provider terms/data-use confirmation
+6. Explicit candidate model
+7. Technical test protocol
