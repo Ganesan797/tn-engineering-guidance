@@ -1636,15 +1636,19 @@ export function renderM5GuidancePage(
     th.screen-only, td.screen-only { display: table-cell; }
 
     @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
       body, html {
         background: #fff !important;
         color: #000 !important;
         font-family: Arial, -apple-system, sans-serif !important;
-        font-size: 10pt !important;
+        font-size: 9.5pt !important;
         margin: 0 !important;
         padding: 0 !important;
       }
-      .site-header, .site-footer, .nav-tabs, .form-grid, .truth-banner, .btn-action, .shortlist-actions, .screen-only, .lang-switch, header, .export-container {
+      .site-header, .site-footer, .nav-tabs, .form-grid, .truth-banner, .btn-action, .shortlist-actions, .screen-only, .lang-switch, header, .export-container, .m5-header-card, .mobile-bottom-nav {
         display: none !important;
       }
       .m5-container {
@@ -1661,18 +1665,18 @@ export function renderM5GuidancePage(
       }
       .print-header {
         display: block !important;
-        margin-bottom: 14pt !important;
-        border-bottom: 2pt solid #000 !important;
-        padding-bottom: 6pt !important;
+        margin-bottom: 8pt !important;
+        border-bottom: 1.5pt solid #000 !important;
+        padding-bottom: 4pt !important;
       }
       .print-header h1 {
-        font-size: 14pt !important;
+        font-size: 13pt !important;
         font-weight: bold !important;
-        margin: 0 0 4pt 0 !important;
+        margin: 0 0 2pt 0 !important;
         color: #000 !important;
       }
       .print-header p {
-        font-size: 9.5pt !important;
+        font-size: 8.5pt !important;
         color: #333 !important;
         margin: 0 !important;
       }
@@ -1684,11 +1688,11 @@ export function renderM5GuidancePage(
       .shortlist-table {
         width: 100% !important;
         border-collapse: collapse !important;
-        font-size: 9pt !important;
+        font-size: 8.5pt !important;
       }
       .shortlist-table th, .shortlist-table td {
-        border: 1pt solid #333 !important;
-        padding: 5pt 6pt !important;
+        border: 0.75pt solid #333 !important;
+        padding: 3.5pt 5pt !important;
         color: #000 !important;
         text-align: left !important;
         word-break: normal !important;
@@ -1789,7 +1793,7 @@ export function renderM5GuidancePage(
       activeTab === "counselling"
         ? renderCounsellingTab(guidance, lang, rawShortlist)
         : activeTab === "shortlist"
-        ? renderShortlistTab(shortIds, lang)
+        ? renderShortlistTab(shortIds, lang, { round, quota, community })
         : renderComparisonTab(
             copy,
             lang,
@@ -3099,8 +3103,24 @@ function renderOfferingRow(
   `;
 }
 
-function renderShortlistTab(shortIds: string[], lang: SupportedLanguage): string {
+function renderShortlistTab(
+  shortIds: string[],
+  lang: SupportedLanguage,
+  benchmarkCtx: { round: AllotmentRoundOrAll; quota: QuotaStream; community: CommunityCategory } = {
+    round: "ROUND_1",
+    quota: "GENERAL_ACADEMIC",
+    community: "OC",
+  }
+): string {
   const t = (taStr: string, enStr: string) => (lang === "ta" ? taStr : enStr);
+  const roundShort =
+    benchmarkCtx.round === "ROUND_1"
+      ? "R1"
+      : benchmarkCtx.round === "ROUND_2"
+      ? "R2"
+      : benchmarkCtx.round === "ROUND_3"
+      ? "R3"
+      : "All";
 
   if (shortIds.length === 0) {
     return `
@@ -3202,6 +3222,8 @@ function renderShortlistTab(shortIds: string[], lang: SupportedLanguage): string
               <th scope="col" class="print-only">${t("கல்லூரி பெயர்", "College Name")}</th>
               <th scope="col" class="print-only">${t("பாடப்பிரிவு குறியீடு", "Branch Code")}</th>
               <th scope="col" class="print-only">${t("பாடப்பிரிவு பெயர்", "Branch Name")}</th>
+              <th scope="col" class="print-only">${esc(t(`கடந்த குறைந்தபட்சம் (${roundShort} · ${benchmarkCtx.community})`, `Past Min (${roundShort} · ${benchmarkCtx.community})`))}</th>
+              <th scope="col" class="print-only" style="width: 44px; text-align: center;">${t("பதிவு சரி", "Entered")}</th>
               <th scope="col" class="screen-only" style="width: 280px;">${t("வரிசை மாற்று", "Actions")}</th>
             </tr>
           </thead>
@@ -3245,6 +3267,25 @@ function renderShortlistTab(shortIds: string[], lang: SupportedLanguage): string
                 // Remove ID
                 const remList = shortIds.filter((x) => x !== id);
 
+                const getPrintMin = (yr: number): string => {
+                  const res = compareOffering({
+                    studentCutoff: null,
+                    year: yr,
+                    stage: "PROVISIONAL_ALLOTMENT",
+                    round: benchmarkCtx.round,
+                    quota: benchmarkCtx.quota,
+                    community: benchmarkCtx.community,
+                    collegeCode: item.collegeCode,
+                    programmeCode: item.programmeCode,
+                    metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+                  });
+                  if (res.isHeld || res.historicalMin === null) return "—";
+                  return res.historicalMin.toFixed(1);
+                };
+                const pm26 = getPrintMin(2026);
+                const pm25 = getPrintMin(2025);
+                const pm24 = getPrintMin(2024);
+
                 return `
                   <tr>
                     <td><strong>#${item.order}</strong></td>
@@ -3256,6 +3297,8 @@ function renderShortlistTab(shortIds: string[], lang: SupportedLanguage): string
                     <td class="print-only">${esc(item.collegeName)}</td>
                     <td class="print-only"><strong>${esc(item.programmeCode)}</strong></td>
                     <td class="print-only">${esc(item.programmeName)}</td>
+                    <td class="print-only" style="white-space: nowrap;">'26: ${pm26} | '25: ${pm25} | '24: ${pm24}</td>
+                    <td class="print-only" style="text-align: center; font-size: 12pt;">☐</td>
                     <td class="screen-only">
                       <div class="shortlist-actions" style="align-items: center;">
                         ${

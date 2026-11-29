@@ -50,7 +50,7 @@
 - `DUAL_TRACK_EXECUTION_BLUEPRINT = LOCKED` ([M7–M8 Dual-Track Execution Blueprint v1](docs/planning/m7_m8_dual_track_execution_blueprint_v1.md): Authoritative roadmap locked across Track A [Core Product: M7 Wave 2 → Data Decoupling → Choice Order Auditor → Mission Release] and Track B [AI Supporting: AI-1 Contract Freeze → AI-2 Staging Technical Gate → Canonical FAQ → Curated RAG → Privacy Gate → Optional AI Pilot]; strict offline resilience invariant enforced)
 - `MERGE_STATUS = INTEGRATED_ON_MAIN`
 - `PUBLICATION = NOT_AUTHORIZED`
-- `VALIDATION_BASELINE = 416 / 416 TOTAL TESTS PASS (INCLUDING F-07 MULTI-YEAR PILL, 14 MENTOR UNIT/STAGING/FAQ/TAMIL-REGRESSION/BROWSER TESTS); STRICT TYPECHECK PASS; DIFF CHECK PASS; ALL 10 SCENARIOS PASS; STEP 4 & SIMULATED AUDIT SCENARIOS PASS; M7 PRE-WAVE-1 SCENARIOS PASS; REAL CHROME MOBILE & 200% ZOOM AUDIT PASS (320/360/390/768/1280px + 200% ZOOM + PRINT)`
+- `VALIDATION_BASELINE = 417 / 417 TOTAL TESTS PASS (INCLUDING F-07 MULTI-YEAR PILL, TASK 3.1 PRINT WORKSHEET, 14 MENTOR UNIT/STAGING/FAQ/TAMIL-REGRESSION/BROWSER TESTS); STRICT TYPECHECK PASS; DIFF CHECK PASS; ALL 10 SCENARIOS PASS; STEP 4 & SIMULATED AUDIT SCENARIOS PASS; M7 PRE-WAVE-1 SCENARIOS PASS; REAL CHROME MOBILE & 200% ZOOM AUDIT PASS (320/360/390/768/1280px + 200% ZOOM + PRINT)`
 
 **Next Single Action:** Execute Step 1 (M7 Wave 2 Student & Counselor Kit Validation) on the core product track in parallel with Track B AI-2 (Staging Technical Gate: 1-call local latency & Tamil probe with `GEMINI_API_KEY`), keeping `tn-guidance-pilot.onrender.com` deterministic (`MENTOR_QA_ENABLED=0`).
 

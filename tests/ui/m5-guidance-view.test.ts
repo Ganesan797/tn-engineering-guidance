@@ -1201,3 +1201,24 @@ test("F-07: Inline multi-year trend pill renders 2026/2025/2024 evidence and fai
   assert.ok(htmlPartial.includes("<strong>'25:</strong> —"), "Missing 2025 year must fail closed as —");
   assert.ok(htmlPartial.includes("<strong>'24:</strong> —"), "Missing 2024 year must fail closed as —");
 });
+
+test("Task 3.1: Printable 1-page shortlist worksheet includes Past Minimums, ☐ tick-box, and zero student marks", () => {
+  const htmlEn = renderM5GuidancePage(
+    new URLSearchParams({ tab: "shortlist", lang: "en", shortlist: "1~CS,1516~CS" }),
+    { studentCutoff: 177.25, round: "ROUND_1", quota: "GENERAL_ACADEMIC", community: "BC", communitySelected: true }
+  );
+  assert.ok(htmlEn.includes("@page"), "Must include @page A4 print layout");
+  assert.ok(htmlEn.includes("Past Min (R1 · BC)"), "Must display benchmark context in Past Min header");
+  assert.ok(htmlEn.includes(">Entered<"), "Must display Entered tick-box column header");
+  assert.ok(htmlEn.includes("☐"), "Must include printable tick-box cell");
+  assert.ok(htmlEn.includes("'26: — | '25: — | '24: —"), "Held college 1516 must fail closed as — on print worksheet");
+  const tableMatch = htmlEn.match(/<table class="comparison-table shortlist-table"[\s\S]*?<\/table>/);
+  assert.ok(tableMatch, "Must render shortlist worksheet table");
+  assert.ok(!tableMatch[0].includes("177.25"), "Printed worksheet table must never leak student cutoff marks");
+
+  const htmlTa = renderM5GuidancePage(
+    new URLSearchParams({ tab: "shortlist", lang: "ta", shortlist: "1~CS" })
+  );
+  assert.ok(htmlTa.includes("கடந்த குறைந்தபட்சம் (R1 · OC)"), "Must display Tamil Past Min column header");
+  assert.ok(htmlTa.includes(">பதிவு சரி<"), "Must display Tamil tick-box column header");
+});
