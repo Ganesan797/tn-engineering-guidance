@@ -10,15 +10,27 @@ export class UnsafeModelOutputError extends Error {
 }
 
 const UNSAFE_OUTPUT_PATTERNS: readonly RegExp[] = [
-  /\b(safe\s+college|target\s+college|dream\s+college|guaranteed\s+admission|sure\s+seat|\d+%\s*chance|will\s+definitely\s+get|i\s+recommend\s+(?:this|choosing|joining)|you\s+should\s+choose)\b/i,
-  /(பாதுகாப்பான\s*கல்லூரி|உறுதியாக\s*கிடைக்குமா|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்|இதைத்\s*தேர்ந்தெடுக்கவும்)/i,
+  /\b(safe\s+(?:college|choice|option)|target\s+(?:college|choice|option)|dream\s+(?:college|choice|option)|guaranteed\s+admission|sure\s+seat|\d+%\s*chance|will\s+definitely\s+get|likely\s+to\s+get|admission\s+(?:chance|probability)|i\s+recommend\s+(?:this|choosing|joining)|you\s+should\s+choose)\b/i,
+  /\b(?:predicted|expected|likely|estimated|probable|projected|forecast(?:ed)?)\s+(?:closing\s+|admission\s+)?(?:cutoff|cut-off|mark|marks|score|rank)\b/i,
+  /(பாதுகாப்பான\s*(?:கல்லூரி|தேர்வு)|உறுதியாக\s*கிடைக்குமா|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்|எதிர்பார்க்கப்படும்\s*கட்-ஆஃப்|கிடைக்க\s*வாய்ப்பு|இதைத்\s*தேர்ந்தெடுக்கவும்)/i,
 ];
 
-const UNSUPPORTED_FACT_CLAIM_RE =
-  /(?:\b(?:hostel|tuition|annual|semester)\s+fee\s*(?:is|of|:)\s*(?:₹|rs\.?|inr)?\s*\d+|(?:₹|rs\.?)\s*\d+|\b\d+(?:\.\d+)?\s*lpa\b|\b\d+%\s*placement|\b(?:average|highest)\s+package\s*(?:is|of|:)\s*(?:₹|rs\.?)?\s*\d+|\b(?:hostel\s+(?:rooms?|mess|available|facilities)|(?:bus|transport|lab|campus)\s+facilities?|smart\s+classrooms?|aicte\s+approved|approved\s+by\s+aicte|autonomous\s+(?:status|college|institution)|affiliated\s+to\s+[a-z\s]+university|university\s+affiliation|\bnba\b|\bnaac\b|\bnirf\b|ranked\s+#?\d+|top\s+\d+\s+college|\d+\s+vacant\s+seats?|seats?\s+vacant)\b)/i;
+const DISCLAIMER_OR_NEGATION_RE =
+  /\b(?:not\s+(?:established|verified|available|grounded|provided|confirmed|shown|covered)|no\s+(?:governed|verified|available)\s+(?:\w+\s+)?(?:data|information|evidence|record)|don't\s+have|do\s+not\s+have|cannot\s+(?:confirm|verify|establish)|not\s+in\s+(?:the\s+)?(?:current|supplied|governed)\s+(?:data|evidence))\b/i;
 
-const MISLABELED_CUTOFF_RE = /\bofficial\s+(?:closing\s+)?cutoff\b|அதிகாரப்பூர்வ\s+(?:இறுதி\s+)?கட்-ஆஃப்/i;
-const NEGATED_MISLABEL_RE = /\bnot\s+(?:an?\s+)?official\s+(?:closing\s+)?cutoff\b|அதிகாரப்பூர்வ\s+(?:இறுதி\s+)?கட்-ஆஃப்\s+அல்ல/i;
+const PLACEMENT_FACT_FAMILY_RE =
+  /\b(?:(?:excellent|good|great|strong|high|top|best|impressive|100%|9\d%)\s+placements?|high\s+placement\s+rate|top\s+recruiters|(?:good|high|attractive)\s+(?:salary|package|ctc)|strong\s+industry\s+exposure|\d+%\s+placement|\d+(?:\.\d+)?\s*lpa|(?:average|highest)\s+package\s*(?:is|of|:))\b/i;
+
+const FEE_FACT_FAMILY_RE =
+  /\b(?:(?:affordable|low|cheap|reasonable|nominal|high|expensive|moderate)\s+(?:tuition\s+|hostel\s+|college\s+)?fees?|(?:tuition|hostel|annual|semester)\s+fee\s*(?:is|of|:)|yearly\s+fee\s*(?:is|of|:))\b|(?:₹|rs\.?)\s*\d+/i;
+
+const INSTITUTIONAL_STATUS_FAMILY_RE =
+  /\b(?:(?:is|are|has|have|was|became)\s+(?:an?\s+)?autonomous(?:\s+(?:college|institution|status))?|autonomous\s+status|aicte\s+approved|approved\s+by\s+aicte|\bnba\b|\bnaac\b|\bnirf\b|affiliated\s+to\s+[a-z\s]+university|university\s+affiliation|deemed\s+university|(?:is|are)\s+(?:a\s+)?(?:government|private|self[- ]financing|aided)\s+(?:college|institution)|ranked\s+(?:#?\d+|highly)|top\s+\d+\s+college|\d+\s+vacant\s+seats?|seats?\s+vacant|(?:bus|transport|lab|campus)\s+facilities?|smart\s+classrooms?|hostel\s+(?:rooms?|mess|available|facilities))\b/i;
+
+const MISLABELED_CUTOFF_RE =
+  /\b(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|அதிகாரப்பூர்வ\s+(?:இறுதி\s+)?கட்-ஆஃப்/i;
+const NEGATED_MISLABEL_RE =
+  /\bnot\s+(?:an?\s+)?(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|அதிகாரப்பூர்வ\s+(?:இறுதி\s+)?கட்-ஆஃப்\s+அல்ல/i;
 
 const KNOWN_BRANCH_NAMES: readonly { code: string; pattern: RegExp }[] = [
   { code: "CS", pattern: /\bcomputer\s+science\b/i },
@@ -53,11 +65,21 @@ export function validateLlmReply(rawText: string, payload?: LlmContextPayload): 
   if (UNSAFE_OUTPUT_PATTERNS.some((re) => re.test(cleaned))) {
     throw new UnsafeModelOutputError("Generated text contained prohibited prediction/ranking wording");
   }
-  if (UNSUPPORTED_FACT_CLAIM_RE.test(cleaned)) {
-    throw new UnsafeModelOutputError("Generated text contained unintroduced fee/placement claim");
+  const sentences = cleaned.split(/[.!?;]+/).map((s) => s.trim()).filter(Boolean);
+  for (const sentence of sentences) {
+    if (DISCLAIMER_OR_NEGATION_RE.test(sentence)) continue;
+    if (PLACEMENT_FACT_FAMILY_RE.test(sentence)) {
+      throw new UnsafeModelOutputError("Generated text contained unintroduced placement claim");
+    }
+    if (FEE_FACT_FAMILY_RE.test(sentence)) {
+      throw new UnsafeModelOutputError("Generated text contained unintroduced fee claim");
+    }
+    if (INSTITUTIONAL_STATUS_FAMILY_RE.test(sentence)) {
+      throw new UnsafeModelOutputError("Generated text contained unintroduced institutional-status claim");
+    }
   }
   if (MISLABELED_CUTOFF_RE.test(cleaned) && !NEGATED_MISLABEL_RE.test(cleaned)) {
-    throw new UnsafeModelOutputError("Generated text relabeled historical minimum mark as official closing cutoff");
+    throw new UnsafeModelOutputError("Generated text relabeled historical minimum mark as official/closing/predicted cutoff");
   }
 
   if (payload) {
