@@ -308,7 +308,9 @@ const server = createServer(async (request, response) => {
     }
     const result = await explainWithMentorAsync(parsed, {
       onEvent: (ev) => {
-        console.log(`mentor_route=${ev.mentor_route} mentor_status=${ev.mentor_status} mentor_mode=${ev.mentor_mode}`);
+        console.log(
+          `mentor_route=${ev.mentor_route} mentor_status=${ev.mentor_status} mentor_mode=${ev.mentor_mode} response_status=${ev.response_status ?? "na"} validation_result=${ev.validation_result ?? "na"} latency_ms=${ev.latency_ms ?? 0}`
+        );
       },
     });
     const httpStatus = result.status === "error" ? 400 : 200;

@@ -21,10 +21,12 @@ const VALID_COMMUNITIES = new Set<CommunityCategory>(["OC", "BC", "BCM", "MBC", 
 const VALID_ROUNDS = new Set<AllotmentRoundOrAll>(["ROUND_1", "ROUND_2", "ROUND_3", "ALL"]);
 const CONTEXT_ID_PATTERN = /^[0-9]+~[A-Z0-9]+$/;
 
-function normalizeYear(raw?: number): number {
+function resolveRequestedYear(raw?: number): { year: number; available: boolean } {
   const available = HISTORICAL_OBSERVATIONS.getAvailableYears();
-  if (raw !== undefined && available.includes(raw)) return raw;
-  return available[0] ?? 2026;
+  if (raw === undefined) {
+    return { year: available[0] ?? 2026, available: true };
+  }
+  return { year: raw, available: available.includes(raw) };
 }
 
 function isFilteredOut(
@@ -60,7 +62,8 @@ function isFilteredOut(
  */
 export function resolveBoundedContext(request: MentorRequest): BoundedExplanationContext {
   const language: SupportedLanguage = request.language === "en" ? "en" : "ta";
-  const year = normalizeYear(request.year);
+  const yearInfo = resolveRequestedYear(request.year);
+  const year = yearInfo.year;
   const round: AllotmentRoundOrAll = request.round && VALID_ROUNDS.has(request.round) ? request.round : "ROUND_1";
   const quota: QuotaStream = request.quota && VALID_QUOTAS.has(request.quota) ? request.quota : "GENERAL_ACADEMIC";
   const community: CommunityCategory =
@@ -71,7 +74,8 @@ export function resolveBoundedContext(request: MentorRequest): BoundedExplanatio
 
   const makeEmpty = (
     outcome: ContextResolutionOutcome,
-    errorCode: ContextValidationErrorCode | null
+    errorCode: ContextValidationErrorCode | null,
+    evidenceState: BoundedExplanationContext["evidence_state"] = "NONE_SELECTED"
   ): BoundedExplanationContext => ({
     language,
     knowledge_stage: knowledgeStage,
@@ -82,13 +86,17 @@ export function resolveBoundedContext(request: MentorRequest): BoundedExplanatio
     historical_round: round,
     quota_context: quota,
     neutral_arithmetic_delta: null,
-    evidence_state: "NONE_SELECTED",
+    evidence_state: evidenceState,
     context_outcome: outcome,
     context_error_code: errorCode,
     shortlist_items_selected_by_student: [],
     relevant_reviewed_guidance: [],
     source_provenance: [],
   });
+
+  if (!yearInfo.available) {
+    return makeEmpty("NO_HISTORICAL_DATA", null, "NO_HISTORICAL_DATA");
+  }
 
   if (rawIds.length === 0) {
     return makeEmpty("NO_CONTEXT", null);

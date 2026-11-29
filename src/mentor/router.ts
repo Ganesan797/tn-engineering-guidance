@@ -14,6 +14,9 @@ export interface RoutedDecision {
     | "SEVEN_POINT_FIVE_VERIFICATION"
     | "UNSUPPORTED_FACT_DOMAIN"
     | "NO_SELECTED_CONTEXT"
+    | "COMPARISON_NEEDS_TWO_OPTIONS"
+    | "UNSUPPORTED_YEAR"
+    | "OFFICIAL_SCHEDULE_ESCALATION"
     | "INVALID_CONTEXT_ID"
     | "OUTSIDE_GOVERNED_SCOPE";
   readonly blockedReason?: "PROHIBITED_ACTION" | "PREDICTION_OR_RANKING" | "CONTEXT_VALIDATION_ERROR";
@@ -145,6 +148,17 @@ export function routeMentorRequest(
     };
   }
 
+  // 1b. Unsupported / future year isolation (never silently normalize to newest year)
+  if (!HISTORICAL_OBSERVATIONS.getAvailableYears().includes(context.historical_year)) {
+    return {
+      route: "INSUFFICIENT_EVIDENCE",
+      insufficientReason: "UNSUPPORTED_YEAR",
+      canonicalAnswer: ta
+        ? `${context.historical_year} ஆண்டிற்கான வரலாற்றுத் தரவு தற்போது இல்லை (NO_DATA). கிடைக்கக்கூடிய ஆண்டுகள்: ${HISTORICAL_OBSERVATIONS.getAvailableYears().join(", ")}.`
+        : `NO_DATA: Historical allotment data is not available for ${context.historical_year}. Available governed years: ${HISTORICAL_OBSERVATIONS.getAvailableYears().join(", ")}.`,
+    };
+  }
+
   // 2. Explicit context-ID validation & scope errors (never silently truncated)
   if (context.context_error_code === "TOO_MANY_CONTEXT_IDS" || context.context_error_code === "DUPLICATE_CONTEXT_IDS") {
     return {
@@ -270,6 +284,21 @@ export function routeMentorRequest(
     };
   }
 
+  // 7b. Official schedule / current counselling dates -> OFFICIAL_ESCALATION (never generated from model memory)
+  if (
+    /\b(counselling|choice\s*filling|rank\s*list|registration)\s*(date|dates|schedule|deadline|window)\b|\bwhen\s+does\s+(counselling|choice\s*filling|tnea)\s+start\b|(கலந்தாய்வு\s*(தேதி|எப்போது|தொடங்கும்)|விண்ணப்ப\s*தேதி|தேர்வுப்\s*பட்டியல்\s*எப்போது)/i.test(
+      question
+    )
+  ) {
+    return {
+      route: "INSUFFICIENT_EVIDENCE",
+      insufficientReason: "OFFICIAL_SCHEDULE_ESCALATION",
+      canonicalAnswer: ta
+        ? "தற்போதைய TNEA கலந்தாய்வு தேதிகள் மற்றும் கால அட்டவணையை அதிகாரப்பூர்வ tneaonline.org தளத்தில் அல்லது உங்கள் TFC மையத்தில் மட்டுமே சரிபார்க்கவும்."
+        : "Current TNEA counselling dates and schedules must be checked directly on the official tneaonline.org portal or at a TFC centre.",
+    };
+  }
+
   // 8. Canonical general TNEA / cutoff / counselling terms (when no selected context)
   const hasSelectedContext = context.selected_evidence.length > 0;
   if (!hasSelectedContext && !request.intent) {
@@ -298,7 +327,21 @@ export function routeMentorRequest(
     };
   }
 
-  // 10. Context state with no selected items -> NO_CONTEXT / INSUFFICIENT_EVIDENCE
+  // 10. Zero-context guard for comparison & empty selection
+  const isCompareRequest =
+    request.intent === "COMPARE_SELECTED_OPTIONS" ||
+    /\bcompare\b.*(selected|options|colleges)|ஒப்பிடு/i.test(question);
+  if (isCompareRequest && context.selected_evidence.length < 2) {
+    return {
+      route: "INSUFFICIENT_EVIDENCE",
+      insufficientReason: "COMPARISON_NEEDS_TWO_OPTIONS",
+      canonicalAnswer: ta
+        ? "ஒப்பிடுவதற்கு முதலில் இரண்டு கல்லூரி/பாடப்பிரிவு விருப்பங்களைத் தேர்ந்தெடுக்கவும்."
+        : "Select two options first to compare.",
+    };
+  }
+
+  // Context state with no selected items -> NO_CONTEXT / INSUFFICIENT_EVIDENCE
   if (!hasSelectedContext && !question.trim()) {
     return {
       route: "INSUFFICIENT_EVIDENCE",

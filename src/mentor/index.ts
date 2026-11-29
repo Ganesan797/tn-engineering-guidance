@@ -1,14 +1,26 @@
 import { buildLlmContextPayload, resolveBoundedContext } from "./context-resolver.ts";
+import { appendConversationTurn, buildSeparatedMentorContext } from "./conversation-state.ts";
+import { buildSafeMentorActions } from "./action-validator.ts";
 import { GeminiStagingMentorProvider } from "./gemini-staging-provider.ts";
+import { buildMentorGroundingPacket } from "./grounding-packet.ts";
 import { MockMentorProvider } from "./mock-provider.ts";
+import { validateLlmReply } from "./output-validator.ts";
 import {
   getAiIdentityDisclosure,
   getSourceProvenanceLabel,
   minimizeQuestionText,
   resolveMentorConfig,
 } from "./policy.ts";
-import { routeMentorRequest } from "./router.ts";
-import { MAX_QUESTION_LENGTH, type MentorProvider, type MentorRequest, type MentorResponse } from "./types.ts";
+import { routeMentorRequest, type RoutedDecision } from "./router.ts";
+import {
+  MAX_CONVERSATION_TURNS,
+  MAX_QUESTION_LENGTH,
+  type MentorProvider,
+  type MentorRequest,
+  type MentorResponse,
+  type MentorResponseStatus,
+  type OfficialEscalation,
+} from "./types.ts";
 
 export * from "./types.ts";
 export * from "./policy.ts";
@@ -18,11 +30,17 @@ export * from "./mock-provider.ts";
 export * from "./faq-registry.ts";
 export * from "./output-validator.ts";
 export * from "./gemini-staging-provider.ts";
+export * from "./conversation-state.ts";
+export * from "./grounding-packet.ts";
+export * from "./action-validator.ts";
 
 export interface MentorOperationalEvent {
   readonly mentor_route: MentorResponse["route"];
   readonly mentor_status: MentorResponse["status"];
   readonly mentor_mode: MentorResponse["mentorMode"];
+  readonly response_status?: MentorResponseStatus;
+  readonly validation_result?: "PASS" | "FALLBACK" | "BYPASS";
+  readonly latency_ms?: number;
 }
 
 export interface ExplainWithMentorOptions {
@@ -102,9 +120,107 @@ export function explainWithMentor(
     return res;
   }
 
+  const started = Date.now();
   const minimizedQuestion = minimizeQuestionText(rawQuestion);
   const context = resolveBoundedContext({ ...request, language });
+  const separated = buildSeparatedMentorContext(request, context, minimizedQuestion);
+  const { governedWorkspace, temporaryConversation } = separated;
   const routed = routeMentorRequest(request, minimizedQuestion, context);
+
+  // Bounded conversation turn limit check (max 3 conversational AI turns per topic;
+  // deterministic, canonical, blocked, and official-escalation routes still execute safely)
+  if (routed.route === "AI_EXPLANATION_MOCK" && temporaryConversation.turnCount >= MAX_CONVERSATION_TURNS && !request.resetTopic) {
+    const limitReply =
+      language === "ta"
+        ? "இந்தத் தலைப்பிற்கான 3 கேள்வி-பதில் வரம்பு முடிந்தது. சுருக்கமாக: மேலே உள்ள ஆளுகை செய்யப்பட்ட தரவு மட்டுமே அதிகாரப்பூர்வமானது. தொடர 'புதிய கேள்வி தொடங்கவும்' என்பதைக் கிளிக் செய்யவும்."
+        : "This topic reached the 3-turn limit. Summary: only the governed data above is authoritative. Click 'Start a new topic' or use the deterministic tools below.";
+    const res: MentorResponse = {
+      status: "ok",
+      responseStatus: "CLARIFICATION_REQUIRED",
+      mentorMode: "MOCK_ONLY",
+      provider: "none",
+      route: "DETERMINISTIC",
+      contextOutcome: context.context_outcome,
+      language,
+      disclosure,
+      provenance,
+      reply: limitReply,
+      contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeOfficialGuidance: true,
+        includeReset: true,
+      }),
+      conversationState: temporaryConversation,
+    };
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: "MOCK_ONLY",
+      response_status: res.responseStatus,
+      validation_result: "BYPASS",
+      latency_ms: Date.now() - started,
+    });
+    return res;
+  }
+
+  const mapRouteToStatus = (decision: RoutedDecision): MentorResponseStatus => {
+    if (decision.route === "CANONICAL_REVIEWED") return "CANONICAL";
+    if (decision.route === "DETERMINISTIC") return "DETERMINISTIC";
+    if (decision.route === "BLOCKED_REQUEST") return "BLOCKED";
+    if (
+      decision.insufficientReason === "OFFICIAL_SCHEDULE_ESCALATION" ||
+      decision.insufficientReason === "SEVEN_POINT_FIVE_VERIFICATION" ||
+      decision.insufficientReason === "UNSUPPORTED_FACT_DOMAIN"
+    ) {
+      return "OFFICIAL_ESCALATION";
+    }
+    if (
+      decision.insufficientReason === "COMPARISON_NEEDS_TWO_OPTIONS" ||
+      decision.insufficientReason === "NO_SELECTED_CONTEXT"
+    ) {
+      return "CLARIFICATION_REQUIRED";
+    }
+    return "INSUFFICIENT_EVIDENCE";
+  };
+
+  const buildEscalation = (decision: RoutedDecision): OfficialEscalation | null => {
+    if (decision.route !== "INSUFFICIENT_EVIDENCE") return null;
+    if (decision.insufficientReason === "OFFICIAL_SCHEDULE_ESCALATION") {
+      return {
+        reason: "OUTSIDE_PLATFORM_EVIDENCE",
+        officialSourceType: "TNEA_PORTAL",
+        officialDestination: "https://www.tneaonline.org/",
+        explanation:
+          language === "ta"
+            ? "அதிகாரப்பூர்வ TNEA தேதிகள் tneaonline.org தளத்தில் மட்டுமே கிடைக்கும்."
+            : "Official TNEA dates are published only on tneaonline.org.",
+      };
+    }
+    if (decision.insufficientReason === "SEVEN_POINT_FIVE_VERIFICATION") {
+      return {
+        reason: "UNCLEAR_ELIGIBILITY",
+        officialSourceType: "TFC_CENTRE",
+        officialDestination: "TFC_LOCATOR",
+        explanation:
+          language === "ta"
+            ? "7.5% தகுதிச் சான்றிதழ் TNEA/TFC வழியாக மட்டுமே உறுதிப்படுத்தப்படும்."
+            : "7.5% quota eligibility requires official TNEA/TFC document verification.",
+      };
+    }
+    if (decision.insufficientReason === "UNSUPPORTED_FACT_DOMAIN") {
+      return {
+        reason: "UNSUPPORTED_OFFICIAL_FACT",
+        officialSourceType: "TNEA_PORTAL",
+        officialDestination: "https://www.tneaonline.org/",
+        explanation:
+          language === "ta"
+            ? "விடுதி/கட்டணம்/வேலைவாய்ப்பு விவரங்களை அதிகாரப்பூர்வ கல்லூரி/TNEA தளத்தில் சரிபார்க்கவும்."
+            : "Verify hostel, fee, and placement details on the official college or TNEA portal.",
+      };
+    }
+    return null;
+  };
 
   if (routed.route !== "AI_EXPLANATION_MOCK") {
     const isValidationError = routed.blockedReason === "CONTEXT_VALIDATION_ERROR";
@@ -113,8 +229,12 @@ export function explainWithMentor(
       : routed.route === "BLOCKED_REQUEST"
       ? "blocked"
       : "ok";
+    const responseStatus = mapRouteToStatus(routed);
+    const officialEscalation = buildEscalation(routed);
+    const replyText = routed.canonicalAnswer ?? "";
     const res: MentorResponse = {
       status,
+      responseStatus,
       mentorMode: "MOCK_ONLY",
       provider: "none",
       route: routed.route,
@@ -122,18 +242,50 @@ export function explainWithMentor(
       language,
       disclosure,
       provenance,
-      reply: routed.canonicalAnswer ?? "",
+      reply: replyText,
       contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeOfficialGuidance: responseStatus === "OFFICIAL_ESCALATION" || responseStatus === "INSUFFICIENT_EVIDENCE",
+        includeReset: temporaryConversation.turnCount >= 1,
+      }),
+      officialEscalation,
+      conversationState: appendConversationTurn(temporaryConversation, minimizedQuestion, replyText, responseStatus),
     };
-    options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "MOCK_ONLY" });
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: "MOCK_ONLY",
+      response_status: responseStatus,
+      validation_result: "BYPASS",
+      latency_ms: Date.now() - started,
+    });
     return res;
   }
 
+  const groundingPacket = buildMentorGroundingPacket(separated, context);
   const provider = options.provider ?? new MockMentorProvider();
   try {
-    const reply = provider.explain(context, minimizedQuestion);
+    const rawReply = provider.explain(context, minimizedQuestion);
+    const llmPayload = buildLlmContextPayload(
+      context,
+      request.intent ?? "EXPLAIN_SELECTED_RESULT",
+      minimizedQuestion
+    );
+    let reply = rawReply;
+    let responseStatus: MentorResponseStatus = "AI_ASSISTED_MOCK";
+    let validationResult: "PASS" | "FALLBACK" = "PASS";
+    try {
+      reply = validateLlmReply(rawReply, llmPayload);
+    } catch {
+      validationResult = "FALLBACK";
+      responseStatus = "FALLBACK";
+      reply = new MockMentorProvider().explain(context, "");
+    }
+
     const res: MentorResponse = {
       status: "ok",
+      responseStatus,
       mentorMode: "MOCK_ONLY",
       provider: provider.name,
       route: "AI_EXPLANATION_MOCK",
@@ -143,12 +295,32 @@ export function explainWithMentor(
       provenance,
       reply,
       contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeShortlist: governedWorkspace.shortlistIdsInOrder.length > 0,
+        includeReset: temporaryConversation.turnCount >= 1,
+      }),
+      officialEscalation: null,
+      conversationState: appendConversationTurn(temporaryConversation, minimizedQuestion, reply, responseStatus),
+      groundingPacket,
     };
-    options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "MOCK_ONLY" });
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: "MOCK_ONLY",
+      response_status: responseStatus,
+      validation_result: validationResult,
+      latency_ms: Date.now() - started,
+    });
     return res;
   } catch {
+    const fallbackReply =
+      language === "ta"
+        ? "தற்போது விளக்கம் உருவாக்க முடியவில்லை. கீழே உள்ள அதிகாரப்பூர்வத் தரவைப் பார்க்கவும்."
+        : "Explanation is temporarily unavailable. Please refer to the governed data directly.";
     const res: MentorResponse = {
       status: "error",
+      responseStatus: "FALLBACK",
       mentorMode: "MOCK_ONLY",
       provider: "none",
       route: "INSUFFICIENT_EVIDENCE",
@@ -156,13 +328,30 @@ export function explainWithMentor(
       language,
       disclosure,
       provenance,
-      reply:
-        language === "ta"
-          ? "தற்போது விளக்கம் உருவாக்க முடியவில்லை. கீழே உள்ள அதிகாரப்பூர்வத் தரவைப் பார்க்கவும்."
-          : "Explanation is temporarily unavailable. Please refer to the governed data directly.",
+      reply: fallbackReply,
       contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, { includeOfficialGuidance: true }),
+      officialEscalation: {
+        reason: "PROVIDER_FAILURE",
+        officialSourceType: "TNEA_PORTAL",
+        officialDestination: "https://www.tneaonline.org/",
+        explanation:
+          language === "ta"
+            ? "அதிகாரப்பூர்வ தகவலுக்கு tneaonline.org தளத்தைப் பார்க்கவும்."
+            : "Refer to tneaonline.org for official information.",
+      },
+      conversationState: appendConversationTurn(temporaryConversation, minimizedQuestion, fallbackReply, "FALLBACK"),
+      groundingPacket,
     };
-    options.onEvent?.({ mentor_route: res.route, mentor_status: res.status, mentor_mode: "MOCK_ONLY" });
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: "MOCK_ONLY",
+      response_status: "FALLBACK",
+      validation_result: "FALLBACK",
+      latency_ms: Date.now() - started,
+    });
     return res;
   }
 }
