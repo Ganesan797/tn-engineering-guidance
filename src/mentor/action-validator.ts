@@ -26,21 +26,64 @@ const ALLOWED_GUIDE_SLUGS = new Set([
   "cutoff-meaning",
 ]);
 
-function isValidCollegeCode(code?: string): boolean {
-  if (!code) return false;
-  const normalized = String(parseInt(code, 10));
-  return Boolean(COHORT_300_METADATA[code] || COHORT_300_METADATA[normalized]);
+const ALLOWED_FILTER_KEYS = new Set(["district", "branch", "type", "year"]);
+
+function normalizeCollegeCode(code?: string): string | null {
+  if (!code || !/^\d{1,4}$/.test(code.trim())) return null;
+  const raw = code.trim();
+  const normalized = String(parseInt(raw, 10));
+  if (COHORT_300_METADATA[raw]) return COHORT_300_METADATA[raw].code;
+  if (COHORT_300_METADATA[normalized]) return COHORT_300_METADATA[normalized].code;
+  return null;
 }
 
-function isValidBranchId(branchId?: string): boolean {
-  if (!branchId) return false;
-  return /^[A-Z0-9]{2,8}$/i.test(branchId);
+function isValidOfferingPair(collegeCode?: string, branchId?: string): boolean {
+  const normCode = normalizeCollegeCode(collegeCode);
+  if (!normCode || !branchId) return false;
+  const normBranch = branchId.trim().toUpperCase();
+  return HISTORICAL_OBSERVATIONS.getAllGovernedOfferings().some(
+    (off) => off.collegeCode === normCode && off.programmeCode.toUpperCase() === normBranch
+  );
+}
+
+function isValidFilterPayload(payload: Readonly<Record<string, string | boolean | undefined>>): boolean {
+  const keys = Object.keys(payload).filter((k) => payload[k] !== undefined);
+  if (keys.length === 0) return false;
+  for (const key of keys) {
+    if (!ALLOWED_FILTER_KEYS.has(key)) return false;
+    const val = payload[key];
+    if (typeof val !== "string" || !val.trim()) return false;
+    const trimmed = val.trim();
+    if (key === "district") {
+      const ok = Object.values(COHORT_300_METADATA).some(
+        (m) => m.district.toLowerCase() === trimmed.toLowerCase()
+      );
+      if (!ok) return false;
+    } else if (key === "branch") {
+      const ok = HISTORICAL_OBSERVATIONS.getAllGovernedOfferings().some(
+        (o) => o.programmeCode.toUpperCase() === trimmed.toUpperCase()
+      );
+      if (!ok) return false;
+    } else if (key === "type") {
+      const ok = Object.values(COHORT_300_METADATA).some(
+        (m) => m.type.toUpperCase() === trimmed.toUpperCase()
+      );
+      if (!ok) return false;
+    } else if (key === "year") {
+      const yr = Number(trimmed);
+      if (!Number.isInteger(yr) || !HISTORICAL_OBSERVATIONS.getAvailableYears().includes(yr)) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 /**
  * Validates and filters proposed MentorSiteActions against the allowlist,
- * canonical directory IDs, and MAX_MENTOR_ACTIONS_PER_RESPONSE.
- * Rejects arbitrary URLs, forged entity IDs, or un-allowlisted action kinds.
+ * canonical directory/offering registry, strict REQUEST_FILTER_VIEW schema,
+ * and MAX_MENTOR_ACTIONS_PER_RESPONSE.
+ * Rejects arbitrary URLs, forged/unpaired entity IDs, or un-allowlisted action kinds.
  */
 export function validateMentorSiteActions(
   candidates: readonly MentorSiteAction[]
@@ -59,16 +102,13 @@ export function validateMentorSiteActions(
 
     switch (action.actionKind) {
       case "OPEN_COLLEGE": {
-        if (!isValidCollegeCode(action.canonicalIds.collegeCode)) continue;
+        if (!normalizeCollegeCode(action.canonicalIds.collegeCode)) continue;
         valid.push({ ...action, requiresConfirmation: false, validationResult: "VALID" });
         break;
       }
       case "SHOW_BRANCH_DETAILS":
       case "SHOW_HISTORICAL_EVIDENCE": {
-        if (
-          !isValidCollegeCode(action.canonicalIds.collegeCode) ||
-          !isValidBranchId(action.canonicalIds.branchId)
-        ) {
+        if (!isValidOfferingPair(action.canonicalIds.collegeCode, action.canonicalIds.branchId)) {
           continue;
         }
         valid.push({ ...action, requiresConfirmation: false, validationResult: "VALID" });
@@ -81,6 +121,7 @@ export function validateMentorSiteActions(
         break;
       }
       case "REQUEST_FILTER_VIEW": {
+        if (!isValidFilterPayload(action.payload ?? {})) continue;
         valid.push({ ...action, requiresConfirmation: true, validationResult: "VALID" });
         break;
       }
@@ -166,7 +207,5 @@ export function buildSafeMentorActions(
     });
   }
 
-  // Ensure historical years list is referenced cleanly without unused import warnings
-  void HISTORICAL_OBSERVATIONS;
   return validateMentorSiteActions(proposed);
 }
