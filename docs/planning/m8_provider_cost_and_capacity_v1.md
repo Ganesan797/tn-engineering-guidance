@@ -10,9 +10,7 @@
 
 ## 1. Current Branch State
 
-- **`HEAD`:** `3630a31e3f6d47b170ed2d14eb40ab3d59998ab2`
-- **`BRANCH`:** `m8-state-aware-mentor`
-- **`WORKTREE`:** `CLEAN` (M8-T01 accepted and present at `docs/planning/m8_ai_baseline_and_gap_report_v1.md`)
+- **`BRANCH`:** `m8-state-aware-mentor` (M8-T01 accepted and present at `docs/planning/m8_ai_baseline_and_gap_report_v1.md`)
 
 ---
 
@@ -20,7 +18,9 @@
 
 Our architecture routes canonical FAQs, branch lists, historical exploration, unsupported-fact refusals, empty-question clicks, and blocked prediction/ranking requests **locally at `\$0` provider cost**. Only bounded explanation/comparison/parent-simplification turns reach the LLM.
 
-| Session Profile | Total Student Turns | Canonical / Deterministic / Blocked (`\$0`) | LLM-Eligible Turns (`30%` nominal; `20%–50%` range) |
+- **`70% BYPASS = PLANNING ASSUMPTION`** *(not measured student behavior; future M8 usage telemetry must establish actual bypass percentages)*.
+
+| Session Profile | Total Student Turns | Canonical / Deterministic / Blocked (`\$0`, `70%` planning assumption) | LLM-Eligible Turns (`30%` nominal; `20%–50%` sensitivity range) |
 |---|---:|---:|---:|
 | **Session A — Light** | `10` | `7` (`5–8`) | `3` (`2–5`) |
 | **Session B — Normal** | `20` | `14` (`10–16`) | `6` (`4–10`) |
@@ -53,122 +53,132 @@ Assuming bounded conversation state (current question + selected governed entiti
 
 *Source: Official Google AI Developer Docs (`ai.google.dev/gemini-api/docs/models`, `ai.google.dev/gemini-api/docs/pricing`, accessed `2026-11-29`).*
 
-| Model ID | Status | Paid Input / 1M | Paid Output / 1M *(incl. thinking)* | Free Tier | Context | Thinking Behavior |
+| Model ID | Status / Positioning | Paid Input / 1M | Paid Output / 1M *(incl. thinking)* | Free Tier / Caching | Context | Thinking Behavior |
 |---|---|---:|---:|---|---|---|
-| **`gemini-2.5-flash-lite`** | Current ultra-low-cost Flash-Lite | `\$0.10` | `\$0.40` | Yes (strict limits, product-improvement terms) | `1M` | Minimal/low overhead |
-| **`gemini-3.5-flash-lite`** | Current fast Flash-Lite | `\$0.30` | `\$2.50` | Yes (strict limits, product-improvement terms) | `1M` | Tunable (`minimal`/`low`/`medium`/`high`) |
-| **`gemini-3.8-flash`** | Current flagship Flash | `\$0.75` *(2026)* / `\$1.50` *(2027+)* | `\$3.75` *(2026)* / `\$7.50` *(2027+)* | Yes (strict limits, product-improvement terms) | `1M` (`64k` out) | Tunable (`low`/`medium`/`high`); thinking tokens billed as output |
-| **`gemini-3.6-flash`** | Earlier Flash (observed in repo/AI Studio) | `\$0.75` *(intro band)* | `\$3.75` *(intro band)* | Yes (showed `503` & `>25s` latency spikes in staging) | `1M` | Thinking on by default; high latency risk |
-| **`gemini-2.5-flash`** | **Legacy / Deprecated** | `\$0.30` | `\$2.50` | Legacy (returned `404` on project key) | `1M` | Thinking billed as output |
+| **`gemini-3.5-flash-lite`** | Current fast Flash-Lite | `\$0.30` | `\$2.50` | `MODEL_SPECIFIC` | `1M` | Tunable (`minimal`/`low`/`medium`/`high`) |
+| **`gemini-3.1-flash-lite`** | Stable, low-cost, high-volume/translation/simple-processing oriented; candidate for Tamil/Tanglish synthetic eval *(quality untested)* | `\$0.25` | `\$1.50` | `MODEL_SPECIFIC` *(Paid caching: `\$0.025`/1M read, `\$1.00`/1M/hr storage)* | `1M` | Minimal/low thinking; billed in output |
+| **`gemini-3.8-flash`** | Higher-capability Flash tier (conditional quality comparator) | `\$0.75` *(2026)* / `\$1.50` *(2027+)* | `\$3.75` *(2026)* / `\$7.50` *(2027+)* | `MODEL_SPECIFIC` | `1M` (`64k` out) | Tunable (`low`/`medium`/`high`); thinking billed as output |
+| **`gemini-3.6-flash`** | Earlier Flash iteration (observed in repo `live-llm` & AI Studio chart; hit `503` and `TimeoutError` at `12–35s` in earlier unpinned staging runs) | `\$0.75` *(intro band)* | `\$3.75` *(intro band)* | `MODEL_SPECIFIC` | `1M` | Thinking on by default |
+| **`gemini-2.5-flash-lite`** | Low-cost Flash-Lite; **access may be restricted for newer projects/users** (not a reliable default fallback unless current project confirms access) | `\$0.10` | `\$0.40` | `MODEL_SPECIFIC` | `1M` | Minimal/low overhead |
+
+*(Note: `gemini-2.5-flash` is legacy/deprecated in Google AI Studio and returned `404` on this project key.)*
 
 ---
 
 ## 6–7. Free-Tier vs Paid-Tier Policy & Terms
 
-- **`FREE_TIER_TERMS`:** `\$0` token cost with strict per-project `RPM`/`TPM`/`RPD` caps (daily `RPD` resets midnight PT). **Prompts and outputs may be used by Google to improve products and reviewed by human reviewers** (`ai.google.dev/gemini-api/terms`, accessed `2026-11-29`). Context caching is unavailable on free tier.
+- **`FREE_TIER_TERMS`:** `\$0` token cost with strict per-project `RPM`/`TPM`/`RPD` caps (`FREE_TIER_LIMITS = MODEL / PROJECT / TIER SPECIFIC`; daily `RPD` resets midnight PT). **Prompts and outputs may be used by Google to improve products and reviewed by human reviewers** (`ai.google.dev/gemini-api/terms`, accessed `2026-11-29`). Context caching availability is `MODEL_SPECIFIC`.
 - **`FREE_TIER_SYNTHETIC_USE_FEASIBLE = YES`** *(strictly for developer/owner synthetic testing with zero student data)*.
-- **`PAID_TIER_TERMS`:** Pay-as-you-go billing via Google Cloud (`Tier 1–3` scaling with spend/age). **Prompts and outputs are NOT used to train or improve Google AI models** (short-window abuse/security logging only). Higher `RPM`/`TPM`/`RPD` and context caching supported.
-- **`PAID_TIER_REAL_STUDENT_PREREQUISITE = YES`** *(mandatory before any real-student AI use, though paid tier alone does NOT authorize student deployment — separate safety & owner gates apply)*.
+- **`PAID_TIER_TERMS`:** Pay-as-you-go billing via Google Cloud (`Tier 1–3` scaling with spend/age). **Prompts and outputs are NOT used to train or improve Google AI models** (short-window abuse/security logging only). Higher `RPM`/`TPM`/`RPD` and per-model context caching supported.
 
 ---
 
-## 8. Cost Per LLM Turn (Assuming `250` Output Tokens, Minimal/No Thinking)
+## 8. Provider Age / Audience Compliance Constraint
 
-| Model | Small (`454` in / `250` out) | Compare (`591` in / `250` out) | Follow-Up (`750` in / `250` out) | Blended Avg Turn |
-|---|---:|---:|---:|---:|
-| **`gemini-2.5-flash-lite`** | `\$0.000045` + `\$0.000100` = **`\$0.00015`** | `\$0.000059` + `\$0.000100` = **`\$0.00016`** | `\$0.000075` + `\$0.000100` = **`\$0.00018`** | **`\$0.00016`** |
-| **`gemini-3.5-flash-lite`** | `\$0.000136` + `\$0.000625` = **`\$0.00076`** | `\$0.000177` + `\$0.000625` = **`\$0.00080`** | `\$0.000225` + `\$0.000625` = **`\$0.00085`** | **`\$0.00081`** |
-| **`gemini-3.8-flash` (2026)** | `\$0.000341` + `\$0.000938` = **`\$0.00128`** | `\$0.000443` + `\$0.000938` = **`\$0.00138`** | `\$0.000563` + `\$0.000938` = **`\$0.00150`** | **`\$0.00140`** |
-| **`gemini-3.8-flash` (2027+)** | **`\$0.00256`** | **`\$0.00276`** | **`\$0.00300`** | **`\$0.00280`** |
+Current Gemini Developer API terms include an age restriction affecting API clients directed toward or likely to be accessed by individuals under 18. Because this project explicitly serves Class 12 (`+2`) students, some of whom may be under 18:
 
-*(Warning: If thinking adds `+250` hidden thinking tokens per turn on `3.5-flash-lite` or `3.8-flash`, output cost doubles: `\$0.00144/turn` on `3.5-flash-lite`, `\$0.00234/turn` on `3.8-flash` [2026].)*
+- **`GEMINI_DEVELOPER_API_REAL_STUDENT_USE = BLOCKED_PENDING_PROVIDER_COMPLIANCE_RESOLUTION`**
+- **`PAID_TIER_ALONE_SUFFICIENT = NO`**
+- **Unestablished shortcuts (do NOT claim these resolve compliance):** Neither client-side age gating, parent consent wording, nor switching to Paid Tier alone is established as resolving the under-18 API terms restriction.
+- **Required before any real-student Gemini path:**
+  1. Authoritative provider clarification/approval for this student use case; **or**
+  2. A different provider/service whose terms permit the intended minor/student audience; **or**
+  3. Another compliant architecture approved through project governance.
+- *(Synthetic developer/owner testing remains separate and does not expose real students.)*
 
 ---
 
-## 9. `COST_PER_GUIDED_STUDENT_SESSION` (`70%` Bypass = `30%` LLM Turns)
+## 9. Three-Way Decision Split
+
+1. **Technical Feasibility:** Can the model/API work for our request contract? → **`PASS`** (subject to `M8-T05` live Tamil/latency verification).
+2. **Economic Feasibility:** Can we afford expected usage? → **`PASS`** (`TECHNICAL_COST_FEASIBILITY = PASS`; Flash-Lite costs ~`\$0.53–\$0.81` per 1,000 LLM turns).
+3. **Audience / Provider Compliance:** May this provider legally/contractually serve under-18 students? → **`REAL_STUDENT_PROVIDER_COMPLIANCE = UNRESOLVED / BLOCKED`** (`GEMINI_DEVELOPER_API_REAL_STUDENT_USE = BLOCKED_PENDING_PROVIDER_COMPLIANCE_RESOLUTION`).
+
+---
+
+## 10. Cost Per LLM Turn (Assuming `250` Output Tokens, Minimal/No Thinking)
+
+| Model | Small (`454` in / `250` out) | Compare (`591` in / `250` out) | Follow-Up (`750` in / `250` out) | Blended Avg Turn | Follow-Up w/ `+250` Thinking (`750` in / `500` out) |
+|---|---:|---:|---:|---:|---:|
+| **`gemini-3.5-flash-lite`** | `\$0.00076` | `\$0.00080` | `\$0.00085` | **`\$0.00081`** | `750×0.30e-6 + 500×2.50e-6 =` **`\$0.00148`** *(`$0.001475`)* |
+| **`gemini-3.1-flash-lite`** | `\$0.00049` | `\$0.00052` | `\$0.00056` | **`\$0.00053`** | `750×0.25e-6 + 500×1.50e-6 =` **`\$0.00094`** *(`$0.0009375`)* |
+| **`gemini-3.8-flash` (2026)** | `\$0.00128` | `\$0.00138` | `\$0.00150` | **`\$0.00140`** | `750×0.75e-6 + 500×3.75e-6 =` **`\$0.00244`** *(`$0.0024375`)* |
+| **`gemini-2.5-flash-lite`** *(if accessible)* | `\$0.00015` | `\$0.00016` | `\$0.00018` | **`\$0.00016`** | `750×0.10e-6 + 500×0.40e-6 =` **`\$0.00028`** *(`$0.000275`)* |
+
+*(Note: starting 2027-01-01, `gemini-3.8-flash` rises to `\$1.50`/`\$7.50` per 1M: `\$0.00256` Small, `\$0.00300` Follow-Up, `\$0.00488` w/ `+250` thinking.)*
+
+---
+
+## 11. `COST_PER_GUIDED_STUDENT_SESSION` (`70%` Bypass Planning Assumption = `30%` LLM Turns)
 
 | Model | 10-Turn Light (`3` LLM turns; range `2–5`) | 20-Turn Normal (`6` LLM turns; range `4–10`) | 50-Turn Heavy (`15` LLM turns; range `10–25`) |
 |---|---:|---:|---:|
-| **`gemini-2.5-flash-lite`** | **`\$0.00048`** (`\$0.00032–\$0.00080`) | **`\$0.00096`** (`\$0.00064–\$0.00160`) | **`\$0.00240`** (`\$0.00160–\$0.00400`) |
 | **`gemini-3.5-flash-lite`** | **`\$0.00243`** (`\$0.00162–\$0.00405`) | **`\$0.00486`** (`\$0.00324–\$0.00810`) | **`\$0.01215`** (`\$0.00810–\$0.02025`) |
+| **`gemini-3.1-flash-lite`** | **`\$0.00159`** (`\$0.00106–\$0.00265`) | **`\$0.00318`** (`\$0.00212–\$0.00530`) | **`\$0.00795`** (`\$0.00530–\$0.01325`) |
 | **`gemini-3.8-flash` (2026)** | **`\$0.00420`** (`\$0.00280–\$0.00700`) | **`\$0.00840`** (`\$0.00560–\$0.01400`) | **`\$0.02100`** (`\$0.01400–\$0.03500`) |
+| **`gemini-2.5-flash-lite`** *(if accessible)* | **`\$0.00048`** (`\$0.00032–\$0.00080`) | **`\$0.00096`** (`\$0.00064–\$0.00160`) | **`\$0.00240`** (`\$0.00160–\$0.00400`) |
 
 ---
 
-## 10. Scale Projections (Paid Tier Estimates, Not Committed Spend)
+## 12. Scale Projections (Illustrative Paid Tier Estimates, Not Committed Spend)
 
-| Student Cohort | `gemini-2.5-flash-lite` (Light / Normal / Heavy) | `gemini-3.5-flash-lite` (Light / Normal / Heavy) | `gemini-3.8-flash` 2026 (Light / Normal / Heavy) |
-|---|---:|---:|---:|
-| **`100` students** | `\$0.05` / **`\$0.10`** / `\$0.24` | `\$0.24` / **`\$0.49`** / `\$1.22` | `\$0.42` / **`\$0.84`** / `\$2.10` |
-| **`1,000` students** | `\$0.48` / **`\$0.96`** / `\$2.40` | `\$2.43` / **`\$4.86`** / `\$12.15` | `\$4.20` / **`\$8.40`** / `\$21.00` |
-| **`10,000` students** | `\$4.80` / **`\$9.60`** / `\$24.00` | `\$24.30` / **`\$48.60`** / `\$121.50` | `\$42.00` / **`\$84.00`** / `\$210.00` |
-
----
-
-## 11–14. Sensitivity & Caching Analysis
-
-- **`BYPASS_RATE_COST_SENSITIVITY`** (on a 20-turn session vs `0%` bypass):
-  - `30%` bypass (`14` LLM turns) → `30%` savings
-  - `50%` bypass (`10` LLM turns) → `50%` savings
-  - `70%` bypass (`6` LLM turns) → `70%` savings
-  - `80%` bypass (`4` LLM turns) → `80%` savings *(cuts cost 5× through architecture before model pricing even matters)*
-- **`OUTPUT_LENGTH_COST_SENSITIVITY`** (`750` input tokens on `3.5-flash-lite` / `3.8-flash`):
-  - `100` out tokens: `\$0.00048` / `\$0.00094`
-  - `250` out tokens (**Recommended default**: concise 2–4 Tamil sentences): `\$0.00085` / `\$0.00150`
-  - `500` out tokens: `\$0.00148` / `\$0.00244` *(~2–2.6× output spend)*
-- **`HISTORY_COST_SENSITIVITY`** (`250` out tokens on `3.8-flash` 2026):
-  - Current context only (`~454` in): `\$0.00128`
-  - Last 2 turns (`~750` in): `\$0.00150` (`+17%`)
-  - Last 5 turns (`~1,250` in): `\$0.00188` (`+47%`)
-  - Full 20-turn history (`~5,000+` in): `\$0.00469+` (`+266%`+, plus higher distraction/drift risk)
-- **`CONTEXT_CACHING_VALUE = NOT_NEEDED_NOW`** (system prompt + rules are only `~200–250` tokens; caching storage fees outweigh read savings at low/medium volume).
+| Student Cohort | `gemini-3.5-flash-lite` (Light / Normal / Heavy) | `gemini-3.1-flash-lite` (Light / Normal / Heavy) | `gemini-3.8-flash` 2026 (Light / Normal / Heavy) | `gemini-2.5-flash-lite` *(if accessible)* |
+|---|---:|---:|---:|---:|
+| **`100` students** | `\$0.24` / **`\$0.49`** / `\$1.22` | `\$0.16` / **`\$0.32`** / `\$0.80` | `\$0.42` / **`\$0.84`** / `\$2.10` | `\$0.05` / **`\$0.10`** / `\$0.24` |
+| **`1,000` students** | `\$2.43` / **`\$4.86`** / `\$12.15` | `\$1.59` / **`\$3.18`** / `\$7.95` | `\$4.20` / **`\$8.40`** / `\$21.00` | `\$0.48` / **`\$0.96`** / `\$2.40` |
+| **`10,000` students** | `\$24.30` / **`\$48.60`** / `\$121.50` | `\$15.90` / **`\$31.80`** / `\$79.50` | `\$42.00` / **`\$84.00`** / `\$210.00` | `\$4.80` / **`\$9.60`** / `\$24.00` |
 
 ---
 
-## 15–16. Telemetry Gap & M8 Telemetry Contract
+## 13–15. Sensitivity & Caching Analysis
 
-- **`CURRENT_TELEMETRY`:** Logs `mentor_route`, `mentor_status`, `mentor_mode`, plus stdout `mentor_gemini_ok` (`model`, `latency_ms`, `in_tokens`, `out_tokens`, `chars`) or `mentor_gemini_fallback` (`reason`). **Missing:** `thinking_tokens`, `http_status`, `validation_outcome`, structured `bypass_count`, and machine-readable run artifacts.
-- **`M8_TELEMETRY_CONTRACT`:** Privacy-safe event `{ request_route, provider, model_id, latency_ms, input_tokens, output_tokens, thinking_tokens, http_status, validation_outcome, fallback_reason }` — **zero** raw question, full prompt, full context, or student identity.
-
----
-
-## 17–18. Capacity & Peak Counselling Risks
-
-- **`FREE_TIER_DEV_CAPACITY`:** Adequate for local owner testing and a bounded `15–20` case synthetic suite (`<=15 RPM`), **insufficient** for repeated stress-testing or any multi-user traffic (`503` spikes, `RPD` caps).
-- **`PEAK_CAPACITY_RISKS`** (`10` / `50` / `100` concurrent students, assuming ~`1` LLM call every `2` min per active student = `5` / `25` / `50` RPM):
-  - **Primary bottlenecks:** Free-tier `RPM`/`RPD` caps (`100%` blocked at 50–100 concurrent), **model latency** (thinking models >10s degrade mobile UX), and **Render Free Tier** single-instance CPU/spin-down (`Paid Tier 1` Google Cloud + `non-thinking` Flash resolves API bottlenecks; Render paid instance resolves server spin-down).
+- **`BYPASS_RATE_COST_SENSITIVITY`** (20-turn session vs `0%` bypass): `30%` bypass → `-30%` cost; `50%` bypass → `-50%` cost; `70%` bypass *(planning assumption)* → `-70%` cost; `80%` bypass → `-80%` cost (`5×` reduction).
+- **`OUTPUT_LENGTH_COST_SENSITIVITY`** (`750` in tokens on `3.5-flash-lite` / `3.1-flash-lite` / `3.8-flash`):
+  - `100` out: `\$0.00048` / `\$0.00034` / `\$0.00094`
+  - `250` out (**Recommended default**): `\$0.00085` / `\$0.00056` / `\$0.00150`
+  - `500` out: `\$0.00148` / `\$0.00094` / `\$0.00244`
+- **`HISTORY_COST_SENSITIVITY`** (`250` out on `3.8-flash` 2026): current only (`454` in) `\$0.00128` | last 2 turns (`750` in) `\$0.00150` | last 5 turns (`1,250` in) `\$0.00188` | full 20-turn (`5,000+` in) `\$0.00469+`.
+- **`CONTEXT_CACHING_VALUE = NOT_NEEDED_NOW`** *(availability is `MODEL_SPECIFIC`; system prompt is `~200–250` tokens so storage fees outweigh savings at current scale)*.
 
 ---
 
-## 19–21. Model Comparison & M8-T05 Candidates
+## 16–18. Telemetry & Capacity Risks
 
-| Criteria | `gemini-2.5-flash-lite` | `gemini-3.5-flash-lite` | `gemini-3.8-flash` |
-|---|---|---|---|
-| **Cost** | Lowest (`\$0.10`/`\$0.40`) | Low (`\$0.30`/`\$2.50`) | Moderate (`\$0.75`/`\$3.75`) |
-| **Latency & Thinking** | Very fast (low thinking) | Very fast (`minimal` thinking) | Fast if thinking capped; slow if high |
-| **Tamil Capability** | Good for simple templates | Strong | Strongest reasoning/Tamil nuance |
-| **Free Tier & API** | Yes (verify active on key) | Yes (verify active on key) | Yes (`3.6`/`3.8` seen in AI Studio) |
-
-- **`PRIMARY_SYNTHETIC_TEST_CANDIDATE`:** `gemini-3.5-flash-lite` *(if enabled on project key; otherwise `gemini-2.5-flash-lite`)* — lowest latency and cost with tunable minimal thinking.
-- **`SECONDARY_SYNTHETIC_TEST_CANDIDATE`:** `gemini-3.8-flash` *(for Tamil quality & complex two-choice comparison benchmarking)*.
-- **`MODEL_CONFIGURATION_POLICY`:** Model IDs remain strictly environment-configured (`MENTOR_GEMINI_MODEL`) behind `LlmExplanationProvider`; zero hardcoded model IDs in product logic.
+- **`CURRENT_TELEMETRY`:** Logs `mentor_route`, `mentor_status`, `mentor_mode`, plus stdout `model`, `latency_ms`, `in_tokens`, `out_tokens`, `chars`, `fallback_reason`. **Missing:** `thinking_tokens`, `http_status`, `validation_outcome`, structured `bypass_count`, and machine-readable run artifacts.
+- **`M8_TELEMETRY_CONTRACT`:** `{ request_route, provider, model_id, latency_ms, input_tokens, output_tokens, thinking_tokens, http_status, validation_outcome, fallback_reason }` *(zero raw question/prompt/context/PII)*.
+- **`FREE_TIER_LIMITS = MODEL / PROJECT / TIER SPECIFIC`**; **`40 REQUESTS = SYNTHETIC TEST CAP, NOT QUOTA GUARANTEE`**. Free-tier capacity is only for small owner/synthetic screening, never stress tests or student traffic.
+- **`PEAK_CAPACITY_RISKS`:** Free-tier `RPM`/`RPD` exhaustion at `50–100` concurrent users (`~25–50` RPM), thinking-model latency, and Render Free Tier spin-down.
 
 ---
 
-## 22–23. Cost Guardrails & `M8-T05` Synthetic Gate Budget
+## 19–22. Candidate Order, Screening Gate & Guardrails
 
-- **`COST_GUARDRAILS`:** Per-request output cap (`1,024` tokens / `900` chars), per-session LLM-turn cap (e.g., `10` LLM turns/session), per-session token cap, `15 RPM` staging / configurable production limiter, daily Cloud billing alert (`\$5` / `\$20`), and automatic deterministic fallback.
-- **`RECOMMENDED_SYNTHETIC_GATE_BUDGET`:** `20` scenarios × `2` repetitions = **`40` max requests** (`<=50` hard cap), worst-case `~40,000` input + `~20,000` output tokens → **`< \$0.15` worst-case spend** even on Paid Tier (`\$0.00` on Free Tier synthetic). *(Documenting this budget does NOT authorize live calls.)*
+- **`RECOMMENDED_SYNTHETIC_TEST_CANDIDATE_ORDER`:**
+  1. `gemini-3.5-flash-lite` *(primary synthetic candidate)*
+  2. `gemini-3.1-flash-lite` *(secondary synthetic candidate)*
+  3. `gemini-3.8-flash` *(conditional quality comparator only)*
+  4. `gemini-2.5-flash-lite` *(only if current project access is independently confirmed)*
+- **`MODEL_CONFIGURATION_POLICY`:** Model ID remains strictly environment-configured (`MENTOR_GEMINI_MODEL`) behind `LlmExplanationProvider`.
+- **`BOUNDED_ENGINEERING_BUDGET_SCENARIO` (`M8-T05` Initial Screening Gate):**
+  - **Hard request cap:** `10 scenarios × 2 repetitions × 2 Flash-Lite candidates = 40 max requests` *(compare `3.5-flash-lite` vs `3.1-flash-lite`, select winner, optionally test `3.8-flash` later as quality comparator; this first screen does not establish production reliability)*.
+  - **Planned scenario volume:** `~40K` input + `~20K` output tokens → **`\$0.00`** on Free Tier synthetic, **`< \$0.10`** planned Paid Tier spend (`theoretical provider maximum` at full `1,024` output tokens/call across 40 calls = `40,960` out tokens → `~ \$0.11` on `3.5-flash-lite`, `~ \$0.07` on `3.1-flash-lite`).
+- **`COST_GUARDRAILS`:** Per-request output cap (`1,024` tokens / `900` chars), per-session LLM-turn cap, per-session token cap, `15 RPM` staging limiter, daily billing alert, and deterministic fallback.
 
 ---
 
-## 24–25. Official Sources & Feasibility Decision
+## 23. Overall Feasibility & Risk Conclusion
 
-- **Official Sources (`PRICING_SNAPSHOT_DATE = 2026-11-29`):**
-  - Google Gemini API Pricing: `https://ai.google.dev/gemini-api/docs/pricing`
-  - Google Gemini Models: `https://ai.google.dev/gemini-api/docs/models`
-  - Google Gemini Rate Limits & Terms: `https://ai.google.dev/gemini-api/docs/rate-limits`, `https://ai.google.dev/gemini-api/terms`
-- **`PROVIDER_COST_FEASIBILITY`:** `PASS` *(with `70%` deterministic bypass, Paid Tier cost is ~`\$0.96–\$4.86` per `1,000` guided students on Flash-Lite)*
-- **`FREE_TIER_SYNTHETIC_TRIAL`:** `SUITABLE` *(for bounded `<=40`-request synthetic developer tests only)*
+- **`COST_IS_PRIMARY_RISK = NO`**
+- **Larger risks than API cost:**
+  1. Provider audience/under-18 compliance (`GEMINI_DEVELOPER_API_REAL_STUDENT_USE = BLOCKED_PENDING_PROVIDER_COMPLIANCE_RESOLUTION`)
+  2. Model availability (`404`/`503` on unverified/restricted models)
+  3. Tamil/Tanglish output quality (unproven on live Flash-Lite)
+  4. Entity & numeric fidelity (requires expanded `output-validator.ts`)
+  5. Latency & reliability under thinking models
+  6. Free-tier quota capacity
+  7. Privacy / data-use terms
+- **`TECHNICAL_COST_FEASIBILITY`:** `PASS`
+- **`REAL_STUDENT_PROVIDER_COMPLIANCE`:** `UNRESOLVED / BLOCKED`
+- **`FREE_TIER_SYNTHETIC_TRIAL`:** `SUITABLE` *(bounded `<=40`-request synthetic developer screen only; `40` is a test cap, not a quota guarantee)*
 - **`PAID_TIER_PILOT_COST`:** `LOW`
 - **`M8_T05_MODEL_CANDIDATE_READY`:** `YES`
