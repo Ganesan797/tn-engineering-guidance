@@ -2,6 +2,7 @@ import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { getCounsellingGuidance } from "../m5/counselling-guidance.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
+import { matchCanonicalFaq } from "./faq-registry.ts";
 import { detectBlockedRequest } from "./policy.ts";
 import type { BoundedExplanationContext, MentorRequest, MentorRouteType } from "./types.ts";
 
@@ -196,13 +197,19 @@ export function routeMentorRequest(
     };
   }
 
-  // 5. General 7.5% canonical rule (only when asking about general 7.5% provisions, not college-specific hostel/fee)
-  if (/(7\.5%|7\.5|அரசுப் பள்ளி ஒதுக்கீடு)/i.test(question) && !UNSUPPORTED_FACT_RE.test(question)) {
-    return {
-      route: "CANONICAL_REVIEWED",
-      canonicalTopic: "SEVEN_POINT_FIVE",
-      canonicalAnswer: getCanonicalAnswer("SEVEN_POINT_FIVE", lang),
-    };
+  // 5. Canonical FAQ Registry (Upward Movement, 7.5% Act 14/2021 scope, CSE/IT/AI&DS, First Graduate, Documents)
+  // Note: college-specific hostel/placement/fee questions still route to INSUFFICIENT_EVIDENCE unless asking general 7.5% rules.
+  const faqMatch = matchCanonicalFaq(question, lang);
+  if (faqMatch) {
+    if (faqMatch.id === "SEVEN_POINT_FIVE_SCOPE" && /\b(hostel\s*fee|tuition\s*fee|placement|salary|vacanc)\b/i.test(question) && !/(7\.5%|7\.5|திட்டம்|சலுகை|அரசுப் பள்ளி)/i.test(question)) {
+      // fall through to unsupported fact check
+    } else {
+      return {
+        route: "CANONICAL_REVIEWED",
+        canonicalTopic: faqMatch.id === "SEVEN_POINT_FIVE_SCOPE" ? "SEVEN_POINT_FIVE" : "COUNSELLING_TERMS",
+        canonicalAnswer: faqMatch.answer,
+      };
+    }
   }
 
   // 6. Deterministic branch/programme listing for a governed college

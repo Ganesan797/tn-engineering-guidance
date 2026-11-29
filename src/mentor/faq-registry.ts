@@ -1,0 +1,108 @@
+import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
+import { getCounsellingGuidance } from "../m5/counselling-guidance.ts";
+
+export type CanonicalFaqId =
+  | "UPWARD_MOVEMENT"
+  | "SEVEN_POINT_FIVE_SCOPE"
+  | "CSE_IT_AIDS_DIFFERENCE"
+  | "FIRST_GRADUATE"
+  | "REQUIRED_DOCUMENTS";
+
+export interface CanonicalFaqMatch {
+  readonly id: CanonicalFaqId;
+  readonly answer: string;
+}
+
+interface FaqRule {
+  readonly id: CanonicalFaqId;
+  readonly patterns: readonly RegExp[];
+  readonly getAnswer: (lang: SupportedLanguage) => string;
+}
+
+const FAQ_RULES: readonly FaqRule[] = [
+  {
+    id: "UPWARD_MOVEMENT",
+    patterns: [
+      /\bupward\s+movement\b/i,
+      /(மேல்நோக்கிய\s*நகர்வு|அப்வேர்ட்)/i,
+    ],
+    getAnswer: (lang) => {
+      const sec = getCounsellingGuidance(lang).sections.find(
+        (s) => s.title.includes("Upward") || s.title.includes("மேல்நோக்கிய")
+      );
+      if (lang === "ta") {
+        const base =
+          sec && sec.content.length > 0
+            ? sec.content[0]
+            : "Upward Movement என்பது நீங்கள் முதலில் பெற்ற இடத்தைத் தக்கவைத்துக்கொண்டு, விருப்பப் பட்டியலில் அதற்கு மேலே (#1 நோக்கி) உள்ள விருப்பங்கள் காலியானால் மேம்படுத்த முயலும் முறையாகும்.";
+        return `${base} அதனால் உங்கள் உண்மையான விருப்ப வரிசைப்படி சிறந்த தேர்வுகளை மேலே வைப்பது முக்கியம்; கீழே உள்ள விருப்பங்களுக்கு Upward Movement செல்லாது. (அதிகாரப்பூர்வ விவரம்: tneaonline.org)`;
+      }
+      const base =
+        sec && sec.content.length > 0
+          ? sec.content[0]
+          : "Upward Movement lets you accept your provisionally allotted seat while staying eligible for higher-ranked choices (closer to #1) in your list if vacancies arise.";
+      return `${base} Because upward movement only moves toward Choice #1, always order choices by your genuine priority. (Official source: tneaonline.org)`;
+    },
+  },
+  {
+    id: "SEVEN_POINT_FIVE_SCOPE",
+    patterns: [
+      /(?:7\.5%|7\.5)\s*(?:திட்ட|ஒதுக்கீ|சலுகை|கட்டண|விடுதி|benefits?|scope|waiver|fee|hostel|reservation|quota)/i,
+      /(?:சலுகைகள்|benefits?)\s*.*(?:7\.5|அரசுப் பள்ளி)/i,
+      /(?:7\.5%|7\.5\s*percent)/i,
+      /(அரசுப் பள்ளி ஒதுக்கீடு)/i,
+    ],
+    getAnswer: (lang) => {
+      const sec = getCounsellingGuidance(lang).sections.find((s) => s.title.includes("7.5%"));
+      if (sec && sec.content.length >= 2) {
+        return `${sec.content[0]} ${sec.content[1]}`;
+      }
+      return lang === "ta"
+        ? "தமிழ்நாடு சட்டம் 14/2021 மற்றும் அரசாணை (G.O. Ms. No. 221)-ன் படி, தமிழ்நாடு அரசுப் பள்ளிகளில் 6 முதல் 12-ஆம் வகுப்பு வரை படித்த மாணவர்களுக்கு 7.5% முன்னுரிமை ஒதுக்கீட்டுடன் கல்விக் கட்டணம் (Tuition), விடுதி (Hostel) மற்றும் வளர்ச்சிக் கட்டணங்கள் அரசால் ஏற்கப்படுகின்றன; இது தலைமை ஆசிரியர் மற்றும் CEO மேலொப்பமிட்ட சான்றிதழின் TNEA அதிகாரப்பூர்வ சரிபார்ப்பிற்கு உட்பட்டது."
+        : "Under Tamil Nadu Act No. 14 of 2021 and G.O. (Ms.) No. 221, students who studied Classes 6–12 in TN Government schools qualify for 7.5% horizontal reservation with tuition, hostel, and development fees covered by the Government, subject to official TNEA verification of the Headmaster & CEO-countersigned bonafide certificate.";
+    },
+  },
+  {
+    id: "CSE_IT_AIDS_DIFFERENCE",
+    patterns: [
+      /(?:cse|cs)\b.*(?:\bit\b|ai&?ds|aids|ai\s*and\s*ds)|(?:\bit\b).*(?:cse|cs|ai&?ds|aids)|(?:ai&?ds|aids).*(?:cse|cs|\bit\b)/i,
+    ],
+    getAnswer: (lang) =>
+      lang === "ta"
+        ? "CSE, IT மற்றும் AI&DS ஆகிய மூன்றுமே மென்பொருள் மற்றும் கணினித் துறை சார்ந்த பாடப்பிரிவுகள்: (1) CSE (Computer Science & Engineering): அடிப்படை கணினி அறிவியல், Algorithms, Operating Systems, Databases மற்றும் Software Engineering; (2) IT (Information Technology): மென்பொருள் உருவாக்கம், Networking, Web & Enterprise Systems; (3) AI&DS (Artificial Intelligence & Data Science): Data Science, Statistics, Machine Learning மற்றும் AI மாதிரிகள். உங்கள் பாட ஆர்வத்தைப் பொறுத்து தேர்வு செய்யுங்கள்."
+        : "CSE, IT, and AI&DS all belong to the computing stream: (1) CSE focuses on core computer science, algorithms, operating systems, databases, and software engineering; (2) IT emphasizes software applications, enterprise systems, networking, and web technologies; (3) AI&DS centers on data science, statistics, machine learning, and AI pipelines. Choose based on your syllabus interest.",
+  },
+  {
+    id: "FIRST_GRADUATE",
+    patterns: [
+      /\bfirst\s+graduate\b/i,
+      /(முதல்\s*பட்டதாரி)/i,
+    ],
+    getAnswer: (lang) =>
+      lang === "ta"
+        ? "முதல் பட்டதாரி (First Graduate) சலுகை பெற, உங்கள் குடும்பத்தில் இதற்கு முன் யாரும் பட்டப்படிப்பு முடிக்கவில்லை என்பதற்கான அதிகாரப்பூர்வ முதல் பட்டதாரி சான்றிதழை (வருவாய்த் துறை / வட்டாட்சியர் வழங்கியது) TNEA ஆவணச் சரிபார்ப்பின் போது சமர்ப்பிக்க வேண்டும். சரியான கட்டணச் சலுகை விதிகளை tneaonline.org மற்றும் DOTE அறிவிப்பில் சரிபார்க்கவும்."
+        : "To claim First Graduate tuition concession in TNEA, you must submit an official First Graduate Certificate issued by the competent Revenue Authority (Tahsildar) during TNEA certificate verification confirming no prior graduate in the family. Verify exact eligibility and concession terms on tneaonline.org / official DOTE notifications.",
+  },
+  {
+    id: "REQUIRED_DOCUMENTS",
+    patterns: [
+      /\b(?:required\s+documents?|documents?\s+(?:needed|required|checklist)|certificate\s+verification)\b/i,
+      /(தேவையான\s*(?:ஆவணங்கள்|சான்றிதழ்கள்)|ஆவணச்\s*சரிபார்ப்பு|சான்றிதழ்கள்\s*என்ன)/i,
+    ],
+    getAnswer: (lang) =>
+      lang === "ta"
+        ? "TNEA கலந்தாய்வு மற்றும் ஆவணச் சரிபார்ப்புக்குப் பொதுவாகத் தேவைப்படும் ஆவணங்கள்: (1) 10-ஆம் வகுப்பு மற்றும் 12-ஆம் வகுப்பு மதிப்பெண் பட்டியல்கள், (2) மாற்றுச் சான்றிதழ் (TC), (3) சாதிச் சான்றிதழ் (பொருந்தினால்), (4) இருப்பிடச் சான்றிதழ் (Nativity — பொருந்தினால்), (5) 7.5% அரசுப் பள்ளி சான்றிதழ் / முதல் பட்டதாரி சான்றிதழ் (பொருந்தினால்), (6) TNEA விண்ணப்பம் மற்றும் ஒதுக்கீட்டு ஆணை. இறுதிப் பட்டியலை tneaonline.org-ல் கட்டாயம் சரிபார்க்கவும்."
+        : "Common documents required for TNEA counselling and verification include: (1) Class 10 & Class 12 mark sheets, (2) Transfer Certificate (TC), (3) Community Certificate (if applicable), (4) Nativity Certificate (if applicable), (5) 7.5% Govt School bonafide / First Graduate Certificate (if applicable), and (6) TNEA application & allotment order. Always verify the latest official checklist on tneaonline.org.",
+  },
+];
+
+export function matchCanonicalFaq(question: string, lang: SupportedLanguage): CanonicalFaqMatch | null {
+  const normalized = question.trim();
+  if (!normalized) return null;
+  for (const rule of FAQ_RULES) {
+    if (rule.patterns.some((re) => re.test(normalized))) {
+      return { id: rule.id, answer: rule.getAnswer(lang) };
+    }
+  }
+  return null;
+}

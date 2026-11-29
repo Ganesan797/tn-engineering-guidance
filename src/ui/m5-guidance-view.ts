@@ -3142,9 +3142,22 @@ function renderShortlistTab(shortIds: string[], lang: SupportedLanguage): string
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
           <label for="mentor-shortlist-q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
           <input id="mentor-shortlist-q" type="text" maxlength="280" placeholder="${esc(t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}" style="flex: 1 1 220px; min-height: 40px; padding: 0.4rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
-          <button type="button" class="btn-action" style="min-height: 40px; background: #0f766e; color: #fff; border: none; border-radius: 6px; padding: 0.45rem 0.9rem; font-weight: 700; cursor: pointer;" onclick="(function(btn){var out=document.getElementById('mentor-shortlist-out');var q=document.getElementById('mentor-shortlist-q');if(!out)return;out.textContent='${esc(t("விளக்கம் தயாராகிறது...", "Preparing explanation..."))}';fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:'EXPLAIN_SHORTLIST',language:'${lang}',question:q?q.value:'',contextIds:${esc(JSON.stringify(shortIds.slice(0, 6)))}})}).then(function(r){return r.json();}).then(function(d){out.textContent=(d.reply||'')+' — '+(d.provenance||'');}).catch(function(){out.textContent='${esc(t("தற்போது விளக்கம் கிடைக்கவில்லை.", "Explanation unavailable right now."))}';});})(this)">
+          <button type="button" id="mentor-shortlist-submit" class="btn-action" style="min-height: 40px; background: #0f766e; color: #fff; border: none; border-radius: 6px; padding: 0.45rem 0.9rem; font-weight: 700; cursor: pointer;" onclick="(function(btn){var out=document.getElementById('mentor-shortlist-out');var q=document.getElementById('mentor-shortlist-q');if(!out)return;out.textContent='${esc(t("விளக்கம் தயாராகிறது...", "Preparing explanation..."))}';fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:'EXPLAIN_SHORTLIST',language:'${lang}',question:q?q.value:'',contextIds:${esc(JSON.stringify(shortIds.slice(0, 6)))}})}).then(function(r){return r.json();}).then(function(d){out.textContent=(d.reply||'')+' — '+(d.provenance||'');}).catch(function(){out.textContent='${esc(t("தற்போது விளக்கம் கிடைக்கவில்லை.", "Explanation unavailable right now."))}';});})(this)">
             ${t("விளக்கவும்", "Explain")}
           </button>
+        </div>
+        <div class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.5rem;">
+          ${[
+            t("என் பெற்றோருக்கு இதை எப்படி விளக்குவது?", "How to explain this to my parents?"),
+            t("Upward Movement எனக்கு உதவுமா?", "How does Upward Movement work?"),
+            t("7.5% திட்டத்தில் என்னென்ன சலுகைகள் உண்டு?", "What does 7.5% quota cover?"),
+            t("இந்த கல்லூரிகளை பற்றி சுருக்கமாக கூறுங்கள்", "Summarize these colleges simply"),
+          ]
+            .map(
+              (promptText) =>
+                `<button type="button" class="mentor-quick-pill" style="font-size: 0.78rem; padding: 0.3rem 0.6rem; min-height: 36px; border-radius: 999px; border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e; cursor: pointer; text-align: left;" onclick="(function(b){var q=document.getElementById('mentor-shortlist-q');var s=document.getElementById('mentor-shortlist-submit');if(q){q.value=b.getAttribute('data-prompt')||'';}if(s){s.click();}})(this)" data-prompt="${esc(promptText)}">💡 ${esc(promptText)}</button>`
+            )
+            .join("")}
         </div>
         <div id="mentor-shortlist-out" role="status" aria-live="polite" style="margin-top: 0.55rem; font-size: 0.85rem; color: #1e293b; line-height: 1.5;"></div>
       </details>
