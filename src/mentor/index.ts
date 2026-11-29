@@ -5,7 +5,7 @@ import {
   sanitizeExplicitPreferences,
 } from "./conversation-state.ts";
 import { buildSafeMentorActions } from "./action-validator.ts";
-import { GeminiMentorProvider, GeminiStagingMentorProvider } from "./gemini-staging-provider.ts";
+import { createAuthorizedGeminiProvider, type GeminiStagingMentorProvider } from "./gemini-staging-provider.ts";
 import { buildMentorGroundingPacket } from "./grounding-packet.ts";
 import { MockMentorExplanationProvider, MockMentorProvider } from "./mock-provider.ts";
 import { validateLlmReply } from "./output-validator.ts";
@@ -24,6 +24,7 @@ import {
 import {
   MAX_CONVERSATION_TURNS,
   MAX_QUESTION_LENGTH,
+  type ExplanationSource,
   type MentorExplanationProvider,
   type MentorProvider,
   type MentorRequest,
@@ -45,6 +46,7 @@ export * from "./conversation-state.ts";
 export * from "./grounding-packet.ts";
 export * from "./action-validator.ts";
 export * from "./session-store.ts";
+export * from "./request-schema.ts";
 
 export interface MentorOperationalEvent {
   readonly mentor_route: MentorResponse["route"];
@@ -536,12 +538,9 @@ export function explainWithMentor(
   }
 }
 
-let sharedGeminiProvider: GeminiStagingMentorProvider | null = null;
-let sharedGeminiKey = "";
-
 /**
  * Single authoritative production Mentor orchestration path.
- * Both MockMentorExplanationProvider and future/staging adapters enter through
+ * Provider-neutral: MockMentorExplanationProvider and external adapters enter through
  * the exact same context resolution, server session store, routing, grounding packet,
  * prose validator, action validator, and status/escalation construction.
  */
@@ -553,12 +552,12 @@ export async function explainWithMentorAsync(
   if (preCheck) return preCheck;
 
   const { config, env } = prepareOrchestration(request, options);
-  const useGeminiAdapter = config.provider === "gemini" && !options.explanationProvider && !options.provider;
-  const mentorMode: MentorResponse["mentorMode"] = useGeminiAdapter ? "STAGING_GEMINI" : "MOCK_ONLY";
+  const useExternalProvider = config.provider !== "mock" && !options.explanationProvider && !options.provider;
+  const providerMode: MentorResponse["mentorMode"] = useExternalProvider ? "EXTERNAL_PROVIDER" : "MOCK_ONLY";
 
   const started = Date.now();
   const resolved = resolveAuthoritativeContext(request, options);
-  const early = handleNonExplanationOrLimit(request, resolved, mentorMode, started, options);
+  const early = handleNonExplanationOrLimit(request, resolved, providerMode, started, options);
   if (early) return early;
 
   const {
@@ -586,7 +585,9 @@ export async function explainWithMentorAsync(
     const res: MentorResponse = {
       status: "ok",
       responseStatus: "AI_ASSISTED_MOCK",
-      mentorMode,
+      mentorMode: providerMode,
+      providerMode,
+      explanationSource: "MOCK_PROVIDER",
       provider: "mock",
       route: "AI_EXPLANATION_MOCK",
       contextOutcome: context.context_outcome,
@@ -607,7 +608,7 @@ export async function explainWithMentorAsync(
     options.onEvent?.({
       mentor_route: res.route,
       mentor_status: res.status,
-      mentor_mode: mentorMode,
+      mentor_mode: providerMode,
       response_status: "AI_ASSISTED_MOCK",
       validation_result: "BYPASS",
       latency_ms: Date.now() - started,
@@ -620,21 +621,8 @@ export async function explainWithMentorAsync(
     activeProvider = options.explanationProvider;
   } else if (options.provider) {
     activeProvider = new MockMentorExplanationProvider(options.provider);
-  } else if (useGeminiAdapter) {
-    const apiKey = env.GEMINI_API_KEY?.trim() ?? "";
-    const configuredModel = env.MENTOR_GEMINI_MODEL?.trim() || undefined;
-    let gemini = options.geminiProvider;
-    if (!gemini) {
-      if (!sharedGeminiProvider || sharedGeminiKey !== `${apiKey}|${configuredModel ?? ""}`) {
-        sharedGeminiKey = `${apiKey}|${configuredModel ?? ""}`;
-        sharedGeminiProvider = new GeminiStagingMentorProvider({
-          apiKey,
-          model: configuredModel,
-        });
-      }
-      gemini = sharedGeminiProvider;
-    }
-    activeProvider = new GeminiMentorProvider(gemini);
+  } else if (useExternalProvider) {
+    activeProvider = createAuthorizedGeminiProvider(env, options.geminiProvider);
   } else {
     activeProvider = new MockMentorExplanationProvider();
   }
@@ -653,10 +641,11 @@ export async function explainWithMentorAsync(
     let reply = result.reply;
     let responseStatus: MentorResponseStatus = "AI_ASSISTED_MOCK";
     let validationResult: "PASS" | "FALLBACK" = "PASS";
-    let usedProvider: MentorResponse["provider"] =
-      activeProvider.name === "gemini" ? "gemini" : "mock";
+    let usedProvider: MentorResponse["provider"] = activeProvider.name;
     let route: MentorResponse["route"] =
-      activeProvider.name === "gemini" ? "AI_EXPLANATION_GEMINI" : "AI_EXPLANATION_MOCK";
+      activeProvider.name === "mock" ? "AI_EXPLANATION_MOCK" : "AI_EXPLANATION_PROVIDER";
+    let explanationSource: ExplanationSource =
+      activeProvider.name === "mock" ? "MOCK_PROVIDER" : "EXTERNAL_PROVIDER";
 
     try {
       reply = validateLlmReply(result.reply, llmPayload);
@@ -665,12 +654,13 @@ export async function explainWithMentorAsync(
       responseStatus = "FALLBACK";
       usedProvider = "mock";
       route = "AI_EXPLANATION_MOCK";
+      explanationSource = "MOCK_PROVIDER";
       reply = new MockMentorProvider().explain(context, "");
     }
 
-    if (activeProvider.name === "gemini" && validationResult === "PASS") {
+    if (activeProvider.name !== "mock" && validationResult === "PASS") {
       console.log(
-        `mentor_gemini_ok model=${result.model ?? "gemini"} latency_ms=${latencyMs} in_tokens=${result.usage?.inputTokens ?? "na"} out_tokens=${result.usage?.outputTokens ?? "na"} chars=${reply.length}`
+        `mentor_provider_ok provider=${activeProvider.name} model=${result.model ?? "external"} latency_ms=${latencyMs} in_tokens=${result.usage?.inputTokens ?? "na"} out_tokens=${result.usage?.outputTokens ?? "na"} chars=${reply.length}`
       );
     }
 
@@ -685,7 +675,9 @@ export async function explainWithMentorAsync(
     const res: MentorResponse = {
       status: "ok",
       responseStatus,
-      mentorMode,
+      mentorMode: providerMode,
+      providerMode,
+      explanationSource,
       provider: usedProvider,
       route,
       contextOutcome: context.context_outcome,
@@ -706,17 +698,14 @@ export async function explainWithMentorAsync(
     options.onEvent?.({
       mentor_route: res.route,
       mentor_status: res.status,
-      mentor_mode: mentorMode,
+      mentor_mode: providerMode,
       response_status: responseStatus,
       validation_result: validationResult,
       latency_ms: latencyMs,
     });
     return res;
   } catch (err) {
-    const safeReason =
-      err instanceof Error
-        ? `${err.name}:${err.message.replace(/AIza[0-9A-Za-z_-]+/g, "[redacted]").slice(0, 80)}`
-        : "unknown_error";
+    const safeReason = err instanceof Error ? err.name : "provider_error";
     console.warn(`mentor_provider_fallback reason=${safeReason}`);
     const fallback = new MockMentorProvider().explain(context, "");
     const nextConv = recordServerTurn(
@@ -729,7 +718,9 @@ export async function explainWithMentorAsync(
     const res: MentorResponse = {
       status: "ok",
       responseStatus: "FALLBACK",
-      mentorMode,
+      mentorMode: providerMode,
+      providerMode,
+      explanationSource: "MOCK_PROVIDER",
       provider: "mock",
       route: "AI_EXPLANATION_MOCK",
       contextOutcome: context.context_outcome,
@@ -758,7 +749,7 @@ export async function explainWithMentorAsync(
     options.onEvent?.({
       mentor_route: res.route,
       mentor_status: res.status,
-      mentor_mode: mentorMode,
+      mentor_mode: providerMode,
       response_status: "FALLBACK",
       validation_result: "FALLBACK",
       latency_ms: Date.now() - started,

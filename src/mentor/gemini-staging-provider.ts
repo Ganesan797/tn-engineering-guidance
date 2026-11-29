@@ -216,3 +216,29 @@ export class GeminiMentorProvider implements MentorExplanationProvider {
     return this.inner.explainWithContract(request.payload);
   }
 }
+
+let sharedGeminiProvider: GeminiStagingMentorProvider | null = null;
+let sharedGeminiKey = "";
+
+/**
+ * Isolates Gemini-specific configuration, key redaction, and adapter construction
+ * inside the Gemini provider module so core Mentor orchestration stays provider-neutral.
+ */
+export function createAuthorizedGeminiProvider(
+  env: Record<string, string | undefined>,
+  explicitProvider?: GeminiStagingMentorProvider
+): MentorExplanationProvider {
+  if (explicitProvider) {
+    return new GeminiMentorProvider(explicitProvider);
+  }
+  const apiKey = env.GEMINI_API_KEY?.trim() ?? "";
+  const configuredModel = env.MENTOR_GEMINI_MODEL?.trim() || undefined;
+  if (!sharedGeminiProvider || sharedGeminiKey !== `${apiKey}|${configuredModel ?? ""}`) {
+    sharedGeminiKey = `${apiKey}|${configuredModel ?? ""}`;
+    sharedGeminiProvider = new GeminiStagingMentorProvider({
+      apiKey,
+      model: configuredModel,
+    });
+  }
+  return new GeminiMentorProvider(sharedGeminiProvider);
+}

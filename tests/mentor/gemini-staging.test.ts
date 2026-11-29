@@ -59,7 +59,7 @@ test("Task 1.2 Empty-Question Bypass & Non-AI Routing: 0 Gemini calls on empty q
 
   for (const req of nonAiQueries) {
     const res = await explainWithMentorAsync(req, { env: STAGING_ENV, geminiProvider: gemini });
-    assert.notEqual(res.route, "AI_EXPLANATION_GEMINI");
+    assert.notEqual(res.route, "AI_EXPLANATION_PROVIDER");
     assert.notEqual(res.provider, "gemini");
   }
   assert.equal(fetchCalls, 0, "Empty questions and non-AI routes must make 0 Gemini calls");
@@ -145,9 +145,9 @@ test("Task 1.4 & Staging Adapter: Single pinned model (no discovery cascade), 15
       },
       { env: STAGING_ENV, geminiProvider: gemini }
     );
-    assert.equal(res.route, "AI_EXPLANATION_GEMINI");
+    assert.equal(res.route, "AI_EXPLANATION_PROVIDER");
     assert.equal(res.provider, "gemini");
-    assert.equal(res.mentorMode, "STAGING_GEMINI");
+    assert.equal(res.mentorMode, "EXTERNAL_PROVIDER");
     assert.ok(res.reply.includes("CEG"));
   }
 

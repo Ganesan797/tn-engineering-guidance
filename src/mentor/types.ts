@@ -5,7 +5,7 @@ export type MentorRouteType =
   | "CANONICAL_REVIEWED"
   | "DETERMINISTIC"
   | "AI_EXPLANATION_MOCK"
-  | "AI_EXPLANATION_GEMINI"
+  | "AI_EXPLANATION_PROVIDER"
   | "INSUFFICIENT_EVIDENCE"
   | "BLOCKED_REQUEST";
 
@@ -17,7 +17,14 @@ export type MentorIntent =
   | "SIMPLIFY_FOR_PARENT"
   | "GENERAL_GUIDANCE";
 
-export type MentorProviderName = "mock" | "gemini";
+export type MentorProviderName = "mock" | "external" | string;
+export type MentorProviderMode = "MOCK_ONLY" | "EXTERNAL_PROVIDER";
+export type ExplanationSource =
+  | "CANONICAL"
+  | "DETERMINISTIC"
+  | "MOCK_PROVIDER"
+  | "EXTERNAL_PROVIDER"
+  | "NONE";
 
 export type ContextResolutionOutcome =
   | "VALID_CONTEXT"
@@ -247,7 +254,9 @@ export interface MentorGroundingPacket {
 export interface MentorResponse {
   readonly status: "ok" | "disabled" | "blocked" | "error";
   readonly responseStatus?: MentorResponseStatus;
-  readonly mentorMode: "MOCK_ONLY" | "STAGING_GEMINI";
+  readonly mentorMode: MentorProviderMode;
+  readonly providerMode?: MentorProviderMode;
+  readonly explanationSource?: ExplanationSource;
   readonly provider: MentorProviderName | "none";
   readonly route: MentorRouteType;
   readonly contextOutcome: ContextResolutionOutcome;
