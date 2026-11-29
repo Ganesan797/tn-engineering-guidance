@@ -306,7 +306,33 @@ const server = createServer(async (request, response) => {
       response.end(JSON.stringify({ status: "error", mentorMode: "MOCK_ONLY", reply: "Expected JSON object." }));
       return;
     }
-    const result = await explainWithMentorAsync(parsed, {
+    const cookieHeader = String(request.headers.cookie ?? "");
+    const cookieMatch = cookieHeader.match(/(?:^|;\s*)mentor_sid=([A-Za-z0-9_-]{8,64})/);
+    const clientSessionId =
+      typeof parsed.sessionId === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(parsed.sessionId)
+        ? parsed.sessionId
+        : cookieMatch?.[1] ?? `ms_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
+    // Strip any client-forged authoritative state (turnCount, conversationState, groundingPacket, provenance)
+    const sanitizedRequest = {
+      sessionId: clientSessionId,
+      intent: parsed.intent,
+      language: parsed.language,
+      question: parsed.question,
+      contextIds: parsed.contextIds,
+      activeFilters: parsed.activeFilters,
+      year: parsed.year,
+      round: parsed.round,
+      quota: parsed.quota,
+      community: parsed.community,
+      knowledgeStage: parsed.knowledgeStage,
+      activePage: parsed.activePage,
+      shortlistIdsInOrder: parsed.shortlistIdsInOrder,
+      explicitPreferences: parsed.explicitPreferences,
+      resetTopic: Boolean(parsed.resetTopic),
+    };
+
+    const result = await explainWithMentorAsync(sanitizedRequest, {
       onEvent: (ev) => {
         console.log(
           `mentor_route=${ev.mentor_route} mentor_status=${ev.mentor_status} mentor_mode=${ev.mentor_mode} response_status=${ev.response_status ?? "na"} validation_result=${ev.validation_result ?? "na"} latency_ms=${ev.latency_ms ?? 0}`
@@ -317,6 +343,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(httpStatus, {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      "Set-Cookie": `mentor_sid=${clientSessionId}; HttpOnly; SameSite=Lax; Path=/api/mentor`,
       "X-Robots-Tag": "noindex, nofollow",
     });
     response.end(JSON.stringify(result));
