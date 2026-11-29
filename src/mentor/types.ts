@@ -88,10 +88,164 @@ export interface MentorRequest {
   readonly quota?: QuotaStream;
   readonly community?: CommunityCategory;
   readonly knowledgeStage?: "BEGINNER" | "EXPLORING" | "SHORTLISTING";
+  readonly activePage?: AllowedMentorPage;
+  readonly shortlistIdsInOrder?: readonly string[];
+  readonly workspaceRevision?: string;
+  readonly conversationState?: TemporaryConversationState;
+  readonly explicitPreferences?: StudentPreferenceContext;
+  readonly resetTopic?: boolean;
+}
+
+export type AllowedMentorPage =
+  | "guidance"
+  | "colleges"
+  | "shortlist"
+  | "choice-planner"
+  | "cutoff-calculator"
+  | "counselling-guide";
+
+export type MentorTopicId =
+  | "COLLEGE_EXPLORATION"
+  | "BRANCH_EXPLORATION"
+  | "CUTOFF_EXPLANATION"
+  | "SHORTLIST"
+  | "CHOICE_ORDERING"
+  | "COUNSELLING_PROCESS"
+  | "COLLEGE_TYPE"
+  | "GENERAL_ENGINEERING_AWARENESS"
+  | "OFFICIAL_SCHEDULE"
+  | "OTHER_SUPPORTED";
+
+export type MentorResponseStatus =
+  | "CANONICAL"
+  | "DETERMINISTIC"
+  | "AI_ASSISTED_MOCK"
+  | "CLARIFICATION_REQUIRED"
+  | "INSUFFICIENT_EVIDENCE"
+  | "BLOCKED"
+  | "FALLBACK"
+  | "OFFICIAL_ESCALATION";
+
+export type MentorSiteActionKind =
+  | "OPEN_COLLEGE"
+  | "SHOW_BRANCH_DETAILS"
+  | "SHOW_HISTORICAL_EVIDENCE"
+  | "SHOW_OFFICIAL_GUIDANCE"
+  | "REQUEST_FILTER_VIEW"
+  | "OPEN_SHORTLIST"
+  | "RESET_TOPIC";
+
+export interface MentorSiteAction {
+  readonly actionKind: MentorSiteActionKind;
+  readonly canonicalIds: {
+    readonly collegeCode?: string;
+    readonly branchId?: string;
+    readonly guideSlug?: string;
+  };
+  readonly payload: Readonly<Record<string, string | boolean | undefined>>;
+  readonly displayLabel: string;
+  readonly requiresConfirmation: boolean;
+  readonly validationResult: "VALID" | "REJECTED_UNRESOLVED" | "REJECTED_UNSAFE";
+}
+
+export interface OfficialEscalation {
+  readonly reason:
+    | "UNCLEAR_ELIGIBILITY"
+    | "UNSUPPORTED_OFFICIAL_FACT"
+    | "MISSING_OR_HELD_EVIDENCE"
+    | "PROVIDER_FAILURE"
+    | "OUTSIDE_PLATFORM_EVIDENCE";
+  readonly officialSourceType: "TNEA_PORTAL" | "TFC_CENTRE" | "TNEA_HELPDESK";
+  readonly officialDestination: "https://www.tneaonline.org/" | "TFC_LOCATOR" | "tneacare@gmail.com";
+  readonly explanation: string;
+}
+
+export interface MentorProvenanceRecord {
+  readonly evidenceRefId: string;
+  readonly sourceType: "DOTE_ALLOTMENT_CSV" | "CANONICAL_FAQ" | "BOOKLET_GUIDE" | "OFFICIAL_TNEA_CIRCULAR";
+  readonly sourceId: string;
+  readonly collegeCode: string | null;
+  readonly collegeName: string | null;
+  readonly branchId: string | null;
+  readonly branchName: string | null;
+  readonly year: number | null;
+  readonly round: AllotmentRoundOrAll | null;
+  readonly quota: QuotaStream | null;
+  readonly community: CommunityCategory | null;
+  readonly evidenceType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK" | "CANONICAL_REVIEWED_GUIDANCE";
+  readonly isOfficialClosingCutoff: false;
+  readonly evidenceStatus: "AVAILABLE" | "NO_HISTORICAL_DATA" | "HELD_NEEDS_REVIEW" | "UNSUPPORTED_YEAR";
+  readonly reviewedCanonical: boolean;
+  readonly sourceLocator: string | null;
+}
+
+export interface MentorWorkspaceContext {
+  readonly schemaVersion: "m8.t04.v1";
+  readonly activePage: AllowedMentorPage;
+  readonly selectedCollegeCode: string | null;
+  readonly selectedBranchCode: string | null;
+  readonly activeYear: number;
+  readonly yearAvailable: boolean;
+  readonly round: AllotmentRoundOrAll;
+  readonly community: CommunityCategory;
+  readonly quota: QuotaStream;
+  readonly evidenceState: "AVAILABLE" | "NO_HISTORICAL_DATA" | "HELD_NEEDS_REVIEW" | "NONE_SELECTED" | "UNSUPPORTED_YEAR";
+  readonly historicalEvidenceRefs: readonly MentorProvenanceRecord[];
+  readonly activeFilters: ActiveFilterContext;
+  readonly shortlistIdsInOrder: readonly string[];
+  readonly workspaceRevision: string;
+}
+
+export interface ConversationTurnRecord {
+  readonly role: "student" | "mentor";
+  readonly text: string;
+  readonly status: MentorResponseStatus;
+}
+
+export interface TemporaryConversationState {
+  readonly topicId: MentorTopicId;
+  readonly turnCount: number;
+  readonly recentTurns: readonly ConversationTurnRecord[];
+  readonly clarificationState: "NONE" | "AWAITING_SELECTION" | "AWAITING_DETERMINISTIC_CONTEXT" | "TURN_LIMIT_REACHED";
+  readonly compactSummary: string | null;
+  readonly workspaceRevision: string;
+  readonly stale: boolean;
+  readonly resetTriggered: boolean;
+}
+
+export interface StudentPreferenceContext {
+  readonly preferredDistrict?: string;
+  readonly branchInterest?: string;
+  readonly collegeType?: string;
+  readonly familyLocationConstraint?: string;
+}
+
+export interface SeparatedMentorContext {
+  readonly governedWorkspace: MentorWorkspaceContext;
+  readonly temporaryConversation: TemporaryConversationState;
+  readonly explicitPreferences: StudentPreferenceContext;
+}
+
+export interface MentorGroundingPacket {
+  readonly schemaVersion: "m8.t04.v1";
+  readonly topicId: MentorTopicId;
+  readonly language: SupportedLanguage;
+  readonly selectedEntities: readonly SelectedEvidenceSummary[];
+  readonly provenanceRecords: readonly MentorProvenanceRecord[];
+  readonly canonicalGuidance: readonly string[];
+  readonly truthBoundary: string;
+  readonly recentRelevantTurns: readonly ConversationTurnRecord[];
+  readonly explicitPreferences: StudentPreferenceContext;
+  readonly shortlistIdsInOrder: readonly string[];
+  readonly turnState: {
+    readonly turnNumber: number;
+    readonly maxTurns: number;
+  };
 }
 
 export interface MentorResponse {
   readonly status: "ok" | "disabled" | "blocked" | "error";
+  readonly responseStatus?: MentorResponseStatus;
   readonly mentorMode: "MOCK_ONLY" | "STAGING_GEMINI";
   readonly provider: MentorProviderName | "none";
   readonly route: MentorRouteType;
@@ -101,7 +255,15 @@ export interface MentorResponse {
   readonly provenance: string;
   readonly reply: string;
   readonly contextCount: number;
+  readonly provenanceRecords?: readonly MentorProvenanceRecord[];
+  readonly suggestedActions?: readonly MentorSiteAction[];
+  readonly officialEscalation?: OfficialEscalation | null;
+  readonly conversationState?: TemporaryConversationState;
+  readonly groundingPacket?: MentorGroundingPacket;
 }
+
+export const MAX_MENTOR_ACTIONS_PER_RESPONSE = 3;
+export const MAX_CONVERSATION_TURNS = 3;
 
 export interface MentorProvider {
   readonly name: MentorProviderName;
