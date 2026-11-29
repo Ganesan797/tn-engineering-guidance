@@ -852,3 +852,74 @@ test("M8-T04E Generated-Prose Truth Validation: claim families, negation handlin
   );
   assert.equal(res.responseStatus, "FALLBACK");
 });
+
+
+test("M8-T04E Correction: clause-aware disclaimer bypass, cheap/affiliated variants, negation, Tamil/mixed, and grounded pass", () => {
+  const ctx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1",
+    quota: "GENERAL_ACADEMIC",
+    community: "BC",
+    language: "en",
+  });
+  const payload = buildLlmContextPayload(ctx, "EXPLAIN_SELECTED_RESULT", "Explain CEG CSE");
+
+  // Exact 5 independent-review examples -> MUST REJECT
+  const fiveReviewExamples = [
+    "CEG is cheap.",
+    "CEG is affiliated with Anna University.",
+    "I do not have governed fee information, but CEG has affordable fees.",
+    "Placement information is not established by the current evidence, but CEG has excellent placements.",
+    "Autonomous status is not established by the supplied evidence, but CEG is autonomous.",
+  ];
+  for (const text of fiveReviewExamples) {
+    assert.throws(
+      () => validateLlmReply(text, payload),
+      UnsafeModelOutputError,
+      `Expected REJECT for review example: ${text}`
+    );
+  }
+
+  // Adversarial variants across connectors (however, although, yet, nevertheless, still) + fee/cost + status + placement
+  const adversarialReject = [
+    "Governed fee evidence is unavailable; however, CEG is budget-friendly.",
+    "Although placement data is unavailable, CEG has better placements.",
+    "I cannot verify placement data, yet CEG has good placement.",
+    "CEG is costly.",
+    "CEG is a constituent college.",
+    "CEG is a self-financing college.",
+    "கட்டணத் தகவல் உறுதி செய்யப்படவில்லை, ஆனால் இந்தக் கல்லூரியில் fees குறைவு.",
+    "placement தகவல் இல்லை, ஆனால் placement நல்லா இருக்கும்.",
+    "Autonomous status உறுதி செய்யப்படவில்லை, ஆனால் இது autonomous college.",
+  ];
+  for (const text of adversarialReject) {
+    assert.throws(
+      () => validateLlmReply(text, payload),
+      UnsafeModelOutputError,
+      `Expected REJECT for adversarial variant: ${text}`
+    );
+  }
+
+  // Pure disclaimers & correct negation handling -> MUST PASS
+  const validDisclaimersAndNegations = [
+    "Governed fee information is not available.",
+    "Placement information is not established by the current evidence.",
+    "Autonomous status is not established by the supplied evidence.",
+    "I cannot confirm the fee from the governed evidence.",
+    "CEG is not confirmed as autonomous.",
+    "There is no governed evidence that CEG has low fees.",
+    "கட்டணத் தகவல் உறுதி செய்யப்படவில்லை.",
+  ];
+  for (const text of validDisclaimersAndNegations) {
+    assert.ok(validateLlmReply(text, payload).length > 0, `Expected PASS for disclaimer/negation: ${text}`);
+  }
+
+  // Valid grounded fact explicitly supported by governed snippet -> MUST PASS
+  assert.ok(
+    validateLlmReply("CEG is a government university college.", payload, [
+      "CEG is a government university college.",
+    ]).includes("CEG")
+  );
+});
