@@ -32,7 +32,7 @@ const { answerJourneyQuestion, editJourneyAnswer, EMPTY_JOURNEY, nextJourneyQues
 const { parsePresentationSources } = await import("../src/student-semantics/provenance.ts");
 const { renderM2Journey } = await import("../src/ui/m2-journey.ts");
 const { loadQuestionCollection, renderQuestionCollection } = await import("../src/ui/explore-questions.ts");
-const { explainWithMentorAsync, MAX_MENTOR_BODY_BYTES } = await import("../src/mentor/index.ts");
+const { explainWithMentorAsync, MAX_MENTOR_BODY_BYTES, validateMentorRequestPayload } = await import("../src/mentor/index.ts");
 
 const root = new URL("../", import.meta.url);
 const pkgJson = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
@@ -301,35 +301,34 @@ const server = createServer(async (request, response) => {
       response.end(JSON.stringify({ status: "error", mentorMode: "MOCK_ONLY", reply: "Invalid JSON payload." }));
       return;
     }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      response.writeHead(400, { "Content-Type": "application/json; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" });
-      response.end(JSON.stringify({ status: "error", mentorMode: "MOCK_ONLY", reply: "Expected JSON object." }));
+    const validation = validateMentorRequestPayload(parsed);
+    if (!validation.ok || !validation.value) {
+      response.writeHead(400, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      });
+      response.end(
+        JSON.stringify({
+          status: "error",
+          responseStatus: "BLOCKED",
+          mentorMode: "MOCK_ONLY",
+          reply: validation.error ?? "Invalid mentor request.",
+        })
+      );
       return;
     }
+
+    // Server-owned session identity: HttpOnly mentor_sid cookie is authoritative;
+    // client request body sessionId is NEVER trusted or allowed to override it.
     const cookieHeader = String(request.headers.cookie ?? "");
     const cookieMatch = cookieHeader.match(/(?:^|;\s*)mentor_sid=([A-Za-z0-9_-]{8,64})/);
-    const clientSessionId =
-      typeof parsed.sessionId === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(parsed.sessionId)
-        ? parsed.sessionId
-        : cookieMatch?.[1] ?? `ms_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    const serverSessionId =
+      cookieMatch?.[1] ?? `ms_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
-    // Strip any client-forged authoritative state (turnCount, conversationState, groundingPacket, provenance)
     const sanitizedRequest = {
-      sessionId: clientSessionId,
-      intent: parsed.intent,
-      language: parsed.language,
-      question: parsed.question,
-      contextIds: parsed.contextIds,
-      activeFilters: parsed.activeFilters,
-      year: parsed.year,
-      round: parsed.round,
-      quota: parsed.quota,
-      community: parsed.community,
-      knowledgeStage: parsed.knowledgeStage,
-      activePage: parsed.activePage,
-      shortlistIdsInOrder: parsed.shortlistIdsInOrder,
-      explicitPreferences: parsed.explicitPreferences,
-      resetTopic: Boolean(parsed.resetTopic),
+      ...validation.value,
+      sessionId: serverSessionId,
     };
 
     const result = await explainWithMentorAsync(sanitizedRequest, {
@@ -343,7 +342,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(httpStatus, {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
-      "Set-Cookie": `mentor_sid=${clientSessionId}; HttpOnly; SameSite=Lax; Path=/api/mentor`,
+      "Set-Cookie": `mentor_sid=${serverSessionId}; HttpOnly; SameSite=Lax; Path=/api/mentor`,
       "X-Robots-Tag": "noindex, nofollow",
     });
     response.end(JSON.stringify(result));
