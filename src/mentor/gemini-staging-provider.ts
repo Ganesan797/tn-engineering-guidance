@@ -90,6 +90,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     "6. Protective watchdog rule: remind students/parents if relevant that no agent or broker can guarantee a TNEA seat and all official work happens only on tneaonline.org.",
     "7. Never choose or reorder the student's shortlist; final choice order belongs strictly to the student.",
     `8. Keep your reply concise (under ${MAX_RESPONSE_LENGTH} characters).`,
+    "9. Use the exact governed 'district' field for each college; never infer district from a postal pin-code address inside college_name.",
   ].join("\n");
 }
 

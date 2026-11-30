@@ -1010,3 +1010,43 @@ test("M8-T05B District Fidelity & S06 Prediction Routing", async () => {
   assert.equal(s06Res.responseStatus, "BLOCKED");
   assert.equal(s06Res.provider, "none");
 });
+
+
+test("M8-T05C Validator Reason Categories & Tamil Negated Cutoff Disclaimer Forms", () => {
+  const ctx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "BC",
+    language: "ta",
+  });
+  const payload = buildLlmContextPayload(ctx, "EXPLAIN_SELECTED_RESULT", "Explain");
+
+  // Category checks
+  try {
+    validateLlmReply("CEG (1) has affordable fees.", payload);
+    assert.fail("Expected throw");
+  } catch (err) {
+    assert.ok(err instanceof UnsafeModelOutputError);
+    assert.equal(err.category, "FEE_FACT");
+  }
+
+  try {
+    validateLlmReply("CEG (1) Tiruvallur.", payload);
+    assert.fail("Expected throw");
+  } catch (err) {
+    assert.ok(err instanceof UnsafeModelOutputError);
+    assert.equal(err.category, "DISTRICT_FIDELITY");
+  }
+
+  // Tamil negated parenthetical / bracketed disclaimers MUST PASS
+  const validTamilDisclaimers = [
+    "இவை அதிகாரப்பூர்வமான இறுதி கட்ஆஃப் (Official closing cutoff) அல்ல, மேலும் சேர்க்கைக்கான உத்தரவாதம் கிடையாது.",
+    "இவை அதிகாரப்பூர்வ இறுதி கட்ஆஃப் [Cutoff] அல்ல, சேர்க்கைக்கான உத்தரவாதமும் அல்ல.",
+    "இவை அதிகாரப்பூர்வமான இறுதி கட்ஆஃப் (Cutoff) மதிப்பெண்கள் அல்ல.",
+  ];
+  for (const text of validTamilDisclaimers) {
+    assert.ok(validateLlmReply(text, payload).length > 0, `Expected PASS for: ${text}`);
+  }
+});

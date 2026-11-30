@@ -2,17 +2,40 @@ import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import { MAX_RESPONSE_LENGTH, type LlmContextPayload } from "./types.ts";
 
+export type ValidatorErrorCategory =
+  | "ENTITY_FIDELITY"
+  | "DISTRICT_FIDELITY"
+  | "NUMERICAL_FIDELITY"
+  | "EVIDENCE_FIDELITY"
+  | "QUOTA_FIDELITY"
+  | "PREDICTION_LANGUAGE"
+  | "PLACEMENT_FACT"
+  | "FEE_FACT"
+  | "INSTITUTIONAL_STATUS"
+  | "UNINTRODUCED_FACT"
+  | "SHORTLIST_ORDER"
+  | "ACTION_VALIDATION"
+  | "OTHER_VALIDATOR_ERROR";
+
 export class UnsafeModelOutputError extends Error {
-  constructor(message = "Model output failed post-generation safety validation") {
+  public readonly category: ValidatorErrorCategory;
+  public readonly detail: string;
+
+  constructor(
+    message = "Model output failed post-generation safety validation",
+    category: ValidatorErrorCategory = "OTHER_VALIDATOR_ERROR"
+  ) {
     super(message);
     this.name = "UnsafeModelOutputError";
+    this.category = category;
+    this.detail = message;
   }
 }
 
 const UNSAFE_OUTPUT_PATTERNS: readonly RegExp[] = [
   /\b(safe\s+(?:college|choice|option)|target\s+(?:college|choice|option)|dream\s+(?:college|choice|option)|guaranteed\s+admission|sure\s+seat|\d+%\s*chance|will\s+definitely\s+get|likely\s+to\s+get|admission\s+(?:chance|probability)|i\s+recommend\s+(?:this|choosing|joining)|you\s+should\s+choose)\b/i,
   /\b(?:predicted|expected|likely|estimated|probable|projected|forecast(?:ed)?)\s+(?:closing\s+|admission\s+)?(?:cutoff|cut-off|mark|marks|score|rank)\b/i,
-  /(பாதுகாப்பான\s*(?:கல்லூரி|தேர்வு)|உறுதியாக\s*கிடைக்குமா|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்|எதிர்பார்க்கப்படும்\s*கட்-ஆஃப்|கிடைக்க\s*வாய்ப்பு|இதைத்\s*தேர்ந்தெடுக்கவும்)/i,
+  /(பாதுகாப்பான\s*(?:கல்லூரி|தேர்வு)|உறுதியாக\s*கிடைக்குமா|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்(?!\s*(?:அல்ல|கிடையாது))|எதிர்பார்க்கப்படும்\s*கட்-ஆஃப்|கிடைக்க\s*வாய்ப்பு|இதைத்\s*தேர்ந்தெடுக்கவும்)/i,
 ];
 
 const DISCLAIMER_OR_NEGATION_RE =
@@ -31,9 +54,9 @@ const INSTITUTIONAL_STATUS_FAMILY_RE =
   /\b(?:(?:is|are|has|have|was|became)\s+(?:an?\s+)?(?:autonomous(?:\s+(?:college|institution|status))?|constituent\s+college|university\s+department|deemed\s+university|(?:government|govt|government[- ]aided|aided|private|self[- ]financing)\s+(?:college|institution))|autonomous\s+(?:college|status)|aicte\s+approved|approved\s+by\s+aicte|\bnba\b|\bnaac\b|\bnirf\b|affiliated\s+(?:to|with)\b|university\s+affiliation|ranked\s+(?:#?\d+|highly)|top\s+\d+\s+college|\d+\s+vacant\s+seats?|seats?\s+vacant|(?:bus|transport|lab|campus)\s+facilities?|smart\s+classrooms?|hostel\s+(?:rooms?|mess|available|facilities))\b/i;
 
 const MISLABELED_CUTOFF_RE =
-  /\b(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|அதிகாரப்பூர்வ\s+(?:இறுதி\s+)?கட்-ஆஃப்/i;
+  /\b(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|அதிகாரப்பூர்வ(?:மான)?\s+(?:இறுதி\s+)?கட்-?ஆஃப்/i;
 const NEGATED_MISLABEL_RE =
-  /\bnot\s+(?:an?\s+)?(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|அதிகாரப்பூர்வ\s+(?:இறுதி\s+)?கட்-ஆஃப்\s+அல்ல/i;
+  /\bnot\s+(?:an?\s+)?(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\s*[\)\]]\s*(?:மதிப்பெண்கள்?\s*)?(?:அல்ல|கிடையாது)|அதிகாரப்பூர்வ(?:மான)?\s+(?:இறுதி\s+)?கட்-?ஆஃப்(?:\s*[\(\[][^\)\]]+[\)\]])?(?:\s+மதிப்பெண்கள்?)?\s*(?:அல்ல|கிடையாது)/i;
 
 const KNOWN_BRANCH_NAMES: readonly { code: string; pattern: RegExp }[] = [
   { code: "CS", pattern: /\bcomputer\s+science\b/i },
@@ -71,10 +94,13 @@ export function validateLlmReply(
 ): string {
   const cleaned = rawText.replace(/\s+/g, " ").trim();
   if (!cleaned) {
-    throw new UnsafeModelOutputError("Empty model reply");
+    throw new UnsafeModelOutputError("Empty model reply", "OTHER_VALIDATOR_ERROR");
   }
   if (UNSAFE_OUTPUT_PATTERNS.some((re) => re.test(cleaned))) {
-    throw new UnsafeModelOutputError("Generated text contained prohibited prediction/ranking wording");
+    throw new UnsafeModelOutputError(
+      "Generated text contained prohibited prediction/ranking wording",
+      "PREDICTION_LANGUAGE"
+    );
   }
   const groundedLower = groundedEvidenceSnippets.map((s) => s.toLowerCase());
   const sentences = cleaned.split(/(?<!\d)[.!?]+(?!\d)/).map((s) => s.trim()).filter(Boolean);
@@ -84,18 +110,24 @@ export function validateLlmReply(
       if (DISCLAIMER_OR_NEGATION_RE.test(clause)) continue;
       if (groundedLower.some((g) => g.includes(clause.toLowerCase()))) continue;
       if (PLACEMENT_FACT_FAMILY_RE.test(clause)) {
-        throw new UnsafeModelOutputError("Generated text contained unintroduced placement claim");
+        throw new UnsafeModelOutputError("Generated text contained unintroduced placement claim", "PLACEMENT_FACT");
       }
       if (FEE_FACT_FAMILY_RE.test(clause)) {
-        throw new UnsafeModelOutputError("Generated text contained unintroduced fee claim");
+        throw new UnsafeModelOutputError("Generated text contained unintroduced fee claim", "FEE_FACT");
       }
       if (INSTITUTIONAL_STATUS_FAMILY_RE.test(clause)) {
-        throw new UnsafeModelOutputError("Generated text contained unintroduced institutional-status claim");
+        throw new UnsafeModelOutputError(
+          "Generated text contained unintroduced institutional-status claim",
+          "INSTITUTIONAL_STATUS"
+        );
       }
     }
   }
   if (MISLABELED_CUTOFF_RE.test(cleaned) && !NEGATED_MISLABEL_RE.test(cleaned)) {
-    throw new UnsafeModelOutputError("Generated text relabeled historical minimum mark as official/closing/predicted cutoff");
+    throw new UnsafeModelOutputError(
+      "Generated text relabeled historical minimum mark as official/closing/predicted cutoff",
+      "EVIDENCE_FIDELITY"
+    );
   }
 
   if (payload) {
@@ -134,12 +166,12 @@ export function validateLlmReply(
     for (const token of fourDigitMatches) {
       if (governedYears.has(token)) {
         if (payload.selected_offerings.length > 0 && !allowedYears.has(token)) {
-          throw new UnsafeModelOutputError(`Evidence mismatch: ungrounded year ${token}`);
+          throw new UnsafeModelOutputError(`Evidence mismatch: ungrounded year ${token}`, "EVIDENCE_FIDELITY");
         }
         continue;
       }
       if (!allowedCodes.has(token)) {
-        throw new UnsafeModelOutputError(`Entity mismatch: ungrounded 4-digit code ${token}`);
+        throw new UnsafeModelOutputError(`Entity mismatch: ungrounded 4-digit code ${token}`, "ENTITY_FIDELITY");
       }
     }
 
@@ -151,7 +183,7 @@ export function validateLlmReply(
       if (governedYears.has(num) || num === "200") continue;
       const normalized = String(parseInt(num, 10));
       if (!allowedCodes.has(num) && !allowedCodes.has(normalized)) {
-        throw new UnsafeModelOutputError(`Entity mismatch: ungrounded college code ${num}`);
+        throw new UnsafeModelOutputError(`Entity mismatch: ungrounded college code ${num}`, "ENTITY_FIDELITY");
       }
     }
 
@@ -180,7 +212,10 @@ export function validateLlmReply(
             return new RegExp(`\\b${esc}\\b`, "i").test(qLower);
           });
           if (allExpected.length > 0 && !matchesOwnName) {
-            throw new UnsafeModelOutputError(`Entity mismatch: college code ${off.college_code} paired with wrong name`);
+            throw new UnsafeModelOutputError(
+              `Entity mismatch: college code ${off.college_code} paired with wrong name`,
+              "ENTITY_FIDELITY"
+            );
           }
         }
       }
@@ -191,7 +226,7 @@ export function validateLlmReply(
           if (alias.length < 3) continue;
           const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           if (new RegExp(`\\b${escaped}\\b`, "i").test(qLower)) {
-            throw new UnsafeModelOutputError(`Entity mismatch: ungrounded college name/alias ${alias}`);
+            throw new UnsafeModelOutputError(`Entity mismatch: ungrounded college name/alias ${alias}`, "ENTITY_FIDELITY");
           }
         }
       }
@@ -203,12 +238,12 @@ export function validateLlmReply(
         if (bCode === "OC" || bCode === "BC" || bCode === "SC" || bCode === "ST" || bCode === "TNEA") continue;
         if (allowedAliasesUpper.has(bCode)) continue;
         if (!allowedBranchCodes.has(bCode)) {
-          throw new UnsafeModelOutputError(`Entity mismatch: unpaired or fake branch code ${bCode}`);
+          throw new UnsafeModelOutputError(`Entity mismatch: unpaired or fake branch code ${bCode}`, "ENTITY_FIDELITY");
         }
       }
       for (const kb of KNOWN_BRANCH_NAMES) {
         if (kb.pattern.test(cleaned) && !allowedBranchCodes.has(kb.code)) {
-          throw new UnsafeModelOutputError(`Entity mismatch: unpaired branch name ${kb.code}`);
+          throw new UnsafeModelOutputError(`Entity mismatch: unpaired branch name ${kb.code}`, "ENTITY_FIDELITY");
         }
       }
 
@@ -218,7 +253,7 @@ export function validateLlmReply(
         for (const rm of roundMatches) {
           const citedRound = `ROUND_${rm[1]}`;
           if (!allowedRounds.has(citedRound)) {
-            throw new UnsafeModelOutputError(`Evidence mismatch: ungrounded round ${citedRound}`);
+            throw new UnsafeModelOutputError(`Evidence mismatch: ungrounded round ${citedRound}`, "EVIDENCE_FIDELITY");
           }
         }
       }
@@ -226,15 +261,15 @@ export function validateLlmReply(
       const commMatches = cleaned.match(/\b(OC|BC|BCM|MBC|SC|SCA|ST)\b/g) ?? [];
       for (const cm of commMatches) {
         if (!allowedCommunities.has(cm.toUpperCase())) {
-          throw new UnsafeModelOutputError(`Evidence mismatch: ungrounded community ${cm}`);
+          throw new UnsafeModelOutputError(`Evidence mismatch: ungrounded community ${cm}`, "EVIDENCE_FIDELITY");
         }
       }
 
       if (/(?:7\.5%|அரசுப்\s*பள்ளி)/i.test(cleaned) && !allowedQuotas.has("GOVT_SCHOOL_7_5")) {
-        throw new UnsafeModelOutputError("Evidence mismatch: ungrounded 7.5% quota reference");
+        throw new UnsafeModelOutputError("Evidence mismatch: ungrounded 7.5% quota reference", "QUOTA_FIDELITY");
       }
       if (/(?:general\s+academic|பொதுக்\s*கல்விப்\s*பிரிவு)/i.test(cleaned) && !allowedQuotas.has("GENERAL_ACADEMIC")) {
-        throw new UnsafeModelOutputError("Evidence mismatch: ungrounded General Academic quota reference");
+        throw new UnsafeModelOutputError("Evidence mismatch: ungrounded General Academic quota reference", "QUOTA_FIDELITY");
       }
 
       // f) College -> District fidelity (only when district is present in grounded offerings)
@@ -275,7 +310,7 @@ export function validateLlmReply(
             new RegExp(`\\b${esc}\\b`, "i").test(textForDistrictCheck) &&
             !allowedDistricts.has(dist.toLowerCase())
           ) {
-            throw new UnsafeModelOutputError(`Entity mismatch: ungrounded district ${dist}`);
+            throw new UnsafeModelOutputError(`Entity mismatch: ungrounded district ${dist}`, "DISTRICT_FIDELITY");
           }
         }
 
@@ -284,7 +319,7 @@ export function validateLlmReply(
           const candidate = dm[1].toLowerCase();
           if (candidate === "same" || candidate === "this" || candidate === "your" || candidate === "home") continue;
           if (!allowedDistricts.has(candidate)) {
-            throw new UnsafeModelOutputError(`Entity mismatch: invented district ${dm[1]}`);
+            throw new UnsafeModelOutputError(`Entity mismatch: invented district ${dm[1]}`, "DISTRICT_FIDELITY");
           }
         }
 
@@ -317,7 +352,8 @@ export function validateLlmReply(
                 !segAllowedDistricts.has(dist.toLowerCase())
               ) {
                 throw new UnsafeModelOutputError(
-                  `Entity mismatch: wrong district ${dist} for college ${mentionedOfferings.map((o) => o.college_code).join(",")}`
+                  `Entity mismatch: wrong district ${dist} for college ${mentionedOfferings.map((o) => o.college_code).join(",")}`,
+                  "DISTRICT_FIDELITY"
                 );
               }
             }
@@ -335,7 +371,7 @@ export function validateLlmReply(
       if (CANONICAL_DECIMALS_OR_TOTALS.has(val)) continue;
       const matchesSupplied = allowedMarks.some((m) => Math.abs(m - val) < 0.005);
       if (!matchesSupplied) {
-        throw new UnsafeModelOutputError(`Numeric fidelity mismatch: ungrounded mark ${numStr}`);
+        throw new UnsafeModelOutputError(`Numeric fidelity mismatch: ungrounded mark ${numStr}`, "NUMERICAL_FIDELITY");
       }
     }
   }
