@@ -102,7 +102,14 @@ export interface MentorRequest {
   readonly conversationState?: TemporaryConversationState;
   readonly explicitPreferences?: StudentPreferenceContext;
   readonly resetTopic?: boolean;
+  readonly computedCutoff?: number | null;
+  readonly staleContext?: boolean;
 }
+
+export type MentorRoutingClass =
+  | "DETERMINISTIC_ONLY"
+  | "CANONICAL_GUIDANCE"
+  | "MENTOR_ALLOWED";
 
 export type AllowedMentorPage =
   | "guidance"
@@ -129,16 +136,26 @@ export type MentorResponseStatus =
   | "DETERMINISTIC"
   | "AI_ASSISTED_MOCK"
   | "CLARIFICATION_REQUIRED"
+  | "NEEDS_DISAMBIGUATION"
+  | "STALE_EVIDENCE"
+  | "HELD_EVIDENCE"
+  | "CONFLICTING_EVIDENCE"
+  | "UNAVAILABLE_EVIDENCE"
   | "INSUFFICIENT_EVIDENCE"
   | "BLOCKED"
   | "FALLBACK"
+  | "MENTOR_OUTPUT_REJECTED"
+  | "TURN_LIMIT_REACHED"
   | "OFFICIAL_ESCALATION";
 
 export type MentorSiteActionKind =
   | "OPEN_COLLEGE"
+  | "VIEW_OTHER_BRANCHES"
+  | "VIEW_OTHER_COLLEGES_FOR_BRANCH"
   | "SHOW_BRANCH_DETAILS"
   | "SHOW_HISTORICAL_EVIDENCE"
   | "SHOW_OFFICIAL_GUIDANCE"
+  | "OPEN_OFFICIAL_SOURCE"
   | "REQUEST_FILTER_VIEW"
   | "OPEN_SHORTLIST"
   | "RESET_TOPIC";

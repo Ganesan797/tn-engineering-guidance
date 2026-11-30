@@ -47,6 +47,7 @@ export * from "./grounding-packet.ts";
 export * from "./action-validator.ts";
 export * from "./session-store.ts";
 export * from "./request-schema.ts";
+export * from "./runtime.ts";
 
 export interface MentorOperationalEvent {
   readonly mentor_route: MentorResponse["route"];

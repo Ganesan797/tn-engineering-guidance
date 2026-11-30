@@ -10,9 +10,12 @@ import {
 
 const ALLOWED_ACTION_KINDS = new Set<MentorSiteActionKind>([
   "OPEN_COLLEGE",
+  "VIEW_OTHER_BRANCHES",
+  "VIEW_OTHER_COLLEGES_FOR_BRANCH",
   "SHOW_BRANCH_DETAILS",
   "SHOW_HISTORICAL_EVIDENCE",
   "SHOW_OFFICIAL_GUIDANCE",
+  "OPEN_OFFICIAL_SOURCE",
   "REQUEST_FILTER_VIEW",
   "OPEN_SHORTLIST",
   "RESET_TOPIC",
@@ -101,8 +104,26 @@ export function validateMentorSiteActions(
     }
 
     switch (action.actionKind) {
-      case "OPEN_COLLEGE": {
+      case "OPEN_COLLEGE":
+      case "VIEW_OTHER_BRANCHES": {
         if (!normalizeCollegeCode(action.canonicalIds.collegeCode)) continue;
+        valid.push({ ...action, requiresConfirmation: false, validationResult: "VALID" });
+        break;
+      }
+      case "VIEW_OTHER_COLLEGES_FOR_BRANCH": {
+        const bId = action.canonicalIds.branchId?.trim().toUpperCase();
+        const exists =
+          Boolean(bId) &&
+          HISTORICAL_OBSERVATIONS.getAllGovernedOfferings().some(
+            (o) => o.programmeCode.toUpperCase() === bId
+          );
+        if (!exists) continue;
+        valid.push({ ...action, requiresConfirmation: false, validationResult: "VALID" });
+        break;
+      }
+      case "OPEN_OFFICIAL_SOURCE": {
+        const dest = action.payload?.url;
+        if (dest !== undefined && dest !== "https://www.tneaonline.org/") continue;
         valid.push({ ...action, requiresConfirmation: false, validationResult: "VALID" });
         break;
       }

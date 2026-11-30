@@ -108,6 +108,16 @@ export function validateMentorRequestPayload(raw: unknown): RequestValidationRes
   if (raw.resetTopic !== undefined && typeof raw.resetTopic !== "boolean") {
     return { ok: false, error: "resetTopic must be a boolean." };
   }
+  if (
+    raw.computedCutoff !== undefined &&
+    raw.computedCutoff !== null &&
+    (typeof raw.computedCutoff !== "number" || !Number.isFinite(raw.computedCutoff) || raw.computedCutoff < 0 || raw.computedCutoff > 200)
+  ) {
+    return { ok: false, error: "computedCutoff must be a number between 0 and 200 or null." };
+  }
+  if (raw.staleContext !== undefined && typeof raw.staleContext !== "boolean") {
+    return { ok: false, error: "staleContext must be a boolean." };
+  }
   if (raw.explicitPreferences !== undefined) {
     if (!isPlainObject(raw.explicitPreferences)) {
       return { ok: false, error: "explicitPreferences must be an object." };
@@ -137,6 +147,8 @@ export function validateMentorRequestPayload(raw: unknown): RequestValidationRes
       shortlistIdsInOrder: raw.shortlistIdsInOrder as MentorRequest["shortlistIdsInOrder"],
       explicitPreferences: raw.explicitPreferences as MentorRequest["explicitPreferences"],
       resetTopic: raw.resetTopic as MentorRequest["resetTopic"],
+      computedCutoff: raw.computedCutoff as MentorRequest["computedCutoff"],
+      staleContext: raw.staleContext as MentorRequest["staleContext"],
     },
   };
 }
