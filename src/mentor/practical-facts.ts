@@ -319,24 +319,5 @@ export function selectQuestionRelevantPracticalFacts(
 
   const result: GovernedPracticalFact[] = [...approved];
 
-  // If fee is asked and no verified fee fact exists, attach bounded general guidance derived only from governed institutionType
-  if (asksFee && !approved.some((f) => FEE_TYPES.has(f.fact_type)) && context.selected_evidence.length > 0) {
-    const first = context.selected_evidence[0]!;
-    if (first.institutionType) {
-      result.push({
-        fact_type: "TUITION_FEE",
-        value:
-          "Government/aided institutions generally follow lower tuition structures than many self-financing colleges, but exact fees should be checked from official fee data.",
-        entity_id: first.collegeCode,
-        source_type: "COHORT_METADATA",
-        source_reference: "COHORT_300_METADATA.type (bounded general guidance; not a college-specific fee figure)",
-        source_year: context.historical_year,
-        review_state: "APPROVED",
-        truth_state: "BOUNDED_GENERAL",
-        locator: `college:${first.collegeCode}`,
-      });
-    }
-  }
-
   return result;
 }

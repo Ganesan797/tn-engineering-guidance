@@ -155,10 +155,12 @@ export async function runDiagnostics(scenarios = DIAGNOSTIC_SCENARIOS, phase = "
           evidenceState: e.evidenceState,
         }));
 
+        const startedAt = Date.now();
         const res = await explainWithMentorAsync(
           { ...sc.request },
           { env, geminiProvider: provider, sessionStore: new MentorSessionStore() }
         );
+        const elapsedMs = Date.now() - startedAt;
         const cap = popCapture();
         const rejected = res.responseStatus === "FALLBACK";
         const fallbackSource = res.fallbackSource ?? null;
@@ -171,6 +173,11 @@ export async function runDiagnostics(scenarios = DIAGNOSTIC_SCENARIOS, phase = "
           scenarioId: sc.id,
           rep,
           httpStatus: cap.httpStatus,
+          timeoutClass: fallbackSource === "PROVIDER_TIMEOUT" ? "TIMEOUT_ABORT" : null,
+          elapsedMs,
+          retryCount: 0,
+          providerErrorCategory:
+            fallbackSource && fallbackSource !== "OUTPUT_VALIDATOR" ? fallbackSource : null,
           responseStatus: res.responseStatus,
           acceptedFirstPass: res.provider === "gemini" && res.responseStatus === "AI_ASSISTED_MOCK",
           rejected,

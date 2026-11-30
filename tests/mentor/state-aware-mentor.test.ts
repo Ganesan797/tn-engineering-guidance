@@ -1415,20 +1415,35 @@ test("M8-T05F: PRACTICAL_STUDENT_USECASE_TESTS & LOCAL_PRACTICAL_FACT_MATRIX", (
   );
 
   const ungroundedFeePayload = buildLlmContextPayload(cegCtx, "EXPLAIN_SELECTED_RESULT", "What is the tuition fee?", []);
-  assert.equal(ungroundedFeePayload.practical_facts?.[0]?.truth_state, "BOUNDED_GENERAL");
+  assert.equal(ungroundedFeePayload.practical_facts, undefined);
+  assert.throws(
+    () =>
+      validateLlmReply(
+        "Government/aided institutions generally follow lower tuition structures than many self-financing colleges.",
+        ungroundedFeePayload
+      ),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "FEE_FACT"
+  );
   assert.ok(
     validateLlmReply(
-      "Government/aided institutions generally follow lower tuition structures than many self-financing colleges, but exact fees should be checked from official fee data.",
+      "Exact college-specific fee information is not available in the governed evidence. Check official fee information.",
       ungroundedFeePayload
     ).length > 0
   );
   assert.ok(validateLlmReply("Exact fee is not established by the current governed evidence.", ungroundedFeePayload).length > 0);
+  for (const badFee of ["CEG கட்டணம் குறைவு.", "CEG கட்டணம் அதிகம்.", "CEG (1) fees kammi.", "CEG fees adhigam."]) {
+    assert.throws(
+      () => validateLlmReply(badFee, ungroundedFeePayload),
+      (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "FEE_FACT",
+      `Expected FEE_FACT rejection for: ${badFee}`
+    );
+  }
   assert.throws(
-    () => validateLlmReply("CEG (1) fees kammi.", ungroundedFeePayload),
+    () => validateLlmReply("CEG (1) has hostel fee ₹50,000.", feePayload),
     (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "FEE_FACT"
   );
 
-  // 4. Placements: evidence-bound allowed, subjective/Tier-1/wrong stat rejected
+  // 4. Placements: evidence-bound allowed, subjective/Tier-1/Tamil/wrong stat rejected
   const placementPayload = buildLlmContextPayload(cegCtx, "EXPLAIN_SELECTED_RESULT", "How are placements?", sampleFacts);
   assert.ok(validateLlmReply("CEG (1) reported 92% placement in 2025 with median package 8.5 LPA.", placementPayload).length > 0);
   assert.throws(
@@ -1440,6 +1455,10 @@ test("M8-T05F: PRACTICAL_STUDENT_USECASE_TESTS & LOCAL_PRACTICAL_FACT_MATRIX", (
     (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "PLACEMENT_FACT"
   );
   assert.throws(
+    () => validateLlmReply("CEG சிறந்த வேலைவாய்ப்பு கொண்டது.", ungroundedFeePayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "PLACEMENT_FACT"
+  );
+  assert.throws(
     () => validateLlmReply("CEG (1) is a Tier-1 college therefore better.", placementPayload),
     (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "PREDICTION_LANGUAGE"
   );
@@ -1447,8 +1466,15 @@ test("M8-T05F: PRACTICAL_STUDENT_USECASE_TESTS & LOCAL_PRACTICAL_FACT_MATRIX", (
     () => validateLlmReply("CEG (1) placement nalla irukkum.", ungroundedFeePayload),
     (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "PLACEMENT_FACT"
   );
+  for (const tamilRank of ["CEG இந்த கல்லூரி சிறந்தது.", "CEG தான் நல்லது.", "CEG சிறந்தது."]) {
+    assert.throws(
+      () => validateLlmReply(tamilRank, ungroundedFeePayload),
+      (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "PREDICTION_LANGUAGE",
+      `Expected ranking rejection for: ${tamilRank}`
+    );
+  }
 
-  // 5. Autonomy, Affiliation, Minority: grounded vs contradictory vs ungrounded
+  // 5. Autonomy, Affiliation (English + Tamil), Minority, and negative/unavailable records
   const statusPayload = buildLlmContextPayload(
     cegCtx,
     "EXPLAIN_SELECTED_RESULT",
@@ -1456,7 +1482,12 @@ test("M8-T05F: PRACTICAL_STUDENT_USECASE_TESTS & LOCAL_PRACTICAL_FACT_MATRIX", (
     sampleFacts
   );
   assert.ok(validateLlmReply("CEG (1) is an autonomous institution affiliated with Anna University.", statusPayload).length > 0);
+  assert.ok(validateLlmReply("CEG (1) அண்ணா பல்கலைக்கழகத்துடன் இணைக்கப்பட்டுள்ளது.", statusPayload).length > 0);
   assert.ok(validateLlmReply("CEG (1) தன்னாட்சி நிறுவனம்.", statusPayload).length > 0);
+  assert.throws(
+    () => validateLlmReply("CEG (1) பாரதியார் பல்கலைக்கழகத்துடன் இணைக்கப்பட்டுள்ளது.", statusPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
+  );
   assert.throws(
     () => validateLlmReply("CEG (1) is a minority institution.", statusPayload),
     (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
@@ -1465,6 +1496,36 @@ test("M8-T05F: PRACTICAL_STUDENT_USECASE_TESTS & LOCAL_PRACTICAL_FACT_MATRIX", (
     () => validateLlmReply("CEG (1) சிறுபான்மையினர் கல்லூரி.", statusPayload),
     (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
   );
+
+  // False / unavailable institutional records MUST reject positive claims
+  const negativeFacts: GovernedPracticalFact[] = [
+    { fact_type: "AUTONOMY", value: "NON_AUTONOMOUS", entity_id: "1", source_type: "INSTITUTION_APPROVAL_RECORD", source_reference: "UGC", source_year: 2025, review_state: "APPROVED", truth_state: "VERIFIED" },
+    { fact_type: "AICTE", value: "false", entity_id: "1", source_type: "INSTITUTION_APPROVAL_RECORD", source_reference: "AICTE", source_year: 2025, review_state: "APPROVED", truth_state: "VERIFIED" },
+    { fact_type: "NBA", value: "unavailable", entity_id: "1", source_type: "INSTITUTION_APPROVAL_RECORD", source_reference: "NBA", source_year: 2025, review_state: "APPROVED", truth_state: "UNAVAILABLE" },
+    { fact_type: "NAAC", value: "not_accredited", entity_id: "1", source_type: "INSTITUTION_APPROVAL_RECORD", source_reference: "NAAC", source_year: 2025, review_state: "APPROVED", truth_state: "VERIFIED" },
+    { fact_type: "NIRF", value: "not_ranked", entity_id: "1", source_type: "NIRF_OR_INSTITUTION_REPORT", source_reference: "NIRF", source_year: 2025, review_state: "APPROVED", truth_state: "VERIFIED" },
+    { fact_type: "MINORITY_STATUS", value: false, entity_id: "1", source_type: "OFFICIAL_TNEA_CIRCULAR", source_reference: "TNEA", source_year: 2026, review_state: "APPROVED", truth_state: "VERIFIED" },
+  ];
+  const negativePayload = buildLlmContextPayload(
+    cegCtx,
+    "EXPLAIN_SELECTED_RESULT",
+    "Is CEG autonomous AICTE NBA NAAC NIRF minority?",
+    negativeFacts
+  );
+  for (const positiveOverNegative of [
+    "CEG (1) is an autonomous college.",
+    "CEG (1) is AICTE approved.",
+    "CEG (1) has NBA accreditation.",
+    "CEG (1) has NAAC accreditation.",
+    "CEG (1) has NIRF rank 14.",
+    "CEG (1) is a minority college.",
+  ]) {
+    assert.throws(
+      () => validateLlmReply(positiveOverNegative, negativePayload),
+      (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS",
+      `Expected rejection for negative/unavailable fact: ${positiveOverNegative}`
+    );
+  }
 
   // 6. Neutral comparison without ranking passes; "is better than" fails
   const compareCtx = resolveBoundedContext({

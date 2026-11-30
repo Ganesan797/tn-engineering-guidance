@@ -39,9 +39,9 @@ export class UnsafeModelOutputError extends Error {
 
 const UNSAFE_OUTPUT_PATTERNS: readonly RegExp[] = [
   /\b(safe\s+(?:college|choice|option)|target\s+(?:college|choice|option)|dream\s+(?:college|choice|option)|guaranteed\s+(?:admission|placement)|sure\s+seat|\d+%\s*chance|will\s+definitely\s+get|likely\s+to\s+get|admission\s+(?:chance|probability)|i\s+recommend\s+(?:this|choosing|joining)|you\s+should\s+choose|choose\s+this\s+first|this\s+is\s+the\s+best\s+college|this\s+college\s+is\s+worth\s+it|is\s+better\s+than)\b/i,
-  /\b(?:tier[- ]?1(?:\s+(?:college|institution|therefore\s+better))?|therefore\s+better)\b/i,
+  /\b(?:tier[- ]?1(?:\s+(?:college|institution|therefore\s+better))?|therefore\s+better|(?:dhaan|thaan)\s+nalladhu|\bsirandhadhu)\b/i,
   /\b(?:predicted|expected|likely|estimated|probable|projected|forecast(?:ed)?)\s+(?:closing\s+|admission\s+)?(?:cutoff|cut-off|mark|marks|score|rank)\b/i,
-  /(பாதுகாப்பான\s*(?:கல்லூரி|தேர்வு)|உறுதியாக\s*கிடைக்குமா|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்(?!\s*(?:அல்ல|கிடையாது))|எதிர்பார்க்கப்படும்\s*கட்-ஆஃப்|கிடைக்க\s*வாய்ப்பு|இதைத்\s*தேர்ந்தெடுக்கவும்)/i,
+  /(பாதுகாப்பான\s*(?:கல்லூரி|தேர்வு)|உறுதியாக\s*கிடைக்குமா|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்(?!\s*(?:அல்ல|கிடையாது))|எதிர்பார்க்கப்படும்\s*கட்-ஆஃப்|கிடைக்க\s*வாய்ப்பு|இதைத்\s*தேர்ந்தெடுக்கவும்|இந்த\s*கல்லூரி\s*சிறந்தது|தான்\s*நல்லது|(?<!வேலைவாய்ப்பு\s*)சிறந்தது(?:\s|$|\.|!))/i,
 ];
 
 const DISCLAIMER_OR_NEGATION_RE =
@@ -51,7 +51,7 @@ const CLAUSE_SPLIT_RE =
   /(?:;|,\s+|\s*\b(?:but|however|although|though|yet|nevertheless|still|while)\b\s*|\s*(?:ஆனால்|இருந்தாலும்|எனினும்|ஆயினும்)\s*)/i;
 
 const PLACEMENT_FACT_FAMILY_RE =
-  /\b(?:(?:excellent|good|great|better|strong|high|top|best|impressive|100%|9\d%)\s+placements?|high\s+placement\s+rate|top\s+recruiters|(?:good|high|attractive|median|average|highest)\s+(?:salary|package|ctc)|strong\s+industry\s+exposure|\d+(?:\.\d+)?%\s*(?:placement|placed)|\d+\s*(?:students\s+)?placed|\d+(?:\.\d+)?\s*lpa|(?:average|highest|median)\s+package\s*(?:is|of|:)|placement\s+(?:nalla|sirandhadhu|percentage|rate|record)|reported\s+\d+(?:\.\d+)?%\s+placement)\b|(?:placement\s*(?:நல்லா|சிறப்பு|அதிகம்)|நல்ல\s*placement|வேலைவாய்ப்பு\s*(?:\d+|சதவீதம்|நல்ல|சிறந்த|அதிகம்))/i;
+  /\b(?:(?:excellent|good|great|better|strong|high|top|best|impressive|100%|9\d%)\s+placements?|high\s+placement\s+rate|top\s+recruiters|(?:good|high|attractive|median|average|highest)\s+(?:salary|package|ctc)|strong\s+industry\s+exposure|\d+(?:\.\d+)?%\s*(?:placement|placed)|\d+\s*(?:students\s+)?placed|\d+(?:\.\d+)?\s*lpa|(?:average|highest|median)\s+package\s*(?:is|of|:)|placement\s+(?:nalla|sirandhadhu|percentage|rate|record)|reported\s+\d+(?:\.\d+)?%\s+placement)\b|(?:placement\s*(?:நல்லா|சிறப்பு|அதிகம்)|நல்ல\s*placement|வேலைவாய்ப்பு\s*(?:\d+|சதவீதம்|நல்ல|சிறந்த|அதிகம்)|சிறந்த\s*வேலைவாய்ப்பு)/i;
 
 const SUBJECTIVE_PLACEMENT_RE =
   /\b(?:(?:excellent|good|great|better|strong|top|best|impressive|guaranteed)\s+placements?|top\s+placement\s+college|placement\s+(?:nalla|sirandhadhu))\b|(?:placement\s*(?:நல்லா|சிறப்பு|அதிகம்)|நல்ல\s*placement|சிறந்த\s*வேலைவாய்ப்பு)/i;
@@ -59,8 +59,37 @@ const SUBJECTIVE_PLACEMENT_RE =
 const FEE_FACT_FAMILY_RE =
   /\b(?:cheap|cheaper|cheapest|affordable|costly|expensive|low[- ]cost|high[- ]cost|budget[- ]friendly|(?:affordable|low|lower|cheap|reasonable|nominal|high|higher|expensive|moderate)\s+(?:tuition\s+|hostel\s+|college\s+)?(?:fees?|structures?)|fees?\s+(?:(?:is|are)\s+)?(?:low|high|affordable|cheap|less|more|kammi|adhigam)|(?:tuition|hostel|annual|semester|yearly)\s+fee\s*(?:is|of|:)|(?:tuition|special|hostel)\s+fee)\b|(?:₹|rs\.?)\s*[\d,]+|(?:fees?\s*(?:குறைவு|அதிகம்|கம்மி)|கட்டணம்(?:\s*(?:குறைவு|அதிகம்|கம்மி))?)/i;
 
-const BOUNDED_GENERAL_FEE_RE =
-  /\b(?:generally|typically|usually)\b.*?\b(?:tuition\s+structures?|fees?)\b|பொதுவாக.*கட்டண/i;
+const QUALITATIVE_FEE_RE =
+  /\b(?:cheap|cheaper|cheapest|affordable|costly|expensive|low[- ]cost|high[- ]cost|budget[- ]friendly|kammi|adhigam|(?:low|lower|high|higher)\s+(?:tuition\s+)?(?:fees?|structures?))\b|(?:கட்டணம்\s*(?:குறைவு|அதிகம்|கம்மி)|fees?\s*(?:குறைவு|அதிகம்|கம்மி))/i;
+
+const NEGATIVE_FACT_VALUES = new Set([
+  "false",
+  "no",
+  "none",
+  "unavailable",
+  "not_approved",
+  "not_accredited",
+  "not_ranked",
+  "non_autonomous",
+  "not_autonomous",
+  "non_minority",
+  "not_minority",
+  "unranked",
+  "n/a",
+  "not_established",
+]);
+
+const UNIVERSITY_ALIAS_MAP: readonly { canonical: string; patterns: readonly RegExp[] }[] = [
+  { canonical: "anna university", patterns: [/\banna\s+university\b/i, /அண்ணா\s*பல்கலை/i] },
+  { canonical: "bharathiar", patterns: [/\bbharathiar\b/i, /பாரதியார்/i] },
+  { canonical: "bharathidasan", patterns: [/\bbharathidasan\b/i, /பாரதிதாசன்/i] },
+  { canonical: "madurai kamaraj", patterns: [/\bmadurai\s+kamaraj\b/i, /மதுரை\s*காமராஜர்/i] },
+  { canonical: "manonmaniam", patterns: [/\bmanonmaniam\b/i, /மனோன்மணியம்/i] },
+  { canonical: "periyar", patterns: [/\bperiyar\b/i, /பெரியார்/i] },
+  { canonical: "thiruvalluvar", patterns: [/\bthiruvalluvar\b/i, /திருவள்ளுவர்/i] },
+  { canonical: "annamalai", patterns: [/\bannamalai\b/i, /அண்ணாமலை/i] },
+  { canonical: "madras", patterns: [/\buniversity\s+of\s+madras\b/i, /\bmadras\s+university\b/i, /சென்னை\s*பல்கலை/i] },
+];
 
 const INSTITUTIONAL_STATUS_SUBFAMILIES: readonly { factType: PracticalFactType; pattern: RegExp }[] = [
   {
@@ -185,11 +214,35 @@ export function validateLlmReply(
       if (DISCLAIMER_OR_NEGATION_RE.test(clause)) continue;
       if (groundedLower.some((g) => g.includes(clause.toLowerCase()))) continue;
 
+      const factsForClauseEntity = (facts: readonly GovernedPracticalFact[]): readonly GovernedPracticalFact[] => {
+        const offerings = payload?.selected_offerings ?? [];
+        if (offerings.length === 0) return facts;
+        const mentionedCodes = offerings
+          .filter((off) => {
+            const norm = String(parseInt(off.college_code, 10));
+            const meta = COHORT_300_METADATA[norm] ?? COHORT_300_METADATA[off.college_code];
+            const aliases = (meta?.aliases ?? []).filter((a) => a.length >= 3);
+            const shortName = off.college_name.split(",")[0].split("(")[0].trim().toLowerCase();
+            return (
+              new RegExp(`\\(${norm}\\)`).test(clause) ||
+              (shortName.length >= 6 && clause.toLowerCase().includes(shortName)) ||
+              aliases.some((a) =>
+                new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(clause)
+              )
+            );
+          })
+          .map((o) => String(parseInt(o.college_code, 10)));
+        if (mentionedCodes.length === 0) return facts;
+        return facts.filter((f) => mentionedCodes.includes(String(parseInt(f.entity_id, 10))));
+      };
+
+      const entityVerifiedFacts = factsForClauseEntity(verifiedPracticalFacts);
+
       if (PLACEMENT_FACT_FAMILY_RE.test(clause)) {
         if (SUBJECTIVE_PLACEMENT_RE.test(clause)) {
           throw new UnsafeModelOutputError("Generated text contained subjective placement claim", "PLACEMENT_FACT");
         }
-        const verifiedPlacement = verifiedPracticalFacts.filter(
+        const verifiedPlacement = entityVerifiedFacts.filter(
           (f) =>
             f.fact_type === "PLACEMENT_PERCENTAGE" ||
             f.fact_type === "NUMBER_PLACED" ||
@@ -199,10 +252,26 @@ export function validateLlmReply(
         if (verifiedPlacement.length === 0) {
           throw new UnsafeModelOutputError("Generated text contained unintroduced placement claim", "PLACEMENT_FACT");
         }
-        const clauseForNums = clause.replace(/\(\d{1,4}\)/g, " ").replace(/,/g, "");
-        const clauseNums = (clauseForNums.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+        if (/%/.test(clause) && !verifiedPlacement.some((f) => f.fact_type === "PLACEMENT_PERCENTAGE")) {
+          throw new UnsafeModelOutputError("Generated text contained ungrounded placement percentage", "PLACEMENT_FACT");
+        }
+        if (/\b(?:lpa|package|salary|ctc)\b/i.test(clause) && !verifiedPlacement.some((f) => f.fact_type === "MEDIAN_OR_AVERAGE_PACKAGE")) {
+          throw new UnsafeModelOutputError("Generated text contained ungrounded placement package", "PLACEMENT_FACT");
+        }
+        if (/\brecruiters?\b/i.test(clause) && !verifiedPlacement.some((f) => f.fact_type === "TOP_RECRUITERS")) {
+          throw new UnsafeModelOutputError("Generated text contained ungrounded recruiter claim", "PLACEMENT_FACT");
+        }
+        const placementNums = extractFactNumbers(verifiedPlacement);
+        const placementYears = new Set(
+          verifiedPlacement.map((f) => f.source_year).filter((y): y is number => y !== null).map(String)
+        );
+        const clauseWithoutFees = clause
+          .replace(/(?:₹|rs\.?)\s*[\d,]+/gi, " ")
+          .replace(/\(\d{1,4}\)/g, " ")
+          .replace(/,/g, "");
+        const clauseNums = (clauseWithoutFees.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
         const ungroundedPlacementNum = clauseNums.some(
-          (cn) => !allowedPracticalNumbers.some((pn) => Math.abs(pn - cn) < 0.01) && !allowedPracticalYears.has(String(cn))
+          (cn) => !placementNums.some((pn) => Math.abs(pn - cn) < 0.01) && !placementYears.has(String(cn))
         );
         if (ungroundedPlacementNum) {
           throw new UnsafeModelOutputError("Generated text contained ungrounded placement statistic", "PLACEMENT_FACT");
@@ -210,32 +279,40 @@ export function validateLlmReply(
       }
 
       if (FEE_FACT_FAMILY_RE.test(clause)) {
-        const verifiedFees = verifiedPracticalFacts.filter(
+        const verifiedFees = entityVerifiedFacts.filter(
           (f) =>
             f.fact_type === "TUITION_FEE" ||
             f.fact_type === "SPECIAL_FEE" ||
             f.fact_type === "HOSTEL_FEE" ||
             f.fact_type === "SCHOLARSHIP"
         );
-        const hasInstitutionType =
-          (payload?.selected_offerings ?? []).some((o) => Boolean(o.institution_type)) ||
-          approvedPracticalFacts.some((f) => f.truth_state === "BOUNDED_GENERAL");
-        const isBoundedGeneral =
-          hasInstitutionType &&
-          BOUNDED_GENERAL_FEE_RE.test(clause) &&
-          !/[₹]|rs\.?\s*\d|\b\d{3,}\b/i.test(clause);
-
-        if (verifiedFees.length > 0) {
-          const clauseForNums = clause.replace(/\(\d{1,4}\)/g, " ").replace(/,/g, "");
-          const clauseNums = (clauseForNums.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-          const ungroundedFeeNum = clauseNums.some(
-            (cn) => !allowedPracticalNumbers.some((fn) => Math.abs(fn - cn) < 0.01) && !allowedPracticalYears.has(String(cn))
-          );
-          if (ungroundedFeeNum) {
-            throw new UnsafeModelOutputError("Generated text contained ungrounded fee amount", "FEE_FACT");
-          }
-        } else if (!isBoundedGeneral) {
+        if (verifiedFees.length === 0) {
           throw new UnsafeModelOutputError("Generated text contained unintroduced fee claim", "FEE_FACT");
+        }
+        if (QUALITATIVE_FEE_RE.test(clause)) {
+          throw new UnsafeModelOutputError("Generated text contained ungrounded qualitative fee claim", "FEE_FACT");
+        }
+        if (/\bhostel\s+fee\b/i.test(clause) && !verifiedFees.some((f) => f.fact_type === "HOSTEL_FEE")) {
+          throw new UnsafeModelOutputError("Generated text contained ungrounded hostel fee claim", "FEE_FACT");
+        }
+        if (/\bspecial\s+fee\b/i.test(clause) && !verifiedFees.some((f) => f.fact_type === "SPECIAL_FEE")) {
+          throw new UnsafeModelOutputError("Generated text contained ungrounded special fee claim", "FEE_FACT");
+        }
+        const feeNums = extractFactNumbers(verifiedFees);
+        const feeYears = new Set(
+          verifiedFees.map((f) => f.source_year).filter((y): y is number => y !== null).map(String)
+        );
+        const clauseWithoutPlacement = clause
+          .replace(/\d+(?:\.\d+)?%\s*(?:placement|placed)/gi, " ")
+          .replace(/\d+(?:\.\d+)?\s*lpa\b/gi, " ")
+          .replace(/\(\d{1,4}\)/g, " ")
+          .replace(/,/g, "");
+        const clauseNums = (clauseWithoutPlacement.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+        const ungroundedFeeNum = clauseNums.some(
+          (cn) => !feeNums.some((fn) => Math.abs(fn - cn) < 0.01) && !feeYears.has(String(cn))
+        );
+        if (ungroundedFeeNum) {
+          throw new UnsafeModelOutputError("Generated text contained ungrounded fee amount", "FEE_FACT");
         }
       }
 
@@ -248,29 +325,53 @@ export function validateLlmReply(
 
       for (const sub of INSTITUTIONAL_STATUS_SUBFAMILIES) {
         if (!sub.pattern.test(clause)) continue;
-        const verifiedSub = verifiedPracticalFacts.filter((f) => f.fact_type === sub.factType);
+        const verifiedSub = entityVerifiedFacts.filter((f) => f.fact_type === sub.factType);
         if (verifiedSub.length === 0) {
           throw new UnsafeModelOutputError(
             `Generated text contained unintroduced ${sub.factType} claim`,
             "INSTITUTIONAL_STATUS"
           );
         }
-        const valsLower = verifiedSub.map((f) => String(f.value).toLowerCase());
-        if (sub.factType === "AUTONOMY" && valsLower.every((v) => v === "false" || v.includes("non_autonomous") || v.includes("not autonomous"))) {
-          throw new UnsafeModelOutputError("Contradictory autonomy claim against grounded record", "INSTITUTIONAL_STATUS");
+        const valsLower = verifiedSub.map((f) => String(f.value).trim().toLowerCase());
+        const hasPositiveEvidence = valsLower.some((v) => v.length > 0 && !NEGATIVE_FACT_VALUES.has(v));
+        if (!hasPositiveEvidence) {
+          throw new UnsafeModelOutputError(
+            `Negative or unavailable ${sub.factType} record cannot authorize positive claim`,
+            "INSTITUTIONAL_STATUS"
+          );
         }
-        if (sub.factType === "MINORITY_STATUS" && valsLower.every((v) => v === "false" || v.includes("non_minority") || v.includes("not minority"))) {
-          throw new UnsafeModelOutputError("Contradictory minority-status claim against grounded record", "INSTITUTIONAL_STATUS");
+        if (sub.factType === "NIRF") {
+          const rankMatch = clause.match(/\bnirf\s*(?:rank|#)?\s*(\d{1,3})\b/i);
+          if (rankMatch) {
+            const rankNum = Number(rankMatch[1]);
+            const groundedNums = extractFactNumbers(verifiedSub);
+            if (!groundedNums.some((gn) => Math.abs(gn - rankNum) < 0.01)) {
+              throw new UnsafeModelOutputError("Contradictory NIRF rank claim against grounded record", "INSTITUTIONAL_STATUS");
+            }
+          }
         }
-        if (sub.factType === "AICTE" && valsLower.every((v) => v === "false" || v.includes("not_approved"))) {
-          throw new UnsafeModelOutputError("Contradictory AICTE claim against grounded record", "INSTITUTIONAL_STATUS");
+        if (sub.factType === "NAAC") {
+          const gradeMatch = clause.match(/\bnaac\s*(?:grade\s*)?(A\+\+|A\+|A|B\+\+|B\+|B|C)\b/i);
+          if (gradeMatch && !valsLower.some((v) => v.includes(gradeMatch[1].toLowerCase()))) {
+            throw new UnsafeModelOutputError("Contradictory NAAC grade claim against grounded record", "INSTITUTIONAL_STATUS");
+          }
         }
         if (sub.factType === "AFFILIATION") {
-          const affMatch = clause.match(/\baffiliated\s+(?:to|with)\s+([A-Za-z][A-Za-z\s]{2,40})/i);
-          if (affMatch) {
-            const targetUniv = affMatch[1].trim().toLowerCase();
-            if (!valsLower.some((v) => v.includes(targetUniv) || targetUniv.includes(v))) {
+          const detectedUnivs = UNIVERSITY_ALIAS_MAP.filter((u) => u.patterns.some((p) => p.test(clause)));
+          if (detectedUnivs.length > 0) {
+            const matchesGrounded = detectedUnivs.every((u) =>
+              valsLower.some((v) => u.patterns.some((p) => p.test(v)) || v.includes(u.canonical))
+            );
+            if (!matchesGrounded) {
               throw new UnsafeModelOutputError("Contradictory affiliation claim against grounded record", "INSTITUTIONAL_STATUS");
+            }
+          } else {
+            const affMatch = clause.match(/\baffiliated\s+(?:to|with)\s+([A-Za-z][A-Za-z\s]{2,40})/i);
+            if (affMatch) {
+              const targetUniv = affMatch[1].trim().toLowerCase();
+              if (!valsLower.some((v) => v.includes(targetUniv) || targetUniv.includes(v))) {
+                throw new UnsafeModelOutputError("Contradictory affiliation claim against grounded record", "INSTITUTIONAL_STATUS");
+              }
             }
           }
         }
