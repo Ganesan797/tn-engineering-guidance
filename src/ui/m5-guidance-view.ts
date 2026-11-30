@@ -1,4 +1,5 @@
 import { auditChoiceOrder } from "../m5/choice-auditor.ts";
+import { resolveMentorConfig } from "../mentor/policy.ts";
 import {
   HISTORICAL_OBSERVATIONS,
   compareOffering,
@@ -1708,6 +1709,79 @@ export function renderM5GuidancePage(
         page-break-inside: avoid !important;
       }
     }
+    ${
+      resolveMentorConfig().enabled
+        ? `.mentor-explain-details {
+      box-sizing: border-box;
+      max-width: 100%;
+      width: 100%;
+      overflow-wrap: anywhere;
+    }
+    .mentor-explain-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+    }
+    .mentor-badge-row {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .mentor-staging-badge,
+    .mentor-turn-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      white-space: nowrap;
+    }
+    .mentor-context-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin: 0.4rem 0 0.55rem;
+    }
+    .mentor-chip {
+      display: inline-block;
+      font-size: 0.75rem;
+      padding: 0.18rem 0.5rem;
+      border-radius: 6px;
+      background: #eef2ff;
+      color: #1e3a8a;
+      border: 1px solid #c7d2fe;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    .mentor-input-row {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .mentor-input-row input {
+      min-width: 0;
+      width: 100%;
+      flex: 1 1 200px;
+      min-height: 40px;
+      padding: 0.4rem 0.65rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      box-sizing: border-box;
+    }
+    .mentor-quick-pill {
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }`
+        : ""
+    }
   </style>
 </head>
 <body>
@@ -2859,6 +2933,29 @@ function renderComparisonTab(
         </div>
       </div>
 
+      ${renderMentorPanel({
+        idPrefix: "comparison",
+        lang,
+        intent: pageRows.length > 1 ? "COMPARE_SELECTED_OPTIONS" : "EXPLAIN_SELECTED_RESULT",
+        activePage: "guidance",
+        contextIds: pageRows.slice(0, 6).map((r) => `${r.college.code}~${r.offering.programmeCode}`),
+        shortlistIds: shortIds.slice(0, 6),
+        year,
+        round,
+        community,
+        quota,
+        hasHeldOrNoData: pageRows.some(
+          (r) => r.result.isHeld || r.result.historicalMin === null
+        ),
+        contextSummaryLabel:
+          pageRows.length > 0
+            ? pageRows
+                .slice(0, 2)
+                .map((r) => `${r.college.code} (${r.offering.programmeCode})`)
+                .join(" · ")
+            : t("தேர்ந்தெடுத்த முடிவுகள் இல்லை", "No active results"),
+      })}
+
       ${renderLearnBeforeComparing()}
 
       ${
@@ -3116,6 +3213,169 @@ function renderOfferingRow(
   `;
 }
 
+interface MentorPanelInput {
+  readonly idPrefix: "shortlist" | "comparison";
+  readonly lang: SupportedLanguage;
+  readonly intent:
+    | "EXPLAIN_SELECTED_RESULT"
+    | "COMPARE_SELECTED_OPTIONS"
+    | "EXPLAIN_SHORTLIST";
+  readonly activePage: "shortlist" | "guidance";
+  readonly contextIds: readonly string[];
+  readonly shortlistIds: readonly string[];
+  readonly year: number;
+  readonly round: AllotmentRoundOrAll;
+  readonly community: CommunityCategory;
+  readonly quota: QuotaStream;
+  readonly hasHeldOrNoData: boolean;
+  readonly contextSummaryLabel: string;
+}
+
+function renderMentorPanel(input: MentorPanelInput): string {
+  const mentorConfig = resolveMentorConfig();
+  if (!mentorConfig.enabled) return "";
+
+  const {
+    idPrefix,
+    lang,
+    intent,
+    activePage,
+    contextIds,
+    shortlistIds,
+    year,
+    round,
+    community,
+    quota,
+    hasHeldOrNoData,
+    contextSummaryLabel,
+  } = input;
+  const t = (taStr: string, enStr: string) => (lang === "ta" ? taStr : enStr);
+  const stagingModeLabel =
+    mentorConfig.provider === "gemini"
+      ? t("சோதனை · Live", "Staging · Live")
+      : t("சோதனை · Mock", "Staging · Mock");
+
+  const summaryTitle =
+    idPrefix === "shortlist"
+      ? t("AI உதவி விளக்கம் — என் பட்டியலை எளிய தமிழில் விளக்கவும்", "AI-assisted explanation — Explain my shortlist")
+      : t("AI உதவி விளக்கம் — தேர்ந்தெடுத்த முடிவுகளை எளிய தமிழில் விளக்கவும்", "AI-assisted explanation — Explain selected results");
+
+  const roundLabel = round === "ALL" ? t("அனைத்து சுற்று", "All Rounds") : round.replace("_", " ");
+  const quotaLabel = quota === "GOVT_SCHOOL_7_5" ? t("7.5% அரசுப் பள்ளி", "7.5% Govt School") : t("பொது", "General");
+  const heldLabel = hasHeldOrNoData
+    ? `<span class="mentor-chip">${esc(t("தரவு இல்லை / நிறுத்தி வைக்கப்பட்டது", "Held / No historical data"))}</span>`
+    : "";
+
+  const quickPrompts =
+    idPrefix === "shortlist"
+      ? [
+          t("இந்த முடிவை விளக்கவும்", "Explain this"),
+          t("தேர்ந்தெடுத்த விருப்பங்களை ஒப்பிடவும்", "Compare selected options"),
+          t("என் பெற்றோருக்கு இதை எப்படி விளக்குவது?", "Explain to parent"),
+          t("ஏன் தரவு இல்லை?", "Why no data?"),
+          t("Upward Movement எனக்கு உதவுமா?", "How does Upward Movement work?"),
+        ]
+      : [
+          t("இது ஏன் காட்டப்படுகிறது?", "Why is this shown?"),
+          t("தேர்ந்தெடுத்த விருப்பங்களை ஒப்பிடவும்", "Compare selected options"),
+          t("ஏன் தரவு இல்லை?", "Why no data?"),
+          t("என் பெற்றோருக்கு எளிமையாக விளக்கவும்", "Explain to parent"),
+        ];
+
+  const payloadBase = {
+    intent,
+    activePage,
+    language: lang,
+    year,
+    round,
+    community,
+    quota,
+    contextIds: contextIds.slice(0, 6),
+    shortlistIdsInOrder: shortlistIds.slice(0, 6),
+  };
+
+  const qId = `mentor-${idPrefix}-q`;
+  const submitId = `mentor-${idPrefix}-submit`;
+  const resetId = `mentor-${idPrefix}-reset`;
+  const outId = `mentor-${idPrefix}-out`;
+  const actionsId = `mentor-${idPrefix}-actions`;
+  const turnId = `mentor-${idPrefix}-turn`;
+
+  const onSubmitJs =
+    `(function(){` +
+    `var out=document.getElementById('${outId}');` +
+    `var q=document.getElementById('${qId}');` +
+    `var turnEl=document.getElementById('${turnId}');` +
+    `var actBox=document.getElementById('${actionsId}');` +
+    `if(!out)return;` +
+    `out.textContent='${esc(t("விளக்கம் தயாராகிறது...", "Preparing explanation..."))}';` +
+    `var req=Object.assign({},${esc(JSON.stringify(payloadBase))},{question:q?q.value:'',resetTopic:!!window.__mentorResetNext});` +
+    `fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req)})` +
+    `.then(function(r){window.__mentorResetNext=false;return r.json().catch(function(){return null;});})` +
+    `.then(function(d){` +
+    `if(!d||typeof d.reply!=='string'){out.textContent='${esc(t("தற்போது விளக்கம் கிடைக்கவில்லை. கீழே உள்ள அதிகாரப்பூர்வத் தரவைப் பார்க்கவும்.", "Explanation unavailable right now. Please refer to the governed data on this page."))}';return;}` +
+    `var msg=d.reply+(d.provenance?' — '+d.provenance:'');` +
+    `if(d.officialEscalation&&d.officialEscalation.explanation){msg+=' ['+d.officialEscalation.explanation+']';}` +
+    `out.textContent=msg;` +
+    `if(turnEl&&d.conversationState&&typeof d.conversationState.turnCount==='number'){` +
+    `turnEl.textContent='${esc(t("சுற்று", "Turn"))} '+d.conversationState.turnCount+'/3';` +
+    `}` +
+    `if(actBox){actBox.innerHTML='';(d.suggestedActions||[]).slice(0,3).forEach(function(a){` +
+    `var b=document.createElement('button');b.type='button';b.className='mentor-action-btn';` +
+    `b.style.cssText='font-size:0.76rem;padding:0.28rem 0.55rem;border-radius:6px;border:1px solid #0f766e;background:#fff;color:#0f766e;cursor:pointer;margin-right:6px;margin-top:4px;';` +
+    `b.textContent=a.displayLabel||a.actionKind;` +
+    `b.onclick=function(){` +
+    `if(a.actionKind==='RESET_TOPIC'){window.__mentorResetNext=true;if(q)q.value='';out.textContent='';actBox.innerHTML='';if(turnEl)turnEl.textContent='${esc(t("சுற்று", "Turn"))} 0/3';}` +
+    `else if(a.actionKind==='SHOW_OFFICIAL_GUIDANCE'&&a.payload&&a.payload.url==='https://www.tneaonline.org/'){window.open('https://www.tneaonline.org/','_blank','noopener');}` +
+    `else if(a.actionKind==='OPEN_SHORTLIST'){window.location.href='?tab=shortlist&lang=${lang}&shortlist=${esc(shortlistIds.join(","))}';}` +
+    `};actBox.appendChild(b);});}` +
+    `}).catch(function(){out.textContent='${esc(t("தற்போது விளக்கம் கிடைக்கவில்லை. கீழே உள்ள அதிகாரப்பூர்வத் தரவைப் பார்க்கவும்.", "Explanation unavailable right now. Please refer to the governed data on this page."))}';});` +
+    `})();`;
+
+  return `
+    <details class="mentor-explain-details screen-only" style="margin-top: 0.9rem; padding: 0.75rem 0.9rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
+      <summary class="mentor-explain-header" style="cursor: pointer; font-weight: 700; color: #0f766e; font-size: 0.9rem;">
+        <span>${summaryTitle}</span>
+        <span class="mentor-badge-row">
+          <span class="mentor-staging-badge">${esc(stagingModeLabel)}</span>
+          <span id="${turnId}" class="mentor-turn-badge">${esc(t("சுற்று", "Turn"))} 0/3</span>
+        </span>
+      </summary>
+      <p style="margin: 0.45rem 0; font-size: 0.8rem; color: #475569; line-height: 1.45;">
+        ${t(
+          "AI உதவி விளக்கம் (மனித ஆலோசகர் அல்ல; தவறுகள் இருக்கலாம்): தேர்ந்தெடுத்த அதிகாரப்பூர்வ/ஆளுகை செய்யப்பட்ட தகவலின் அடிப்படையில் மட்டுமே விளக்குகிறது. இது சேர்க்கையை கணிக்காது; உங்கள் விருப்பப் பட்டியலைத் தேர்ந்தெடுக்கவோ மாற்றவோ செய்யாது.",
+          "AI-assisted explanation (not a human counsellor; may be mistaken): based only on selected official/governed information. It does not predict admission or choose or reorder your final list."
+        )}
+      </p>
+      <div class="mentor-context-chips" aria-label="${esc(t("பயன்படுத்தப்படும் சூழல்", "Context used by Mentor"))}">
+        <span class="mentor-chip">${esc(t("சூழல்:", "Context:"))} ${esc(contextSummaryLabel)}</span>
+        <span class="mentor-chip">${esc(`${year} · ${roundLabel} · ${community} · ${quotaLabel}`)}</span>
+        ${heldLabel}
+      </div>
+      <div class="mentor-input-row">
+        <label for="${qId}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
+        <input id="${qId}" type="text" maxlength="280" placeholder="${esc(t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
+        <button type="button" id="${submitId}" class="btn-action" style="min-height: 40px; background: #0f766e; color: #fff; border: none; border-radius: 6px; padding: 0.45rem 0.9rem; font-weight: 700; cursor: pointer;" onclick="${onSubmitJs}">
+          ${t("விளக்கவும்", "Ask Mentor")}
+        </button>
+        <button type="button" id="${resetId}" class="btn-action" style="min-height: 40px; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.45rem 0.7rem; font-size: 0.8rem; cursor: pointer;" onclick="(function(){window.__mentorResetNext=true;var q=document.getElementById('${qId}');var out=document.getElementById('${outId}');var act=document.getElementById('${actionsId}');var turnEl=document.getElementById('${turnId}');if(q)q.value='';if(out)out.textContent='';if(act)act.innerHTML='';if(turnEl)turnEl.textContent='${esc(t("சுற்று", "Turn"))} 0/3';})()">
+          ${t("புதிய தலைப்பு", "Reset Topic")}
+        </button>
+      </div>
+      <div class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.5rem;">
+        ${quickPrompts
+          .map(
+            (promptText) =>
+              `<button type="button" class="mentor-quick-pill" style="font-size: 0.78rem; padding: 0.3rem 0.6rem; min-height: 36px; border-radius: 999px; border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e; cursor: pointer; text-align: left;" onclick="(function(b){var q=document.getElementById('${qId}');var s=document.getElementById('${submitId}');if(q){q.value=b.getAttribute('data-prompt')||'';}if(s){s.click();}})(this)" data-prompt="${esc(promptText)}">💡 ${esc(promptText)}</button>`
+          )
+          .join("")}
+      </div>
+      <div id="${outId}" role="status" aria-live="polite" style="margin-top: 0.55rem; font-size: 0.85rem; color: #1e293b; line-height: 1.5;"></div>
+      <div id="${actionsId}" class="mentor-actions-bar" style="margin-top: 0.35rem;"></div>
+    </details>
+  `;
+}
+
 function renderShortlistTab(
   shortIds: string[],
   lang: SupportedLanguage,
@@ -3182,46 +3442,23 @@ function renderShortlistTab(
     `
       : "";
 
-  const mentorEnabled =
-    (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.MENTOR_QA_ENABLED === "1";
-  const mentorShortlistWidget = mentorEnabled
-    ? `
-      <details class="mentor-explain-details screen-only" style="margin-top: 0.9rem; padding: 0.75rem 0.9rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
-        <summary style="cursor: pointer; font-weight: 700; color: #0f766e; font-size: 0.9rem;">
-          ${t("AI உதவி விளக்கம் — என் பட்டியலை எளிய தமிழில் விளக்கவும்", "AI-assisted explanation — Explain my shortlist")}
-        </summary>
-        <p style="margin: 0.45rem 0; font-size: 0.8rem; color: #475569; line-height: 1.45;">
-          ${t(
-            "AI உதவி விளக்கம் (மனித ஆலோசகர் அல்ல; தவறுகள் இருக்கலாம்): தேர்ந்தெடுத்த அதிகாரப்பூர்வ/ஆளுகை செய்யப்பட்ட தகவலின் அடிப்படையில் மட்டுமே விளக்குகிறது. இது சேர்க்கையை கணிக்காது; உங்கள் விருப்பப் பட்டியலைத் தேர்ந்தெடுக்கவோ மாற்றவோ செய்யாது.",
-            "AI-assisted explanation (not a human counsellor; may be mistaken): based only on selected official/governed information. It does not predict admission or choose or reorder your final list."
-          )}
-        </p>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-          <label for="mentor-shortlist-q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
-          <input id="mentor-shortlist-q" type="text" maxlength="280" placeholder="${esc(t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}" style="flex: 1 1 220px; min-height: 40px; padding: 0.4rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
-          <button type="button" id="mentor-shortlist-submit" class="btn-action" style="min-height: 40px; background: #0f766e; color: #fff; border: none; border-radius: 6px; padding: 0.45rem 0.9rem; font-weight: 700; cursor: pointer;" onclick="(function(btn){var out=document.getElementById('mentor-shortlist-out');var q=document.getElementById('mentor-shortlist-q');if(!out)return;out.textContent='${esc(t("விளக்கம் தயாராகிறது...", "Preparing explanation..."))}';fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:'EXPLAIN_SHORTLIST',activePage:'shortlist',language:'${lang}',question:q?q.value:'',contextIds:${esc(JSON.stringify(shortIds.slice(0, 6)))},shortlistIdsInOrder:${esc(JSON.stringify(shortIds.slice(0, 6)))},resetTopic:!!window.__mentorResetNext})}).then(function(r){window.__mentorResetNext=false;return r.json();}).then(function(d){var html=(d.reply||'')+' — '+(d.provenance||'');if(d.officialEscalation&&d.officialEscalation.explanation){html+=' ['+d.officialEscalation.explanation+']';}out.textContent=html;var actBox=document.getElementById('mentor-shortlist-actions');if(actBox){actBox.innerHTML='';(d.suggestedActions||[]).slice(0,3).forEach(function(a){var b=document.createElement('button');b.type='button';b.className='mentor-action-btn';b.style.cssText='font-size:0.76rem;padding:0.28rem 0.55rem;border-radius:6px;border:1px solid #0f766e;background:#fff;color:#0f766e;cursor:pointer;margin-right:6px;margin-top:4px;';b.textContent=a.displayLabel||a.actionKind;b.onclick=function(){if(a.actionKind==='RESET_TOPIC'){window.__mentorResetNext=true;if(q)q.value='';out.textContent='';actBox.innerHTML='';}else if(a.actionKind==='SHOW_OFFICIAL_GUIDANCE'&&a.payload&&a.payload.url==='https://www.tneaonline.org/'){window.open('https://www.tneaonline.org/','_blank','noopener');}};actBox.appendChild(b);});}}).catch(function(){out.textContent='${esc(t("தற்போது விளக்கம் கிடைக்கவில்லை.", "Explanation unavailable right now."))}';});})(this)">
-            ${t("விளக்கவும்", "Ask Mentor")}
-          </button>
-        </div>
-        <div class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.5rem;">
-          ${[
-            t("இந்த முடிவை விளக்கவும்", "Explain this"),
-            t("தேர்ந்தெடுத்த விருப்பங்களை ஒப்பிடவும்", "Compare selected options"),
-            t("என் பெற்றோருக்கு இதை எப்படி விளக்குவது?", "Explain to parent"),
-            t("ஏன் தரவு இல்லை?", "Why no data?"),
-            t("Upward Movement எனக்கு உதவுமா?", "How does Upward Movement work?"),
-          ]
-            .map(
-              (promptText) =>
-                `<button type="button" class="mentor-quick-pill" style="font-size: 0.78rem; padding: 0.3rem 0.6rem; min-height: 36px; border-radius: 999px; border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e; cursor: pointer; text-align: left;" onclick="(function(b){var q=document.getElementById('mentor-shortlist-q');var s=document.getElementById('mentor-shortlist-submit');if(q){q.value=b.getAttribute('data-prompt')||'';}if(s){s.click();}})(this)" data-prompt="${esc(promptText)}">💡 ${esc(promptText)}</button>`
-            )
-            .join("")}
-        </div>
-        <div id="mentor-shortlist-out" role="status" aria-live="polite" style="margin-top: 0.55rem; font-size: 0.85rem; color: #1e293b; line-height: 1.5;"></div>
-        <div id="mentor-shortlist-actions" class="mentor-actions-bar" style="margin-top: 0.35rem;"></div>
-      </details>
-    `
-    : "";
+  const mentorShortlistWidget = renderMentorPanel({
+    idPrefix: "shortlist",
+    lang,
+    intent: "EXPLAIN_SHORTLIST",
+    activePage: "shortlist",
+    contextIds: shortIds.slice(0, 6),
+    shortlistIds: shortIds.slice(0, 6),
+    year: 2026,
+    round: benchmarkCtx.round,
+    community: benchmarkCtx.community,
+    quota: benchmarkCtx.quota,
+    hasHeldOrNoData: false,
+    contextSummaryLabel:
+      shortIds.length > 0
+        ? t(`பட்டியல் (${shortIds.length} விருப்பங்கள்)`, `Shortlist (${shortIds.length} choices)`)
+        : t("காலியான பட்டியல்", "Empty shortlist"),
+  });
 
   return `
     <section>

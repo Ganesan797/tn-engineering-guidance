@@ -22,7 +22,7 @@ export interface GeminiStagingOptions {
   readonly nowFn?: () => number;
 }
 
-const DEFAULT_MODEL = "gemini-3.6-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_MAX_RPM = 15;
 const DEFAULT_TIMEOUT_MS = 15000;
 
@@ -233,7 +233,8 @@ export function createAuthorizedGeminiProvider(
     return new GeminiMentorProvider(explicitProvider);
   }
   const apiKey = env.GEMINI_API_KEY?.trim() ?? "";
-  const configuredModel = env.MENTOR_GEMINI_MODEL?.trim() || undefined;
+  const configuredModel =
+    env.MENTOR_STAGING_MODEL?.trim() || env.MENTOR_GEMINI_MODEL?.trim() || undefined;
   if (!sharedGeminiProvider || sharedGeminiKey !== `${apiKey}|${configuredModel ?? ""}`) {
     sharedGeminiKey = `${apiKey}|${configuredModel ?? ""}`;
     sharedGeminiProvider = new GeminiStagingMentorProvider({

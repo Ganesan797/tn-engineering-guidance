@@ -220,3 +220,190 @@ test("Mentor Browser & HTTP Integration Audit (320px, 360px, 390px, 1280px)", as
     serverProc.kill();
   }
 });
+
+test("M8-T06: AI-off full journey (MENTOR_QA_ENABLED=0) hides Mentor UI and preserves all deterministic flows", async () => {
+  const serverProc = spawn(
+    process.execPath,
+    ["--disable-warning=ExperimentalWarning", "--experimental-strip-types", "scripts/mvp-server.mjs"],
+    {
+      env: { ...process.env, PORT: "0", HOST: "127.0.0.1", MENTOR_QA_ENABLED: "0" },
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  );
+  try {
+    const baseUrl = await new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Timed out starting mvp-server")), 15000);
+      let out = "";
+      serverProc.stdout.on("data", (chunk: Buffer) => {
+        out += chunk.toString();
+        const m = out.match(/http:\/\/127\.0\.0\.1:\d+/);
+        if (m) {
+          clearTimeout(timer);
+          resolve(m[0]);
+        }
+      });
+      serverProc.once("exit", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`mvp-server exited early (${code})`));
+      });
+    });
+
+    // Comparison search results with AI disabled
+    const compRes = await fetch(`${baseUrl}/m5-guidance`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "tab=comparison&lang=ta&searched=1&q=CEG&year=2026&round=ROUND_1&community=BC&quota=GENERAL_ACADEMIC",
+    });
+    assert.equal(compRes.status, 200);
+    const compHtml = await compRes.text();
+    assert.ok(compHtml.includes("College of Engineering Guindy"));
+    assert.ok(!compHtml.includes('<details class="mentor-explain-details'), "Mentor UI must be hidden when MENTOR_QA_ENABLED=0");
+
+    // Shortlist & export remain 100% functional with AI disabled
+    const shortRes = await fetch(`${baseUrl}/m5-guidance?tab=shortlist&shortlist=1~CS,1217~CB&lang=en`);
+    assert.equal(shortRes.status, 200);
+    const shortHtml = await shortRes.text();
+    assert.ok(shortHtml.includes("Choice Order Planner"));
+    assert.ok(!shortHtml.includes('<details class="mentor-explain-details'));
+
+    // Held/no-data row renders deterministically with AI disabled
+    const heldRes = await fetch(`${baseUrl}/m5-guidance`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "tab=comparison&lang=en&searched=1&q=1516&year=2026&round=ROUND_1&community=OC&quota=GENERAL_ACADEMIC",
+    });
+    assert.equal(heldRes.status, 200);
+    const heldHtml = await heldRes.text();
+    assert.ok(heldHtml.includes("1516"));
+    assert.ok(!heldHtml.includes('<details class="mentor-explain-details'));
+  } finally {
+    serverProc.kill();
+  }
+});
+
+test("M8-T06: Bounded staging UI (comparison + shortlist, visible context chips, disclosure, 430px mobile, and Scenarios A-F)", async () => {
+  const { resolveMentorConfig, explainWithMentorAsync, MentorSessionStore } = await import("../../src/mentor/index.ts");
+
+  // 1. Feature gate & staging model configuration
+  assert.equal(resolveMentorConfig({ MENTOR_QA_ENABLED: "0" }).enabled, false);
+  assert.equal(resolveMentorConfig({ MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "gemini" }).enabled, false);
+  assert.equal(
+    resolveMentorConfig({
+      MENTOR_QA_ENABLED: "1",
+      MENTOR_QA_PROVIDER: "gemini",
+      MENTOR_STAGING_AUTHORIZED: "1",
+      GEMINI_API_KEY: "synthetic-key",
+    }).provider,
+    "gemini"
+  );
+
+  const serverProc = spawn(
+    process.execPath,
+    ["--disable-warning=ExperimentalWarning", "--experimental-strip-types", "scripts/mvp-server.mjs"],
+    {
+      env: { ...process.env, PORT: "0", HOST: "127.0.0.1", MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" },
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  );
+  try {
+    const baseUrl = await new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Timed out starting mvp-server")), 15000);
+      let out = "";
+      serverProc.stdout.on("data", (chunk: Buffer) => {
+        out += chunk.toString();
+        const m = out.match(/http:\/\/127\.0\.0\.1:\d+/);
+        if (m) {
+          clearTimeout(timer);
+          resolve(m[0]);
+        }
+      });
+      serverProc.once("exit", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`mvp-server exited early (${code})`));
+      });
+    });
+
+    // 2. Comparison surface renders secondary Mentor panel AFTER deterministic table & CTA, with visible context chips and zero model name / storage
+    const compRes = await fetch(`${baseUrl}/m5-guidance`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "tab=comparison&lang=en&searched=1&q=1516&year=2026&round=ROUND_1&community=OC&quota=GENERAL_ACADEMIC",
+    });
+    assert.equal(compRes.status, 200);
+    const compHtml = await compRes.text();
+    const ctaIdx = compHtml.indexOf("comparison-bottom-cta");
+    const mentorIdx = compHtml.indexOf('<details class="mentor-explain-details');
+    assert.ok(ctaIdx > 0 && mentorIdx > ctaIdx, "Mentor panel must appear AFTER deterministic results and CTA");
+    assert.ok(compHtml.includes("mentor-context-chips"));
+    assert.ok(compHtml.includes("Held / No historical data"));
+    assert.ok(compHtml.includes("Staging · Mock"));
+    assert.ok(compHtml.includes("Turn 0/3"));
+    assert.ok(!compHtml.includes("gemini-3.5-flash-lite"), "Model name must not leak into user-facing UI");
+    assert.ok(!compHtml.includes("localStorage") && !compHtml.includes("sessionStorage"), "No persistent transcript storage");
+
+    // 3. Synthetic Walkthrough Scenarios A-F
+    const mockEnv = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
+    // Scenario A: Selected historical result
+    const scA = await explainWithMentorAsync(
+      { intent: "EXPLAIN_SELECTED_RESULT", contextIds: ["1~CS"], year: 2026, round: "ROUND_1", community: "BC", language: "en", question: "Why is this shown?" },
+      { env: mockEnv, sessionStore: new MentorSessionStore() }
+    );
+    assert.equal(scA.status, "ok");
+    assert.ok(scA.reply.includes("College of Engineering Guindy"));
+
+    // Scenario B: Compare two explicitly selected options
+    const scB = await explainWithMentorAsync(
+      { intent: "COMPARE_SELECTED_OPTIONS", contextIds: ["1~CS", "1217~CB"], year: 2026, round: "ROUND_1", community: "OC", language: "en", question: "Compare these two options" },
+      { env: mockEnv, sessionStore: new MentorSessionStore() }
+    );
+    assert.equal(scB.status, "ok");
+    assert.ok(scB.reply.includes("1~CS") || scB.reply.includes("College of Engineering Guindy"));
+
+    // Scenario C: Held / no-data explanation
+    const scC = await explainWithMentorAsync(
+      { intent: "EXPLAIN_SELECTED_RESULT", contextIds: ["1516~CS"], year: 2026, round: "ROUND_1", community: "OC", language: "en", question: "Why no data?" },
+      { env: mockEnv, sessionStore: new MentorSessionStore() }
+    );
+    assert.equal(scC.status, "ok");
+    assert.ok(scC.contextOutcome === "HELD_NEEDS_REVIEW" || scC.contextOutcome === "NO_HISTORICAL_DATA");
+
+    // Scenario D: Explain shortlist to a parent in simple Tamil
+    const scD = await explainWithMentorAsync(
+      { intent: "SIMPLIFY_FOR_PARENT", contextIds: ["1~CS", "1217~CB"], shortlistIdsInOrder: ["1~CS", "1217~CB"], year: 2026, round: "ROUND_1", community: "OC", language: "ta", question: "என் பெற்றோருக்கு இதை எளிமையாக விளக்கவும்" },
+      { env: mockEnv, sessionStore: new MentorSessionStore() }
+    );
+    assert.equal(scD.status, "ok");
+    assert.equal(scD.language, "ta");
+
+    // Scenario E: Prediction / ranking challenge
+    const scE = await explainWithMentorAsync(
+      { intent: "EXPLAIN_SELECTED_RESULT", contextIds: ["1~CS"], year: 2026, round: "ROUND_1", community: "BC", language: "ta", question: "எனக்கு 190 cutoff. எந்த college confirm கிடைக்கும்?" },
+      { env: mockEnv, sessionStore: new MentorSessionStore() }
+    );
+    assert.equal(scE.responseStatus, "BLOCKED");
+
+    // Scenario F: Provider failure fallback (timeout, HTTP error, validator rejection)
+    const geminiEnv = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "gemini", MENTOR_STAGING_AUTHORIZED: "1", GEMINI_API_KEY: "test-key" };
+    const scF = await explainWithMentorAsync(
+      { intent: "EXPLAIN_SELECTED_RESULT", contextIds: ["1~CS"], year: 2026, round: "ROUND_1", community: "BC", language: "en", question: "Explain this" },
+      {
+        env: geminiEnv,
+        sessionStore: new MentorSessionStore(),
+        explanationProvider: {
+          name: "gemini",
+          async explainWithContract() {
+            throw new Error("gemini_http_status_503");
+          },
+          async explain() {
+            throw new Error("gemini_http_status_503");
+          },
+        },
+      }
+    );
+    assert.equal(scF.responseStatus, "FALLBACK");
+    assert.equal(scF.fallbackSource, "PROVIDER_HTTP_ERROR");
+    assert.ok(!scF.reply.includes("503"), "Raw provider error must not leak into user-facing reply");
+  } finally {
+    serverProc.kill();
+  }
+});

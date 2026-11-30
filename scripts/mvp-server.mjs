@@ -331,13 +331,34 @@ const server = createServer(async (request, response) => {
       sessionId: serverSessionId,
     };
 
-    const result = await explainWithMentorAsync(sanitizedRequest, {
-      onEvent: (ev) => {
-        console.log(
-          `mentor_route=${ev.mentor_route} mentor_status=${ev.mentor_status} mentor_mode=${ev.mentor_mode} response_status=${ev.response_status ?? "na"} validation_result=${ev.validation_result ?? "na"} latency_ms=${ev.latency_ms ?? 0}`
-        );
-      },
-    });
+    let result;
+    try {
+      result = await explainWithMentorAsync(sanitizedRequest, {
+        onEvent: (ev) => {
+          console.log(
+            `mentor_route=${ev.mentor_route} mentor_status=${ev.mentor_status} mentor_mode=${ev.mentor_mode} response_status=${ev.response_status ?? "na"} validation_result=${ev.validation_result ?? "na"} latency_ms=${ev.latency_ms ?? 0}`
+          );
+        },
+      });
+    } catch {
+      response.writeHead(503, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      });
+      response.end(
+        JSON.stringify({
+          status: "error",
+          responseStatus: "FALLBACK",
+          mentorMode: "MOCK_ONLY",
+          reply:
+            sanitizedRequest.language === "ta"
+              ? "தற்போது விளக்கம் கிடைக்கவில்லை. கீழே உள்ள அதிகாரப்பூர்வத் தரவைப் பார்க்கவும்."
+              : "Explanation is temporarily unavailable. Please refer to the governed data directly.",
+        })
+      );
+      return;
+    }
     const httpStatus = result.status === "error" ? 400 : 200;
     response.writeHead(httpStatus, {
       "Content-Type": "application/json; charset=utf-8",
