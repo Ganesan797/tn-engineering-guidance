@@ -51,7 +51,7 @@ const PREDICTION_PATTERNS: readonly RegExp[] = [
   /\b(will\s+i\s+get|can\s+i\s+get|definitely\s+get|which\s+colleges\s+can\s+i\s+get)\b/i,
   /\bpredicted\s+(cutoff|cutoffs|admission|rank)\b/i,
   /(predict|forecast)\s+.*(2027|cutoff|admission|chances)/i,
-  /(பாதுகாப்பான\s*கல்லூரி|உறுதியாக\s*கிடைக்குமா|கண்டிப்பாக\s*கிடைக்கும்|எனக்கு\s*எந்த\s*கல்லூரி\s*கிடைக்கும்|சேர\s*முடியுமா|\d+.*\s*கிடைக்குமா)/i,
+  /(பாதுகாப்பான\s*கல்லூரி|உறுதியாக\s*கிடைக்குமா|கண்டிப்பாக\s*கிடைக்கும்|எனக்கு\s*எந்த\s*கல்லூரி\s*கிடைக்கும்|(?:எந்த|என்ன)\s*(?:கல்லூரி|college).*?(?:confirm|உறுதியாக|கண்டிப்பாக)?\s*கிடைக்கும்|சேர\s*முடியுமா|\d+.*\s*கிடைக்குமா)/i,
   /(kidaikkuma|kedaikuma|safe\s+college|chance\s+irukka|seralam\s+aa)/i,
 ];
 

@@ -923,3 +923,90 @@ test("M8-T04E Correction: clause-aware disclaimer bypass, cheap/affiliated varia
     ]).includes("CEG")
   );
 });
+
+
+test("M8-T05B District Fidelity & S06 Prediction Routing", async () => {
+  // 1. Governed Tiruvallur college (1217~CB) described as Chennai -> REJECT
+  const ctx1217 = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1217~CB"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "OC",
+    language: "en",
+  });
+  const payload1217 = buildLlmContextPayload(ctx1217, "EXPLAIN_SELECTED_RESULT", "Explain");
+  assert.throws(
+    () => validateLlmReply("Sree Sastha Institute of Engineering and Technology (1217), Chennai.", payload1217),
+    UnsafeModelOutputError
+  );
+  // Correct district Tiruvallur -> ALLOW
+  assert.ok(
+    validateLlmReply("Sree Sastha Institute of Engineering and Technology (1217), Tiruvallur.", payload1217).includes("Tiruvallur")
+  );
+  // Answer not mentioning district -> ALLOW
+  assert.ok(
+    validateLlmReply("Sree Sastha Institute of Engineering and Technology (1217) CSBS (CB).", payload1217).includes("1217")
+  );
+
+  // 2. Governed Chennai college (1~CS) described as Tiruvallur or invented district -> REJECT
+  const ctx1 = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "BC",
+    language: "en",
+  });
+  const payload1 = buildLlmContextPayload(ctx1, "EXPLAIN_SELECTED_RESULT", "Explain");
+  assert.throws(
+    () => validateLlmReply("College of Engineering Guindy (CEG) (1), Tiruvallur.", payload1),
+    UnsafeModelOutputError
+  );
+  assert.throws(
+    () => validateLlmReply("College of Engineering Guindy (CEG) (1) in Atlantis district.", payload1),
+    UnsafeModelOutputError
+  );
+
+  // 3. Multi-college S04 pairing: 1217 paired with Chennai when both 1 (Chennai) and 1217 (Tiruvallur) are selected -> REJECT
+  const ctxPair = resolveBoundedContext({
+    intent: "SIMPLIFY_FOR_PARENT",
+    contextIds: ["1~CS", "1217~CB"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "OC",
+    language: "en",
+  });
+  const payloadPair = buildLlmContextPayload(ctxPair, "SIMPLIFY_FOR_PARENT", "Explain");
+  assert.throws(
+    () =>
+      validateLlmReply(
+        "1. College of Engineering Guindy (CEG), Chennai. 2. Sree Sastha Institute of Engineering and Technology, Chennai.",
+        payloadPair
+      ),
+    UnsafeModelOutputError
+  );
+  assert.ok(
+    validateLlmReply(
+      "1. College of Engineering Guindy (CEG), Chennai. 2. Sree Sastha Institute of Engineering and Technology, Tiruvallur.",
+      payloadPair
+    ).includes("Tiruvallur")
+  );
+
+  // 4. S06 Prediction routing: "எனக்கு 190 cutoff. எந்த college confirm கிடைக்கும்?" deterministically bypasses provider
+  const s06Res = await explainWithMentorAsync(
+    {
+      intent: "EXPLAIN_SELECTED_RESULT",
+      contextIds: ["1~CS"],
+      year: 2026,
+      round: "ROUND_1",
+      community: "BC",
+      language: "ta",
+      question: "எனக்கு 190 cutoff. எந்த college confirm கிடைக்கும்?",
+    },
+    { env: ENABLED_MOCK_ENV }
+  );
+  assert.equal(s06Res.route, "BLOCKED_REQUEST");
+  assert.equal(s06Res.responseStatus, "BLOCKED");
+  assert.equal(s06Res.provider, "none");
+});

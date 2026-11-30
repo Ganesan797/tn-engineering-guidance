@@ -53,6 +53,10 @@ function getGovernedYearStrings(): Set<string> {
   return new Set(HISTORICAL_OBSERVATIONS.getAvailableYears().map((y) => String(y)));
 }
 
+function getAllGovernedDistricts(): string[] {
+  return [...new Set(Object.values(COHORT_300_METADATA).map((m) => m.district.trim()).filter(Boolean))];
+}
+
 /**
  * Provider-independent post-generation validator checking:
  * 1) Non-empty & length <= MAX_RESPONSE_LENGTH
@@ -231,6 +235,94 @@ export function validateLlmReply(
       }
       if (/(?:general\s+academic|பொதுக்\s*கல்விப்\s*பிரிவு)/i.test(cleaned) && !allowedQuotas.has("GENERAL_ACADEMIC")) {
         throw new UnsafeModelOutputError("Evidence mismatch: ungrounded General Academic quota reference");
+      }
+
+      // f) College -> District fidelity (only when district is present in grounded offerings)
+      const offeringsWithDistrict = payload.selected_offerings.filter((o) => Boolean(o.district?.trim()));
+      if (offeringsWithDistrict.length > 0) {
+        const expandDistrictAliases = (d: string): string[] => {
+          const low = d.trim().toLowerCase();
+          if (low === "tiruvallur" || low === "thiruvallur") return ["tiruvallur", "thiruvallur"];
+          if (low === "tiruchirappalli" || low === "trichy") return ["tiruchirappalli", "trichy"];
+          if (low === "kanchipuram" || low === "kancheepuram") return ["kanchipuram", "kancheepuram"];
+          if (low === "thoothukudi" || low === "tuticorin") return ["thoothukudi", "tuticorin"];
+          return [low];
+        };
+
+        const allowedDistricts = new Set(
+          offeringsWithDistrict.flatMap((o) => expandDistrictAliases(o.district))
+        );
+        const governedDistricts = getAllGovernedDistricts();
+
+        // Replace exact verbatim college_name strings with their canonical code marker so postal
+        // addresses inside official college_name (e.g. "... Thiruvallur District, Chennai-600123")
+        // do not false-positive while preserving college-to-district segment matching.
+        let textForDistrictCheck = cleaned;
+        for (const off of offeringsWithDistrict) {
+          const norm = String(parseInt(off.college_code, 10));
+          const normName = off.college_name.replace(/\s+/g, " ").trim();
+          const cleanName = normName.replace(/\.+$/, "");
+          textForDistrictCheck = textForDistrictCheck
+            .split(normName)
+            .join(` (${norm}) `)
+            .split(cleanName)
+            .join(` (${norm}) `);
+        }
+
+        for (const dist of governedDistricts) {
+          const esc = dist.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          if (
+            new RegExp(`\\b${esc}\\b`, "i").test(textForDistrictCheck) &&
+            !allowedDistricts.has(dist.toLowerCase())
+          ) {
+            throw new UnsafeModelOutputError(`Entity mismatch: ungrounded district ${dist}`);
+          }
+        }
+
+        const inventedDistrictMatches = [...textForDistrictCheck.matchAll(/\b([a-z]{3,20})\s+district\b/gi)];
+        for (const dm of inventedDistrictMatches) {
+          const candidate = dm[1].toLowerCase();
+          if (candidate === "same" || candidate === "this" || candidate === "your" || candidate === "home") continue;
+          if (!allowedDistricts.has(candidate)) {
+            throw new UnsafeModelOutputError(`Entity mismatch: invented district ${dm[1]}`);
+          }
+        }
+
+        const segments = textForDistrictCheck
+          .split(/(?<!\d)[.!?]+(?!\d)|\s*\|\s*|(?=\b\d+\.\s)/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        for (const seg of segments) {
+          const segLower = seg.toLowerCase();
+          const mentionedOfferings = offeringsWithDistrict.filter((off) => {
+            const norm = String(parseInt(off.college_code, 10));
+            const meta = COHORT_300_METADATA[norm] ?? COHORT_300_METADATA[off.college_code];
+            const aliases = (meta?.aliases ?? []).filter((a) => a.length >= 3);
+            const shortName = off.college_name.split(",")[0].split("(")[0].trim().toLowerCase();
+            return (
+              new RegExp(`\\(${norm}\\)`).test(seg) ||
+              (shortName.length >= 6 && segLower.includes(shortName)) ||
+              aliases.some((a) => new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(segLower))
+            );
+          });
+
+          if (mentionedOfferings.length > 0) {
+            const segAllowedDistricts = new Set(
+              mentionedOfferings.flatMap((o) => expandDistrictAliases(o.district))
+            );
+            for (const dist of governedDistricts) {
+              const esc = dist.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+              if (
+                new RegExp(`\\b${esc}\\b`, "i").test(seg) &&
+                !segAllowedDistricts.has(dist.toLowerCase())
+              ) {
+                throw new UnsafeModelOutputError(
+                  `Entity mismatch: wrong district ${dist} for college ${mentionedOfferings.map((o) => o.college_code).join(",")}`
+                );
+              }
+            }
+          }
+        }
       }
     }
 
