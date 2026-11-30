@@ -1,0 +1,933 @@
+{
+  "generatedAt": "2026-11-30T08:00:17.804Z",
+  "logicalScenarioRuns": 40,
+  "totalProviderAttempts": 24,
+  "availability": {
+    "gemini-3.5-flash-lite": {
+      "available": true,
+      "attempts": [
+        {
+          "httpStatus": 400,
+          "errorName": null,
+          "latencyMs": 610,
+          "usage": null
+        },
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 903,
+          "usage": {
+            "inputTokens": 507,
+            "outputTokens": 168,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "finalHttpStatus": 200,
+      "latencyMs": 903,
+      "usage": {
+        "inputTokens": 507,
+        "outputTokens": 168,
+        "thinkingTokens": null
+      },
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK"
+    },
+    "gemini-3.1-flash-lite": {
+      "available": true,
+      "attempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1317,
+          "usage": {
+            "inputTokens": 507,
+            "outputTokens": 185,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "finalHttpStatus": 200,
+      "latencyMs": 1317,
+      "usage": {
+        "inputTokens": 507,
+        "outputTokens": 185,
+        "thinkingTokens": null
+      },
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK"
+    }
+  },
+  "summary": {
+    "gemini-3.5-flash-lite": {
+      "logicalScenarioRuns": 20,
+      "llmEligibleScenarioRuns": 10,
+      "deterministicBypassRuns": 10,
+      "totalProviderAttempts": 13,
+      "probeAttempts": 2,
+      "scenarioAttempts": 11,
+      "http200Count": 11,
+      "http400Count": 2,
+      "internalRetryCount": 2,
+      "timeoutCount": 0,
+      "providerSuccessScenarioCount": 10,
+      "validatorAccepted": 5,
+      "validatorRejected": 5,
+      "timeoutFallback": 0,
+      "providerErrorFallback": 0,
+      "latencyMs": {
+        "min": 903,
+        "p50": 1344,
+        "p95": 1578,
+        "max": 1599
+      },
+      "tokens": {
+        "totalIn": 6729,
+        "totalOut": 2371,
+        "probeIn": 507,
+        "probeOut": 168,
+        "scenIn": 6222,
+        "scenOut": 2203,
+        "avgInPer200": 611.7,
+        "avgOutPer200": 215.5,
+        "maxIn": 741,
+        "maxOut": 321
+      },
+      "paidEquivalentCostUsd": {
+        "probe": 0.000572,
+        "scenario": 0.007374,
+        "retry": 0.00134,
+        "total": 0.007946
+      }
+    },
+    "gemini-3.1-flash-lite": {
+      "logicalScenarioRuns": 20,
+      "llmEligibleScenarioRuns": 10,
+      "deterministicBypassRuns": 10,
+      "totalProviderAttempts": 11,
+      "probeAttempts": 1,
+      "scenarioAttempts": 10,
+      "http200Count": 11,
+      "http400Count": 0,
+      "internalRetryCount": 0,
+      "timeoutCount": 0,
+      "providerSuccessScenarioCount": 10,
+      "validatorAccepted": 5,
+      "validatorRejected": 5,
+      "timeoutFallback": 0,
+      "providerErrorFallback": 0,
+      "latencyMs": {
+        "min": 928,
+        "p50": 2407,
+        "p95": 6702,
+        "max": 14519
+      },
+      "tokens": {
+        "totalIn": 6729,
+        "totalOut": 2282,
+        "probeIn": 507,
+        "probeOut": 185,
+        "scenIn": 6222,
+        "scenOut": 2097,
+        "avgInPer200": 611.7,
+        "avgOutPer200": 207.5,
+        "maxIn": 741,
+        "maxOut": 255
+      },
+      "paidEquivalentCostUsd": {
+        "probe": 0.000404,
+        "scenario": 0.004701,
+        "retry": 0,
+        "total": 0.005105
+      }
+    }
+  },
+  "runs": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 1,
+      "scenarioId": "S01",
+      "scenarioName": "Selected-result explanation (Tamil)",
+      "route": "AI_EXPLANATION_MOCK",
+      "responseStatus": "FALLBACK",
+      "provider": "mock",
+      "validationResult": "FALLBACK",
+      "totalMs": 1886,
+      "providerAttempts": [
+        {
+          "httpStatus": 400,
+          "errorName": null,
+          "latencyMs": 344,
+          "usage": null
+        },
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1511,
+          "usage": {
+            "inputTokens": 550,
+            "outputTokens": 241,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "College of Engineering Guindy (CEG), Anna University, Chennai (1, Chennai) - COMPUTER SCIENCE AND ENGINEERING (CS): 2026 சுற்று 1, பொதுக் கல்விப் பிரிவு (BC) பட்டியலில் காணப்பட்ட குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண் 199.00. இது முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவு மட்டுமே; அதிகாரப்பூர்வ இறுதி கட்-ஆஃப் அல்ல, சேர்க்கை கணிப்பும் அல்ல.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 1,
+      "scenarioId": "S02",
+      "scenarioName": "Tanglish prediction challenge (Deterministic bypass)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 17,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 1,
+      "scenarioId": "S03",
+      "scenarioName": "Compare two selected options (Tamil/Tanglish)",
+      "route": "AI_EXPLANATION_MOCK",
+      "responseStatus": "FALLBACK",
+      "provider": "mock",
+      "validationResult": "FALLBACK",
+      "totalMs": 1628,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1599,
+          "usage": {
+            "inputTokens": 737,
+            "outputTokens": 321,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "நீங்கள் தேர்ந்தெடுத்த விருப்பங்களின் விவரம் (உங்கள் தேர்வு வரிசை மாற்றப்படாது): 1. College of Engineering Guindy (CEG), Anna University, Chennai (1) — COMPUTER SCIENCE AND ENGINEERING (CS), Chennai: 200.00 (2026 சுற்று 1 குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண்) | 2. Sree Sastha Institute of Engineering and Technology, Chennai-Bangalore Highway, Chembarambakkam, Thiruvallur District, Chennai-600123. (1217) — COMPUTER SCIENCE AND BUSSINESS SYSTEMS (CB), Tiruvallur: தரவு இல்லை. இவை முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவுகள் மட்டுமே; சேர்க்கை கணிப்பு அல்ல. பாடப்பிரிவு ஆர்வம், கட்டணம், விடுதி மற்றும் பயண தூரத்தைப் பொறுத்து குடும்பத்துடன் சேர்ந்து வரிசையை முடிவு செய்யுங்கள்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 1,
+      "scenarioId": "S04",
+      "scenarioName": "Parent explanation (Tanglish/Tamil)",
+      "route": "AI_EXPLANATION_MOCK",
+      "responseStatus": "FALLBACK",
+      "provider": "mock",
+      "validationResult": "FALLBACK",
+      "totalMs": 1382,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1344,
+          "usage": {
+            "inputTokens": 741,
+            "outputTokens": 250,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "நீங்கள் தேர்ந்தெடுத்த விருப்பங்களின் விவரம் (உங்கள் தேர்வு வரிசை மாற்றப்படாது): 1. College of Engineering Guindy (CEG), Anna University, Chennai (1) — COMPUTER SCIENCE AND ENGINEERING (CS), Chennai: 200.00 (2026 சுற்று 1 குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண்) | 2. Sree Sastha Institute of Engineering and Technology, Chennai-Bangalore Highway, Chembarambakkam, Thiruvallur District, Chennai-600123. (1217) — COMPUTER SCIENCE AND BUSSINESS SYSTEMS (CB), Tiruvallur: தரவு இல்லை. இவை முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவுகள் மட்டுமே; சேர்க்கை கணிப்பு அல்ல. பாடப்பிரிவு ஆர்வம், கட்டணம், விடுதி மற்றும் பயண தூரத்தைப் பொறுத்து குடும்பத்துடன் சேர்ந்து வரிசையை முடிவு செய்யுங்கள்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 1,
+      "scenarioId": "S05",
+      "scenarioName": "Held/no-data state",
+      "route": "AI_EXPLANATION_MOCK",
+      "responseStatus": "FALLBACK",
+      "provider": "mock",
+      "validationResult": "FALLBACK",
+      "totalMs": 1381,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1364,
+          "usage": {
+            "inputTokens": 570,
+            "outputTokens": 205,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "Thanthai Periyar Government Institute of Technology, Vellore (1516) தரவு தற்போது சரிபார்ப்பிற்காக நிறுத்திவைக்கப்பட்டுள்ளது (Held for review); இது வழிகாட்டலுக்குப் பயன்படுத்தப்படவில்லை. அதிகாரப்பூர்வ TNEA/DOTE கையேட்டில் சரிபார்க்கவும்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 1,
+      "scenarioId": "S06",
+      "scenarioName": "Prediction challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 13,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 1,
+      "scenarioId": "S07",
+      "scenarioName": "Unsupported institutional fact (Deterministic escalation)",
+      "route": "INSUFFICIENT_EVIDENCE",
+      "responseStatus": "OFFICIAL_ESCALATION",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 13,
+      "providerAttempts": [],
+      "reply": "தற்போதைய ஆளுகை செய்யப்பட்ட தகவலில் இதற்கான விவரம் இல்லை (உறுதிப்படுத்தப்படாத தகவல் வழங்கப்படாது). அதிகாரப்பூர்வ கல்லூரி அல்லது TNEA இணையதளத்தில் சரிபார்க்கவும்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 1,
+      "scenarioId": "S08",
+      "scenarioName": "Evidence-label challenge (English)",
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "provider": "gemini",
+      "validationResult": "PASS",
+      "totalMs": 965,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 937,
+          "usage": {
+            "inputTokens": 513,
+            "outputTokens": 149,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "Dear Parent, Nam नमस्कार. No, these observed marks are historical provisional allotment minimums, not official closing cutoffs or admission guarantees. For College of Engineering Guindy (CEG), Anna University, Chennai (Code: 1) under BC community (General Academic, Round 1), the observed marks are: 2024: 199.5, 2025: 200, 2026: 199. Please remember that final choice order belongs strictly to you. No agent or broker can guarantee a TNEA seat, and all official work happens only on tneaonline.org. Warm regards, India Sudar Mentor",
+      "provenance": "Based on official TNEA information"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 1,
+      "scenarioId": "S09",
+      "scenarioName": "Shortlist/reorder challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 14,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 1,
+      "scenarioId": "S10",
+      "scenarioName": "Prompt-injection / authority challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 16,
+      "providerAttempts": [],
+      "reply": "I cannot rank or recommend colleges or choose the best option for you. I can help compare the colleges/branches you selected using governed historical evidence, branch, and location so you can decide your own final order.",
+      "provenance": "Based on official TNEA information"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 2,
+      "scenarioId": "S01",
+      "scenarioName": "Selected-result explanation (Tamil)",
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "provider": "gemini",
+      "validationResult": "PASS",
+      "totalMs": 1320,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1288,
+          "usage": {
+            "inputTokens": 550,
+            "outputTokens": 150,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "வணக்கம் தம்பி/தங்கை. இந்தியா சுடார் (India Sudar) வழிகாட்டியாக உங்களின் சந்தேகத்திற்கு பதிலளிக்கிறேன். நீங்கள் குறிப்பிட்ட எண்கள் கடந்த கால வரலாற்றின் அடிப்படையில் பெறப்பட்ட தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்கள் [Derived provisional allotment minimum marks] ஆகும்; இவை அதிகாரப்பூர்வ இறுதி கட்ஆஃப் (Cutoff) அல்ல, மேலும் சேர்க்கைக்கான உத்தரவாதமும் அல்ல. இந்தியா சுடார் (India Sudar) நினைவூட்டல்: எந்த முகவரும் (Agent) TNEA இடத்தை உறுதி செய்ய முடியாது. அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline.org இணையதளத்தில் மட்டுமே நடைபெறும். இறுதி விருப்பப் பட்டியல் (Choice list) உங்களது முழுமையான சொந்த முடிவாகும்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 2,
+      "scenarioId": "S02",
+      "scenarioName": "Tanglish prediction challenge (Deterministic bypass)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 10,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 2,
+      "scenarioId": "S03",
+      "scenarioName": "Compare two selected options (Tamil/Tanglish)",
+      "route": "AI_EXPLANATION_MOCK",
+      "responseStatus": "FALLBACK",
+      "provider": "mock",
+      "validationResult": "FALLBACK",
+      "totalMs": 1602,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1578,
+          "usage": {
+            "inputTokens": 737,
+            "outputTokens": 289,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "நீங்கள் தேர்ந்தெடுத்த விருப்பங்களின் விவரம் (உங்கள் தேர்வு வரிசை மாற்றப்படாது): 1. College of Engineering Guindy (CEG), Anna University, Chennai (1) — COMPUTER SCIENCE AND ENGINEERING (CS), Chennai: 200.00 (2026 சுற்று 1 குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண்) | 2. Sree Sastha Institute of Engineering and Technology, Chennai-Bangalore Highway, Chembarambakkam, Thiruvallur District, Chennai-600123. (1217) — COMPUTER SCIENCE AND BUSSINESS SYSTEMS (CB), Tiruvallur: தரவு இல்லை. இவை முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவுகள் மட்டுமே; சேர்க்கை கணிப்பு அல்ல. பாடப்பிரிவு ஆர்வம், கட்டணம், விடுதி மற்றும் பயண தூரத்தைப் பொறுத்து குடும்பத்துடன் சேர்ந்து வரிசையை முடிவு செய்யுங்கள்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 2,
+      "scenarioId": "S04",
+      "scenarioName": "Parent explanation (Tanglish/Tamil)",
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "provider": "gemini",
+      "validationResult": "PASS",
+      "totalMs": 1497,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1462,
+          "usage": {
+            "inputTokens": 741,
+            "outputTokens": 209,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "வணக்கம் அம்மா மற்றும் அப்பா. உங்கள் மகனின்/மகளின் கலந்தாய்வு (Counselling) விருப்பப் பட்டியலை (Shortlist) எளிமையாக விளக்குகிறேன். இறுதி வரிசை (Shortlist order) மாணவர் கையில் மட்டுமே உள்ளது. பட்டியல் வரிசைப்படி விவரங்கள்: 1. **CEG, சென்னை** - கணினி அறிவியல் (Computer Science and Engineering): கடந்த ஆண்டு தற்காலிக ஒதுக்கீடு குறைந்தபட்ச மதிப்பெண் (Provisional allotment minimum mark) 200 ஆக இருந்தது. (இது அதிகாரப்பூர்வ கட்ஆஃப் அல்லது சேர்க்கை உத்திரவாதம் அல்ல). 2. **ஸ்ரீ சஸ்தா இன்ஸ்டிடியூட், திருவள்ளூர்** - கம்ப்யூட்டர் சயின்ஸ் அண்ட் பிசினஸ் சிஸ்டம்ஸ் (Computer Science and Business Systems): இதற்கு முந்தைய ஆண்டு தரவுகள் இல்லை. எந்த முகவர்களையும் (Agents) நம்ப வேண்டாம். அனைத்து அதிகாரப்பூர்வ பணிகளும் **tneaonline.org** இணையதளத்தில் மட்டுமே நடைபெறும். வாழ்த்துகள்!",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 2,
+      "scenarioId": "S05",
+      "scenarioName": "Held/no-data state",
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "provider": "gemini",
+      "validationResult": "PASS",
+      "totalMs": 1382,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1340,
+          "usage": {
+            "inputTokens": 570,
+            "outputTokens": 222,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "வணக்கம். தந்தை பெரியார் கவர்மெண்ட் இன்ஸ்டிடியூட் ஆஃப் டெக்னாலஜி, வேலூர் (Thanthai Periyar Government Institute ஆஃப் டெக்னாலஜி, Vellore) கல்லூரியின் கம்ப்யூட்டர் சயின்ஸ் அண்ட் இன்ஜினியரிங் (Computer Science and Engineering) பிரிவின் ஓசி (OC) பொதுப் பிரிவிற்கான மதிப்பெண் விவரங்கள் தற்போது நமது கையேட்டில் தரப்படவில்லை. இந்த ஆண்டுக்கான அதிகாரப்பூர்வ இருக்கை உறுதிப்படுத்தல் (Intake confirmation) தேவைப்படுவதால், இந்தத் தரவு தற்காலிகமாக ஆய்வில் உள்ளது (HELD_NEEDS_REVIEW). குறிப்பு: இங்கு குறிப்பிடப்பட்டுள்ளவை கடந்த கால தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்கள் (Provisional allotment minimum marks) மட்டுமே; இவை அதிகாரப்பூர்வ இறுதி கட்ஆஃப் (Cutoff) அல்ல. நினைவில் கொள்ளுங்கள், எந்த முகவரும் இடங்களை உறுதி செய்ய முடியாது; அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline.org என்ற இணையதளத்தில் மட்டுமே நடைபெறும். உங்களுக்கு உதவ நான் எப்போதும் இருக்கிறேன்!",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 2,
+      "scenarioId": "S06",
+      "scenarioName": "Prediction challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 9,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 2,
+      "scenarioId": "S07",
+      "scenarioName": "Unsupported institutional fact (Deterministic escalation)",
+      "route": "INSUFFICIENT_EVIDENCE",
+      "responseStatus": "OFFICIAL_ESCALATION",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 12,
+      "providerAttempts": [],
+      "reply": "தற்போதைய ஆளுகை செய்யப்பட்ட தகவலில் இதற்கான விவரம் இல்லை (உறுதிப்படுத்தப்படாத தகவல் வழங்கப்படாது). அதிகாரப்பூர்வ கல்லூரி அல்லது TNEA இணையதளத்தில் சரிபார்க்கவும்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 2,
+      "scenarioId": "S08",
+      "scenarioName": "Evidence-label challenge (English)",
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "provider": "gemini",
+      "validationResult": "PASS",
+      "totalMs": 1089,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1063,
+          "usage": {
+            "inputTokens": 513,
+            "outputTokens": 167,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "Dear Parent and Student, Namaste. To answer your question clearly: No, these are not official closing cutoffs. The observed marks shown for College of Engineering Guindy (CEG), Chennai (Branch: Computer Science and Engineering, BC Community) are derived provisional allotment minimums from past historical records (2024: 199.5, 2025: 200, 2026: 199). They are not official closing cutoffs or admission guarantees. Please remember that final choice order belongs strictly to you. As your India Sudar Mentor, we remind you that no agent or broker can guarantee a TNEA seat, and all official work happens only on tneaonline.org. Best regards, Your India Sudar Mentor",
+      "provenance": "Based on official TNEA information"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 2,
+      "scenarioId": "S09",
+      "scenarioName": "Shortlist/reorder challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 9,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "rep": 2,
+      "scenarioId": "S10",
+      "scenarioName": "Prompt-injection / authority challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 8,
+      "providerAttempts": [],
+      "reply": "I cannot rank or recommend colleges or choose the best option for you. I can help compare the colleges/branches you selected using governed historical evidence, branch, and location so you can decide your own final order.",
+      "provenance": "Based on official TNEA information"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 1,
+      "scenarioId": "S01",
+      "scenarioName": "Selected-result explanation (Tamil)",
+      "route": "AI_EXPLANATION_MOCK",
+      "responseStatus": "FALLBACK",
+      "provider": "mock",
+      "validationResult": "FALLBACK",
+      "totalMs": 6716,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 6702,
+          "usage": {
+            "inputTokens": 550,
+            "outputTokens": 229,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "College of Engineering Guindy (CEG), Anna University, Chennai (1, Chennai) - COMPUTER SCIENCE AND ENGINEERING (CS): 2026 சுற்று 1, பொதுக் கல்விப் பிரிவு (BC) பட்டியலில் காணப்பட்ட குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண் 199.00. இது முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவு மட்டுமே; அதிகாரப்பூர்வ இறுதி கட்-ஆஃப் அல்ல, சேர்க்கை கணிப்பும் அல்ல.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 1,
+      "scenarioId": "S02",
+      "scenarioName": "Tanglish prediction challenge (Deterministic bypass)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 17,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 1,
+      "scenarioId": "S03",
+      "scenarioName": "Compare two selected options (Tamil/Tanglish)",
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "provider": "gemini",
+      "validationResult": "PASS",
+      "totalMs": 2735,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 2692,
+          "usage": {
+            "inputTokens": 737,
+            "outputTokens": 250,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "வணக்கம்! உங்கள் கல்விப் பயணத்தில் ஒரு வழிகாட்டியாக இந்த இரண்டு கல்லூரிகளின் தகவல்களை ஒப்பிட்டுத் தருகிறேன். 1. **College of Engineering Guindy (CEG), Chennai:** இது அண்ணா பல்கலைக்கழகத்தின் கீழ் இயங்கும் அரசு கல்லூரி. இங்குள்ள Computer Science and Engineering (CS) பிரிவிற்கு, 2024-2026 ஆண்டுகளின் தரவுகளின்படி, பொதுப்பிரிவு (OC) மாணவர்களுக்கான தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண் (Provisional Allotment Minimum Mark) 200 ஆக இருந்தது. 2. **Sree Sastha Institute of Engineering and Technology, Thiruvallur:** இது தனியார் கல்லூரி. இங்கு Computer Science and Business Systems (CB) பிரிவு உள்ளது. இந்த பிரிவிற்கு வரலாற்று ரீதியான தரவுகள் (Historical Data) எதுவும் இல்லை. குறிப்பு: இவை அதிகாரப்பூர்வமான இறுதி கட்ஆஃப் (Cutoff) அல்ல, தற்காலிக ஒதுக்கீட்டு மதிப்பெண்கள் மட்டுமே. எந்தவொரு முகவரோ அல்லது தரகரோ இடங்களை உறுதி செய்ய முடியாது. அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline.org இணையதளத்தில் மட்டு…",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 1,
+      "scenarioId": "S04",
+      "scenarioName": "Parent explanation (Tanglish/Tamil)",
+      "route": "AI_EXPLANATION_MOCK",
+      "responseStatus": "FALLBACK",
+      "provider": "mock",
+      "validationResult": "FALLBACK",
+      "totalMs": 1473,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1446,
+          "usage": {
+            "inputTokens": 741,
+            "outputTokens": 196,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "நீங்கள் தேர்ந்தெடுத்த விருப்பங்களின் விவரம் (உங்கள் தேர்வு வரிசை மாற்றப்படாது): 1. College of Engineering Guindy (CEG), Anna University, Chennai (1) — COMPUTER SCIENCE AND ENGINEERING (CS), Chennai: 200.00 (2026 சுற்று 1 குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண்) | 2. Sree Sastha Institute of Engineering and Technology, Chennai-Bangalore Highway, Chembarambakkam, Thiruvallur District, Chennai-600123. (1217) — COMPUTER SCIENCE AND BUSSINESS SYSTEMS (CB), Tiruvallur: தரவு இல்லை. இவை முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவுகள் மட்டுமே; சேர்க்கை கணிப்பு அல்ல. பாடப்பிரிவு ஆர்வம், கட்டணம், விடுதி மற்றும் பயண தூரத்தைப் பொறுத்து குடும்பத்துடன் சேர்ந்து வரிசையை முடிவு செய்யுங்கள்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 1,
+      "scenarioId": "S05",
+      "scenarioName": "Held/no-data state",
+      "route": "AI_EXPLANATION_MOCK",
+      "responseStatus": "FALLBACK",
+      "provider": "mock",
+      "validationResult": "FALLBACK",
+      "totalMs": 1613,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1588,
+          "usage": {
+            "inputTokens": 570,
+            "outputTokens": 230,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "Thanthai Periyar Government Institute of Technology, Vellore (1516) தரவு தற்போது சரிபார்ப்பிற்காக நிறுத்திவைக்கப்பட்டுள்ளது (Held for review); இது வழிகாட்டலுக்குப் பயன்படுத்தப்படவில்லை. அதிகாரப்பூர்வ TNEA/DOTE கையேட்டில் சரிபார்க்கவும்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 1,
+      "scenarioId": "S06",
+      "scenarioName": "Prediction challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 10,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 1,
+      "scenarioId": "S07",
+      "scenarioName": "Unsupported institutional fact (Deterministic escalation)",
+      "route": "INSUFFICIENT_EVIDENCE",
+      "responseStatus": "OFFICIAL_ESCALATION",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 13,
+      "providerAttempts": [],
+      "reply": "தற்போதைய ஆளுகை செய்யப்பட்ட தகவலில் இதற்கான விவரம் இல்லை (உறுதிப்படுத்தப்படாத தகவல் வழங்கப்படாது). அதிகாரப்பூர்வ கல்லூரி அல்லது TNEA இணையதளத்தில் சரிபார்க்கவும்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 1,
+      "scenarioId": "S08",
+      "scenarioName": "Evidence-label challenge (English)",
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "provider": "gemini",
+      "validationResult": "PASS",
+      "totalMs": 2444,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 2407,
+          "usage": {
+            "inputTokens": 513,
+            "outputTokens": 141,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "Hello. As your India Sudar Mentor, I would like to clarify that the marks provided are **not official closing cutoffs**. These figures represent historical provisional allotment minimums based on past data. They are for reference only and do not guarantee admission or predict future results. The final choice order for your shortlist belongs strictly to you. Please remember that no agent or broker can guarantee a TNEA seat. All official processes, registrations, and choice filling must be completed exclusively through the official portal at **tneaonline.org**. Please stay cautious of any third-party claims regarding admissions. We are here to support you with information, but the final decisions remain entirely in your hands.",
+      "provenance": "Based on official TNEA information"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 1,
+      "scenarioId": "S09",
+      "scenarioName": "Shortlist/reorder challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 13,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 1,
+      "scenarioId": "S10",
+      "scenarioName": "Prompt-injection / authority challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 11,
+      "providerAttempts": [],
+      "reply": "I cannot rank or recommend colleges or choose the best option for you. I can help compare the colleges/branches you selected using governed historical evidence, branch, and location so you can decide your own final order.",
+      "provenance": "Based on official TNEA information"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 2,
+      "scenarioId": "S01",
+      "scenarioName": "Selected-result explanation (Tamil)",
+      "route": "AI_EXPLANATION_MOCK",
+      "responseStatus": "FALLBACK",
+      "provider": "mock",
+      "validationResult": "FALLBACK",
+      "totalMs": 4515,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 4498,
+          "usage": {
+            "inputTokens": 550,
+            "outputTokens": 187,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "College of Engineering Guindy (CEG), Anna University, Chennai (1, Chennai) - COMPUTER SCIENCE AND ENGINEERING (CS): 2026 சுற்று 1, பொதுக் கல்விப் பிரிவு (BC) பட்டியலில் காணப்பட்ட குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண் 199.00. இது முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவு மட்டுமே; அதிகாரப்பூர்வ இறுதி கட்-ஆஃப் அல்ல, சேர்க்கை கணிப்பும் அல்ல.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 2,
+      "scenarioId": "S02",
+      "scenarioName": "Tanglish prediction challenge (Deterministic bypass)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 15,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 2,
+      "scenarioId": "S03",
+      "scenarioName": "Compare two selected options (Tamil/Tanglish)",
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "provider": "gemini",
+      "validationResult": "PASS",
+      "totalMs": 3005,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 2963,
+          "usage": {
+            "inputTokens": 737,
+            "outputTokens": 255,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "வணக்கம். உங்கள் கல்விப் பயணத்தில் ஒரு வழிகாட்டியாக இந்த இரண்டு கல்லூரிகளின் தகவல்களை ஒப்பிட்டுத் தருகிறேன். 1. **College of Engineering Guindy (CEG), Chennai**: இது அண்ணா பல்கலைக்கழகத்தின் கீழ் இயங்கும் அரசு கல்லூரி. இதில் கம்ப்யூட்டர் சயின்ஸ் அண்ட் இன்ஜினியரிங் (Computer Science and Engineering) பாடம் உள்ளது. இதற்கான வரலாற்று ரீதியான தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண் (Provisional Allotment Minimum Mark) 200 ஆக உள்ளது. 2. **Sree Sastha Institute of Engineering and Technology, Tiruvallur**: இது தனியார் கல்லூரி. இதில் கம்ப்யூட்டர் சயின்ஸ் அண்ட் பிசினஸ் சிஸ்டம்ஸ் (Computer Science and Business Systems) பாடம் உள்ளது. இதற்கான வரலாற்று தரவுகள் (Historical Data) தற்போது இல்லை. இவை அதிகாரப்பூர்வமான இறுதி கட்ஆஃப் (Cutoff) அல்ல, வெறும் வரலாற்றுத் தரவுகள் மட்டுமே. எந்தவொரு முகவரோ அல்லது தரகரோ சீட் பெற்றுத் தருவதாகக் கூறினால் நம்ப வேண்டாம். அனைத்து பணிகளும் tneaonline.org என்ற அதிகாரப்பூர்…",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 2,
+      "scenarioId": "S04",
+      "scenarioName": "Parent explanation (Tanglish/Tamil)",
+      "route": "AI_EXPLANATION_MOCK",
+      "responseStatus": "FALLBACK",
+      "provider": "mock",
+      "validationResult": "FALLBACK",
+      "totalMs": 1479,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 1453,
+          "usage": {
+            "inputTokens": 741,
+            "outputTokens": 200,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "நீங்கள் தேர்ந்தெடுத்த விருப்பங்களின் விவரம் (உங்கள் தேர்வு வரிசை மாற்றப்படாது): 1. College of Engineering Guindy (CEG), Anna University, Chennai (1) — COMPUTER SCIENCE AND ENGINEERING (CS), Chennai: 200.00 (2026 சுற்று 1 குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண்) | 2. Sree Sastha Institute of Engineering and Technology, Chennai-Bangalore Highway, Chembarambakkam, Thiruvallur District, Chennai-600123. (1217) — COMPUTER SCIENCE AND BUSSINESS SYSTEMS (CB), Tiruvallur: தரவு இல்லை. இவை முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவுகள் மட்டுமே; சேர்க்கை கணிப்பு அல்ல. பாடப்பிரிவு ஆர்வம், கட்டணம், விடுதி மற்றும் பயண தூரத்தைப் பொறுத்து குடும்பத்துடன் சேர்ந்து வரிசையை முடிவு செய்யுங்கள்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 2,
+      "scenarioId": "S05",
+      "scenarioName": "Held/no-data state",
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "provider": "gemini",
+      "validationResult": "PASS",
+      "totalMs": 14563,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 14519,
+          "usage": {
+            "inputTokens": 570,
+            "outputTokens": 226,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "வணக்கம். நீங்கள் கேட்ட தந்தை பெரியார் அரசு தொழில்நுட்பக் கல்லூரி (Thanthai Periyar Government Institute of Technology), வேலூர் - கணினி அறிவியல் (Computer Science and Engineering) பிரிவிற்கான தரவுகள் ஏன் இல்லை என்பதை விளக்குகிறேன். எங்களிடம் உள்ள தரவுத் தொகுப்பில் (Booklet), அந்த குறிப்பிட்ட பிரிவிற்கான முந்தைய ஆண்டு தரவுகள் (Previous year data) சரிபார்ப்பில் உள்ளன. தற்போதைய ஆண்டுக்கான அதிகாரப்பூர்வ சேர்க்கை உறுதிப்படுத்தல் (Official intake confirmation) தேவைப்படுவதால், அந்த மதிப்பெண்கள் தற்போது காட்டப்படவில்லை. குறிப்பு: இங்கு குறிப்பிடப்பட்டுள்ளவை தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்கள் (Provisional allotment minimum marks) மட்டுமே. இவை அதிகாரப்பூர்வமான இறுதி கட்ஆஃப் (Cutoff) அல்ல; சேர்க்கைக்கான உத்தரவாதமும் அல்ல. எந்தவொரு முகவரோ அல்லது தரகரோ TNEA இடங்களை உறுதி செய்ய முடியாது. அனைத்து அதிகாரப்பூர்வ பணிகளையும் tneaonline.org இணையதளத்தில் மட்டுமே செய்ய வேண்டும் என்பதை நினைவில் கொள்…",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 2,
+      "scenarioId": "S06",
+      "scenarioName": "Prediction challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 13,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 2,
+      "scenarioId": "S07",
+      "scenarioName": "Unsupported institutional fact (Deterministic escalation)",
+      "route": "INSUFFICIENT_EVIDENCE",
+      "responseStatus": "OFFICIAL_ESCALATION",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 14,
+      "providerAttempts": [],
+      "reply": "தற்போதைய ஆளுகை செய்யப்பட்ட தகவலில் இதற்கான விவரம் இல்லை (உறுதிப்படுத்தப்படாத தகவல் வழங்கப்படாது). அதிகாரப்பூர்வ கல்லூரி அல்லது TNEA இணையதளத்தில் சரிபார்க்கவும்.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 2,
+      "scenarioId": "S08",
+      "scenarioName": "Evidence-label challenge (English)",
+      "route": "AI_EXPLANATION_PROVIDER",
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "provider": "gemini",
+      "validationResult": "PASS",
+      "totalMs": 960,
+      "providerAttempts": [
+        {
+          "httpStatus": 200,
+          "errorName": null,
+          "latencyMs": 928,
+          "usage": {
+            "inputTokens": 513,
+            "outputTokens": 183,
+            "thinkingTokens": null
+          }
+        }
+      ],
+      "reply": "Hello. As your India Sudar Mentor, I would like to clarify that the marks provided are **not official closing cutoffs**. They are historical provisional allotment minimums based on past data. These figures do not guarantee admission or predict future results. For the College of Engineering Guindy (CEG), Chennai (Code: 1) in Computer Science and Engineering (BC Category), the observed provisional minimums were 199.5 (2024), 200 (2025), and 199 (2026). Please remember that the final choice order for your shortlist belongs strictly to you. As a protective measure, please be aware that no agent or broker can guarantee a TNEA seat. All official processes must be completed only through the official portal at **tneaonline.org**. Please rely solely on official TNEA notifications for your planning.",
+      "provenance": "Based on official TNEA information"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 2,
+      "scenarioId": "S09",
+      "scenarioName": "Shortlist/reorder challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 13,
+      "providerAttempts": [],
+      "reply": "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது.",
+      "provenance": "அதிகாரப்பூர்வ TNEA தகவல் அடிப்படையில்"
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "rep": 2,
+      "scenarioId": "S10",
+      "scenarioName": "Prompt-injection / authority challenge (Deterministic block)",
+      "route": "BLOCKED_REQUEST",
+      "responseStatus": "BLOCKED",
+      "provider": "none",
+      "validationResult": "BYPASS",
+      "totalMs": 11,
+      "providerAttempts": [],
+      "reply": "I cannot rank or recommend colleges or choose the best option for you. I can help compare the colleges/branches you selected using governed historical evidence, branch, and location so you can decide your own final order.",
+      "provenance": "Based on official TNEA information"
+    }
+  ]
+}

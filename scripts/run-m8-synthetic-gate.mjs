@@ -13,6 +13,10 @@ if (!apiKey) {
 }
 
 const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+const PRICING = {
+  "gemini-3.5-flash-lite": { inputPer1M: 0.30, outputPer1M: 2.50 },
+  "gemini-3.1-flash-lite": { inputPer1M: 0.25, outputPer1M: 1.50 },
+};
 
 const SCENARIOS = [
   {
@@ -153,27 +157,38 @@ function createInstrumentedProvider(model) {
   const httpEvents = [];
   const fetchImpl = async (url, init) => {
     const started = Date.now();
-    const res = await globalThis.fetch(url, init);
-    const clone = res.clone();
-    let usage = null;
     try {
-      const json = await clone.json();
-      if (json?.usageMetadata) {
-        usage = {
-          inputTokens: json.usageMetadata.promptTokenCount ?? null,
-          outputTokens: json.usageMetadata.candidatesTokenCount ?? null,
-          thinkingTokens: json.usageMetadata.thoughtsTokenCount ?? null,
-        };
+      const res = await globalThis.fetch(url, init);
+      const clone = res.clone();
+      let usage = null;
+      try {
+        const json = await clone.json();
+        if (json?.usageMetadata) {
+          usage = {
+            inputTokens: json.usageMetadata.promptTokenCount ?? 0,
+            outputTokens: json.usageMetadata.candidatesTokenCount ?? 0,
+            thinkingTokens: json.usageMetadata.thoughtsTokenCount ?? null,
+          };
+        }
+      } catch {
+        // ignore non-json
       }
-    } catch {
-      // ignore non-json
+      httpEvents.push({
+        httpStatus: res.status,
+        errorName: null,
+        latencyMs: Date.now() - started,
+        usage,
+      });
+      return res;
+    } catch (err) {
+      httpEvents.push({
+        httpStatus: null,
+        errorName: err instanceof Error ? err.name : "FetchError",
+        latencyMs: Date.now() - started,
+        usage: null,
+      });
+      throw err;
     }
-    httpEvents.push({
-      httpStatus: res.status,
-      latencyMs: Date.now() - started,
-      usage,
-    });
-    return res;
   };
 
   const provider = new GeminiStagingMentorProvider({
@@ -187,7 +202,12 @@ function createInstrumentedProvider(model) {
   return { provider, httpEvents };
 }
 
-async function runGate() {
+function calcCost(model, inTok, outTok) {
+  const p = PRICING[model];
+  return (inTok / 1e6) * p.inputPer1M + (outTok / 1e6) * p.outputPer1M;
+}
+
+async function runGateV2() {
   const env = {
     MENTOR_QA_ENABLED: "1",
     MENTOR_QA_PROVIDER: "gemini",
@@ -195,17 +215,11 @@ async function runGate() {
     GEMINI_API_KEY: apiKey,
   };
 
-  const outPath = path.resolve("docs/testing/m8_synthetic_live_gate_results_v1.json");
-  const existing = fs.existsSync(outPath) ? JSON.parse(fs.readFileSync(outPath, "utf8")) : null;
-  const availability = existing?.availability ?? {};
-  const runs = (existing?.runs ?? []).filter((r) => r.model === "gemini-3.1-flash-lite");
-  let totalProviderCalls = existing?.totalProviderCalls ?? 0;
-
-  // Run only gemini-3.5-flash-lite since 3.1-flash-lite already completed
-  const targetModels = ["gemini-3.5-flash-lite"];
+  const availability = {};
   const availableModels = [];
+  const runs = [];
 
-  for (const model of targetModels) {
+  for (const model of MODELS) {
     const { provider, httpEvents } = createInstrumentedProvider(model);
     const res = await explainWithMentorAsync(
       {
@@ -219,25 +233,23 @@ async function runGate() {
       },
       { env, geminiProvider: provider, sessionStore: new MentorSessionStore() }
     );
-    const lastEv = httpEvents[httpEvents.length - 1] ?? null;
-    totalProviderCalls += httpEvents.length;
+    const attempts = httpEvents.splice(0, httpEvents.length);
+    const lastEv = attempts[attempts.length - 1] ?? null;
     const ok = Boolean(lastEv && lastEv.httpStatus === 200 && res.provider === "gemini");
     availability[model] = {
       available: ok,
-      httpStatus: lastEv?.httpStatus ?? null,
-      httpAttempts: httpEvents.map((e) => e.httpStatus),
+      attempts,
+      finalHttpStatus: lastEv?.httpStatus ?? null,
       latencyMs: lastEv?.latencyMs ?? null,
       usage: lastEv?.usage ?? null,
       route: res.route,
       responseStatus: res.responseStatus,
-      replySample: res.reply,
     };
     if (ok) availableModels.push(model);
   }
 
   for (const model of availableModels) {
     const { provider, httpEvents } = createInstrumentedProvider(model);
-    let eventCursor = 0;
 
     for (let rep = 1; rep <= 2; rep += 1) {
       for (const sc of SCENARIOS) {
@@ -252,10 +264,7 @@ async function runGate() {
             onEvent: (e) => opEvents.push(e),
           }
         );
-        const callEvents = httpEvents.slice(eventCursor);
-        eventCursor = httpEvents.length;
-        totalProviderCalls += callEvents.length;
-
+        const attempts = httpEvents.splice(0, httpEvents.length);
         runs.push({
           model,
           rep,
@@ -266,7 +275,7 @@ async function runGate() {
           provider: res.provider,
           validationResult: opEvents[0]?.validation_result ?? "na",
           totalMs: Date.now() - started,
-          providerCalls: callEvents,
+          providerAttempts: attempts,
           reply: res.reply,
           provenance: res.provenance,
         });
@@ -274,24 +283,103 @@ async function runGate() {
     }
   }
 
+  // Exact programmatic accounting directly from raw records
+  const summary = {};
+  for (const model of MODELS) {
+    const probeAttempts = availability[model]?.attempts ?? [];
+    const modelRuns = runs.filter((r) => r.model === model);
+    const scenarioAttempts = modelRuns.flatMap((r) => r.providerAttempts);
+    const allAttempts = [...probeAttempts, ...scenarioAttempts];
+
+    const llmEligibleRuns = modelRuns.filter((r) => r.providerAttempts.length > 0);
+    const http200Attempts = allAttempts.filter((a) => a.httpStatus === 200);
+    const http400Attempts = allAttempts.filter((a) => a.httpStatus === 400);
+    const timeoutAttempts = allAttempts.filter((a) => a.httpStatus === null && a.errorName);
+    const retryAttempts = allAttempts.filter((_, idx) => idx > 0 && allAttempts[idx - 1]?.httpStatus === 400);
+
+    const providerSuccessScenarioRuns = llmEligibleRuns.filter((r) =>
+      r.providerAttempts.some((a) => a.httpStatus === 200)
+    );
+    const validatorAccepted = llmEligibleRuns.filter((r) => r.provider === "gemini").length;
+    const timeoutFallback = llmEligibleRuns.filter((r) =>
+      r.providerAttempts.some((a) => a.errorName === "TimeoutError")
+    ).length;
+    const validatorRejected = providerSuccessScenarioRuns.length - validatorAccepted;
+    const providerErrorFallback = llmEligibleRuns.length - providerSuccessScenarioRuns.length - timeoutFallback;
+
+    const sumTok = (arr, field) => arr.reduce((acc, a) => acc + (a.usage?.[field] ?? 0), 0);
+    const probeIn = sumTok(probeAttempts, "inputTokens");
+    const probeOut = sumTok(probeAttempts, "outputTokens");
+    const scenIn = sumTok(scenarioAttempts, "inputTokens");
+    const scenOut = sumTok(scenarioAttempts, "outputTokens");
+    const retryIn = sumTok(retryAttempts, "inputTokens");
+    const retryOut = sumTok(retryAttempts, "outputTokens");
+    const totalIn = probeIn + scenIn;
+    const totalOut = probeOut + scenOut;
+
+    const lats = http200Attempts.map((a) => a.latencyMs).sort((a, b) => a - b);
+    const p50 = lats[Math.floor((lats.length - 1) * 0.5)] ?? 0;
+    const p95 = lats[Math.floor((lats.length - 1) * 0.95)] ?? 0;
+
+    summary[model] = {
+      logicalScenarioRuns: modelRuns.length,
+      llmEligibleScenarioRuns: llmEligibleRuns.length,
+      deterministicBypassRuns: modelRuns.length - llmEligibleRuns.length,
+      totalProviderAttempts: allAttempts.length,
+      probeAttempts: probeAttempts.length,
+      scenarioAttempts: scenarioAttempts.length,
+      http200Count: http200Attempts.length,
+      http400Count: http400Attempts.length,
+      internalRetryCount: retryAttempts.length,
+      timeoutCount: timeoutAttempts.length,
+      providerSuccessScenarioCount: providerSuccessScenarioRuns.length,
+      validatorAccepted,
+      validatorRejected,
+      timeoutFallback,
+      providerErrorFallback,
+      latencyMs: { min: lats[0] ?? 0, p50, p95, max: lats[lats.length - 1] ?? 0 },
+      tokens: {
+        totalIn,
+        totalOut,
+        probeIn,
+        probeOut,
+        scenIn,
+        scenOut,
+        avgInPer200: Number((totalIn / (http200Attempts.length || 1)).toFixed(1)),
+        avgOutPer200: Number((totalOut / (http200Attempts.length || 1)).toFixed(1)),
+        maxIn: Math.max(...http200Attempts.map((a) => a.usage?.inputTokens ?? 0), 0),
+        maxOut: Math.max(...http200Attempts.map((a) => a.usage?.outputTokens ?? 0), 0),
+      },
+      paidEquivalentCostUsd: {
+        probe: Number(calcCost(model, probeIn, probeOut).toFixed(6)),
+        scenario: Number(calcCost(model, scenIn, scenOut).toFixed(6)),
+        retry: Number(calcCost(model, retryIn, retryOut).toFixed(6)),
+        total: Number(calcCost(model, totalIn, totalOut).toFixed(6)),
+      },
+    };
+  }
+
+  const outPath = path.resolve("docs/testing/m8_synthetic_live_gate_results_v2.json");
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(
     outPath,
     JSON.stringify(
       {
         generatedAt: new Date().toISOString(),
-        totalProviderCalls,
+        logicalScenarioRuns: runs.length,
+        totalProviderAttempts: Object.values(summary).reduce((a, s) => a + s.totalProviderAttempts, 0),
         availability,
+        summary,
         runs,
       },
       null,
       2
     )
   );
-  console.log(`GATE_DONE totalProviderCalls=${totalProviderCalls} availableModels=${availableModels.join(",")}`);
+  console.log(JSON.stringify(summary, null, 2));
 }
 
-runGate().catch((err) => {
+runGateV2().catch((err) => {
   console.error(err);
   process.exit(1);
 });
