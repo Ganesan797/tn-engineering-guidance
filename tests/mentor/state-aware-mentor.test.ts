@@ -1308,3 +1308,187 @@ test("M8-T05E: Multilingual unsupported institutional-fact guards, field indepen
     (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "ENTITY_FIDELITY"
   );
 });
+
+import {
+  PRACTICAL_FACT_AUDIT_TABLE,
+  selectQuestionRelevantPracticalFacts,
+  type GovernedPracticalFact,
+} from "../../src/mentor/index.ts";
+
+test("M8-T05F: PRACTICAL_STUDENT_USECASE_TESTS & LOCAL_PRACTICAL_FACT_MATRIX", () => {
+  const cegCtx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "BC",
+    language: "en",
+  });
+
+  // 1. Audit table covers all 5 families
+  assert.ok(PRACTICAL_FACT_AUDIT_TABLE.length >= 20);
+  assert.ok(PRACTICAL_FACT_AUDIT_TABLE.some((e) => e.factName === "institution_type" && e.currentDataStatus === "GOVERNED_NOW"));
+  assert.ok(PRACTICAL_FACT_AUDIT_TABLE.some((e) => e.factName === "tuition_fee" && e.currentDataStatus === "GOVERNABLE_WITH_VERIFIED_SOURCE"));
+
+  // 2. Question-relevant grounding: ordinary branch question does NOT dump unrelated fee/placement/accreditation facts
+  const sampleFacts: GovernedPracticalFact[] = [
+    {
+      fact_type: "TUITION_FEE",
+      value: "50000",
+      entity_id: "1",
+      source_type: "OFFICIAL_FEE_SCHEDULE",
+      source_reference: "TN Fee Fixation Committee 2025",
+      source_year: 2025,
+      review_state: "APPROVED",
+      truth_state: "VERIFIED",
+      locator: "page:4",
+    },
+    {
+      fact_type: "PLACEMENT_PERCENTAGE",
+      value: "92%",
+      entity_id: "1",
+      source_type: "NIRF_OR_INSTITUTION_REPORT",
+      source_reference: "NIRF 2025",
+      source_year: 2025,
+      review_state: "APPROVED",
+      truth_state: "VERIFIED",
+      locator: "nirf:2025",
+    },
+    {
+      fact_type: "MEDIAN_OR_AVERAGE_PACKAGE",
+      value: "8.5 LPA",
+      entity_id: "1",
+      source_type: "NIRF_OR_INSTITUTION_REPORT",
+      source_reference: "NIRF 2025",
+      source_year: 2025,
+      review_state: "APPROVED",
+      truth_state: "VERIFIED",
+      locator: "nirf:2025",
+    },
+    {
+      fact_type: "AUTONOMY",
+      value: "AUTONOMOUS",
+      entity_id: "1",
+      source_type: "INSTITUTION_APPROVAL_RECORD",
+      source_reference: "UGC Autonomous List 2025",
+      source_year: 2025,
+      review_state: "APPROVED",
+      truth_state: "VERIFIED",
+      locator: "ugc:1",
+    },
+    {
+      fact_type: "AFFILIATION",
+      value: "Anna University",
+      entity_id: "1",
+      source_type: "OFFICIAL_TNEA_CIRCULAR",
+      source_reference: "TNEA 2026 Booklet",
+      source_year: 2026,
+      review_state: "APPROVED",
+      truth_state: "VERIFIED",
+      locator: "p.42",
+    },
+    {
+      fact_type: "MINORITY_STATUS",
+      value: "NON_MINORITY",
+      entity_id: "1",
+      source_type: "OFFICIAL_TNEA_CIRCULAR",
+      source_reference: "TNEA 2026 Minority Matrix",
+      source_year: 2026,
+      review_state: "APPROVED",
+      truth_state: "VERIFIED",
+      locator: "m:1",
+    },
+  ];
+
+  const ordinaryPayload = buildLlmContextPayload(cegCtx, "EXPLAIN_SELECTED_RESULT", "What does 200 mark mean?", sampleFacts);
+  assert.equal(ordinaryPayload.practical_facts, undefined);
+
+  const feePayload = buildLlmContextPayload(cegCtx, "EXPLAIN_SELECTED_RESULT", "What is the tuition fee?", sampleFacts);
+  assert.equal(feePayload.practical_facts?.length, 1);
+  assert.equal(feePayload.practical_facts?.[0]?.fact_type, "TUITION_FEE");
+
+  // 3. Fees: verified exact fee allowed, wrong fee rejected, bounded general guidance allowed without verified fee
+  assert.ok(validateLlmReply("CEG (1) has official tuition fee ₹50,000 in 2025.", feePayload).length > 0);
+  assert.throws(
+    () => validateLlmReply("CEG (1) has tuition fee ₹90,000.", feePayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "FEE_FACT"
+  );
+
+  const ungroundedFeePayload = buildLlmContextPayload(cegCtx, "EXPLAIN_SELECTED_RESULT", "What is the tuition fee?", []);
+  assert.equal(ungroundedFeePayload.practical_facts?.[0]?.truth_state, "BOUNDED_GENERAL");
+  assert.ok(
+    validateLlmReply(
+      "Government/aided institutions generally follow lower tuition structures than many self-financing colleges, but exact fees should be checked from official fee data.",
+      ungroundedFeePayload
+    ).length > 0
+  );
+  assert.ok(validateLlmReply("Exact fee is not established by the current governed evidence.", ungroundedFeePayload).length > 0);
+  assert.throws(
+    () => validateLlmReply("CEG (1) fees kammi.", ungroundedFeePayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "FEE_FACT"
+  );
+
+  // 4. Placements: evidence-bound allowed, subjective/Tier-1/wrong stat rejected
+  const placementPayload = buildLlmContextPayload(cegCtx, "EXPLAIN_SELECTED_RESULT", "How are placements?", sampleFacts);
+  assert.ok(validateLlmReply("CEG (1) reported 92% placement in 2025 with median package 8.5 LPA.", placementPayload).length > 0);
+  assert.throws(
+    () => validateLlmReply("CEG (1) reported 99% placement in 2025.", placementPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "PLACEMENT_FACT"
+  );
+  assert.throws(
+    () => validateLlmReply("CEG (1) has excellent placements.", placementPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "PLACEMENT_FACT"
+  );
+  assert.throws(
+    () => validateLlmReply("CEG (1) is a Tier-1 college therefore better.", placementPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "PREDICTION_LANGUAGE"
+  );
+  assert.throws(
+    () => validateLlmReply("CEG (1) placement nalla irukkum.", ungroundedFeePayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "PLACEMENT_FACT"
+  );
+
+  // 5. Autonomy, Affiliation, Minority: grounded vs contradictory vs ungrounded
+  const statusPayload = buildLlmContextPayload(
+    cegCtx,
+    "EXPLAIN_SELECTED_RESULT",
+    "Is CEG autonomous, affiliated, and minority?",
+    sampleFacts
+  );
+  assert.ok(validateLlmReply("CEG (1) is an autonomous institution affiliated with Anna University.", statusPayload).length > 0);
+  assert.ok(validateLlmReply("CEG (1) தன்னாட்சி நிறுவனம்.", statusPayload).length > 0);
+  assert.throws(
+    () => validateLlmReply("CEG (1) is a minority institution.", statusPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
+  );
+  assert.throws(
+    () => validateLlmReply("CEG (1) சிறுபான்மையினர் கல்லூரி.", statusPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
+  );
+
+  // 6. Neutral comparison without ranking passes; "is better than" fails
+  const compareCtx = resolveBoundedContext({
+    intent: "COMPARE_SELECTED_OPTIONS",
+    contextIds: ["1~CS", "1217~CB"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "OC",
+    language: "en",
+  });
+  const comparePayload = buildLlmContextPayload(
+    compareCtx,
+    "COMPARE_SELECTED_OPTIONS",
+    "Compare fee and placement for these two options",
+    sampleFacts
+  );
+  assert.ok(
+    validateLlmReply(
+      "CEG (1) is a university institution in Chennai with official tuition fee ₹50,000 and 92% placement in 2025; Sree Sastha Institute of Engineering and Technology (1217) is a self-financing institution in Tiruvallur.",
+      comparePayload
+    ).length > 0
+  );
+  assert.throws(
+    () => validateLlmReply("CEG (1) is better than Sree Sastha Institute of Engineering and Technology (1217).", comparePayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "PREDICTION_LANGUAGE"
+  );
+});

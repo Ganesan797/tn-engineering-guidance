@@ -198,7 +198,9 @@ runDiagnostics(DIAGNOSTIC_SCENARIOS, phaseArg)
           ? "docs/testing/m8_live_rejection_analysis_v2.json"
           : phaseArg === "t05e"
             ? "docs/testing/m8_live_rejection_analysis_v3.json"
-            : "docs/testing/m8_live_rejection_analysis_recheck.json"
+            : phaseArg === "t05f"
+              ? "docs/testing/m8_live_rejection_analysis_v4.json"
+              : "docs/testing/m8_live_rejection_analysis_recheck.json"
     );
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, JSON.stringify({ generatedAt: new Date().toISOString(), ...data }, null, 2));

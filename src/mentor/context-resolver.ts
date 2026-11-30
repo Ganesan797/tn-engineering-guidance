@@ -9,12 +9,14 @@ import {
   type BoundedExplanationContext,
   type ContextResolutionOutcome,
   type ContextValidationErrorCode,
+  type GovernedPracticalFact,
   type LlmContextPayload,
   type LlmOfferingContextEntry,
   type MentorIntent,
   type MentorRequest,
   type SelectedEvidenceSummary,
 } from "./types.ts";
+import { selectQuestionRelevantPracticalFacts } from "./practical-facts.ts";
 
 const VALID_QUOTAS = new Set<QuotaStream>(["GENERAL_ACADEMIC", "GOVT_SCHOOL_7_5"]);
 const VALID_COMMUNITIES = new Set<CommunityCategory>(["OC", "BC", "BCM", "MBC", "SC", "SCA", "ST"]);
@@ -253,7 +255,8 @@ export function resolveBoundedContext(request: MentorRequest): BoundedExplanatio
 export function buildLlmContextPayload(
   context: BoundedExplanationContext,
   intent: MentorIntent,
-  minimizedQuestion: string
+  minimizedQuestion: string,
+  governedPracticalFacts: readonly GovernedPracticalFact[] = []
 ): LlmContextPayload {
   const lookupMark = (item: SelectedEvidenceSummary, targetYear: number): number | null => {
     if (item.evidenceState === "HELD_NEEDS_REVIEW") return null;
@@ -297,12 +300,20 @@ export function buildLlmContextPayload(
     };
   });
 
+  const practical_facts = selectQuestionRelevantPracticalFacts(
+    minimizedQuestion,
+    intent,
+    context,
+    governedPracticalFacts
+  );
+
   return {
     intent,
     language: context.language,
     student_question: minimizedQuestion,
     selected_offerings,
     shortlist_order_immutable: context.shortlist_items_selected_by_student,
+    ...(practical_facts.length > 0 ? { practical_facts } : {}),
     truth_boundary:
       "Derived provisional allotment minimum marks only; not official closing cutoffs, not admission predictions, and final choice order belongs strictly to the student.",
   };

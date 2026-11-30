@@ -264,6 +264,7 @@ export interface MentorGroundingPacket {
   readonly recentRelevantTurns: readonly ConversationTurnRecord[];
   readonly explicitPreferences: StudentPreferenceContext;
   readonly shortlistIdsInOrder: readonly string[];
+  readonly practicalFacts?: readonly GovernedPracticalFact[];
   readonly turnState: {
     readonly turnNumber: number;
     readonly maxTurns: number;
@@ -347,12 +348,56 @@ export interface LlmOfferingContextEntry {
   readonly hold_notice: string | null;
 }
 
+export type PracticalFactType =
+  | "INSTITUTION_TYPE"
+  | "DISTRICT"
+  | "BRANCH_PROGRAMME"
+  | "HISTORICAL_ALLOTMENT"
+  | "TUITION_FEE"
+  | "SPECIAL_FEE"
+  | "HOSTEL_FEE"
+  | "SCHOLARSHIP"
+  | "PLACEMENT_PERCENTAGE"
+  | "NUMBER_PLACED"
+  | "MEDIAN_OR_AVERAGE_PACKAGE"
+  | "TOP_RECRUITERS"
+  | "AUTONOMY"
+  | "AFFILIATION"
+  | "AICTE"
+  | "NBA"
+  | "NAAC"
+  | "NIRF"
+  | "MINORITY_STATUS"
+  | "VACANCY";
+
+export type PracticalFactTruthState = "VERIFIED" | "BOUNDED_GENERAL" | "UNAVAILABLE";
+export type PracticalFactReviewState = "APPROVED" | "HELD" | "UNREVIEWED";
+
+export interface GovernedPracticalFact {
+  readonly fact_type: PracticalFactType;
+  readonly value: string | number | boolean;
+  readonly entity_id: string;
+  readonly source_type:
+    | "COHORT_METADATA"
+    | "DOTE_ALLOTMENT_CSV"
+    | "OFFICIAL_FEE_SCHEDULE"
+    | "NIRF_OR_INSTITUTION_REPORT"
+    | "OFFICIAL_TNEA_CIRCULAR"
+    | "INSTITUTION_APPROVAL_RECORD";
+  readonly source_reference: string;
+  readonly source_year: number | null;
+  readonly review_state: PracticalFactReviewState;
+  readonly truth_state: PracticalFactTruthState;
+  readonly locator?: string | null;
+}
+
 export interface LlmContextPayload {
   readonly intent: MentorIntent;
   readonly language: SupportedLanguage;
   readonly student_question: string;
   readonly selected_offerings: readonly LlmOfferingContextEntry[];
   readonly shortlist_order_immutable: readonly string[];
+  readonly practical_facts?: readonly GovernedPracticalFact[];
   readonly truth_boundary: string;
 }
 

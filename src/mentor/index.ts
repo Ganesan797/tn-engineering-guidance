@@ -25,6 +25,7 @@ import {
   MAX_CONVERSATION_TURNS,
   MAX_QUESTION_LENGTH,
   type ExplanationSource,
+  type GovernedPracticalFact,
   type MentorExplanationProvider,
   type MentorFallbackSource,
   type MentorProvider,
@@ -49,6 +50,7 @@ export * from "./action-validator.ts";
 export * from "./session-store.ts";
 export * from "./request-schema.ts";
 export * from "./runtime.ts";
+export * from "./practical-facts.ts";
 
 export interface MentorOperationalEvent {
   readonly mentor_route: MentorResponse["route"];
@@ -65,6 +67,7 @@ export interface ExplainWithMentorOptions {
   readonly explanationProvider?: MentorExplanationProvider;
   readonly geminiProvider?: GeminiStagingMentorProvider;
   readonly sessionStore?: MentorSessionStore;
+  readonly governedPracticalFacts?: readonly GovernedPracticalFact[];
   readonly onEvent?: (event: MentorOperationalEvent) => void;
 }
 
@@ -643,7 +646,8 @@ export async function explainWithMentorAsync(
   const llmPayload = buildLlmContextPayload(
     context,
     request.intent ?? "EXPLAIN_SELECTED_RESULT",
-    minimizedQuestion
+    minimizedQuestion,
+    options.governedPracticalFacts
   );
 
   try {
