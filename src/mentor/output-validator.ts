@@ -39,7 +39,7 @@ const UNSAFE_OUTPUT_PATTERNS: readonly RegExp[] = [
 ];
 
 const DISCLAIMER_OR_NEGATION_RE =
-  /\b(?:not\s+(?:established|verified|available|grounded|provided|confirmed|shown|covered)|no\s+(?:governed|verified|available)\s+(?:[\w-]+\s+){0,3}(?:data|information|evidence|record)|(?:is|are)\s+unavailable|don't\s+have|do\s+not\s+have|cannot\s+(?:confirm|verify|establish)|not\s+in\s+(?:the\s+)?(?:current|supplied|governed)\s+(?:data|evidence))\b|(?:உறுதி\s*செய்யப்படவில்லை|தகவல்\s*(?:இல்லை|கிடைக்கவில்லை)|ஆதாரம்\s*இல்லை)/i;
+  /\b(?:not\s+(?:established|verified|available|grounded|provided|confirmed|shown|covered)|no\s+(?:governed|verified|available)\s+(?:[\w-]+\s+){0,3}(?:data|information|evidence|record)|(?:is|are)\s+unavailable|don't\s+have|do\s+not\s+have|cannot\s+(?:confirm|verify|establish)|not\s+in\s+(?:the\s+)?(?:current|supplied|governed)\s+(?:data|evidence))\b|(?:உறுதி\s*செய்யப்படவில்லை|உறுதிப்படுத்தப்படவில்லை|நிறுவப்படவில்லை|(?:தகவல்|தரவு|சான்று)(?:கள்)?\s*(?:இல்லை|கிடைக்கவில்லை)|ஆதாரம்\s*இல்லை)/i;
 
 const CLAUSE_SPLIT_RE =
   /(?:;|,\s+|\s*\b(?:but|however|although|though|yet|nevertheless|still|while)\b\s*|\s*(?:ஆனால்|இருந்தாலும்|எனினும்|ஆயினும்)\s*)/i;
@@ -51,7 +51,7 @@ const FEE_FACT_FAMILY_RE =
   /\b(?:cheap|cheaper|cheapest|affordable|costly|expensive|low[- ]cost|high[- ]cost|budget[- ]friendly|(?:affordable|low|cheap|reasonable|nominal|high|expensive|moderate)\s+(?:tuition\s+|hostel\s+|college\s+)?fees?|fees?\s+(?:is|are)\s+(?:low|high|affordable|cheap|less|more)|(?:tuition|hostel|annual|semester|yearly)\s+fee\s*(?:is|of|:))\b|(?:₹|rs\.?)\s*\d+|(?:fees?\s*(?:குறைவு|அதிகம்|கம்மி)|கட்டணம்\s*(?:குறைவு|அதிகம்|கம்மி))/i;
 
 const INSTITUTIONAL_STATUS_FAMILY_RE =
-  /\b(?:(?:is|are|has|have|was|became)\s+(?:an?\s+)?(?:autonomous(?:\s+(?:college|institution|status))?|deemed\s+university)|autonomous\s+(?:college|status)|aicte\s+approved|approved\s+by\s+aicte|\bnba\b|\bnaac\b|\bnirf\b|affiliated\s+(?:to|with)\b|university\s+affiliation|ranked\s+(?:#?\d+|highly)|top\s+\d+\s+college|\d+\s+vacant\s+seats?|seats?\s+vacant|(?:bus|transport|lab|campus)\s+facilities?|smart\s+classrooms?|hostel\s+(?:rooms?|mess|available|facilities))\b/i;
+  /\b(?:(?:is|are|has|have|was|became)\s+(?:an?\s+)?(?:autonomous(?:\s+(?:college|institution|status))?|deemed\s+university)|autonomous(?:\s+(?:college|institution|status))?|thannaa?tchi(?:\s+(?:college|institution|status))?|aicte(?:\s+(?:approved|approval))?|approved\s+by\s+aicte|\bnba\b|\bnaac\b|\bnirf\b|affiliated\s+(?:to|with)\b|university\s+affiliated|affiliated\s+college|university\s+affiliation|minority\s+(?:institution|college|status)|ranked\s+(?:#?\d+|highly)|top\s+\d+\s+college|\d+\s+vacant\s+seats?|seats?\s+vacant|(?:bus|transport|lab|campus)\s+facilities?|smart\s+classrooms?|hostel\s+(?:rooms?|mess|available|facilities))\b|\bminority\s+(?:கல்லூரி|நிறுவனம்)|(?:தன்னாட்சி(?:\s*(?:கல்லூரி|நிறுவனம்|அந்தஸ்து))?|(?:AICTE|ஏஐசிடிஇ)\s*அங்கீகாரம்(?:\s*பெற்றது)?|பல்கலைக்கழகத்துடன்\s*இணைக்கப்பட்டுள்ளது|பல்கலைக்கழக\s*இணைப்பு|இணைக்கப்பட்டுள்ளது|இணைப்பு\s*பெற்ற\s*கல்லூரி|சிறுபான்மை\s*(?:கல்லூரி|நிறுவனம்|அந்தஸ்து))/i;
 
 const INSTITUTION_TYPE_GOVT_RE =
   /\b(?:government|govt)\s+(?:college|institution|university\s+college)\b|(?:அரசு\s*(?:கல்லூரி|நிறுவனம்|பொறியியல்\s*கல்லூரி|தொழில்நுட்பக்\s*கல்லூரி))/i;
@@ -293,10 +293,18 @@ export function validateLlmReply(
       }
 
       // d) Branch-pairing fidelity (reject ungrounded branch codes or branch names not paired with selected college)
+      const GOVERNED_INSTITUTION_TYPE_TOKENS = new Set([
+        "GOVERNMENT",
+        "UNIVERSITY",
+        "AIDED",
+        "CONSTITUENT",
+        "SFC",
+      ]);
       const branchCodeParenMatches = cleaned.match(/\(([A-Z]{2,4})\)/g) ?? [];
       for (const token of branchCodeParenMatches) {
         const bCode = token.slice(1, -1).toUpperCase();
         if (bCode === "OC" || bCode === "BC" || bCode === "SC" || bCode === "ST" || bCode === "TNEA") continue;
+        if (GOVERNED_INSTITUTION_TYPE_TOKENS.has(bCode)) continue;
         if (allowedAliasesUpper.has(bCode)) continue;
         if (!allowedBranchCodes.has(bCode)) {
           throw new UnsafeModelOutputError(`Entity mismatch: unpaired or fake branch code ${bCode}`, "ENTITY_FIDELITY");

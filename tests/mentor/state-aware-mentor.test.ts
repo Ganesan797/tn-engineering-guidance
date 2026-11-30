@@ -1205,3 +1205,106 @@ test("M8-T05D: FALLBACK_ATTRIBUTION_TESTS — every fallback carries non-null fa
   assert.equal(malformedFallback.responseStatus, "FALLBACK");
   assert.equal(malformedFallback.fallbackSource, "MALFORMED_PROVIDER_OUTPUT");
 });
+
+test("M8-T05E: Multilingual unsupported institutional-fact guards, field independence, disclaimers, and SFC branch-code fix", () => {
+  const cegCtx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "BC",
+    language: "ta",
+  });
+  const cegPayload = buildLlmContextPayload(cegCtx, "EXPLAIN_SELECTED_RESULT", "Explain");
+
+  // 1. Must reject Tamil, English, and mixed unsupported autonomy, AICTE, affiliation, minority claims
+  const mustRejectInstitutional = [
+    "CEG தன்னாட்சி கல்லூரி.",
+    "CEG (1) தன்னாட்சி கல்லூரி.",
+    "CEG autonomous college.",
+    "CEG (1) thannatchi college.",
+    "CEG (1) ஒரு தன்னாட்சி அரசு கல்லூரி.",
+    "CEG AICTE அங்கீகாரம் பெற்றது.",
+    "CEG is AICTE approved.",
+    "CEG அண்ணா பல்கலைக்கழகத்துடன் இணைக்கப்பட்டுள்ளது.",
+    "CEG is affiliated with Anna University.",
+    "CEG சிறுபான்மை கல்லூரி.",
+    "CEG is a minority institution.",
+    "CEG (1) minority கல்லூரி.",
+    "CEG has NBA and NAAC accreditation with NIRF rank.",
+    "CEG has hostel facilities and 10 vacant seats.",
+  ];
+  for (const text of mustRejectInstitutional) {
+    assert.throws(
+      () => validateLlmReply(text, cegPayload),
+      (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS",
+      `Expected INSTITUTIONAL_STATUS rejection for: ${text}`
+    );
+  }
+
+  // Reconfirm placements and fees still reject under their dedicated categories
+  assert.throws(
+    () => validateLlmReply("CEG (1) has 100% placements.", cegPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "PLACEMENT_FACT"
+  );
+  assert.throws(
+    () => validateLlmReply("CEG (1) has affordable fees.", cegPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "FEE_FACT"
+  );
+
+  // 2. Field independence: grounded GOVERNMENT allows "அரசு கல்லூரி" but NOT "தன்னாட்சி அரசு கல்லூரி"
+  const govtCtx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1516~CS"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "OC",
+    language: "ta",
+  });
+  const govtPayload = buildLlmContextPayload(govtCtx, "EXPLAIN_SELECTED_RESULT", "Explain");
+  assert.equal(govtPayload.selected_offerings[0]?.institution_type, "GOVERNMENT");
+  assert.ok(validateLlmReply("TPGIT (1516) ஒரு அரசு கல்லூரி.", govtPayload).length > 0);
+  assert.ok(validateLlmReply("TPGIT (1516) is a government college.", govtPayload).length > 0);
+  assert.throws(
+    () => validateLlmReply("TPGIT (1516) ஒரு தன்னாட்சி அரசு கல்லூரி.", govtPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
+  );
+
+  // 3. Disclaimers (English and Tamil) MUST pass
+  const allowedDisclaimers = [
+    "Autonomous status is not established by the current evidence.",
+    "தன்னாட்சி நிலை தற்போதைய ஆதாரத்தில் உறுதி செய்யப்படவில்லை.",
+    "AICTE approval evidence is unavailable in the current data.",
+    "AICTE அங்கீகாரம் குறித்த தகவல் கிடைக்கவில்லை.",
+    "Affiliation is not established by the current evidence.",
+    "இணைப்பு நிலை குறித்த ஆதாரம் இல்லை.",
+    "Minority status is unavailable in the current evidence.",
+    "சிறுபான்மை நிலை குறித்த தகவல் இல்லை.",
+  ];
+  for (const text of allowedDisclaimers) {
+    assert.ok(validateLlmReply(text, cegPayload).length > 0, `Expected PASS for disclaimer: ${text}`);
+  }
+
+  // 4. SFC false positive fix: (SFC) must NOT be rejected as an unpaired branch code,
+  // while real unpaired branch codes like (ME) still MUST be rejected.
+  const sfcCtx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1217~CB"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "OC",
+    language: "ta",
+  });
+  const sfcPayload = buildLlmContextPayload(sfcCtx, "EXPLAIN_SELECTED_RESULT", "Explain");
+  const sfcCollegeName = sfcPayload.selected_offerings[0]!.college_name;
+  assert.ok(
+    validateLlmReply(
+      `${sfcCollegeName} (1217) - இது திருவள்ளூர் (Tiruvallur) மாவட்டத்தில் உள்ள சுயநிதி கல்லூரி (SFC) ஆகும்.`,
+      sfcPayload
+    ).length > 0
+  );
+  assert.throws(
+    () => validateLlmReply(`${sfcCollegeName} (1217) offers (ME).`, sfcPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "ENTITY_FIDELITY"
+  );
+});
