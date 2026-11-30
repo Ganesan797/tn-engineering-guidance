@@ -8,7 +8,7 @@ import { buildSafeMentorActions } from "./action-validator.ts";
 import { createAuthorizedGeminiProvider, type GeminiStagingMentorProvider } from "./gemini-staging-provider.ts";
 import { buildMentorGroundingPacket } from "./grounding-packet.ts";
 import { MockMentorExplanationProvider, MockMentorProvider } from "./mock-provider.ts";
-import { validateLlmReply } from "./output-validator.ts";
+import { UnsafeModelOutputError, validateLlmReply } from "./output-validator.ts";
 import {
   getAiIdentityDisclosure,
   getSourceProvenanceLabel,
@@ -26,6 +26,7 @@ import {
   MAX_QUESTION_LENGTH,
   type ExplanationSource,
   type MentorExplanationProvider,
+  type MentorFallbackSource,
   type MentorProvider,
   type MentorRequest,
   type MentorResponse,
@@ -441,11 +442,18 @@ export function explainWithMentor(
     let reply = rawReply;
     let responseStatus: MentorResponseStatus = "AI_ASSISTED_MOCK";
     let validationResult: "PASS" | "FALLBACK" = "PASS";
+    let fallbackSource: MentorFallbackSource | null = null;
+    let validatorError: { readonly category: string; readonly detail: string } | null = null;
     try {
       reply = validateLlmReply(rawReply, llmPayload);
-    } catch {
+    } catch (valErr) {
       validationResult = "FALLBACK";
       responseStatus = "FALLBACK";
+      fallbackSource = "OUTPUT_VALIDATOR";
+      validatorError =
+        valErr instanceof UnsafeModelOutputError
+          ? { category: valErr.category, detail: valErr.detail }
+          : { category: "OTHER_VALIDATOR_ERROR", detail: "Output validation failed" };
       reply = new MockMentorProvider().explain(context, "");
     }
 
@@ -477,6 +485,8 @@ export function explainWithMentor(
       officialEscalation: null,
       conversationState: nextConv,
       groundingPacket,
+      fallbackSource,
+      validatorError,
     };
     options.onEvent?.({
       mentor_route: res.route,
@@ -605,6 +615,8 @@ export async function explainWithMentorAsync(
       officialEscalation: null,
       conversationState: nextConv,
       groundingPacket,
+      fallbackSource: null,
+      validatorError: null,
     };
     options.onEvent?.({
       mentor_route: res.route,
@@ -647,15 +659,22 @@ export async function explainWithMentorAsync(
       activeProvider.name === "mock" ? "AI_EXPLANATION_MOCK" : "AI_EXPLANATION_PROVIDER";
     let explanationSource: ExplanationSource =
       activeProvider.name === "mock" ? "MOCK_PROVIDER" : "EXTERNAL_PROVIDER";
+    let fallbackSource: MentorFallbackSource | null = null;
+    let validatorError: { readonly category: string; readonly detail: string } | null = null;
 
     try {
       reply = validateLlmReply(result.reply, llmPayload);
-    } catch {
+    } catch (valErr) {
       validationResult = "FALLBACK";
       responseStatus = "FALLBACK";
       usedProvider = "mock";
       route = "AI_EXPLANATION_MOCK";
       explanationSource = "MOCK_PROVIDER";
+      fallbackSource = "OUTPUT_VALIDATOR";
+      validatorError =
+        valErr instanceof UnsafeModelOutputError
+          ? { category: valErr.category, detail: valErr.detail }
+          : { category: "OTHER_VALIDATOR_ERROR", detail: "Output validation failed" };
       reply = new MockMentorProvider().explain(context, "");
     }
 
@@ -695,6 +714,8 @@ export async function explainWithMentorAsync(
       officialEscalation: null,
       conversationState: nextConv,
       groundingPacket,
+      fallbackSource,
+      validatorError,
     };
     options.onEvent?.({
       mentor_route: res.route,
@@ -708,6 +729,26 @@ export async function explainWithMentorAsync(
   } catch (err) {
     const safeReason = err instanceof Error ? err.name : "provider_error";
     console.warn(`mentor_provider_fallback reason=${safeReason}`);
+    const fallbackSource: MentorFallbackSource =
+      err instanceof UnsafeModelOutputError
+        ? "OUTPUT_VALIDATOR"
+        : err instanceof Error &&
+            (err.name === "AbortError" || /timeout/i.test(err.message))
+          ? "PROVIDER_TIMEOUT"
+          : err instanceof SyntaxError ||
+              (err instanceof Error &&
+                /malformed|empty_response|invalid.*json/i.test(err.message))
+            ? "MALFORMED_PROVIDER_OUTPUT"
+            : err instanceof Error &&
+                /http|status|fetch|network|rate_limit|\b(?:429|5\d\d)\b/i.test(
+                  err.message
+                )
+              ? "PROVIDER_HTTP_ERROR"
+              : "ORCHESTRATION";
+    const validatorError =
+      err instanceof UnsafeModelOutputError
+        ? { category: err.category, detail: err.message }
+        : null;
     const fallback = new MockMentorProvider().explain(context, "");
     const nextConv = recordServerTurn(
       temporaryConversation,
@@ -746,6 +787,8 @@ export async function explainWithMentorAsync(
       },
       conversationState: nextConv,
       groundingPacket,
+      fallbackSource,
+      validatorError,
     };
     options.onEvent?.({
       mentor_route: res.route,

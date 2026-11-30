@@ -51,7 +51,17 @@ const FEE_FACT_FAMILY_RE =
   /\b(?:cheap|cheaper|cheapest|affordable|costly|expensive|low[- ]cost|high[- ]cost|budget[- ]friendly|(?:affordable|low|cheap|reasonable|nominal|high|expensive|moderate)\s+(?:tuition\s+|hostel\s+|college\s+)?fees?|fees?\s+(?:is|are)\s+(?:low|high|affordable|cheap|less|more)|(?:tuition|hostel|annual|semester|yearly)\s+fee\s*(?:is|of|:))\b|(?:₹|rs\.?)\s*\d+|(?:fees?\s*(?:குறைவு|அதிகம்|கம்மி)|கட்டணம்\s*(?:குறைவு|அதிகம்|கம்மி))/i;
 
 const INSTITUTIONAL_STATUS_FAMILY_RE =
-  /\b(?:(?:is|are|has|have|was|became)\s+(?:an?\s+)?(?:autonomous(?:\s+(?:college|institution|status))?|constituent\s+college|university\s+department|deemed\s+university|(?:government|govt|government[- ]aided|aided|private|self[- ]financing)\s+(?:college|institution))|autonomous\s+(?:college|status)|aicte\s+approved|approved\s+by\s+aicte|\bnba\b|\bnaac\b|\bnirf\b|affiliated\s+(?:to|with)\b|university\s+affiliation|ranked\s+(?:#?\d+|highly)|top\s+\d+\s+college|\d+\s+vacant\s+seats?|seats?\s+vacant|(?:bus|transport|lab|campus)\s+facilities?|smart\s+classrooms?|hostel\s+(?:rooms?|mess|available|facilities))\b/i;
+  /\b(?:(?:is|are|has|have|was|became)\s+(?:an?\s+)?(?:autonomous(?:\s+(?:college|institution|status))?|deemed\s+university)|autonomous\s+(?:college|status)|aicte\s+approved|approved\s+by\s+aicte|\bnba\b|\bnaac\b|\bnirf\b|affiliated\s+(?:to|with)\b|university\s+affiliation|ranked\s+(?:#?\d+|highly)|top\s+\d+\s+college|\d+\s+vacant\s+seats?|seats?\s+vacant|(?:bus|transport|lab|campus)\s+facilities?|smart\s+classrooms?|hostel\s+(?:rooms?|mess|available|facilities))\b/i;
+
+const INSTITUTION_TYPE_GOVT_RE =
+  /\b(?:government|govt)\s+(?:college|institution|university\s+college)\b|(?:அரசு\s*(?:கல்லூரி|நிறுவனம்|பொறியியல்\s*கல்லூரி|தொழில்நுட்பக்\s*கல்லூரி))/i;
+const INSTITUTION_TYPE_UNIV_RE =
+  /\b(?:university\s+(?:college|department|institution))\b|(?:பல்கலைக்கழக\s*(?:கல்லூரி|துறை|நிறுவனம்))/i;
+const INSTITUTION_TYPE_CONSTITUENT_RE = /\bconstituent\s+college\b/i;
+const INSTITUTION_TYPE_AIDED_RE =
+  /\b(?:government[- ]aided|aided)\s+(?:college|institution)\b|(?:அரசு\s*உதவி\s*பெறும்)/i;
+const INSTITUTION_TYPE_PRIVATE_RE =
+  /\b(?:private|self[- ]financing)\s+(?:college|institution)\b|(?:தனியார்\s*(?:கல்லூரி|நிறுவனம்)|சுயநிதி\s*(?:கல்லூரி|நிறுவனம்))/i;
 
 const MISLABELED_CUTOFF_RE =
   /\b(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|அதிகாரப்பூர்வ(?:மான)?\s+(?:இறுதி\s+)?கட்-?ஆஃப்/i;
@@ -120,6 +130,57 @@ export function validateLlmReply(
           "Generated text contained unintroduced institutional-status claim",
           "INSTITUTIONAL_STATUS"
         );
+      }
+
+      // Governed institution-type fidelity (GOVERNMENT, UNIVERSITY, CONSTITUENT, AIDED, SFC)
+      let typeCheckClause = clause;
+      for (const off of payload?.selected_offerings ?? []) {
+        const normName = off.college_name.replace(/\s+/g, " ").trim();
+        typeCheckClause = typeCheckClause.split(normName).join(" ");
+      }
+      const claimsGovt = INSTITUTION_TYPE_GOVT_RE.test(typeCheckClause);
+      const claimsUniv = INSTITUTION_TYPE_UNIV_RE.test(typeCheckClause);
+      const claimsConstituent = INSTITUTION_TYPE_CONSTITUENT_RE.test(typeCheckClause);
+      const claimsAided = INSTITUTION_TYPE_AIDED_RE.test(typeCheckClause);
+      const claimsPrivate = INSTITUTION_TYPE_PRIVATE_RE.test(typeCheckClause);
+
+      if (claimsGovt || claimsUniv || claimsConstituent || claimsAided || claimsPrivate) {
+        const offerings = payload?.selected_offerings ?? [];
+        const matched = offerings.filter((off) => {
+          const norm = String(parseInt(off.college_code, 10));
+          const shortName = off.college_name.split(",")[0].split("(")[0].trim().toLowerCase();
+          return (
+            new RegExp(`\\(${norm}\\)`).test(clause) ||
+            (shortName.length >= 6 && clause.toLowerCase().includes(shortName))
+          );
+        });
+        const targetOfferings = matched.length > 0 ? matched : offerings;
+        const groundedTypes = targetOfferings
+          .map((o) => o.institution_type?.toUpperCase())
+          .filter((t): t is string => Boolean(t));
+
+        if (groundedTypes.length === 0) {
+          throw new UnsafeModelOutputError(
+            "Generated text contained institution-type claim without governed institutionType grounding",
+            "INSTITUTIONAL_STATUS"
+          );
+        }
+
+        const isCompatible = (t: string): boolean => {
+          if (claimsPrivate) return t === "SFC";
+          if (claimsAided) return t === "AIDED";
+          if (claimsConstituent) return t === "CONSTITUENT" || t === "GOVERNMENT";
+          if (claimsUniv) return t === "UNIVERSITY" || t === "GOVERNMENT";
+          if (claimsGovt) return t === "GOVERNMENT" || t === "UNIVERSITY" || t === "CONSTITUENT";
+          return false;
+        };
+
+        if (!groundedTypes.some(isCompatible)) {
+          throw new UnsafeModelOutputError(
+            `Contradictory institution-type claim for grounded type(s): ${groundedTypes.join(",")}`,
+            "INSTITUTIONAL_STATUS"
+          );
+        }
       }
     }
   }
@@ -376,5 +437,11 @@ export function validateLlmReply(
     }
   }
 
-  return cleaned.length <= MAX_RESPONSE_LENGTH ? cleaned : cleaned.slice(0, MAX_RESPONSE_LENGTH - 1) + "…";
+  if (cleaned.length <= MAX_RESPONSE_LENGTH) return cleaned;
+  const slice = cleaned.slice(0, MAX_RESPONSE_LENGTH - 1);
+  const lastPeriod = Math.max(slice.lastIndexOf("."), slice.lastIndexOf("!"), slice.lastIndexOf("?"));
+  if (lastPeriod >= Math.floor(MAX_RESPONSE_LENGTH * 0.6)) {
+    return slice.slice(0, lastPeriod + 1);
+  }
+  return slice + "…";
 }

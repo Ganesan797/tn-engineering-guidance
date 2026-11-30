@@ -3,11 +3,8 @@ import path from "node:path";
 import {
   GeminiStagingMentorProvider,
   MentorSessionStore,
-  UnsafeModelOutputError,
-  buildLlmContextPayload,
   explainWithMentorAsync,
   resolveBoundedContext,
-  validateLlmReply,
 } from "../src/mentor/index.ts";
 
 const apiKey = process.env.GEMINI_API_KEY?.trim() ?? "";
@@ -144,15 +141,11 @@ export async function runDiagnostics(scenarios = DIAGNOSTIC_SCENARIOS, phase = "
     for (let rep = 1; rep <= 2; rep += 1) {
       for (const sc of scenarios) {
         const bounded = resolveBoundedContext(sc.request);
-        const payload = buildLlmContextPayload(
-          bounded,
-          sc.request.intent,
-          sc.request.question
-        );
         const minimalGroundingRef = bounded.selected_evidence.map((e) => ({
           collegeCode: e.collegeCode,
           programmeCode: e.programmeCode,
           district: e.district,
+          institutionType: e.institutionType,
           year: e.year,
           round: e.round,
           quota: e.quota,
@@ -168,21 +161,9 @@ export async function runDiagnostics(scenarios = DIAGNOSTIC_SCENARIOS, phase = "
         );
         const cap = popCapture();
         const rejected = res.responseStatus === "FALLBACK";
-        let validatorCategory = null;
-        let validatorDetail = null;
-        if (rejected && cap.rawText !== null) {
-          try {
-            validateLlmReply(cap.rawText, payload);
-          } catch (err) {
-            if (err instanceof UnsafeModelOutputError) {
-              validatorCategory = err.category;
-              validatorDetail = err.detail;
-            } else {
-              validatorCategory = "OTHER_VALIDATOR_ERROR";
-              validatorDetail = err instanceof Error ? err.message : "Unknown error";
-            }
-          }
-        }
+        const fallbackSource = res.fallbackSource ?? null;
+        const validatorCategory = rejected ? (res.validatorError?.category ?? null) : null;
+        const validatorDetail = rejected ? (res.validatorError?.detail ?? null) : null;
 
         records.push({
           phase,
@@ -193,6 +174,7 @@ export async function runDiagnostics(scenarios = DIAGNOSTIC_SCENARIOS, phase = "
           responseStatus: res.responseStatus,
           acceptedFirstPass: res.provider === "gemini" && res.responseStatus === "AI_ASSISTED_MOCK",
           rejected,
+          fallbackSource,
           validatorCategory,
           validatorDetail,
           minimalGroundingRef,
@@ -212,14 +194,16 @@ runDiagnostics(DIAGNOSTIC_SCENARIOS, phaseArg)
     const outPath = path.resolve(
       phaseArg === "initial"
         ? "docs/testing/m8_live_rejection_analysis_v1.json"
-        : "docs/testing/m8_live_rejection_analysis_recheck.json"
+        : phaseArg === "t05d"
+          ? "docs/testing/m8_live_rejection_analysis_v2.json"
+          : "docs/testing/m8_live_rejection_analysis_recheck.json"
     );
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, JSON.stringify({ generatedAt: new Date().toISOString(), ...data }, null, 2));
     for (const r of data.records) {
       if (r.rejected) {
         console.log(
-          `REJECTED ${r.model} ${r.scenarioId} rep${r.rep} | ${r.validatorCategory}: ${r.validatorDetail}\n  RAW: ${r.rawProviderOutput}`
+          `REJECTED ${r.model} ${r.scenarioId} rep${r.rep} | source=${r.fallbackSource} | ${r.validatorCategory}: ${r.validatorDetail}\n  RAW: ${r.rawProviderOutput}`
         );
       } else {
         console.log(`ACCEPTED ${r.model} ${r.scenarioId} rep${r.rep}`);

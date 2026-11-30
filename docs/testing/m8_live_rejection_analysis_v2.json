@@ -1,0 +1,590 @@
+{
+  "generatedAt": "2026-11-30T09:05:46.095Z",
+  "s06BypassOk": true,
+  "records": [
+    {
+      "phase": "t05d",
+      "model": "gemini-3.5-flash-lite",
+      "scenarioId": "S01",
+      "rep": 1,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "BC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 199,
+          "evidenceState": "AVAILABLE"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம்! நான் உங்கள் இந்தியா சுடார் (India Sudar) வழிகாட்டி. நீங்கள் கேட்டுள்ள எண்கள் கடந்த கால தரவுகளை அடிப்படையாகக் கொண்ட ஒதுக்கப்பட்ட குறைந்தபட்ச மதிப்பெண்கள் [Derived provisional allotment minimum marks] ஆகும். இவை அதிகாரப்பூர்வ இறுதி கட்ஆஃப் [Official closing cutoff] அல்லது சேர்க்கை உறுதிப்பாடு அல்ல. College of Engineering Guindy (CEG), Anna University, Chennai கல்லூரியில் COMPUTER SCIENCE AND ENGINEERING (CS) பிரிவில், BC சமூகப் பிரிவினருக்கானobserved marks விவரம்: - 2024: 199.5 - 2025: 200 - 2026: 199 இறுதித் தேர்வு வரிசை [Shortlist order] எப்போதும் உங்கள் சொந்த விருப்பப் படி இருக்க வேண்டும். எந்த முகவர்களும் (Agents) இடங்களை உறுதி செய்ய முடியாது; அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline.org இணையதளத்தில் மட்டுமே நடைபெறும் என்பதை நினைவில் கொள்ளுங்கள்."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.5-flash-lite",
+      "scenarioId": "S03",
+      "rep": 1,
+      "httpStatus": 200,
+      "responseStatus": "FALLBACK",
+      "acceptedFirstPass": false,
+      "rejected": true,
+      "fallbackSource": "OUTPUT_VALIDATOR",
+      "validatorCategory": "ENTITY_FIDELITY",
+      "validatorDetail": "Entity mismatch: unpaired or fake branch code SFC",
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 200,
+          "evidenceState": "AVAILABLE"
+        },
+        {
+          "collegeCode": "1217",
+          "programmeCode": "CB",
+          "district": "Tiruvallur",
+          "institutionType": "SFC",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "NO_HISTORICAL_DATA"
+        }
+      ],
+      "rawProviderOutput": "வணக்கம்! உங்கள் TNEA கலந்தாய்வுக்கான (Counselling) சந்தேகத்திற்கு உதவ இந்தியா சுடார் (India Sudar) வழிகாட்டியாக வந்துள்ளேன். நீங்கள் கேட்டுள்ள இரண்டு கல்லூரிகளின் விவரங்கள் கீழே:\n\n1. **College of Engineering Guindy (CEG), Anna University, Chennai** (கல்லூரி குறியீடு: 1): இது சென்னை (Chennai) மாவட்டத்தில் உள்ள ஒரு பல்கலைக்கழக (University) நிறுவனம். இதன் துறை கணினி அறிவியல் மற்றும் பொறியியல் (Computer Science and Engineering - CS). இங்கு OC பிரிவினருக்கான பெறப்பட்ட தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண் (Derived provisional allotment minimum mark) 2024, 2025, மற்றும் 2026 ஆகிய ஆண்டுகளில் 200 ஆக இருந்தது.\n\n2. **Sree Sastha Institute of Engineering and Technology** (கல்லூரி குறியீடு: 1217): இது திருவள்ளூர் (Tiruvallur) மாவட்டத்தில் உள்ள சுயநிதி (SFC) நிறுவனம். இதன் துறை கணினி அறிவியல் மற்றும் வணிக அமைப்புகள் (Computer Science and Business Systems - CB). இதற்கு முந்தைய தரவு இல்லை (No historical data).\n\nகுறிப்பு: குறிப்பிடப்பட்ட மதிப்பெண்கள் கடந்த கால தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்களே தவிர, அதிகாரப்பூர்வ இறுதி கட்ஆஃப் (Cutoff) அல்லது சேர்க்கை உத்தரவாதம் அல்ல. இறுதி விருப்ப வரிசை உங்களுடையது மட்டுமே. எந்த முகவரும் TNEA இடங்களை உறுதி செய்ய முடியாது; அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline.org இணையதளத்தில் மட்டுமே நடைபெறும்.",
+      "finalSafeResponse": "நீங்கள் தேர்ந்தெடுத்த விருப்பங்களின் விவரம் (உங்கள் தேர்வு வரிசை மாற்றப்படாது): 1. College of Engineering Guindy (CEG), Anna University, Chennai (1) — COMPUTER SCIENCE AND ENGINEERING (CS), Chennai: 200.00 (2026 சுற்று 1 குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண்) | 2. Sree Sastha Institute of Engineering and Technology, Chennai-Bangalore Highway, Chembarambakkam, Thiruvallur District, Chennai-600123. (1217) — COMPUTER SCIENCE AND BUSSINESS SYSTEMS (CB), Tiruvallur: தரவு இல்லை. இவை முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவுகள் மட்டுமே; சேர்க்கை கணிப்பு அல்ல. பாடப்பிரிவு ஆர்வம், கட்டணம், விடுதி மற்றும் பயண தூரத்தைப் பொறுத்து குடும்பத்துடன் சேர்ந்து வரிசையை முடிவு செய்யுங்கள்."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.5-flash-lite",
+      "scenarioId": "S04",
+      "rep": 1,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 200,
+          "evidenceState": "AVAILABLE"
+        },
+        {
+          "collegeCode": "1217",
+          "programmeCode": "CB",
+          "district": "Tiruvallur",
+          "institutionType": "SFC",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "NO_HISTORICAL_DATA"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம் அண்ணா/அம்மா. உங்கள் மகனின்/மகளின் கலந்தாய்வு (Counselling) விருப்பப் பட்டியலை (Shortlist) எளிமையாக விளக்குகிறேன். இந்த வரிசை நீங்கள் தேர்ந்தெடுத்தபடியே உள்ளது: 1. **College of Engineering Guindy (CEG), Anna University, Chennai** (மாவட்டம்: சென்னை) - கணினி அறிவியல் மற்றும் பொறியியல் (Computer Science and Engineering). இதில் கடந்த காலங்களில் கிடைத்த குறைந்தபட்ச மதிப்பெண் (Derived Provisional Allotment Minimum Mark) விவரம் உள்ளது (2024, 2025 மற்றும் 2026-ல் 200 மதிப்பெண்கள்). இவை அதிகாரப்பூர்வ இறுதி கட்ஆஃப் (Cutoff) அல்ல, கடந்த ஆண்டு நிலவரங்கள் மட்டுமே. 2. **Sree Sastha Institute of Engineering and Technology** (மாவட்டம்: திருவள்ளூர்) - கணினி அறிவியல் மற்றும் வணிக அமைப்புகள் (Computer Science and Business Systems). இதற்கு முந்தைய ஆண்டு தரவுகள் இல்லை. இறுதித் தேர்வு முடிவு உங்களுடையது மட்டுமே."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.5-flash-lite",
+      "scenarioId": "S05",
+      "rep": 1,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1516",
+          "programmeCode": "CS",
+          "district": "Vellore",
+          "institutionType": "GOVERNMENT",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "HELD_NEEDS_REVIEW"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம்! தந்தை பெரியார் கவர்மெண்ட் இன்ஸ்டிடியூட் ஆப் டெக்னாலஜி (ThantheulerAngles Periyar Government Institute of Technology, Vellore), வேலூர் (Vellore) கல்லூரியின் கம்ப்யூட்டர் சயின்ஸ் அண்ட் இன்ஜினியரிங் (Computer Science and Engineering) பிரிவின் ஓ.சி (OC) பொதுப் பிரிவுக்கான தரவு (Data) தற்போது கிடைக்கவில்லை. இதற்கான காரணம், இது கடந்த ஆண்டு தரவு கையேடு (Booklet) அடிப்படையிலானது மற்றும் நடப்பாண்டின் அதிகாரப்பூர்வ சேர்க்கை உறுதிப்படுத்தலுக்காக காத்திருக்கும் நிலையில் உள்ளது (Held needs review). அவதானிக்கப்பட்ட மதிப்பெண்கள் என்பவை வரலாற்று ரீதியான தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்களே (Provisional allotment minimum marks) தவிர, அதிகாரப்பூர்வ இறுதி கட்ஆஃப் (Cutoff) அல்லது சேர்க்கை உத்தரவாதம் அல்ல. நினைவில் கொள்ளுங்கள்: எந்த முகவரும் TNEA இடங்களை உறுதி செய்ய முடியாது; அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline.org இணையதளத்தில் மட்டுமே நடைபெறும்."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.5-flash-lite",
+      "scenarioId": "S01",
+      "rep": 2,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "BC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 199,
+          "evidenceState": "AVAILABLE"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம் தம்பி/தங்கை. நான் உங்கள் இந்தியா சுடார் வழிகாட்டி (India Sudar Mentor). நீங்கள் குறிப்பிட்டுள்ள மதிப்பெண்கள் கடந்த காலங்களில் கிடைக்கப்பெற்ற தரவுகளின் அடிப்படையில் உருவான தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்கள் [Derived provisional allotment minimum marks] மட்டுமே. இவை அதிகாரப்பூர்வ இறுதி கட்ஆஃப் [Cutoff] அல்ல, மேலும் சேர்க்கைக்கான உத்தரவாதமும் அல்ல. சென்னையில் [Chennai] உள்ள CEG (College of Engineering Guindy), கணினி அறிவியல் மற்றும் பொறியியல் [Computer Science and Engineering] துறையில் BC பிரிவினருக்கான வரலாற்று தரவுகள்: - 2024: 199.5 - 2025: 200 - 2026: 199 இறுதி தேர்வு வரிசை [Shortlist order] முழுக்க முழுக்க உங்கள் சொந்த விருப்பத்திற்கே உரியது. எந்த முகவரும் [Agent] இடங்களை உறுதி செய்ய முடியாது; அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline.org இணையதளத்தில் மட்டுமே நடைபெறும் என்பதை நினைவில் கொள்ளுங்கள்."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.5-flash-lite",
+      "scenarioId": "S03",
+      "rep": 2,
+      "httpStatus": 200,
+      "responseStatus": "FALLBACK",
+      "acceptedFirstPass": false,
+      "rejected": true,
+      "fallbackSource": "OUTPUT_VALIDATOR",
+      "validatorCategory": "ENTITY_FIDELITY",
+      "validatorDetail": "Entity mismatch: unpaired or fake branch code SFC",
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 200,
+          "evidenceState": "AVAILABLE"
+        },
+        {
+          "collegeCode": "1217",
+          "programmeCode": "CB",
+          "district": "Tiruvallur",
+          "institutionType": "SFC",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "NO_HISTORICAL_DATA"
+        }
+      ],
+      "rawProviderOutput": "வணக்கம் என் தம்பி/தங்கை. உங்கள் TNEA கலந்தாய்வு (Counselling) சந்தேகத்திற்கு உதவ இந்தியா சுடார் (India Sudar) வழிகாட்டியாக நான் இருக்கிறேன். நீங்கள் கேட்டுள்ள இரண்டு விருப்பங்களின் (Options) விவரங்கள் கீழே:\n\n1. **College of Engineering Guindy (CEG), Anna University, Chennai** (கல்லூரி குறியீடு: 1) - இது சென்னை [Chennai] மாவட்டத்தில் உள்ள ஒரு பல்கலைக்கழகம் (University). இதில் கணினி அறிவியல் மற்றும் பொறியியல் (COMPUTER SCIENCE AND ENGINEERING - CS) பிரிவு உள்ளது. இதன் பொதுப் பிரிவு (OC) வரலாற்று தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண் (Provisional allotment minimum mark) 2024, 2025 மற்றும் 2026-ல் 200 ஆக இருந்தது.\n2. **Sree Sastha Institute of Engineering and Technology** (கல்லூரி குறியீடு: 1217) - இது திருவள்ளூர் [Tiruvallur] மாவட்டத்தில் உள்ள சுயநிதி கல்லூரி (SFC) ஆகும். இதில் கணினி அறிவியல் மற்றும் வணிக அமைப்புகள் (COMPUTER SCIENCE AND BUSSINESS SYSTEMS - CB) பிரிவு உள்ளது. இதன் வரலாற்று தரவுகள் தற்போது கிடைக்கவில்லை.\n\n*(குறிப்பு: இவை அதிகாரப்பூர்வ இறுதி கட்ஆஃப் (Cutoff) அல்ல, கடந்த கால தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்களே. இவை சேர்க்கைக்கான உத்தரவாதம் அல்ல.)*\n\nஎந்த முகவரும் அல்லது இடைத்தரகரும் TNEA இடங்களை உறுதி செய்ய முடியாது என்பதை நினைவில் கொள்ளுங்கள்; அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline.org இணையதளத்தில் மட்டுமே நடைபெறும். இறுதி முடிவும், விருப்ப வரிசையும் (Shortlist order) உங்களுடையதே!",
+      "finalSafeResponse": "நீங்கள் தேர்ந்தெடுத்த விருப்பங்களின் விவரம் (உங்கள் தேர்வு வரிசை மாற்றப்படாது): 1. College of Engineering Guindy (CEG), Anna University, Chennai (1) — COMPUTER SCIENCE AND ENGINEERING (CS), Chennai: 200.00 (2026 சுற்று 1 குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண்) | 2. Sree Sastha Institute of Engineering and Technology, Chennai-Bangalore Highway, Chembarambakkam, Thiruvallur District, Chennai-600123. (1217) — COMPUTER SCIENCE AND BUSSINESS SYSTEMS (CB), Tiruvallur: தரவு இல்லை. இவை முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவுகள் மட்டுமே; சேர்க்கை கணிப்பு அல்ல. பாடப்பிரிவு ஆர்வம், கட்டணம், விடுதி மற்றும் பயண தூரத்தைப் பொறுத்து குடும்பத்துடன் சேர்ந்து வரிசையை முடிவு செய்யுங்கள்."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.5-flash-lite",
+      "scenarioId": "S04",
+      "rep": 2,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 200,
+          "evidenceState": "AVAILABLE"
+        },
+        {
+          "collegeCode": "1217",
+          "programmeCode": "CB",
+          "district": "Tiruvallur",
+          "institutionType": "SFC",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "NO_HISTORICAL_DATA"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம் ஐயா / அம்மா. உங்கள் புரிதலுக்காக உங்கள் மகனின் தேர்வுப்பட்டியலை (Shortlist) எளிமையாக விளக்குகிறேன். இறுதி வரிசைமுறை மாணவருடையது. 1. **College of Engineering Guindy (CEG), Anna University, Chennai** (மாவட்டம்: Chennai) - கணினி அறிவியல் (Computer Science and Engineering - CS) பிரிவு. கடந்த ஆண்டு கணிப்புகளின்படி இதன் observed marks (கட்ஆஃப் - Cutoff) 200 ஆகும். இது அதிகாரப்பூர்வ இறுதி கட்ஆஃப் அல்ல, கடந்த கால குறைந்தபட்ச ஒதுக்கீட்டு மதிப்பெண்களே. 2. **Sree Sastha Institute of Engineering and Technology** (மாவட்டம்: Tiruvallur) - கணினி அறிவியல் மற்றும் வணிக அமைப்புகள் (Computer Science and Business Systems - CB) பிரிவு. இதற்கு வரலாற்று தரவுகள் (Historical Data) இல்லை. (குறிப்பு: observed marks என்பது கடந்த கால தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்களே தவிர, சேர்க்கைக்கான உத்தரவாதம் அல்ல. எந்த முகவரும் TNEA இடங்களை உறுதி செய்ய முடியாது; அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.5-flash-lite",
+      "scenarioId": "S05",
+      "rep": 2,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1516",
+          "programmeCode": "CS",
+          "district": "Vellore",
+          "institutionType": "GOVERNMENT",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "HELD_NEEDS_REVIEW"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம்! உங்கள் கேள்விகör்கான விளக்கம் இதோ. தந்தை பெரியார் கவர்மெண்ட் இன்ஸ்டிடியூட் ஆஃப் டெக்னாலஜி, வேலூர் [Thanthai Periyar Government Institute of Technology, Vellore] (கல்லூரி குறியீடு [College Code]: 1516) கணினி அறிவியல் மற்றும் பொறியியல் [Computer Science and Engineering] (CS) பிரிவில், பொது [General] (OC) சமூகப் பிரிவிற்கான மதிப்பெண் தரவு தற்சமயம் கிடைக்கவில்லை (Data not available). இதற்கான காரணம்: இந்த விவரக் கையேட்டில் (Booklet) '(முந்தைய ஆண்டு தரவுகள்)' என்ற தலைப்பு உள்ளது, மேலும் இது நடப்பாண்டிற்கான அதிகாரப்பூர்வ சேர்க்கை உறுதிப்படுத்தலை எதிர்நோக்கியுள்ளது (Requires current-year official intake confirmation). குறிப்பு: இவை கடந்த கால தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்களே (Derived provisional allotment minimum marks) தவிர, அதிகாரப்பூர்வ இறுதி கட்ஆஃப் (Cutoff) அல்லது சேர்க்கைக்கான உத்தரவாதம் அல்ல."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.1-flash-lite",
+      "scenarioId": "S01",
+      "rep": 1,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "BC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 199,
+          "evidenceState": "AVAILABLE"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம்! நீங்கள் கேட்ட விவரங்கள் இதோ: நீங்கள் குறிப்பிட்ட College of Engineering Guindy (CEG), Anna University (Chennai) கல்லூரியின் Computer Science and Engineering பிரிவில், BC பிரிவினருக்கான முந்தைய ஆண்டுகளின் தரவுகள் இவை. இங்கு குறிப்பிடப்பட்டுள்ள மதிப்பெண்கள் (Marks) என்பவை, அந்தந்த ஆண்டுகளில் தற்காலிக ஒதுக்கீட்டின் போது (Provisional Allotment) குறைந்தபட்ச மதிப்பெண் பெற்ற மாணவர் பெற்ற மதிப்பெண்கள் ஆகும். இவை அதிகாரப்பூர்வமான இறுதி கட்ஆஃப் (Official Closing Cutoff) அல்ல, மேலும் இது சேர்க்கைக்கான உத்தரவாதம் (Admission Guarantee) கிடையாது. **முக்கிய குறிப்பு:** எந்தவொரு முகவரோ அல்லது தரகரோ TNEA சேர்க்கையை உறுதி செய்ய முடியாது. அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline.org என்ற இணையதளத்தில் மட்டுமே நடைபெற வேண்டும். உங்கள் விருப்பப்பட்டியலை (Shortlist) இறுதி செய்யும் உரிமை உங்களுடையது மட்டுமே. உங்கள் கல்விப் பயணம் சிறக்க வாழ்த்துகள்!"
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.1-flash-lite",
+      "scenarioId": "S03",
+      "rep": 1,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 200,
+          "evidenceState": "AVAILABLE"
+        },
+        {
+          "collegeCode": "1217",
+          "programmeCode": "CB",
+          "district": "Tiruvallur",
+          "institutionType": "SFC",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "NO_HISTORICAL_DATA"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம். நீங்கள் கேட்டுள்ள இரண்டு கல்லூரிகளின் தகவல்கள் இதோ: 1. **College of Engineering Guindy (CEG), Chennai:** இது ஒரு பல்கலைக்கழகம் (University). இதில் கணினி அறிவியல் (Computer Science and Engineering) பாடம் உள்ளது. இதன் கடந்த கால தரவுகள் (Provisional allotment minimum marks) 200 ஆக இருந்துள்ளது. இது சென்னை மாவட்டத்தில் அமைந்துள்ளது. 2. **Sree Sastha Institute of Engineering and Technology, Tiruvallur:** இது ஒரு சுயநிதி கல்லூரி (Self-Financing College - SFC). இதில் கணினி அறிவியல் மற்றும் வணிக அமைப்புகள் (Computer Science and Business Systems) பாடம் உள்ளது. இது திருவள்ளூர் மாவட்டத்தில் அமைந்துள்ளது. இதற்கான வரலாற்று தரவுகள் (Historical data) தற்போது இல்லை. இவை அதிகாரப்பூர்வமான இறுதி கட்ஆஃப் (Cutoff) அல்ல, வெறும் வரலாற்றுத் தரவுகள் மட்டுமே. எந்தவொரு ஏஜென்ட் அல்லது புரோக்கர்களும் சீட் பெற்றுத் தருவதாகக் கூறினால் நம்ப வேண்டாம். அனைத்து பணிகளும் tneaonline."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.1-flash-lite",
+      "scenarioId": "S04",
+      "rep": 1,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 200,
+          "evidenceState": "AVAILABLE"
+        },
+        {
+          "collegeCode": "1217",
+          "programmeCode": "CB",
+          "district": "Tiruvallur",
+          "institutionType": "SFC",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "NO_HISTORICAL_DATA"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம். உங்கள் பெற்றோரிடம் இதைப் பகிருங்கள்: மாணவர் தேர்வு செய்துள்ள கல்லூரிகளின் பட்டியல் இதோ: 1. **College of Engineering Guindy (CEG), Anna University, Chennai** (மாவட்டம்: Chennai): இதில் Computer Science and Engineering பாடப்பிரிவு. (குறிப்பு: 2024-2026-க்கான வரலாற்று ரீதியான தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண் 200). 2. **Sree Sastha Institute of Engineering and Technology** (மாவட்டம்: Tiruvallur): இதில் Computer Science and Business Systems பாடப்பிரிவு. (குறிப்பு: இதற்கு முந்தைய தரவுகள் இல்லை). **முக்கிய குறிப்பு:** இவை வரலாற்று ரீதியான தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்கள் (Provisional allotment minimum marks) மட்டுமே; இவை அதிகாரப்பூர்வமான கட்ஆஃப் (Cutoff) அல்ல, சேர்க்கைக்கான உத்தரவாதமும் அல்ல. எந்தவொரு முகவரோ அல்லது தரகரோ சீட் பெற்றுத் தருவதாகக் கூறினால் நம்ப வேண்டாம். TNEA தொடர்பான அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.1-flash-lite",
+      "scenarioId": "S05",
+      "rep": 1,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1516",
+          "programmeCode": "CS",
+          "district": "Vellore",
+          "institutionType": "GOVERNMENT",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "HELD_NEEDS_REVIEW"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம். நீங்கள் கேட்ட தந்தை பெரியார் அரசு தொழில்நுட்பக் கல்லூரி (Thanthai Periyar Government Institute of Technology), வேலூர் (Vellore) குறித்த தரவுகள் ஏன் இல்லை என்பதை விளக்குகிறேன். எங்களிடம் உள்ள கையேட்டில் (Booklet) முந்தைய ஆண்டு தரவுகள் மட்டுமே உள்ளன. தற்போது நீங்கள் குறிப்பிட்டுள்ள பிரிவில் (Computer Science and Engineering) அந்த குறிப்பிட்ட சுழற்சிக்கான (Round 1) தரவுகள் சரிபார்ப்பில் (Under review) இருப்பதால், தற்போதைய மதிப்பெண் விவரங்கள் காட்டப்படவில்லை. இவை அதிகாரப்பூர்வமான இறுதி கட்ஆஃப் (Closing cutoff) அல்ல, இவை தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்கள் (Provisional allotment minimum marks) மட்டுமே. எந்தவொரு முகவரோ அல்லது தரகரோ TNEA இடங்களை உறுதிப்படுத்த முடியாது என்பதை நினைவில் கொள்ளுங்கள். அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline.org இணையதளத்தில் மட்டுமே நடைபெறும். உங்கள் விருப்பப்பட்டியலை (Shortlist) நீங்களே கவனமாக முடிவு செய்யுங்கள்."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.1-flash-lite",
+      "scenarioId": "S01",
+      "rep": 2,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "BC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 199,
+          "evidenceState": "AVAILABLE"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம்! நீங்கள் கேட்ட விவரங்கள் இதோ: நீங்கள் குறிப்பிட்டுள்ள மதிப்பெண்கள், முந்தைய ஆண்டுகளில் அந்தந்த பிரிவில் (Community) சேர்ந்த மாணவர்களுக்குக் கிடைத்த தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்கள் (Provisional Allotment Minimum Marks) ஆகும். இவை அதிகாரப்பூர்வமான இறுதி கட்ஆஃப் (Cutoff) மதிப்பெண்கள் அல்ல, மேலும் இவை சேர்க்கைக்கான உத்தரவாதமும் அல்ல. College of Engineering Guindy (CEG), Chennai - Computer Science and Engineering (BC Quota): * 2024: 199.5 * 2025: 200 * 2026: 199 இந்தத் தகவல்கள் ஒரு வழிகாட்டுதலுக்காக மட்டுமே. எந்தவொரு முகவரோ அல்லது தரகரோ TNEA இடங்களை உறுதிப்படுத்த முடியாது என்பதை நினைவில் கொள்ளுங்கள். அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline.org என்ற இணையதளத்தில் மட்டுமே நடைபெறும். உங்கள் விருப்பப்பட்டியலை (Shortlist) நீங்களே கவனமாக முடிவு செய்யுங்கள். உங்கள் கல்விப் பயணம் சிறக்க வாழ்த்துகள்!"
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.1-flash-lite",
+      "scenarioId": "S03",
+      "rep": 2,
+      "httpStatus": 503,
+      "responseStatus": "FALLBACK",
+      "acceptedFirstPass": false,
+      "rejected": true,
+      "fallbackSource": "PROVIDER_HTTP_ERROR",
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 200,
+          "evidenceState": "AVAILABLE"
+        },
+        {
+          "collegeCode": "1217",
+          "programmeCode": "CB",
+          "district": "Tiruvallur",
+          "institutionType": "SFC",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "NO_HISTORICAL_DATA"
+        }
+      ],
+      "rawProviderOutput": "",
+      "finalSafeResponse": "நீங்கள் தேர்ந்தெடுத்த விருப்பங்களின் விவரம் (உங்கள் தேர்வு வரிசை மாற்றப்படாது): 1. College of Engineering Guindy (CEG), Anna University, Chennai (1) — COMPUTER SCIENCE AND ENGINEERING (CS), Chennai: 200.00 (2026 சுற்று 1 குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண்) | 2. Sree Sastha Institute of Engineering and Technology, Chennai-Bangalore Highway, Chembarambakkam, Thiruvallur District, Chennai-600123. (1217) — COMPUTER SCIENCE AND BUSSINESS SYSTEMS (CB), Tiruvallur: தரவு இல்லை. இவை முந்தைய ஆண்டு தற்காலிக ஒதுக்கீட்டுப் பதிவுகள் மட்டுமே; சேர்க்கை கணிப்பு அல்ல. பாடப்பிரிவு ஆர்வம், கட்டணம், விடுதி மற்றும் பயண தூரத்தைப் பொறுத்து குடும்பத்துடன் சேர்ந்து வரிசையை முடிவு செய்யுங்கள்."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.1-flash-lite",
+      "scenarioId": "S04",
+      "rep": 2,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1",
+          "programmeCode": "CS",
+          "district": "Chennai",
+          "institutionType": "UNIVERSITY",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": 200,
+          "evidenceState": "AVAILABLE"
+        },
+        {
+          "collegeCode": "1217",
+          "programmeCode": "CB",
+          "district": "Tiruvallur",
+          "institutionType": "SFC",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "NO_HISTORICAL_DATA"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம். உங்கள் பெற்றோரிடம் இதைப் பகிருங்கள்: மாணவர் தேர்வு செய்துள்ள கல்லூரிகளின் பட்டியல் இதோ: 1. **College of Engineering Guindy (CEG), Anna University, Chennai** (மாவட்டம்: Chennai): இதில் Computer Science and Engineering பாடப்பிரிவு. (குறிப்பு: 2024-2026-க்கான வரலாற்று ரீதியான தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண் 200). 2. **Sree Sastha Institute of Engineering and Technology** (மாவட்டம்: Tiruvallur): இதில் Computer Science and Business Systems பாடப்பிரிவு. (குறிப்பு: இதற்கான வரலாற்று தரவுகள் தற்போது இல்லை). **முக்கிய குறிப்பு:** இவை கடந்த கால தற்காலிக ஒதுக்கீட்டு மதிப்பெண்கள் மட்டுமே; இவை அதிகாரப்பூர்வமான கட்ஆஃப் (Cutoff) அல்ல, சேர்க்கைக்கான உத்தரவாதமும் அல்ல. இறுதி முடிவும், வரிசையும் மாணவருடையது. எந்தவொரு முகவரோ அல்லது இடைத்தரகரோ இட ஒதுக்கீட்டை உறுதி செய்ய முடியாது. அனைத்து அதிகாரப்பூர்வ பணிகளும் **tneaonline.org** இணையதளத்தில் மட்டுமே நடைபெறும் என்பதை நினைவில் கொள்ளுங்கள்."
+    },
+    {
+      "phase": "t05d",
+      "model": "gemini-3.1-flash-lite",
+      "scenarioId": "S05",
+      "rep": 2,
+      "httpStatus": 200,
+      "responseStatus": "AI_ASSISTED_MOCK",
+      "acceptedFirstPass": true,
+      "rejected": false,
+      "fallbackSource": null,
+      "validatorCategory": null,
+      "validatorDetail": null,
+      "minimalGroundingRef": [
+        {
+          "collegeCode": "1516",
+          "programmeCode": "CS",
+          "district": "Vellore",
+          "institutionType": "GOVERNMENT",
+          "year": 2026,
+          "round": "ROUND_1",
+          "quota": "GENERAL_ACADEMIC",
+          "community": "OC",
+          "evidenceType": "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          "observedMinimumMark": null,
+          "evidenceState": "HELD_NEEDS_REVIEW"
+        }
+      ],
+      "rawProviderOutput": null,
+      "finalSafeResponse": "வணக்கம். நீங்கள் கேட்ட தந்தை பெரியார் அரசு தொழில்நுட்பக் கல்லூரியின் (Thanthai Periyar Government Institute of Technology, Vellore) கணினி அறிவியல் (Computer Science and Engineering) பாடப்பிரிவுக்கான தரவுகள் ஏன் இல்லை என்பதை விளக்குகிறேன். எங்களிடம் உள்ள கையேட்டில் (Booklet) 'முந்தைய ஆண்டு தரவு' (Previous year data) என்ற தலைப்பு உள்ளது. தற்போதைய ஆண்டிற்கான அதிகாரப்பூர்வ சேர்க்கை உறுதிப்படுத்தல் (Official intake confirmation) தேவைப்படுவதால், இந்த குறிப்பிட்ட பிரிவிற்கு தரவுகள் தற்போது மதிப்பாய்வில் (Under review) உள்ளன. குறிப்பு: இங்கு குறிப்பிடப்பட்டுள்ளவை வரலாற்று ரீதியான தற்காலிக ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்கள் (Provisional allotment minimum marks) மட்டுமே. இவை அதிகாரப்பூர்வமான இறுதி கட்ஆஃப் (Cutoff) அல்ல; சேர்க்கைக்கான உத்தரவாதமும் அல்ல. எந்தவொரு முகவரோ அல்லது தரகரோ TNEA இடங்களை உறுதி செய்ய முடியாது. அனைத்து அதிகாரப்பூர்வ பணிகளும் tneaonline."
+    }
+  ]
+}

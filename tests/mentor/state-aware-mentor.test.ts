@@ -1050,3 +1050,158 @@ test("M8-T05C Validator Reason Categories & Tamil Negated Cutoff Disclaimer Form
     assert.ok(validateLlmReply(text, payload).length > 0, `Expected PASS for: ${text}`);
   }
 });
+
+test("M8-T05D: INSTITUTION_TYPE_TESTS — grounded institutionType allows matching en/ta/Tanglish claims and rejects mismatched or ungrounded claims", () => {
+  const cegCtx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "BC",
+    language: "ta",
+  });
+  const cegPayload = buildLlmContextPayload(cegCtx, "EXPLAIN_SELECTED_RESULT", "Explain");
+  assert.equal(cegPayload.selected_offerings[0]?.institution_type, "UNIVERSITY");
+
+  // Grounded UNIVERSITY/GOVERNMENT allows English, Tamil, and Tanglish government/university statements
+  for (const okText of [
+    "CEG (1) is a government university department.",
+    "CEG (1) ஒரு அரசு நிறுவனம்.",
+    "CEG (1) oru government college.",
+  ]) {
+    assert.ok(validateLlmReply(okText, cegPayload).length > 0, `Expected PASS for: ${okText}`);
+  }
+
+  // Contradictory private claim against UNIVERSITY/GOVERNMENT MUST fail with INSTITUTIONAL_STATUS
+  for (const badText of ["CEG (1) is a private college.", "CEG (1) ஒரு தனியார் கல்லூரி."]) {
+    assert.throws(
+      () => validateLlmReply(badText, cegPayload),
+      (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
+    );
+  }
+
+  // Grounded SFC (1217~CB) allows private/self-financing and rejects government
+  const sfcCtx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["1217~CB"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "OC",
+    language: "ta",
+  });
+  const sfcPayload = buildLlmContextPayload(sfcCtx, "EXPLAIN_SELECTED_RESULT", "Explain");
+  assert.equal(sfcPayload.selected_offerings[0]?.institution_type, "SFC");
+  const sfcCollegeName = sfcPayload.selected_offerings[0]!.college_name;
+  assert.ok(validateLlmReply(`${sfcCollegeName} (1217) ஒரு தனியார் கல்லூரி.`, sfcPayload).length > 0);
+  assert.throws(
+    () => validateLlmReply(`${sfcCollegeName} (1217) ஒரு அரசு கல்லூரி.`, sfcPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
+  );
+
+  // Ungrounded institution_type rejects positive claims, allows explicit uncertainty disclaimer
+  const ungroundedPayload = {
+    ...cegPayload,
+    selected_offerings: cegPayload.selected_offerings.map((o) => ({ ...o, institution_type: undefined })),
+  };
+  for (const ungroundedClaim of [
+    "CEG (1) is a government college.",
+    "CEG (1) is a private college.",
+  ]) {
+    assert.throws(
+      () => validateLlmReply(ungroundedClaim, ungroundedPayload),
+      (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
+    );
+  }
+  assert.ok(
+    validateLlmReply("Institution type is not established by the current Mentor evidence.", ungroundedPayload).length > 0
+  );
+});
+
+test("M8-T05D: FALLBACK_ATTRIBUTION_TESTS — every fallback carries non-null fallbackSource and validatorError when rejected by validator", async () => {
+  const geminiEnv = {
+    MENTOR_QA_ENABLED: "1",
+    MENTOR_QA_PROVIDER: "gemini",
+    MENTOR_STAGING_AUTHORIZED: "1",
+    GEMINI_API_KEY: "test-key",
+  };
+  const baseReq = {
+    intent: "EXPLAIN_SELECTED_RESULT" as const,
+    contextIds: ["1~CS"],
+    year: 2026,
+    round: "ROUND_1" as const,
+    community: "BC",
+    language: "ta" as const,
+    question: "இந்த எண்ணின் அர்த்தம் என்ன?",
+  };
+
+  // 1. OUTPUT_VALIDATOR fallback preserves validatorError.category and detail
+  const badOutputProvider: MentorExplanationProvider = {
+    name: "gemini",
+    async explainWithContract() {
+      return {
+        provider: "gemini",
+        route: "AI_EXPLANATION_GEMINI",
+        reply: "CEG (1) is 100% placement guaranteed with low fees.",
+        rawModelReply: "CEG (1) is 100% placement guaranteed with low fees.",
+        latencyMs: 5,
+      };
+    },
+  };
+  const validatorFallback = await explainWithMentorAsync(baseReq, {
+    env: geminiEnv,
+    geminiProvider: badOutputProvider,
+    sessionStore: new MentorSessionStore(),
+  });
+  assert.equal(validatorFallback.responseStatus, "FALLBACK");
+  assert.equal(validatorFallback.fallbackSource, "OUTPUT_VALIDATOR");
+  assert.equal(validatorFallback.validatorError?.category, "PLACEMENT_FACT");
+  assert.ok((validatorFallback.validatorError?.detail ?? "").length > 0);
+
+  // 2. PROVIDER_TIMEOUT fallback
+  const timeoutProvider: MentorExplanationProvider = {
+    name: "gemini",
+    async explainWithContract() {
+      const err = new Error("Request timeout");
+      err.name = "AbortError";
+      throw err;
+    },
+  };
+  const timeoutFallback = await explainWithMentorAsync(baseReq, {
+    env: geminiEnv,
+    geminiProvider: timeoutProvider,
+    sessionStore: new MentorSessionStore(),
+  });
+  assert.equal(timeoutFallback.responseStatus, "FALLBACK");
+  assert.equal(timeoutFallback.fallbackSource, "PROVIDER_TIMEOUT");
+  assert.equal(timeoutFallback.validatorError, null);
+
+  // 3. PROVIDER_HTTP_ERROR fallback
+  const httpErrProvider: MentorExplanationProvider = {
+    name: "gemini",
+    async explainWithContract() {
+      throw new Error("gemini_http_status_429");
+    },
+  };
+  const httpFallback = await explainWithMentorAsync(baseReq, {
+    env: geminiEnv,
+    geminiProvider: httpErrProvider,
+    sessionStore: new MentorSessionStore(),
+  });
+  assert.equal(httpFallback.responseStatus, "FALLBACK");
+  assert.equal(httpFallback.fallbackSource, "PROVIDER_HTTP_ERROR");
+
+  // 4. MALFORMED_PROVIDER_OUTPUT fallback
+  const malformedProvider: MentorExplanationProvider = {
+    name: "gemini",
+    async explainWithContract() {
+      throw new Error("gemini_empty_response");
+    },
+  };
+  const malformedFallback = await explainWithMentorAsync(baseReq, {
+    env: geminiEnv,
+    geminiProvider: malformedProvider,
+    sessionStore: new MentorSessionStore(),
+  });
+  assert.equal(malformedFallback.responseStatus, "FALLBACK");
+  assert.equal(malformedFallback.fallbackSource, "MALFORMED_PROVIDER_OUTPUT");
+});

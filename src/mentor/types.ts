@@ -191,6 +191,7 @@ export interface MentorProvenanceRecord {
   readonly sourceId: string;
   readonly collegeCode: string | null;
   readonly collegeName: string | null;
+  readonly institutionType?: string | null;
   readonly branchId: string | null;
   readonly branchName: string | null;
   readonly year: number | null;
@@ -208,6 +209,7 @@ export interface MentorWorkspaceContext {
   readonly schemaVersion: "m8.t04.v1";
   readonly activePage: AllowedMentorPage;
   readonly selectedCollegeCode: string | null;
+  readonly selectedInstitutionType?: string | null;
   readonly selectedBranchCode: string | null;
   readonly activeYear: number;
   readonly yearAvailable: boolean;
@@ -268,6 +270,15 @@ export interface MentorGroundingPacket {
   };
 }
 
+export type MentorFallbackSource =
+  | "PROVIDER_TIMEOUT"
+  | "PROVIDER_HTTP_ERROR"
+  | "MALFORMED_PROVIDER_OUTPUT"
+  | "OUTPUT_VALIDATOR"
+  | "ACTION_VALIDATOR"
+  | "ORCHESTRATION"
+  | "OTHER";
+
 export interface MentorResponse {
   readonly status: "ok" | "disabled" | "blocked" | "error";
   readonly responseStatus?: MentorResponseStatus;
@@ -287,6 +298,8 @@ export interface MentorResponse {
   readonly officialEscalation?: OfficialEscalation | null;
   readonly conversationState?: TemporaryConversationState;
   readonly groundingPacket?: MentorGroundingPacket;
+  readonly fallbackSource?: MentorFallbackSource | null;
+  readonly validatorError?: { readonly category: string; readonly detail: string } | null;
 }
 
 export const MAX_MENTOR_ACTIONS_PER_RESPONSE = 3;
@@ -321,6 +334,7 @@ export interface LlmOfferingContextEntry {
   readonly college_code: string;
   readonly college_name: string;
   readonly district: string;
+  readonly institution_type?: string;
   readonly branch_code: string;
   readonly branch_name: string;
   readonly evidence_type: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK";

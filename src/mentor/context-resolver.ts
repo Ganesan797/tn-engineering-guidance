@@ -283,6 +283,7 @@ export function buildLlmContextPayload(
       college_code: item.collegeCode,
       college_name: item.collegeName,
       district: item.district,
+      institution_type: item.institutionType,
       branch_code: item.programmeCode,
       branch_name: item.programmeName,
       evidence_type: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
