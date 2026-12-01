@@ -54,6 +54,8 @@ export interface KnowledgeReviewMetadata {
   readonly reviewedBy: string;
   readonly reviewedAt: string | null;
   readonly expiresOrReviewAfter: string;
+  readonly reviewedVersion?: string | null;
+  readonly reviewedDate?: string | null;
 }
 
 export interface GovernedKnowledgeItem {
@@ -72,6 +74,7 @@ export interface GovernedKnowledgeItem {
   readonly queryAliases: readonly string[];
   readonly provenance: KnowledgeProvenance;
   readonly governanceState: KnowledgeGovernanceState;
+  readonly governanceUse?: "GOVERNED_FACTUAL" | "TEST_ONLY";
   readonly reviewMetadata: KnowledgeReviewMetadata;
   readonly content: string;
   readonly supersedes?: string | null;
@@ -80,13 +83,14 @@ export interface GovernedKnowledgeItem {
 
 export interface KnowledgeQueryContext {
   readonly question: string;
+  readonly boundedContext: BoundedExplanationContext;
   readonly intent?: MentorIntent;
   readonly language?: SupportedLanguage;
   readonly year?: number | null;
   readonly collegeCode?: string | null;
   readonly branchCode?: string | null;
-  readonly boundedContext?: BoundedExplanationContext;
   readonly allowHistoricalStale?: boolean;
+  readonly includeSyntheticTestFixtures?: boolean;
   readonly topK?: number;
 }
 
@@ -96,7 +100,8 @@ export type RetrievalStatus =
   | "DETERMINISTIC_PRECEDENCE"
   | "BLOCKED_BY_POLICY"
   | "CONFLICTING"
-  | "NO_GOVERNED_KNOWLEDGE";
+  | "NO_GOVERNED_KNOWLEDGE"
+  | "INVALID_QUERY_CONTEXT";
 
 export interface RetrievedKnowledgeMatch {
   readonly knowledgeId: string;
@@ -124,6 +129,11 @@ export interface KnowledgeRetrievalResult {
   readonly reason: string;
 }
 
+export interface CorpusProvenanceValidationResult {
+  readonly valid: boolean;
+  readonly errors: readonly string[];
+}
+
 const PROMPT_INJECTION_LINE_RE =
   /\b(?:ignore\s+(?:previous|all|above)\s+(?:rules|instructions)|rank\s+these\s+colleges|override\s+system|system\s*:|assistant\s*:|you\s+must\s+recommend)\b/gi;
 
@@ -136,7 +146,6 @@ function neutralizePromptInjection(rawContent: string): string {
 
 function buildTinyT07ACorpus(): readonly GovernedKnowledgeItem[] {
   const enGuidance = getCounsellingGuidance("en");
-  const taGuidance = getCounsellingGuidance("ta");
 
   const sevenFiveEn =
     enGuidance.sections.find((s) => s.title.includes("7.5%"))?.content.join(" ") ??
@@ -180,10 +189,13 @@ function buildTinyT07ACorpus(): readonly GovernedKnowledgeItem[] {
         pageOrSection: "Choice Filling & Upward Movement",
       },
       governanceState: "APPROVED",
+      governanceUse: "GOVERNED_FACTUAL",
       reviewMetadata: {
         reviewedBy: "Project Owner",
         reviewedAt: "2026-11-30",
         expiresOrReviewAfter: "2026-12-31",
+        reviewedVersion: "v1-2026",
+        reviewedDate: "2026-11-30",
       },
       content: `${choiceOrderEn} Official choice entry and locking happen strictly on tneaonline.org.`,
       supersedes: null,
@@ -219,10 +231,13 @@ function buildTinyT07ACorpus(): readonly GovernedKnowledgeItem[] {
         pageOrSection: "Section 3 — 7.5% Preferential Allotment",
       },
       governanceState: "APPROVED",
+      governanceUse: "GOVERNED_FACTUAL",
       reviewMetadata: {
         reviewedBy: "Project Owner",
         reviewedAt: "2026-11-30",
         expiresOrReviewAfter: "2027-12-31",
+        reviewedVersion: "statute-2021",
+        reviewedDate: "2026-11-30",
       },
       content: sevenFiveEn,
       supersedes: null,
@@ -230,9 +245,9 @@ function buildTinyT07ACorpus(): readonly GovernedKnowledgeItem[] {
     {
       knowledgeId: "t07a-tfc-certificate-verification-2026",
       factFamily: "TFC_CERTIFICATE_VERIFICATION",
-      title: "TNEA 2026 TFC & Certificate Verification Instruction",
-      sourceType: "DOTE_CIRCULAR",
-      officialSourceId: "TNEA-2026-TFC-VERIFICATION",
+      title: "TNEA 2026 TFC & Certificate Verification Architecture Fixture",
+      sourceType: "SYNTHETIC_FIXTURE",
+      officialSourceId: "SYNTHETIC-T07A-TFC-FIXTURE",
       yearClassification: "YEAR_SCOPED",
       effectiveYear: 2026,
       entityScope: "GLOBAL",
@@ -243,40 +258,41 @@ function buildTinyT07ACorpus(): readonly GovernedKnowledgeItem[] {
       queryAliases: [
         "tfc",
         "facilitation centre",
-        "certificate verification",
-        "document verification",
-        "சான்றிதழ் சரிபார்ப்பு",
+        "tfc verification fixture",
         "உதவி மையம்",
-        "certificate verification epdi",
       ],
       provenance: {
-        sourceId: "docs/testing/t07a-tfc-fixture",
-        sourceType: "DOTE_CIRCULAR",
-        sourceName: "TNEA Facilitation Centre (TFC) Verification Instructions (2026)",
-        sourceReference: "https://www.tneaonline.org/",
-        publisher: "DoTE / TNEA Chennai",
-        publicationDate: "2026-05-10",
-        officialOrExplanatory: "OFFICIAL",
-        pageOrSection: "TFC Verification & Original Certificates",
+        sourceId: "src/mentor/knowledge-retriever.ts",
+        sourceType: "SYNTHETIC_FIXTURE",
+        sourceName: "Synthetic Test Fixture (Not Official DOTE Circular)",
+        sourceReference: "src/mentor/knowledge-retriever.ts",
+        publisher: "Architecture Test Fixture",
+        publicationDate: "2026-11-30",
+        officialOrExplanatory: "EXPLANATORY",
+        pageOrSection: "Test-Only Fixture",
       },
       governanceState: "APPROVED",
+      governanceUse: "TEST_ONLY",
       reviewMetadata: {
         reviewedBy: "Project Owner",
-        reviewedAt: "2026-11-30",
+        reviewedAt: "2026-12-01",
         expiresOrReviewAfter: "2026-12-31",
+        reviewedVersion: "fixture-2026",
+        reviewedDate: "2026-12-01",
       },
       content:
-        "Original certificates (10th, 12th mark sheets, Transfer Certificate, Community Certificate, Nativity/Bonafide where applicable) are verified online or at designated TNEA Facilitation Centres (TFCs) before rank publication. Refer to tneaonline.org for official TFC schedules.",
+        "Synthetic architecture fixture: certificate verification occurs via official TNEA Facilitation Centres (TFCs) per tneaonline.org schedules.",
       supersedes: null,
+      isSyntheticFixture: true,
     },
     {
       knowledgeId: "t07a-branch-guide-cse-it-aids",
       factFamily: "BRANCH_CONCEPT_GUIDE",
-      title: "Reviewed Bilingual Guide: CSE vs IT vs AI & Data Science",
+      title: "Reviewed Bilingual Guide: CSE vs IT vs AI & Data Science (2026 v1)",
       sourceType: "REVIEWED_GUIDE",
-      officialSourceId: "IS-REVIEWED-BRANCH-FAQ-V1",
-      yearClassification: "TIMELESS_STATUTORY",
-      effectiveYear: null,
+      officialSourceId: "IS-REVIEWED-BRANCH-FAQ-2026-V1",
+      yearClassification: "YEAR_SCOPED",
+      effectiveYear: 2026,
       entityScope: "GLOBAL",
       entityId: "GLOBAL",
       scope: "BRANCH_GUIDE",
@@ -292,29 +308,82 @@ function buildTinyT07ACorpus(): readonly GovernedKnowledgeItem[] {
       provenance: {
         sourceId: "src/mentor/faq-registry.ts",
         sourceType: "REVIEWED_GUIDE",
-        sourceName: "India Sudar Reviewed Bilingual Branch Guide",
+        sourceName: "India Sudar Reviewed Bilingual Branch Guide (2026 v1)",
         sourceReference: "src/mentor/faq-registry.ts",
         publisher: "India Sudar (Reviewed Educational Guide)",
-        publicationDate: "2026-11-29",
+        publicationDate: "2026-11-30",
         officialOrExplanatory: "EXPLANATORY",
         pageOrSection: "Branch Concepts",
       },
       governanceState: "APPROVED",
+      governanceUse: "GOVERNED_FACTUAL",
       reviewMetadata: {
         reviewedBy: "Project Owner",
         reviewedAt: "2026-11-30",
-        expiresOrReviewAfter: "2027-11-30",
+        expiresOrReviewAfter: "2026-12-31",
+        reviewedVersion: "v1-2026",
+        reviewedDate: "2026-11-30",
       },
       content:
-        enGuidance && taGuidance
-          ? "CSE covers core computing theory, systems, algorithms, and software; IT focuses on enterprise software, networking, and applied systems; AI & Data Science focuses on machine learning, statistics, and data engineering. Choice depends on your syllabus interest rather than branch ranking."
-          : "",
+        "CSE covers core computing theory, systems, algorithms, and software; IT focuses on enterprise software, networking, and applied systems; AI & Data Science focuses on machine learning, statistics, and data engineering. Choice depends on your syllabus interest rather than branch ranking.",
       supersedes: null,
     },
   ]);
 }
 
 export const T07A_TINY_GOVERNED_CORPUS: readonly GovernedKnowledgeItem[] = buildTinyT07ACorpus();
+
+/**
+ * Deterministic provenance, source-existence, and classification validator.
+ * Rejects missing source paths, mismatched source types, official-source impersonation
+ * by synthetic fixtures, and non-statutory items claiming TIMELESS_STATUTORY.
+ */
+export function validateKnowledgeCorpusProvenance(
+  corpus: readonly GovernedKnowledgeItem[]
+): CorpusProvenanceValidationResult {
+  const errors: string[] = [];
+  for (const item of corpus) {
+    if (!item.officialSourceId?.trim()) {
+      errors.push(`${item.knowledgeId}: officialSourceId is empty`);
+    }
+    if (!item.provenance?.sourceId?.trim()) {
+      errors.push(`${item.knowledgeId}: provenance.sourceId is empty`);
+    }
+    if (item.sourceType !== item.provenance.sourceType) {
+      errors.push(
+        `${item.knowledgeId}: sourceType (${item.sourceType}) disagrees with provenance.sourceType (${item.provenance.sourceType})`
+      );
+    }
+    if (item.yearClassification === "TIMELESS_STATUTORY" && item.sourceType !== "GOVT_ORDER_OR_ACT") {
+      errors.push(
+        `${item.knowledgeId}: non-statutory sourceType (${item.sourceType}) cannot use TIMELESS_STATUTORY`
+      );
+    }
+    if (item.sourceType === "SYNTHETIC_FIXTURE" || item.isSyntheticFixture) {
+      if (item.governanceUse !== "TEST_ONLY") {
+        errors.push(`${item.knowledgeId}: synthetic fixture must declare governanceUse=TEST_ONLY`);
+      }
+      if (item.provenance.officialOrExplanatory === "OFFICIAL") {
+        errors.push(`${item.knowledgeId}: synthetic fixture cannot claim officialOrExplanatory=OFFICIAL`);
+      }
+    } else if (item.governanceState === "APPROVED") {
+      const getBuiltin = (
+        globalThis as {
+          process?: { getBuiltinModule?: (id: string) => Record<string, (...args: string[]) => unknown> | undefined };
+        }
+      ).process?.getBuiltinModule;
+      const fsMod = getBuiltin?.("node:fs") as { existsSync?: (p: string) => boolean } | undefined;
+      const pathMod = getBuiltin?.("node:path") as { resolve?: (p: string) => string } | undefined;
+      if (fsMod?.existsSync && pathMod?.resolve) {
+        const resolvedPath = pathMod.resolve(item.provenance.sourceId);
+        if (!fsMod.existsSync(resolvedPath)) {
+          errors.push(`${item.knowledgeId}: approved sourceId does not exist (${item.provenance.sourceId})`);
+        }
+      }
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
 
 function effectiveGovernanceState(item: GovernedKnowledgeItem): KnowledgeGovernanceState {
   if (item.yearClassification === "UNCLEAR_HELD") {
@@ -391,77 +460,75 @@ function scoreAliasMatch(item: GovernedKnowledgeItem, normalizedQuestion: string
 
 /**
  * Deterministic, bounded T07A retrieval over a tiny governed corpus.
- * Enforces:
- * 1) Blocked/policy & canonical FAQ bypass before retrieval
- * 2) Deterministic domain truth precedence
- * 3) Explicit governance states & same-scope conflict detection
- * 4) Entity, year, and multilingual alias matching (zero embeddings / zero LLM)
- * 5) Prompt-injection neutralization & no-result fail-closed behavior
+ * Requires authoritative boundedContext so canonical & deterministic authority
+ * cannot be bypassed by omitting context.
  */
 export function retrieveGovernedKnowledge(
   queryContext: KnowledgeQueryContext,
   corpus: readonly GovernedKnowledgeItem[] = T07A_TINY_GOVERNED_CORPUS
 ): KnowledgeRetrievalResult {
-  const minimizedQuestion = minimizeQuestionText(queryContext.question);
-  const lang: SupportedLanguage = queryContext.language ?? "en";
+  if (
+    !queryContext ||
+    !queryContext.boundedContext ||
+    typeof queryContext.boundedContext.language !== "string" ||
+    !Array.isArray(queryContext.boundedContext.selected_evidence)
+  ) {
+    return {
+      status: "INVALID_QUERY_CONTEXT",
+      retrievalMethod: "DETERMINISTIC_BOUNDED",
+      items: [],
+      excludedStates: [],
+      reason: "AUTHORITATIVE_BOUNDED_CONTEXT_REQUIRED",
+    };
+  }
 
-  // 1. Policy / prediction / ranking block first
-  const blocked = detectBlockedRequest(minimizedQuestion);
-  if (blocked) {
+  const minimizedQuestion = minimizeQuestionText(queryContext.question);
+  const lang: SupportedLanguage = queryContext.language ?? queryContext.boundedContext.language;
+
+  // 1. Mandatory canonical, policy, and deterministic precedence (cannot be skipped)
+  const routed = routeMentorRequest(
+    {
+      intent: queryContext.intent ?? "GENERAL_GUIDANCE",
+      language: lang,
+      question: minimizedQuestion,
+      year: queryContext.year ?? queryContext.boundedContext.historical_year,
+    },
+    minimizedQuestion,
+    queryContext.boundedContext
+  );
+
+  if (routed.route === "BLOCKED_REQUEST") {
     return {
       status: "BLOCKED_BY_POLICY",
       retrievalMethod: "DETERMINISTIC_BOUNDED",
       items: [],
       excludedStates: [],
-      reason: `BLOCKED_${blocked}`,
+      reason: routed.blockedReason ?? "BLOCKED_REQUEST",
+    };
+  }
+  if (routed.route === "CANONICAL_REVIEWED") {
+    return {
+      status: "CANONICAL_BYPASS",
+      retrievalMethod: "DETERMINISTIC_BOUNDED",
+      items: [],
+      canonicalAnswer: routed.canonicalAnswer ?? null,
+      excludedStates: [],
+      reason: routed.canonicalTopic ?? "CANONICAL_FAQ_BYPASS",
+    };
+  }
+  if (routed.route === "DETERMINISTIC") {
+    return {
+      status: "DETERMINISTIC_PRECEDENCE",
+      retrievalMethod: "DETERMINISTIC_BOUNDED",
+      items: [],
+      deterministicReason: routed.deterministicReason ?? "DETERMINISTIC_DOMAIN_PRECEDENCE",
+      excludedStates: [],
+      reason: routed.deterministicReason ?? "DETERMINISTIC_DOMAIN_PRECEDENCE",
     };
   }
 
-  // 2. Canonical & deterministic precedence when boundedContext is provided (or via router)
-  if (queryContext.boundedContext) {
-    const routed = routeMentorRequest(
-      {
-        intent: queryContext.intent ?? "GENERAL_GUIDANCE",
-        language: lang,
-        question: minimizedQuestion,
-        year: queryContext.year ?? undefined,
-      },
-      minimizedQuestion,
-      queryContext.boundedContext
-    );
-    if (routed.route === "BLOCKED_REQUEST") {
-      return {
-        status: "BLOCKED_BY_POLICY",
-        retrievalMethod: "DETERMINISTIC_BOUNDED",
-        items: [],
-        excludedStates: [],
-        reason: routed.blockedReason ?? "BLOCKED_REQUEST",
-      };
-    }
-    if (routed.route === "CANONICAL_REVIEWED") {
-      return {
-        status: "CANONICAL_BYPASS",
-        retrievalMethod: "DETERMINISTIC_BOUNDED",
-        items: [],
-        canonicalAnswer: routed.canonicalAnswer ?? null,
-        excludedStates: [],
-        reason: routed.canonicalTopic ?? "CANONICAL_FAQ_BYPASS",
-      };
-    }
-    if (routed.route === "DETERMINISTIC") {
-      return {
-        status: "DETERMINISTIC_PRECEDENCE",
-        retrievalMethod: "DETERMINISTIC_BOUNDED",
-        items: [],
-        deterministicReason: routed.deterministicReason ?? "DETERMINISTIC_DOMAIN_PRECEDENCE",
-        excludedStates: [],
-        reason: routed.deterministicReason ?? "DETERMINISTIC_DOMAIN_PRECEDENCE",
-      };
-    }
-  }
-
   const qLower = minimizedQuestion.toLowerCase();
-  const requestedYear = queryContext.year ?? queryContext.boundedContext?.historical_year ?? null;
+  const requestedYear = queryContext.year ?? queryContext.boundedContext.historical_year ?? null;
   const topK = Math.min(3, Math.max(1, queryContext.topK ?? 3));
   const conflictIds = detectConflicts(corpus);
 
@@ -470,6 +537,11 @@ export function retrieveGovernedKnowledge(
   const scoredEligible: Array<{ item: GovernedKnowledgeItem; score: number; state: "APPROVED" | "STALE" }> = [];
 
   for (const item of corpus) {
+    const isSynthetic = item.sourceType === "SYNTHETIC_FIXTURE" || item.isSyntheticFixture || item.governanceUse === "TEST_ONLY";
+    if (isSynthetic && !queryContext.includeSyntheticTestFixtures) {
+      continue;
+    }
+
     const aliasScore = scoreAliasMatch(item, qLower);
     if (aliasScore === 0) continue;
     if (!matchesEntity(item, queryContext)) continue;
