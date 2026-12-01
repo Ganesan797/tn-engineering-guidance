@@ -253,6 +253,28 @@ export interface SeparatedMentorContext {
   readonly explicitPreferences: StudentPreferenceContext;
 }
 
+export interface GovernedRetrievalGroundingItem {
+  readonly knowledgeId: string;
+  readonly factFamily: string;
+  readonly content: string;
+  readonly sourceType: string;
+  readonly sourceId: string;
+  readonly effectiveYear: number | null;
+  readonly yearClassification: "YEAR_SCOPED" | "TIMELESS_STATUTORY" | "UNCLEAR_HELD";
+  readonly entityScope: "GLOBAL" | "COLLEGE" | "BRANCH" | "COLLEGE_BRANCH";
+  readonly entityId: string;
+  readonly governanceState: "APPROVED" | "STALE";
+  readonly officialOrExplanatory: "OFFICIAL" | "EXPLANATORY";
+  readonly provenance: {
+    readonly sourceName: string;
+    readonly sourceReference: string;
+    readonly publisher: string;
+    readonly publicationDate: string;
+    readonly pageOrSection?: string | null;
+  };
+  readonly retrievalReason: string;
+}
+
 export interface MentorGroundingPacket {
   readonly schemaVersion: "m8.t04.v1";
   readonly topicId: MentorTopicId;
@@ -265,6 +287,8 @@ export interface MentorGroundingPacket {
   readonly explicitPreferences: StudentPreferenceContext;
   readonly shortlistIdsInOrder: readonly string[];
   readonly practicalFacts?: readonly GovernedPracticalFact[];
+  readonly retrievedKnowledge?: readonly GovernedRetrievalGroundingItem[];
+  readonly retrievalStatus?: "RETRIEVED" | "CONFLICTING" | "NO_GOVERNED_KNOWLEDGE" | "NOT_INVOKED";
   readonly turnState: {
     readonly turnNumber: number;
     readonly maxTurns: number;
@@ -398,6 +422,7 @@ export interface LlmContextPayload {
   readonly selected_offerings: readonly LlmOfferingContextEntry[];
   readonly shortlist_order_immutable: readonly string[];
   readonly practical_facts?: readonly GovernedPracticalFact[];
+  readonly retrieved_knowledge?: readonly GovernedRetrievalGroundingItem[];
   readonly truth_boundary: string;
 }
 

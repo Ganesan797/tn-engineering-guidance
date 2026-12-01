@@ -1,6 +1,7 @@
 import {
   MAX_CONVERSATION_TURNS,
   type BoundedExplanationContext,
+  type GovernedRetrievalGroundingItem,
   type MentorGroundingPacket,
   type SeparatedMentorContext,
 } from "./types.ts";
@@ -15,7 +16,11 @@ const DEFAULT_TRUTH_BOUNDARY =
  */
 export function buildMentorGroundingPacket(
   separated: SeparatedMentorContext,
-  bounded: BoundedExplanationContext
+  bounded: BoundedExplanationContext,
+  retrieval: {
+    readonly retrievedKnowledge?: readonly GovernedRetrievalGroundingItem[];
+    readonly retrievalStatus?: MentorGroundingPacket["retrievalStatus"];
+  } = {}
 ): MentorGroundingPacket {
   const { governedWorkspace, temporaryConversation, explicitPreferences } = separated;
 
@@ -30,6 +35,10 @@ export function buildMentorGroundingPacket(
     recentRelevantTurns: temporaryConversation.recentTurns.slice(-MAX_CONVERSATION_TURNS * 2),
     explicitPreferences,
     shortlistIdsInOrder: governedWorkspace.shortlistIdsInOrder,
+    ...(retrieval.retrievedKnowledge && retrieval.retrievedKnowledge.length > 0
+      ? { retrievedKnowledge: retrieval.retrievedKnowledge }
+      : {}),
+    retrievalStatus: retrieval.retrievalStatus ?? "NOT_INVOKED",
     turnState: {
       turnNumber: Math.min(MAX_CONVERSATION_TURNS, temporaryConversation.turnCount + 1),
       maxTurns: MAX_CONVERSATION_TURNS,

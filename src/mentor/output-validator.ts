@@ -205,6 +205,21 @@ export function validateLlmReply(
       .filter((y): y is number => y !== null && Number.isFinite(y))
       .map((y) => String(y))
   );
+  const retrievedItems = payload?.retrieved_knowledge ?? [];
+  const allowedRetrievedYears = new Set<string>();
+  for (const rk of retrievedItems) {
+    if (rk.effectiveYear !== null && Number.isFinite(rk.effectiveYear)) {
+      allowedRetrievedYears.add(String(rk.effectiveYear));
+    }
+    const pubYr = rk.provenance.publicationDate.slice(0, 4);
+    if (/^\d{4}$/.test(pubYr)) allowedRetrievedYears.add(pubYr);
+    for (const m of `${rk.provenance.sourceName} ${rk.content}`.match(/\b(?:19|20)\d{2}\b/g) ?? []) {
+      allowedRetrievedYears.add(m);
+    }
+  }
+  const retrievedTextCombined = retrievedItems
+    .map((rk) => `${rk.provenance.sourceName} ${rk.content}`)
+    .join(" ");
 
   const groundedLower = groundedEvidenceSnippets.map((s) => s.toLowerCase());
   const sentences = cleaned.split(/(?<!\d)[.!?]+(?!\d)/).map((s) => s.trim()).filter(Boolean);
@@ -471,12 +486,12 @@ export function validateLlmReply(
     const fourDigitMatches = cleaned.match(/\b\d{4}\b/g) ?? [];
     for (const token of fourDigitMatches) {
       if (governedYears.has(token)) {
-        if (payload.selected_offerings.length > 0 && !allowedYears.has(token) && !allowedPracticalYears.has(token)) {
+        if (payload.selected_offerings.length > 0 && !allowedYears.has(token) && !allowedPracticalYears.has(token) && !allowedRetrievedYears.has(token)) {
           throw new UnsafeModelOutputError(`Evidence mismatch: ungrounded year ${token}`, "EVIDENCE_FIDELITY");
         }
         continue;
       }
-      if (allowedPracticalYears.has(token)) continue;
+      if (allowedPracticalYears.has(token) || allowedRetrievedYears.has(token)) continue;
       if (allowedPracticalNumbers.some((pn) => Math.abs(pn - Number(token)) < 0.005)) continue;
       if (!allowedCodes.has(token)) {
         throw new UnsafeModelOutputError(`Entity mismatch: ungrounded 4-digit code ${token}`, "ENTITY_FIDELITY");
@@ -581,7 +596,7 @@ export function validateLlmReply(
         }
       }
 
-      if (/(?:7\.5%|அரசுப்\s*பள்ளி)/i.test(cleaned) && !allowedQuotas.has("GOVT_SCHOOL_7_5")) {
+      if (/(?:7\.5%|அரசுப்\s*பள்ளி)/i.test(cleaned) && !allowedQuotas.has("GOVT_SCHOOL_7_5") && !/(?:7\.5%|act\s*14)/i.test(retrievedTextCombined)) {
         throw new UnsafeModelOutputError("Evidence mismatch: ungrounded 7.5% quota reference", "QUOTA_FIDELITY");
       }
       if (/(?:general\s+academic|பொதுக்\s*கல்விப்\s*பிரிவு)/i.test(cleaned) && !allowedQuotas.has("GENERAL_ACADEMIC")) {

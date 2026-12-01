@@ -10,6 +10,7 @@ import {
   type ContextResolutionOutcome,
   type ContextValidationErrorCode,
   type GovernedPracticalFact,
+  type GovernedRetrievalGroundingItem,
   type LlmContextPayload,
   type LlmOfferingContextEntry,
   type MentorIntent,
@@ -256,7 +257,8 @@ export function buildLlmContextPayload(
   context: BoundedExplanationContext,
   intent: MentorIntent,
   minimizedQuestion: string,
-  governedPracticalFacts: readonly GovernedPracticalFact[] = []
+  governedPracticalFacts: readonly GovernedPracticalFact[] = [],
+  retrievedKnowledge: readonly GovernedRetrievalGroundingItem[] = []
 ): LlmContextPayload {
   const lookupMark = (item: SelectedEvidenceSummary, targetYear: number): number | null => {
     if (item.evidenceState === "HELD_NEEDS_REVIEW") return null;
@@ -314,6 +316,7 @@ export function buildLlmContextPayload(
     selected_offerings,
     shortlist_order_immutable: context.shortlist_items_selected_by_student,
     ...(practical_facts.length > 0 ? { practical_facts } : {}),
+    ...(retrievedKnowledge.length > 0 ? { retrieved_knowledge: retrievedKnowledge } : {}),
     truth_boundary:
       "Derived provisional allotment minimum marks only; not official closing cutoffs, not admission predictions, and final choice order belongs strictly to the student.",
   };

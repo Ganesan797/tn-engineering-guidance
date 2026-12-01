@@ -124,6 +124,35 @@ export class MockMentorExplanationProvider implements MentorExplanationProvider 
 
   public async explain(request: MentorProviderRequest): Promise<MentorProviderResult> {
     const { payload, groundingPacket } = request;
+    const hasHeldOrMissing = groundingPacket.selectedEntities.some(
+      (e) => e.evidenceState === "HELD_NEEDS_REVIEW" || e.evidenceState === "NO_HISTORICAL_DATA"
+    );
+    const retrieved = groundingPacket.retrievedKnowledge ?? [];
+    if (retrieved.length > 0 && !hasHeldOrMissing) {
+      const first = retrieved[0]!;
+      const ta = payload.language === "ta";
+      const yearLabel =
+        first.yearClassification === "TIMELESS_STATUTORY"
+          ? ta
+            ? "சட்டப்பூர்வ விதி"
+            : "Statutory"
+          : String(first.effectiveYear ?? "");
+      const kindLabel =
+        first.officialOrExplanatory === "OFFICIAL"
+          ? ta
+            ? "அதிகாரப்பூர்வ வழிகாட்டுதல்"
+            : "Official guidance"
+          : ta
+            ? "மதிப்பாய்வு செய்யப்பட்ட விளக்கம்"
+            : "Reviewed guide";
+      const prefix = ta
+        ? `${first.provenance.sourceName} (${yearLabel}, ${kindLabel}) அடிப்படையில்:`
+        : `According to ${first.provenance.sourceName} (${yearLabel}, ${kindLabel}):`;
+      return {
+        reply: clampResponse(`${prefix} ${first.content}`),
+      };
+    }
+
     const bounded: BoundedExplanationContext = {
       language: payload.language,
       knowledge_stage: "EXPLORING",

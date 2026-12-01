@@ -7,6 +7,10 @@ import {
 import { buildSafeMentorActions } from "./action-validator.ts";
 import { createAuthorizedGeminiProvider, type GeminiStagingMentorProvider } from "./gemini-staging-provider.ts";
 import { buildMentorGroundingPacket } from "./grounding-packet.ts";
+import {
+  retrieveGovernedKnowledge,
+  type GovernedKnowledgeItem,
+} from "./knowledge-retriever.ts";
 import { MockMentorExplanationProvider, MockMentorProvider } from "./mock-provider.ts";
 import { UnsafeModelOutputError, validateLlmReply } from "./output-validator.ts";
 import {
@@ -26,6 +30,7 @@ import {
   MAX_QUESTION_LENGTH,
   type ExplanationSource,
   type GovernedPracticalFact,
+  type GovernedRetrievalGroundingItem,
   type MentorExplanationProvider,
   type MentorFallbackSource,
   type MentorProvider,
@@ -69,6 +74,9 @@ export interface ExplainWithMentorOptions {
   readonly geminiProvider?: GeminiStagingMentorProvider;
   readonly sessionStore?: MentorSessionStore;
   readonly governedPracticalFacts?: readonly GovernedPracticalFact[];
+  readonly knowledgeCorpus?: readonly GovernedKnowledgeItem[];
+  readonly includeSyntheticKnowledgeFixtures?: boolean;
+  readonly allowHistoricalStaleKnowledge?: boolean;
   readonly onEvent?: (event: MentorOperationalEvent) => void;
 }
 
@@ -585,10 +593,12 @@ export async function explainWithMentorAsync(
     separated,
   } = resolved;
   const { governedWorkspace, temporaryConversation } = separated;
-  const groundingPacket = buildMentorGroundingPacket(separated, context);
 
-  // Empty-question bypass: never invoke external provider when question is blank
+  // Empty-question bypass: never invoke retrieval or external provider when question is blank
   if (minimizedQuestion.trim() === "") {
+    const groundingPacket = buildMentorGroundingPacket(separated, context, {
+      retrievalStatus: "NOT_INVOKED",
+    });
     const mockReply = new MockMentorProvider().explain(context, "");
     const nextConv = recordServerTurn(
       temporaryConversation,
@@ -633,6 +643,110 @@ export async function explainWithMentorAsync(
     return res;
   }
 
+  // Governed knowledge retrieval (runs ONLY after canonical, deterministic, blocked, and empty-question routes)
+  const retrievalResult = retrieveGovernedKnowledge(
+    {
+      question: minimizedQuestion,
+      intent: request.intent,
+      language,
+      year: request.year ?? context.historical_year,
+      collegeCode: governedWorkspace.selectedCollegeCode,
+      branchCode: governedWorkspace.selectedBranchCode,
+      boundedContext: context,
+      allowHistoricalStale: options.allowHistoricalStaleKnowledge,
+      includeSyntheticTestFixtures: options.includeSyntheticKnowledgeFixtures,
+    },
+    options.knowledgeCorpus
+  );
+
+  if (retrievalResult.status === "CONFLICTING") {
+    const conflictPacket = buildMentorGroundingPacket(separated, context, {
+      retrievalStatus: "CONFLICTING",
+      retrievedKnowledge: [],
+    });
+    const conflictReply =
+      language === "ta"
+        ? "ஒரே தலைப்பில் முரண்பட்ட அதிகாரப்பூர்வ தகவல்கள் உள்ளதால் தானாகத் தேர்ந்தெடுக்க முடியாது. அதிகாரப்பூர்வ tneaonline.org தளத்தில் சரிபார்க்கவும்."
+        : "Conflicting governed sources were detected for this topic, so no single source can be selected automatically. Please verify on tneaonline.org.";
+    const nextConv = recordServerTurn(
+      temporaryConversation,
+      minimizedQuestion,
+      conflictReply,
+      "OFFICIAL_ESCALATION"
+    );
+    sessionStore.saveTurn(request.sessionId, nextConv);
+    const res: MentorResponse = {
+      status: "ok",
+      responseStatus: "OFFICIAL_ESCALATION",
+      mentorMode: providerMode,
+      providerMode,
+      explanationSource: "NONE",
+      provider: "none",
+      route: "INSUFFICIENT_EVIDENCE",
+      contextOutcome: context.context_outcome,
+      language,
+      disclosure,
+      provenance,
+      reply: conflictReply,
+      contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeOfficialGuidance: true,
+        includeReset: temporaryConversation.turnCount >= 1,
+      }),
+      officialEscalation: {
+        reason: "MISSING_OR_HELD_EVIDENCE",
+        officialSourceType: "TNEA_PORTAL",
+        officialDestination: "https://www.tneaonline.org/",
+        explanation: conflictReply,
+      },
+      conversationState: nextConv,
+      groundingPacket: conflictPacket,
+      fallbackSource: null,
+      validatorError: null,
+    };
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: providerMode,
+      response_status: "OFFICIAL_ESCALATION",
+      validation_result: "BYPASS",
+      latency_ms: Date.now() - started,
+    });
+    return res;
+  }
+
+  const retrievedKnowledge: readonly GovernedRetrievalGroundingItem[] =
+    retrievalResult.status === "RETRIEVED"
+      ? retrievalResult.items.map((item) => ({
+          knowledgeId: item.knowledgeId,
+          factFamily: item.factFamily,
+          content: item.content,
+          sourceType: item.provenance.sourceType,
+          sourceId: item.provenance.sourceId,
+          effectiveYear: item.effectiveYear,
+          yearClassification: item.yearClassification,
+          entityScope: item.entityScope,
+          entityId: item.entityId,
+          governanceState: item.governanceState,
+          officialOrExplanatory: item.provenance.officialOrExplanatory,
+          provenance: {
+            sourceName: item.provenance.sourceName,
+            sourceReference: item.provenance.sourceReference,
+            publisher: item.provenance.publisher,
+            publicationDate: item.provenance.publicationDate,
+            pageOrSection: item.provenance.pageOrSection ?? null,
+          },
+          retrievalReason: retrievalResult.reason,
+        }))
+      : [];
+
+  const groundingPacket = buildMentorGroundingPacket(separated, context, {
+    retrievalStatus:
+      retrievalResult.status === "RETRIEVED" ? "RETRIEVED" : "NO_GOVERNED_KNOWLEDGE",
+    retrievedKnowledge,
+  });
+
   let activeProvider: MentorExplanationProvider;
   if (options.explanationProvider) {
     activeProvider = options.explanationProvider;
@@ -648,7 +762,8 @@ export async function explainWithMentorAsync(
     context,
     request.intent ?? "EXPLAIN_SELECTED_RESULT",
     minimizedQuestion,
-    options.governedPracticalFacts
+    options.governedPracticalFacts,
+    retrievedKnowledge
   );
 
   try {
