@@ -101,6 +101,7 @@ export type RetrievalStatus =
   | "BLOCKED_BY_POLICY"
   | "CONFLICTING"
   | "NO_GOVERNED_KNOWLEDGE"
+  | "INVALID_KNOWLEDGE_CORPUS"
   | "INVALID_QUERY_CONTEXT";
 
 export interface RetrievedKnowledgeMatch {
@@ -334,6 +335,12 @@ function buildTinyT07ACorpus(): readonly GovernedKnowledgeItem[] {
 export const T07A_TINY_GOVERNED_CORPUS: readonly GovernedKnowledgeItem[] = buildTinyT07ACorpus();
 
 /**
+ * Validate the built-in T07A corpus once at module initialization through the exact
+ * same provenance trust model used for caller-supplied corpora.
+ */
+const DEFAULT_CORPUS_PROVENANCE_CHECK = validateKnowledgeCorpusProvenance(T07A_TINY_GOVERNED_CORPUS);
+
+/**
  * Deterministic provenance, source-existence, and classification validator.
  * Rejects missing source paths, mismatched source types, official-source impersonation
  * by synthetic fixtures, and non-statutory items claiming TIMELESS_STATUTORY.
@@ -524,6 +531,21 @@ export function retrieveGovernedKnowledge(
       deterministicReason: routed.deterministicReason ?? "DETERMINISTIC_DOMAIN_PRECEDENCE",
       excludedStates: [],
       reason: routed.deterministicReason ?? "DETERMINISTIC_DOMAIN_PRECEDENCE",
+    };
+  }
+
+  // 2. Corpus-entry trust boundary: validate provenance before any corpus item is eligible
+  const provenanceCheck =
+    corpus === T07A_TINY_GOVERNED_CORPUS
+      ? DEFAULT_CORPUS_PROVENANCE_CHECK
+      : validateKnowledgeCorpusProvenance(corpus);
+  if (!provenanceCheck.valid) {
+    return {
+      status: "INVALID_KNOWLEDGE_CORPUS",
+      retrievalMethod: "DETERMINISTIC_BOUNDED",
+      items: [],
+      excludedStates: [],
+      reason: "INVALID_KNOWLEDGE_CORPUS",
     };
   }
 

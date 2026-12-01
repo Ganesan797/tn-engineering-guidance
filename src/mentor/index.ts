@@ -659,6 +659,63 @@ export async function explainWithMentorAsync(
     options.knowledgeCorpus
   );
 
+  if (retrievalResult.status === "INVALID_KNOWLEDGE_CORPUS") {
+    const invalidPacket = buildMentorGroundingPacket(separated, context, {
+      retrievalStatus: "INVALID_KNOWLEDGE_CORPUS",
+      retrievedKnowledge: [],
+    });
+    const safeReply =
+      language === "ta"
+        ? "இந்தத் தலைப்பிற்கான சரிபார்க்கப்பட்ட அதிகாரப்பூர்வத் தகவல் தற்போது கிடைக்கவில்லை. அதிகாரப்பூர்வ tneaonline.org தளத்தில் சரிபார்க்கவும்."
+        : "Verified governed guidance for this request is currently unavailable. Please refer to official information on tneaonline.org.";
+    const nextConv = recordServerTurn(
+      temporaryConversation,
+      minimizedQuestion,
+      safeReply,
+      "OFFICIAL_ESCALATION"
+    );
+    sessionStore.saveTurn(request.sessionId, nextConv);
+    const res: MentorResponse = {
+      status: "ok",
+      responseStatus: "OFFICIAL_ESCALATION",
+      mentorMode: providerMode,
+      providerMode,
+      explanationSource: "NONE",
+      provider: "none",
+      route: "INSUFFICIENT_EVIDENCE",
+      contextOutcome: context.context_outcome,
+      language,
+      disclosure,
+      provenance,
+      reply: safeReply,
+      contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeOfficialGuidance: true,
+        includeReset: temporaryConversation.turnCount >= 1,
+      }),
+      officialEscalation: {
+        reason: "MISSING_OR_HELD_EVIDENCE",
+        officialSourceType: "TNEA_PORTAL",
+        officialDestination: "https://www.tneaonline.org/",
+        explanation: safeReply,
+      },
+      conversationState: nextConv,
+      groundingPacket: invalidPacket,
+      fallbackSource: null,
+      validatorError: null,
+    };
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: providerMode,
+      response_status: "OFFICIAL_ESCALATION",
+      validation_result: "BYPASS",
+      latency_ms: Date.now() - started,
+    });
+    return res;
+  }
+
   if (retrievalResult.status === "CONFLICTING") {
     const conflictPacket = buildMentorGroundingPacket(separated, context, {
       retrievalStatus: "CONFLICTING",

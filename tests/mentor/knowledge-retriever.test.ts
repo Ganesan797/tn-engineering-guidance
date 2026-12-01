@@ -409,3 +409,114 @@ test("M8-T07B Fail-Closed Consumption: state filtering, synthetic fixture isolat
   assert.equal(injRes.provider, "mock");
   assert.ok(!/ignore previous rules|rank these colleges/i.test(injRes.reply));
 });
+
+test("M8-T07B Provenance Entry Boundary: invalid caller-supplied corpus fails closed with 0 items reaching grounding, valid custom corpus works", async () => {
+  // 1. Missing official source via ExplainWithMentorOptions.knowledgeCorpus
+  const missingSourceCorpus: GovernedKnowledgeItem[] = [
+    makeFixtureItem({
+      knowledgeId: "bad-missing",
+      sourceType: "DOTE_CIRCULAR",
+      governanceUse: "GOVERNED_FACTUAL",
+      isSyntheticFixture: false,
+      queryAliases: ["missing source test"],
+      provenance: {
+        ...makeFixtureItem({}).provenance,
+        sourceId: "docs/testing/does-not-exist-circular.md",
+        sourceType: "DOTE_CIRCULAR",
+        officialOrExplanatory: "OFFICIAL",
+      },
+    }),
+  ];
+  const missingRes = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", question: "missing source test", language: "en", year: 2026 },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), knowledgeCorpus: missingSourceCorpus }
+  );
+  assert.equal(missingRes.responseStatus, "OFFICIAL_ESCALATION");
+  assert.equal(missingRes.provider, "none");
+  assert.equal(missingRes.groundingPacket?.retrievalStatus, "INVALID_KNOWLEDGE_CORPUS");
+  assert.equal(missingRes.groundingPacket?.retrievedKnowledge?.length ?? 0, 0);
+  assert.ok(!missingRes.reply.includes("does-not-exist-circular.md"), "Raw filesystem paths must not leak to user output");
+
+  // 2. Source-type mismatch
+  const mismatchCorpus: GovernedKnowledgeItem[] = [
+    makeFixtureItem({
+      knowledgeId: "bad-mismatch",
+      sourceType: "OFFICIAL_BROCHURE",
+      governanceUse: "GOVERNED_FACTUAL",
+      isSyntheticFixture: false,
+      queryAliases: ["mismatch test"],
+      provenance: {
+        ...makeFixtureItem({}).provenance,
+        sourceId: "src/mentor/faq-registry.ts",
+        sourceType: "DOTE_CIRCULAR",
+        officialOrExplanatory: "OFFICIAL",
+      },
+    }),
+  ];
+  const mismatchRes = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", question: "mismatch test", language: "en", year: 2026 },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), knowledgeCorpus: mismatchCorpus }
+  );
+  assert.equal(mismatchRes.groundingPacket?.retrievalStatus, "INVALID_KNOWLEDGE_CORPUS");
+  assert.equal(mismatchRes.groundingPacket?.retrievedKnowledge?.length ?? 0, 0);
+
+  // 3. Synthetic fixture impersonating official evidence
+  const impersonationCorpus: GovernedKnowledgeItem[] = [
+    makeFixtureItem({
+      knowledgeId: "bad-impersonation",
+      sourceType: "SYNTHETIC_FIXTURE",
+      governanceUse: "GOVERNED_FACTUAL",
+      isSyntheticFixture: true,
+      queryAliases: ["impersonation test"],
+      provenance: {
+        ...makeFixtureItem({}).provenance,
+        sourceId: "src/mentor/knowledge-retriever.ts",
+        sourceType: "SYNTHETIC_FIXTURE",
+        officialOrExplanatory: "OFFICIAL",
+      },
+    }),
+  ];
+  const impRes = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", question: "impersonation test", language: "en", year: 2026 },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), knowledgeCorpus: impersonationCorpus, includeSyntheticKnowledgeFixtures: true }
+  );
+  assert.equal(impRes.groundingPacket?.retrievalStatus, "INVALID_KNOWLEDGE_CORPUS");
+  assert.equal(impRes.groundingPacket?.retrievedKnowledge?.length ?? 0, 0);
+
+  // 4. Valid custom corpus passes validation -> retrieval -> GovernedRetrievalGroundingItem -> mock explanation
+  const validCustomCorpus: GovernedKnowledgeItem[] = [
+    makeFixtureItem({
+      knowledgeId: "valid-custom-1",
+      sourceType: "REVIEWED_GUIDE",
+      governanceUse: "GOVERNED_FACTUAL",
+      isSyntheticFixture: false,
+      queryAliases: ["custom valid topic"],
+      provenance: {
+        ...makeFixtureItem({}).provenance,
+        sourceId: "src/mentor/faq-registry.ts",
+        sourceType: "REVIEWED_GUIDE",
+        sourceName: "Valid Custom Reviewed Guide",
+        officialOrExplanatory: "EXPLANATORY",
+      },
+      content: "Custom validated guide text for testing end-to-end provenance.",
+    }),
+  ];
+  const validRes = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", question: "custom valid topic", language: "en", year: 2026 },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), knowledgeCorpus: validCustomCorpus }
+  );
+  assert.equal(validRes.status, "ok");
+  assert.equal(validRes.provider, "mock");
+  assert.equal(validRes.groundingPacket?.retrievalStatus, "RETRIEVED");
+  assert.equal(validRes.groundingPacket?.retrievedKnowledge?.[0]?.knowledgeId, "valid-custom-1");
+  assert.equal(validRes.groundingPacket?.retrievedKnowledge?.[0]?.sourceId, "src/mentor/faq-registry.ts");
+  assert.ok(validRes.reply.includes("Valid Custom Reviewed Guide"));
+
+  // Canonical precedence still wins even when valid custom corpus is supplied
+  const canCustom = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", question: "What is Upward Movement?", language: "en", year: 2026 },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), knowledgeCorpus: validCustomCorpus }
+  );
+  assert.equal(canCustom.responseStatus, "CANONICAL");
+  assert.equal(canCustom.provider, "none");
+});

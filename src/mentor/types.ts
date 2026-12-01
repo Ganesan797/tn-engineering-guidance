@@ -288,7 +288,12 @@ export interface MentorGroundingPacket {
   readonly shortlistIdsInOrder: readonly string[];
   readonly practicalFacts?: readonly GovernedPracticalFact[];
   readonly retrievedKnowledge?: readonly GovernedRetrievalGroundingItem[];
-  readonly retrievalStatus?: "RETRIEVED" | "CONFLICTING" | "NO_GOVERNED_KNOWLEDGE" | "NOT_INVOKED";
+  readonly retrievalStatus?:
+    | "RETRIEVED"
+    | "CONFLICTING"
+    | "NO_GOVERNED_KNOWLEDGE"
+    | "INVALID_KNOWLEDGE_CORPUS"
+    | "NOT_INVOKED";
   readonly turnState: {
     readonly turnNumber: number;
     readonly maxTurns: number;
