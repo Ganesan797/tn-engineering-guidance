@@ -1,10 +1,10 @@
 # M8-T07 — Governed Mentor Knowledge & Retrieval Contract (v1 — Corrected)
 
-**Document ID:** `DOC-PLAN-M8-T07-KNOWLEDGE-CONTRACT-V1`  
-**Date:** `2026-12-01`  
-**Milestone:** `M8 — State-Aware TNEA Mentor`  
-**Stage:** `M8-T07 (PLANNING / CONTRACT DEFINITION ONLY)`  
-**Prerequisite Baseline:** `M8-T06` accepted (`4bcd84739c3a59c7af9317b348dc2bef19fa2807`), `M8-T05` closed (`923b545bf5869a81f649a6ecaf955f3aaa65012d`)  
+**Document ID:** `DOC-PLAN-M8-T07-KNOWLEDGE-CONTRACT-V1`
+**Date:** `2026-12-01`
+**Milestone:** `M8 — State-Aware TNEA Mentor`
+**Stage:** `M8-T07 (PLANNING / CONTRACT DEFINITION ONLY)`
+**Prerequisite Baseline:** `M8-T06` accepted (`4bcd84739c3a59c7af9317b348dc2bef19fa2807`), `M8-T05` closed (`923b545bf5869a81f649a6ecaf955f3aaa65012d`)
 **Scope:** Architecture & governance contract only. Zero broad corpus ingestion, zero RAG implementation, zero real-student Gemini authorization (`REAL_STUDENT_GEMINI_USE = NOT_AUTHORIZED`, `PRODUCTION_MODEL = UNDECIDED`).
 
 ---
