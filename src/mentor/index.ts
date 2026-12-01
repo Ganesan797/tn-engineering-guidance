@@ -51,6 +51,7 @@ export * from "./session-store.ts";
 export * from "./request-schema.ts";
 export * from "./runtime.ts";
 export * from "./practical-facts.ts";
+export * from "./knowledge-retriever.ts";
 
 export interface MentorOperationalEvent {
   readonly mentor_route: MentorResponse["route"];
