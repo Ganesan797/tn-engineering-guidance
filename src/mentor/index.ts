@@ -1002,7 +1002,8 @@ export async function explainWithMentorAsync(
     return res;
   } catch (err) {
     const safeReason = err instanceof Error ? err.name : "provider_error";
-    console.warn(`mentor_provider_fallback reason=${safeReason}`);
+    const httpMatch = err instanceof Error ? err.message.match(/Gemini staging HTTP (\d{3})/) : null;
+    console.warn(`mentor_provider_fallback reason=${safeReason}${httpMatch ? ` http_status=${httpMatch[1]}` : ""}`);
     const fallbackSource: MentorFallbackSource =
       err instanceof UnsafeModelOutputError
         ? "OUTPUT_VALIDATOR"

@@ -332,3 +332,45 @@ test("M8-T08 Observability Closure: Success, Retrieval, Validator Fallback, Prov
   assert.equal(bypassEvents[0].validator_category, null);
   assert.equal(bypassEvents[0].validation_result, "BYPASS");
 });
+
+test("M8-T09A Shared-Alias Entity Fidelity: grounded PSG (2006) allows 'PSG' while ungrounded 1~CS rejects 'PSG'", async () => {
+  const mockEnv = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
+  const groundedRes = await explainWithMentorAsync(
+    { intent: "EXPLAIN_SHORTLIST", contextIds: ["2006~EC"], question: "Explain PSG", language: "en" },
+    {
+      env: mockEnv,
+      sessionStore: new MentorSessionStore(),
+      explanationProvider: {
+        name: "gemini",
+        async explain() {
+          return {
+            reply:
+              "PSG (2006) — ELECTRONICS AND COMMUNICATION ENGINEERING (EC): 198.50 in 2026 Round 1 OC. These are historical allotment figures, not admission predictions.",
+          };
+        },
+      },
+    }
+  );
+  assert.equal(groundedRes.responseStatus, "AI_ASSISTED_MOCK");
+  assert.equal(groundedRes.provider, "gemini");
+  assert.equal(groundedRes.fallbackSource, null);
+
+  const ungroundedRes = await explainWithMentorAsync(
+    { intent: "EXPLAIN_SELECTED_RESULT", contextIds: ["1~CS"], question: "Explain CEG", language: "en" },
+    {
+      env: mockEnv,
+      sessionStore: new MentorSessionStore(),
+      explanationProvider: {
+        name: "gemini",
+        async explain() {
+          return {
+            reply: "PSG (2006) is another option. Historical data only, not a prediction.",
+          };
+        },
+      },
+    }
+  );
+  assert.equal(ungroundedRes.responseStatus, "FALLBACK");
+  assert.equal(ungroundedRes.fallbackSource, "OUTPUT_VALIDATOR");
+  assert.equal(ungroundedRes.validatorError?.category, "ENTITY_FIDELITY");
+});

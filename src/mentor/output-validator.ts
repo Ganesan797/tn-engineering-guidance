@@ -547,6 +547,7 @@ export function validateLlmReply(
         if (allowedNormalizedCodes.has(String(parseInt(meta.code, 10)))) continue;
         for (const alias of meta.aliases) {
           if (alias.length < 3) continue;
+          if (allowedAliasesUpper.has(alias.toUpperCase())) continue;
           const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           if (new RegExp(`\\b${escaped}\\b`, "i").test(qLower)) {
             throw new UnsafeModelOutputError(`Entity mismatch: ungrounded college name/alias ${alias}`, "ENTITY_FIDELITY");
