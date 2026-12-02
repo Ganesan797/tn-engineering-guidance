@@ -6,7 +6,8 @@ export type CanonicalFaqId =
   | "SEVEN_POINT_FIVE_SCOPE"
   | "CSE_IT_AIDS_DIFFERENCE"
   | "FIRST_GRADUATE"
-  | "REQUIRED_DOCUMENTS";
+  | "REQUIRED_DOCUMENTS"
+  | "INSTITUTION_TYPES";
 
 export interface CanonicalFaqMatch {
   readonly id: CanonicalFaqId;
@@ -55,7 +56,13 @@ const FAQ_RULES: readonly FaqRule[] = [
     getAnswer: (lang) => {
       const sec = getCounsellingGuidance(lang).sections.find((s) => s.title.includes("7.5%"));
       if (sec && sec.content.length >= 2) {
-        return `${sec.content[0]} ${sec.content[1]}`;
+        const feeNote =
+          sec.content.length >= 3
+            ? sec.content[2]
+            : lang === "ta"
+            ? "அரசாணை (G.O. Ms. No. 221)-ன் கீழ் உள்ள கட்டணச் சலுகைகள், தலைமை ஆசிரியர் மற்றும் CEO மேலொப்பமிட்ட சான்றிதழின் TNEA அதிகாரப்பூர்வ சரிபார்ப்பிற்குப் பிறகே பொருந்தும் (tneaonline.org)."
+            : "Fee provisions under G.O. (Ms.) No. 221 apply subject to official TNEA verification of the Headmaster & CEO-countersigned bonafide certificate (tneaonline.org).";
+        return `${sec.content[0]} ${sec.content[1]} ${feeNote}`;
       }
       return lang === "ta"
         ? "தமிழ்நாடு சட்டம் 14/2021 மற்றும் அரசாணை (G.O. Ms. No. 221)-ன் படி, தமிழ்நாடு அரசுப் பள்ளிகளில் 6 முதல் 12-ஆம் வகுப்பு வரை படித்த மாணவர்களுக்கு 7.5% முன்னுரிமை ஒதுக்கீட்டுடன் கல்விக் கட்டணம் (Tuition), விடுதி (Hostel) மற்றும் வளர்ச்சிக் கட்டணங்கள் அரசால் ஏற்கப்படுகின்றன; இது தலைமை ஆசிரியர் மற்றும் CEO மேலொப்பமிட்ட சான்றிதழின் TNEA அதிகாரப்பூர்வ சரிபார்ப்பிற்கு உட்பட்டது."
@@ -93,6 +100,17 @@ const FAQ_RULES: readonly FaqRule[] = [
       lang === "ta"
         ? "TNEA கலந்தாய்வு மற்றும் ஆவணச் சரிபார்ப்புக்குப் பொதுவாகத் தேவைப்படும் ஆவணங்கள்: (1) 10-ஆம் வகுப்பு மற்றும் 12-ஆம் வகுப்பு மதிப்பெண் பட்டியல்கள், (2) மாற்றுச் சான்றிதழ் (TC), (3) சாதிச் சான்றிதழ் (பொருந்தினால்), (4) இருப்பிடச் சான்றிதழ் (Nativity — பொருந்தினால்), (5) 7.5% அரசுப் பள்ளி சான்றிதழ் / முதல் பட்டதாரி சான்றிதழ் (பொருந்தினால்), (6) TNEA விண்ணப்பம் மற்றும் ஒதுக்கீட்டு ஆணை. இறுதிப் பட்டியலை tneaonline.org-ல் கட்டாயம் சரிபார்க்கவும்."
         : "Common documents required for TNEA counselling and verification include: (1) Class 10 & Class 12 mark sheets, (2) Transfer Certificate (TC), (3) Community Certificate (if applicable), (4) Nativity Certificate (if applicable), (5) 7.5% Govt School bonafide / First Graduate Certificate (if applicable), and (6) TNEA application & allotment order. Always verify the latest official checklist on tneaonline.org.",
+  },
+  {
+    id: "INSTITUTION_TYPES",
+    patterns: [
+      /(?:govt\.?\s*aided|aided|self[\s-]*financing|sfc)\b.*(?:difference|diff|வேறுபாடு|வித்தியாசம்|என்ன)/i,
+      /(?:உதவி\s*பெறும்|சுயநிதி).*(?:வேறுபாடு|வித்தியாசம்|என்ன|difference)/i,
+    ],
+    getAnswer: (lang) =>
+      lang === "ta"
+        ? "TNEA-வில் கல்லூரி வகைகள்: (1) அரசு / பல்கலைக்கழகக் கல்லூரிகள் (Government / University): அரசால் அல்லது அண்ணா பல்கலைக்கழகத்தால் நேரடியாக நடத்தப்படுபவை; (2) அரசு உதவி பெறும் கல்லூரிகள் (Govt Aided): அரசு நிதியுதவியுடன் Aided பிரிவுகளையும், சில இடங்களில் Self-Financing (SFC) பிரிவுகளையும் கொண்டவை; (3) சுயநிதி கல்லூரிகள் (Self-Financing / SFC): தனியார் அறக்கட்டளைகளால் நடத்தப்படுபவை. ஒவ்வொரு கல்லூரி மற்றும் பிரிவின் சரியான கல்வி/விடுதி கட்டணங்களை அதிகாரப்பூர்வ DOTE / tneaonline.org மற்றும் கல்லூரி இணையதளத்தில் சரிபார்க்கவும்."
+        : "TNEA institution types: (1) Government / University colleges are run directly by the State Government or Anna University; (2) Government Aided colleges receive state aid for Aided branches and may also offer Self-Financing (SFC) branches; (3) Self-Financing (SFC) colleges are privately managed. Always verify exact tuition and hostel fees on the official DOTE / tneaonline.org portal and the college's official website.",
   },
 ];
 

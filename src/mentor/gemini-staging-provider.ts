@@ -63,14 +63,14 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
   const hasSevenPointFive = payload.selected_offerings.some((o) => o.quota === "GOVT_SCHOOL_7_5");
   const langRule =
     language === "ta"
-      ? "Write in natural, crisp, everyday Tamil (using 'நீங்கள்') with standard English TNEA terms in brackets only where helpful. Use only Tamil and English scripts."
+      ? "Write completely in natural, crisp Tamil (using 'நீங்கள்') with standard English TNEA terms in brackets only where helpful. Never mix English words mid-word (e.g., avoid 'முன்னர்observed') or insert full English sentences."
       : "Write in clear, crisp, conversational English.";
 
   const taskHint =
     intent === "COMPARE_SELECTED_OPTIONS"
       ? "Compare only the factual differences (branch, location, governed historical marks) between the selected options without recommending either."
       : intent === "EXPLAIN_SHORTLIST" || intent === "SIMPLIFY_FOR_PARENT"
-      ? "Explain the student's selected shortlist simply for a parent while preserving the exact shortlist order."
+      ? "Answer the student's specific question directly first; if explaining the shortlist for a parent, keep it simple and preserve the exact shortlist order."
       : "Answer the student's exact question directly using only the selected governed record.";
 
   const sevenPointFiveRule = hasSevenPointFive
@@ -87,7 +87,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     "2. NEVER predict admission chances, label colleges as safe/target/dream/likely, or rank/recommend colleges.",
     "3. NEVER infer 7.5% eligibility, First Graduate waivers, or counselling rounds from free text.",
     `4. ${sevenPointFiveRule}`,
-    "5. Include one brief clause noting that observed marks are past provisional allotment minimums (not official cutoffs or guarantees).",
+    "5. Include one brief clause in the same language noting that observed marks are past provisional allotment minimums (not official cutoffs or guarantees).",
     "6. Only mention tneaonline.org or seat-guarantee warnings if the question asks about counselling procedure or guarantees.",
     "7. Never choose or reorder the student's shortlist; final choice order belongs strictly to the student.",
     `8. Keep your reply concise (well under ${MAX_RESPONSE_LENGTH} characters).`,
