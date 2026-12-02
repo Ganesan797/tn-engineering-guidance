@@ -62,11 +62,15 @@ export interface MentorOperationalEvent {
   readonly mentor_route: MentorResponse["route"];
   readonly mentor_status: MentorResponse["status"];
   readonly mentor_mode: MentorResponse["mentorMode"];
+  readonly provider?: MentorResponse["provider"];
   readonly response_status?: MentorResponseStatus;
   readonly validation_result?: "PASS" | "FALLBACK" | "BYPASS";
-  readonly retrieval_status?: string;
+  readonly retrieval_status?:
+    | NonNullable<MentorResponse["groundingPacket"]>["retrievalStatus"]
+    | "NOT_USED";
   readonly fallback_source?: MentorFallbackSource | null;
   readonly validator_category?: string | null;
+  readonly provider_status?: string | null;
   readonly latency_ms?: number;
 }
 
@@ -190,8 +194,13 @@ function buildPreCheckFailure(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: res.mentorMode,
+      provider: res.provider,
       response_status: res.responseStatus,
       validation_result: "BYPASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "CONFIG_ERROR",
     });
     return res;
   }
@@ -219,8 +228,13 @@ function buildPreCheckFailure(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: res.mentorMode,
+      provider: res.provider,
       response_status: res.responseStatus,
       validation_result: "BYPASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "DISABLED",
     });
     return res;
   }
@@ -249,8 +263,13 @@ function buildPreCheckFailure(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: res.mentorMode,
+      provider: res.provider,
       response_status: res.responseStatus,
       validation_result: "BYPASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "NONE",
     });
     return res;
   }
@@ -278,8 +297,13 @@ function buildPreCheckFailure(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: res.mentorMode,
+      provider: res.provider,
       response_status: res.responseStatus,
       validation_result: "BYPASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "RATE_LIMITED",
     });
     return res;
   }
@@ -390,8 +414,13 @@ function handleNonExplanationOrLimit(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: mentorMode,
+      provider: res.provider,
       response_status: res.responseStatus,
       validation_result: "BYPASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "NONE",
       latency_ms: Date.now() - started,
     });
     return res;
@@ -439,8 +468,13 @@ function handleNonExplanationOrLimit(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: mentorMode,
+      provider: res.provider,
       response_status: responseStatus,
       validation_result: "BYPASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "NONE",
       latency_ms: Date.now() - started,
     });
     return res;
@@ -537,8 +571,13 @@ export function explainWithMentor(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: "MOCK_ONLY",
+      provider: res.provider,
       response_status: responseStatus,
       validation_result: validationResult,
+      retrieval_status: "NOT_USED",
+      fallback_source: fallbackSource,
+      validator_category: validatorError?.category ?? null,
+      provider_status: validationResult === "FALLBACK" ? "VALIDATOR_FALLBACK" : "OK",
       latency_ms: Date.now() - started,
     });
     return res;
@@ -586,8 +625,13 @@ export function explainWithMentor(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: "MOCK_ONLY",
+      provider: res.provider,
       response_status: "FALLBACK",
       validation_result: "FALLBACK",
+      retrieval_status: "NOT_USED",
+      fallback_source: "ORCHESTRATION",
+      validator_category: null,
+      provider_status: "ORCHESTRATION_ERROR",
       latency_ms: Date.now() - started,
     });
     return res;
@@ -669,8 +713,13 @@ export async function explainWithMentorAsync(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: providerMode,
+      provider: res.provider,
       response_status: "AI_ASSISTED_MOCK",
       validation_result: "BYPASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "BYPASS_MOCK",
       latency_ms: Date.now() - started,
     });
     return res;
@@ -742,8 +791,13 @@ export async function explainWithMentorAsync(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: providerMode,
+      provider: res.provider,
       response_status: "OFFICIAL_ESCALATION",
       validation_result: "BYPASS",
+      retrieval_status: "INVALID_KNOWLEDGE_CORPUS",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "NONE",
       latency_ms: Date.now() - started,
     });
     return res;
@@ -799,8 +853,13 @@ export async function explainWithMentorAsync(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: providerMode,
+      provider: res.provider,
       response_status: "OFFICIAL_ESCALATION",
       validation_result: "BYPASS",
+      retrieval_status: "CONFLICTING",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "NONE",
       latency_ms: Date.now() - started,
     });
     return res;
@@ -931,8 +990,13 @@ export async function explainWithMentorAsync(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: providerMode,
+      provider: res.provider,
       response_status: responseStatus,
       validation_result: validationResult,
+      retrieval_status: groundingPacket.retrievalStatus,
+      fallback_source: fallbackSource,
+      validator_category: validatorError?.category ?? null,
+      provider_status: validationResult === "FALLBACK" ? "VALIDATOR_FALLBACK" : "OK",
       latency_ms: latencyMs,
     });
     return res;
@@ -1004,8 +1068,13 @@ export async function explainWithMentorAsync(
       mentor_route: res.route,
       mentor_status: res.status,
       mentor_mode: providerMode,
+      provider: res.provider,
       response_status: "FALLBACK",
       validation_result: "FALLBACK",
+      retrieval_status: groundingPacket.retrievalStatus,
+      fallback_source: fallbackSource,
+      validator_category: validatorError?.category ?? null,
+      provider_status: safeReason,
       latency_ms: Date.now() - started,
     });
     return res;

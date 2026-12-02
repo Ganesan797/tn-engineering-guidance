@@ -176,3 +176,159 @@ test("M8-T08 Provider Failure, Secret Non-Disclosure, Invalid Corpus, and Non-PI
   assert.equal(badCorpusRes.groundingPacket?.retrievalStatus, "INVALID_KNOWLEDGE_CORPUS");
   assert.ok(!badCorpusRes.reply.includes("C:/secret/internal/nonexistent.md"));
 });
+
+test("M8-T08 Observability Closure: Success, Retrieval, Validator Fallback, Provider Fallback, Invalid Corpus, and Bypass", async () => {
+  const mockEnv = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
+
+  // 1. Success-path regression test (no sensitive payload)
+  const successEvents: MentorOperationalEvent[] = [];
+  const secretQuestion = "Explain CEG CSE my marks 198 phone 9876543210";
+  const successRes = await explainWithMentorAsync(
+    { intent: "EXPLAIN_SELECTED_RESULT", contextIds: ["1~CS"], question: secretQuestion, language: "en" },
+    {
+      env: mockEnv,
+      sessionStore: new MentorSessionStore(),
+      onEvent: (ev) => successEvents.push(ev),
+    }
+  );
+  assert.equal(successRes.responseStatus, "AI_ASSISTED_MOCK");
+  assert.equal(successEvents.length, 1);
+  assert.equal(successEvents[0].mentor_route, "AI_EXPLANATION_MOCK");
+  assert.equal(successEvents[0].provider, "mock");
+  assert.equal(successEvents[0].validation_result, "PASS");
+  assert.equal(successEvents[0].retrieval_status, "NO_GOVERNED_KNOWLEDGE");
+  assert.equal(successEvents[0].fallback_source, null);
+  assert.equal(successEvents[0].validator_category, null);
+  assert.equal(successEvents[0].provider_status, "OK");
+  assert.ok(!JSON.stringify(successEvents[0]).includes("9876543210"));
+  assert.ok(!JSON.stringify(successEvents[0]).includes("198"));
+
+  // 2. Governed retrieval success test
+  const retrievalEvents: MentorOperationalEvent[] = [];
+  const retrievalRes = await explainWithMentorAsync(
+    { intent: "EXPLAIN_SELECTED_RESULT", contextIds: ["1~CS"], question: "Explain Act 14 of 2021 for CEG", language: "en" },
+    {
+      env: mockEnv,
+      sessionStore: new MentorSessionStore(),
+      onEvent: (ev) => retrievalEvents.push(ev),
+    }
+  );
+  assert.equal(retrievalRes.groundingPacket?.retrievalStatus, "RETRIEVED");
+  assert.equal(retrievalEvents.length, 1);
+  assert.equal(retrievalEvents[0].retrieval_status, "RETRIEVED");
+  assert.equal(retrievalEvents[0].provider, "mock");
+
+  // 3. Validator fallback test
+  const validatorEvents: MentorOperationalEvent[] = [];
+  const valRes = await explainWithMentorAsync(
+    { intent: "EXPLAIN_SELECTED_RESULT", contextIds: ["1~CS"], question: "Explain CEG", language: "en" },
+    {
+      env: mockEnv,
+      sessionStore: new MentorSessionStore(),
+      onEvent: (ev) => validatorEvents.push(ev),
+      explanationProvider: {
+        name: "gemini",
+        async explain() {
+          return { reply: "CEG (1) has 100% placement guaranteed." };
+        },
+      },
+    }
+  );
+  assert.equal(valRes.responseStatus, "FALLBACK");
+  assert.equal(validatorEvents.length, 1);
+  assert.equal(validatorEvents[0].fallback_source, "OUTPUT_VALIDATOR");
+  assert.equal(validatorEvents[0].validator_category, "PLACEMENT_FACT");
+  assert.equal(validatorEvents[0].validation_result, "FALLBACK");
+  assert.equal(validatorEvents[0].provider_status, "VALIDATOR_FALLBACK");
+  assert.ok(!JSON.stringify(validatorEvents[0]).includes("100% placement guaranteed"));
+
+  // 4. Provider fallback test (no raw provider error body exposed)
+  const providerEvents: MentorOperationalEvent[] = [];
+  const provRes = await explainWithMentorAsync(
+    { intent: "EXPLAIN_SELECTED_RESULT", contextIds: ["1~CS"], question: "Explain CEG", language: "en" },
+    {
+      env: mockEnv,
+      sessionStore: new MentorSessionStore(),
+      onEvent: (ev) => providerEvents.push(ev),
+      explanationProvider: {
+        name: "gemini",
+        async explain() {
+          throw new Error("HTTP 503: raw upstream body secret-token-xyz");
+        },
+      },
+    }
+  );
+  assert.equal(provRes.responseStatus, "FALLBACK");
+  assert.equal(providerEvents.length, 1);
+  assert.equal(providerEvents[0].fallback_source, "PROVIDER_HTTP_ERROR");
+  assert.equal(providerEvents[0].provider_status, "Error");
+  assert.equal(providerEvents[0].validation_result, "FALLBACK");
+  assert.ok(!JSON.stringify(providerEvents[0]).includes("raw upstream body"));
+  assert.ok(!JSON.stringify(providerEvents[0]).includes("secret-token-xyz"));
+
+  // 5. Invalid-corpus escalation test (no filesystem path leaked)
+  const invalidCorpusEvents: MentorOperationalEvent[] = [];
+  const badCorpus: GovernedKnowledgeItem[] = [
+    {
+      knowledgeId: "bad-path-obs",
+      factFamily: "TNEA_COUNSELLING_PROCESS",
+      title: "Bad",
+      sourceType: "DOTE_CIRCULAR",
+      officialSourceId: "BAD-OBS-1",
+      yearClassification: "YEAR_SCOPED",
+      effectiveYear: 2026,
+      entityScope: "GLOBAL",
+      entityId: "GLOBAL",
+      scope: "PROCESS",
+      language: "en",
+      topic: "BAD",
+      queryAliases: ["bad corpus observability"],
+      provenance: {
+        sourceId: "C:/secret/internal/nonexistent.md",
+        sourceType: "DOTE_CIRCULAR",
+        sourceName: "Bad",
+        sourceReference: "bad",
+        publisher: "Bad",
+        publicationDate: "2026-01-01",
+        officialOrExplanatory: "OFFICIAL",
+      },
+      governanceState: "APPROVED",
+      governanceUse: "GOVERNED_FACTUAL",
+      reviewMetadata: { reviewedBy: "X", reviewedAt: "2026-01-01", expiresOrReviewAfter: "2026-12-31" },
+      content: "Bad",
+    },
+  ];
+  const badRes = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", question: "bad corpus observability", language: "en", year: 2026 },
+    {
+      env: mockEnv,
+      sessionStore: new MentorSessionStore(),
+      knowledgeCorpus: badCorpus,
+      onEvent: (ev) => invalidCorpusEvents.push(ev),
+    }
+  );
+  assert.equal(badRes.responseStatus, "OFFICIAL_ESCALATION");
+  assert.equal(invalidCorpusEvents.length, 1);
+  assert.equal(invalidCorpusEvents[0].retrieval_status, "INVALID_KNOWLEDGE_CORPUS");
+  assert.equal(invalidCorpusEvents[0].provider, "none");
+  assert.equal(invalidCorpusEvents[0].response_status, "OFFICIAL_ESCALATION");
+  assert.ok(!JSON.stringify(invalidCorpusEvents[0]).includes("C:/secret/internal/nonexistent.md"));
+
+  // 6. Bypass-path behavior (canonical / deterministic route)
+  const bypassEvents: MentorOperationalEvent[] = [];
+  const bypassRes = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", question: "Will I get CEG CSE with 195 cutoff?", language: "en" },
+    {
+      env: mockEnv,
+      sessionStore: new MentorSessionStore(),
+      onEvent: (ev) => bypassEvents.push(ev),
+    }
+  );
+  assert.equal(bypassRes.provider, "none");
+  assert.equal(bypassEvents.length, 1);
+  assert.equal(bypassEvents[0].provider, "none");
+  assert.equal(bypassEvents[0].retrieval_status, "NOT_USED");
+  assert.equal(bypassEvents[0].fallback_source, null);
+  assert.equal(bypassEvents[0].validator_category, null);
+  assert.equal(bypassEvents[0].validation_result, "BYPASS");
+});

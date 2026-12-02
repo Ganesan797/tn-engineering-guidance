@@ -336,7 +336,7 @@ const server = createServer(async (request, response) => {
       result = await explainWithMentorAsync(sanitizedRequest, {
         onEvent: (ev) => {
           console.log(
-            `mentor_route=${ev.mentor_route} mentor_status=${ev.mentor_status} mentor_mode=${ev.mentor_mode} response_status=${ev.response_status ?? "na"} validation_result=${ev.validation_result ?? "na"} latency_ms=${ev.latency_ms ?? 0}`
+            `mentor_route=${ev.mentor_route} mentor_status=${ev.mentor_status} mentor_mode=${ev.mentor_mode} provider=${ev.provider ?? "none"} response_status=${ev.response_status ?? "na"} validation_result=${ev.validation_result ?? "na"} retrieval_status=${ev.retrieval_status ?? "NOT_USED"} fallback_source=${ev.fallback_source ?? "none"} validator_category=${ev.validator_category ?? "none"} provider_status=${ev.provider_status ?? "na"} latency_ms=${ev.latency_ms ?? 0}`
           );
         },
       });
