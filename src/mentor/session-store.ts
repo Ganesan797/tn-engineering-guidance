@@ -17,6 +17,8 @@ export interface ServerSessionRecord {
 
 const MAX_SESSIONS = 500;
 const SESSION_TTL_MS = 30 * 60 * 1000;
+const SESSION_RATE_WINDOW_MS = 60 * 1000;
+const DEFAULT_MAX_REQUESTS_PER_SESSION_MINUTE = 15;
 
 /**
  * Bounded in-memory server-authoritative session store.
@@ -25,6 +27,24 @@ const SESSION_TTL_MS = 30 * 60 * 1000;
  */
 export class MentorSessionStore {
   private readonly sessions = new Map<string, ServerSessionRecord>();
+  private readonly rateHits = new Map<string, number[]>();
+
+  public checkSessionRateLimit(
+    sessionId: string | undefined,
+    now = Date.now(),
+    maxPerMinute = DEFAULT_MAX_REQUESTS_PER_SESSION_MINUTE
+  ): boolean {
+    if (!sessionId) return true;
+    const windowStart = now - SESSION_RATE_WINDOW_MS;
+    const hits = (this.rateHits.get(sessionId) ?? []).filter((ts) => ts > windowStart);
+    if (hits.length >= maxPerMinute) {
+      this.rateHits.set(sessionId, hits);
+      return false;
+    }
+    hits.push(now);
+    this.rateHits.set(sessionId, hits);
+    return true;
+  }
 
   private prune(now: number): void {
     for (const [id, rec] of this.sessions.entries()) {

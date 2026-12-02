@@ -106,6 +106,14 @@ export function minimizeQuestionText(raw: string): string {
     .trim();
 }
 
+const ALLOWED_STAGING_MODELS = new Set([
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-3.6-flash",
+]);
+
 export function resolveMentorConfig(
   env: Record<string, string | undefined> = ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {})
 ): MentorConfig {
@@ -124,6 +132,14 @@ export function resolveMentorConfig(
         enabled: false,
         provider: "mock",
         configError: 'GEMINI_API_KEY is required when MENTOR_QA_PROVIDER="gemini" in staging mode.',
+      };
+    }
+    const configuredModel = (env.MENTOR_STAGING_MODEL ?? env.MENTOR_GEMINI_MODEL ?? "").trim();
+    if (configuredModel && !ALLOWED_STAGING_MODELS.has(configuredModel)) {
+      return {
+        enabled: false,
+        provider: "mock",
+        configError: `Unsupported staging model "${configuredModel}".`,
       };
     }
     return {

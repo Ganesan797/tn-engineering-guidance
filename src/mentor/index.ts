@@ -64,6 +64,9 @@ export interface MentorOperationalEvent {
   readonly mentor_mode: MentorResponse["mentorMode"];
   readonly response_status?: MentorResponseStatus;
   readonly validation_result?: "PASS" | "FALLBACK" | "BYPASS";
+  readonly retrieval_status?: string;
+  readonly fallback_source?: MentorFallbackSource | null;
+  readonly validator_category?: string | null;
   readonly latency_ms?: number;
 }
 
@@ -138,6 +141,7 @@ function buildOfficialEscalation(
           : "Verify hostel, fee, and placement details on the official college or TNEA portal.",
     };
   }
+
   return null;
 }
 
@@ -161,7 +165,7 @@ function buildPreCheckFailure(
   request: MentorRequest,
   options: ExplainWithMentorOptions
 ): MentorResponse | null {
-  const { language, disclosure, provenance, config } = prepareOrchestration(request, options);
+  const { language, disclosure, provenance, config, sessionStore } = prepareOrchestration(request, options);
 
   if (config.configError) {
     const res: MentorResponse = {
@@ -239,6 +243,35 @@ function buildPreCheckFailure(
           : `Question must be within ${MAX_QUESTION_LENGTH} characters.`,
       contextCount: 0,
       suggestedActions: [],
+      officialEscalation: null,
+    };
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: res.mentorMode,
+      response_status: res.responseStatus,
+      validation_result: "BYPASS",
+    });
+    return res;
+  }
+
+  if (request.sessionId && !sessionStore.checkSessionRateLimit(request.sessionId)) {
+    const rateReply =
+      language === "ta"
+        ? "குறுகிய நேரத்தில் அதிக கோரிக்கைகள் அனுப்பப்பட்டுள்ளன. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்."
+        : "Too many Mentor requests in a short period. Please wait a moment and continue using the deterministic tools.";
+    const res: MentorResponse = {
+      status: "ok",
+      responseStatus: "CLARIFICATION_REQUIRED",
+      mentorMode: config.provider === "mock" ? "MOCK_ONLY" : "EXTERNAL_PROVIDER",
+      provider: "none",
+      route: "DETERMINISTIC",
+      contextOutcome: "NO_CONTEXT",
+      language,
+      disclosure,
+      provenance,
+      reply: rateReply,
+      contextCount: 0,
       officialEscalation: null,
     };
     options.onEvent?.({
