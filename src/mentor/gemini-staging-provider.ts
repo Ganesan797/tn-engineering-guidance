@@ -109,11 +109,12 @@ export class GeminiStagingMentorProvider implements LlmExplanationProvider {
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
   private readonly limiter: SlidingWindowRateLimiter;
-  private useThinkingBudgetZero = true;
+  private useThinkingBudgetZero: boolean;
 
   constructor(options: GeminiStagingOptions) {
     this.apiKey = options.apiKey;
     this.model = options.model ?? DEFAULT_MODEL;
+    this.useThinkingBudgetZero = !this.model.startsWith("gemini-3.5-");
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
     this.limiter = new SlidingWindowRateLimiter(options.maxRpm ?? DEFAULT_MAX_RPM, 60_000, options.nowFn);
