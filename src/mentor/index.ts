@@ -6,6 +6,7 @@ import {
 } from "./conversation-state.ts";
 import { buildSafeMentorActions } from "./action-validator.ts";
 import { createAuthorizedGeminiProvider, type GeminiStagingMentorProvider } from "./gemini-staging-provider.ts";
+import { buildUntrustedConversationContext } from "./continuity-context.ts";
 import { buildMentorGroundingPacket } from "./grounding-packet.ts";
 import {
   retrieveGovernedKnowledge,
@@ -907,10 +908,10 @@ export async function explainWithMentorAsync(
     activeProvider = new MockMentorExplanationProvider();
   }
 
-  const conversationHistory = temporaryConversation.recentTurns.slice(-4).map((t) => ({
-    role: t.role,
-    text: t.text,
-  }));
+  const untrustedContinuity = buildUntrustedConversationContext(
+    temporaryConversation.recentTurns,
+    context
+  );
 
   const llmPayload = buildLlmContextPayload(
     context,
@@ -918,7 +919,7 @@ export async function explainWithMentorAsync(
     minimizedQuestion,
     options.governedPracticalFacts,
     retrievedKnowledge,
-    conversationHistory
+    untrustedContinuity
   );
 
   try {

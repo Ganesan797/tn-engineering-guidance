@@ -420,6 +420,33 @@ export interface GovernedPracticalFact {
   readonly locator?: string | null;
 }
 
+export interface ContinuityTurnCue {
+  readonly turn: number;
+  readonly intent_cue:
+    | "BRANCH_EXPLANATION"
+    | "RESULT_EXPLANATION"
+    | "COMPARISON"
+    | "SIMPLER_EXPLANATION"
+    | "PARENT_EXPLANATION"
+    | "LANGUAGE_SWITCH"
+    | "FOLLOWUP_WHY"
+    | "CAREER_SOFTWARE_FOLLOWUP"
+    | "UNSUPPORTED_CLAIM_FOLLOWUP"
+    | "CONFLICTING_CUTOFF_FOLLOWUP"
+    | "GENERAL_FOLLOWUP";
+  readonly style_requested?: "simpler" | "parent_friendly" | "tamil" | "english";
+  readonly referenced_canonical_ids?: readonly string[];
+  readonly mentioned_branch_codes?: readonly string[];
+  readonly prior_mentor_topic?: string;
+}
+
+export interface UntrustedConversationContext {
+  readonly authoritative: false;
+  readonly continuity_only: true;
+  readonly active_turn_count: number;
+  readonly prior_cues: readonly ContinuityTurnCue[];
+}
+
 export interface LlmContextPayload {
   readonly intent: MentorIntent;
   readonly language: SupportedLanguage;
@@ -428,10 +455,7 @@ export interface LlmContextPayload {
   readonly shortlist_order_immutable: readonly string[];
   readonly practical_facts?: readonly GovernedPracticalFact[];
   readonly retrieved_knowledge?: readonly GovernedRetrievalGroundingItem[];
-  readonly conversation_history?: readonly {
-    readonly role: "student" | "mentor";
-    readonly text: string;
-  }[];
+  readonly untrusted_conversation_context?: UntrustedConversationContext;
   readonly truth_boundary: string;
 }
 

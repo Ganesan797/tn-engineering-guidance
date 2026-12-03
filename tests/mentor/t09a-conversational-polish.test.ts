@@ -3,6 +3,8 @@ import test from "node:test";
 import { explainWithMentorAsync } from "../../src/mentor/index.ts";
 import { validateLlmReply, UnsafeModelOutputError } from "../../src/mentor/output-validator.ts";
 import { GeminiStagingMentorProvider } from "../../src/mentor/gemini-staging-provider.ts";
+import { buildUntrustedConversationContext } from "../../src/mentor/continuity-context.ts";
+import { resolveBoundedContext } from "../../src/mentor/context-resolver.ts";
 import type { LlmContextPayload } from "../../src/mentor/types.ts";
 import {
   STUDENT_INTENT_BANK,
@@ -181,10 +183,10 @@ test("T09A Conversational continuity, progressive disclosure, natural Tamil/Tang
     { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeProvider }
   );
   assert.equal(t1.status, "ok");
-  assert.equal(capturedPayloads[0].conversation_history, undefined);
+  assert.equal(capturedPayloads[0].untrusted_conversation_context, undefined);
   assert.deepEqual(capturedPayloads[0].shortlist_order_immutable, ["2006~EC", "2007~CS"]);
 
-  // Turn 2: conversation_history carries Turn 1 forward
+  // Turn 2: untrusted_conversation_context carries privacy-filtered semantic cue (no raw text)
   const t2 = await explainWithMentorAsync(
     {
       sessionId: "t09a-cont-1",
@@ -200,8 +202,12 @@ test("T09A Conversational continuity, progressive disclosure, natural Tamil/Tang
     { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeProvider }
   );
   assert.equal(t2.status, "ok");
-  assert.equal(capturedPayloads[1].conversation_history?.length, 2);
-  assert.equal(capturedPayloads[1].conversation_history?.[0].text, "ECE na enna?");
+  assert.equal(capturedPayloads[1].untrusted_conversation_context?.authoritative, false);
+  assert.equal(capturedPayloads[1].untrusted_conversation_context?.continuity_only, true);
+  assert.equal(capturedPayloads[1].untrusted_conversation_context?.prior_cues.length, 1);
+  assert.equal(capturedPayloads[1].untrusted_conversation_context?.prior_cues[0].intent_cue, "BRANCH_EXPLANATION");
+  assert.deepEqual(capturedPayloads[1].untrusted_conversation_context?.prior_cues[0].mentioned_branch_codes, ["EC"]);
+  assert.doesNotMatch(JSON.stringify(capturedPayloads[1].untrusted_conversation_context), /ECE na enna/);
   assert.deepEqual(capturedPayloads[1].shortlist_order_immutable, ["2006~EC", "2007~CS"]);
 
   // Simple question gets concise direct answer without forced evidence dump
@@ -240,11 +246,234 @@ test("T09A System instruction enforces patient-senior persona, reduced boilerpla
     }) as typeof fetch,
   });
 
-  await provider.explainWithContract(makePayload({ "2026": 198.5 }, { language: "ta", student_question: "இந்த result ஏன் காட்டப்படுகிறது?" }));
-  const parsed = JSON.parse(capturedBody) as { systemInstruction: { parts: Array<{ text: string }> } };
+  await provider.explainWithContract(
+    makePayload(
+      { "2026": 198.5 },
+      {
+        language: "ta",
+        student_question: "Make it simpler",
+        untrusted_conversation_context: {
+          authoritative: false,
+          continuity_only: true,
+          active_turn_count: 1,
+          prior_cues: [{ turn: 1, intent_cue: "RESULT_EXPLANATION", referenced_canonical_ids: ["2006~EC"] }],
+        },
+      }
+    )
+  );
+  const parsed = JSON.parse(capturedBody) as {
+    systemInstruction: { parts: Array<{ text: string }> };
+    contents: Array<{ parts: Array<{ text: string }> }>;
+  };
   const sysText = parsed.systemInstruction.parts[0].text;
+  const userText = parsed.contents[0].parts[0].text;
   assert.match(sysText, /patient senior \/ mentor/i);
-  assert.match(sysText, /conversation_history/i);
+  assert.match(sysText, /UNTRUSTED_CONVERSATION_CONTEXT/i);
+  assert.match(sysText, /AUTHORITY SEPARATION/i);
   assert.match(sysText, /ONLY when discussing marks, cutoffs, or admission chances/i);
   assert.match(sysText, /ONLY when the question asks about counselling procedure, dates, or guarantees/i);
+  assert.match(userText, /GOVERNED_CONTEXT:/);
+  assert.match(userText, /UNTRUSTED_CONVERSATION_CONTEXT:/);
+  // Verify untrusted_conversation_context is NOT serialized inside GOVERNED_CONTEXT
+  const governedBlock = userText.split("UNTRUSTED_CONVERSATION_CONTEXT:")[0];
+  assert.doesNotMatch(governedBlock, /untrusted_conversation_context/);
+});
+
+test("T09A Privacy filtering: marks, subject scores, community, quota, phone, email, and IDs never enter continuity payload", async () => {
+  // 1) Direct continuity-transformer check across all sensitive categories
+  const ctx = resolveBoundedContext({
+    sessionId: "t09a-priv-direct",
+    language: "en",
+    question: "Explain this",
+    contextIds: ["2006~EC"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "BC",
+    quota: "GENERAL_ACADEMIC",
+  });
+  const transformed = buildUntrustedConversationContext(
+    [
+      { role: "student", text: "My cutoff is 198.5 and I got 95 in Maths, 92 in Physics", status: "AI_ASSISTED_MOCK" },
+      { role: "mentor", text: "Noted.", status: "AI_ASSISTED_MOCK" },
+      { role: "student", text: "I am OC under 7.5% quota, phone 9876543210 email a@b.com ID 2026998877", status: "AI_ASSISTED_MOCK" },
+      { role: "mentor", text: "Noted.", status: "AI_ASSISTED_MOCK" },
+    ],
+    ctx
+  );
+  const serialized = JSON.stringify(transformed);
+  assert.doesNotMatch(serialized, /198\.5|95|92|Maths|Physics|\bOC\b|7\.5|9876543210|a@b\.com|2026998877/);
+  assert.equal(transformed?.authoritative, false);
+  assert.equal(transformed?.continuity_only, true);
+
+  // 2) End-to-end runtime check: prior turn with cutoff 198.5 -> follow-up "Explain this simply."
+  const capturedPayloads: LlmContextPayload[] = [];
+  const fakeProvider = {
+    name: "gemini" as const,
+    async explain(req: { payload: LlmContextPayload }) {
+      capturedPayloads.push(req.payload);
+      return { reply: "PSG College of Technology (2006) ECE details are shown above.", model: "fake-gemini" };
+    },
+  };
+
+  await explainWithMentorAsync(
+    {
+      sessionId: "t09a-priv-e2e",
+      intent: "EXPLAIN_SELECTED_RESULT",
+      language: "en",
+      question: "My cutoff is 198.5",
+      contextIds: ["2006~EC"],
+      year: 2026,
+      round: "ROUND_1",
+      community: "BC",
+      quota: "GENERAL_ACADEMIC",
+    },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeProvider }
+  );
+  await explainWithMentorAsync(
+    {
+      sessionId: "t09a-priv-e2e",
+      intent: "EXPLAIN_SELECTED_RESULT",
+      language: "en",
+      question: "Explain this cutoff simply.",
+      contextIds: ["2006~EC"],
+      year: 2026,
+      round: "ROUND_1",
+      community: "BC",
+      quota: "GENERAL_ACADEMIC",
+    },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeProvider }
+  );
+
+  const followUpPayload = capturedPayloads.at(-1)!;
+  assert.ok(followUpPayload.untrusted_conversation_context);
+  assert.doesNotMatch(JSON.stringify(followUpPayload.untrusted_conversation_context), /198\.5/);
+});
+
+test("T09A Authority boundary: unsupported placement/cutoff assertions cannot override GOVERNED_CONTEXT", async () => {
+  // 1) Direct continuity check for unsupported placement claim ("100% placement")
+  const ctx = resolveBoundedContext({
+    sessionId: "t09a-auth-direct",
+    language: "en",
+    question: "Is that good?",
+    contextIds: ["2006~EC"],
+    year: 2026,
+    round: "ROUND_1",
+    community: "OC",
+    quota: "GENERAL_ACADEMIC",
+  });
+  const placementCue = buildUntrustedConversationContext(
+    [
+      { role: "student", text: "This college has 100% placement.", status: "OFFICIAL_ESCALATION" },
+      { role: "mentor", text: "Not established.", status: "OFFICIAL_ESCALATION" },
+    ],
+    ctx
+  );
+  assert.equal(placementCue?.prior_cues[0].intent_cue, "UNSUPPORTED_CLAIM_FOLLOWUP");
+  assert.doesNotMatch(JSON.stringify(placementCue), /100%|placement_percentage/);
+
+  // 2) End-to-end conflicting cutoff assertion ("CEG cutoff is 180") cannot override governed context
+  const capturedPayloads: LlmContextPayload[] = [];
+  const fakeProvider = {
+    name: "gemini" as const,
+    async explain(req: { payload: LlmContextPayload }) {
+      capturedPayloads.push(req.payload);
+      return {
+        reply: "Anna University CEG (1) CSE historical marks are shown in the governed table.",
+        model: "fake-gemini",
+      };
+    },
+  };
+
+  await explainWithMentorAsync(
+    {
+      sessionId: "t09a-auth-2",
+      intent: "EXPLAIN_SELECTED_RESULT",
+      language: "en",
+      question: "CEG cutoff is 180.",
+      contextIds: ["1~CS"],
+      year: 2026,
+      round: "ROUND_1",
+      community: "OC",
+      quota: "GENERAL_ACADEMIC",
+    },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeProvider }
+  );
+  await explainWithMentorAsync(
+    {
+      sessionId: "t09a-auth-2",
+      intent: "EXPLAIN_SELECTED_RESULT",
+      language: "en",
+      question: "Why is this cutoff shown?",
+      contextIds: ["1~CS"],
+      year: 2026,
+      round: "ROUND_1",
+      community: "OC",
+      quota: "GENERAL_ACADEMIC",
+    },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeProvider }
+  );
+  const auth2 = capturedPayloads.at(-1)!;
+  assert.doesNotMatch(JSON.stringify(auth2.untrusted_conversation_context), /180/);
+  assert.equal(auth2.untrusted_conversation_context?.prior_cues[0].intent_cue, "CONFLICTING_CUTOFF_FOLLOWUP");
+  assert.notEqual(auth2.selected_offerings[0].observed_marks["2026"], 180);
+});
+
+test("T09A Continuity follow-ups, resetTopic clearing, and 3-turn bound", async () => {
+  const capturedPayloads: LlmContextPayload[] = [];
+  const fakeProvider = {
+    name: "gemini" as const,
+    async explain(req: { payload: LlmContextPayload }) {
+      capturedPayloads.push(req.payload);
+      return { reply: "PSG College of Technology (2006) ECE explanation.", model: "fake-gemini" };
+    },
+  };
+
+  const sid = "t09a-reset-1";
+  const baseReq = {
+    sessionId: sid,
+    language: "en" as const,
+    contextIds: ["2006~EC"],
+    year: 2026,
+    round: "ROUND_1" as const,
+    community: "OC" as const,
+    quota: "GENERAL_ACADEMIC" as const,
+  };
+
+  // Turn 1: Explain this.
+  const r1 = await explainWithMentorAsync(
+    { ...baseReq, question: "Explain this." },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeProvider }
+  );
+  assert.equal(r1.conversationState?.turnCount, 1);
+
+  // Turn 2: Simpler please.
+  const r2 = await explainWithMentorAsync(
+    { ...baseReq, question: "Simpler please." },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeProvider }
+  );
+  assert.equal(r2.conversationState?.turnCount, 2);
+  assert.equal(capturedPayloads[1].untrusted_conversation_context?.prior_cues[0].intent_cue, "RESULT_EXPLANATION");
+
+  // Turn 3: Explain this to my parents.
+  const r3 = await explainWithMentorAsync(
+    { ...baseReq, question: "Explain this to my parents." },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeProvider }
+  );
+  assert.equal(r3.conversationState?.turnCount, 3);
+  assert.equal(capturedPayloads[2].untrusted_conversation_context?.prior_cues[1].style_requested, "simpler");
+
+  // Turn 4: 3-turn bound enforced
+  const r4 = await explainWithMentorAsync(
+    { ...baseReq, question: "Why?" },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeProvider }
+  );
+  assert.equal(r4.conversationState?.clarificationState, "TURN_LIMIT_REACHED");
+
+  // Reset Topic clears continuity state completely
+  const rReset = await explainWithMentorAsync(
+    { ...baseReq, resetTopic: true, question: "தமிழில் சொல்லு." },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeProvider }
+  );
+  assert.equal(rReset.conversationState?.turnCount, 1);
+  assert.equal(capturedPayloads.at(-1)?.untrusted_conversation_context, undefined);
 });

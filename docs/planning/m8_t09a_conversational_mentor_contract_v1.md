@@ -62,8 +62,14 @@ When a student asks for ranking (*"Which college is best?"*) or prediction (*"Wi
 
 ## 5. Preserved Trust & Authority Boundaries
 
+**Hard Separation Rule:**
+- `GOVERNED_CONTEXT != CONVERSATION_CONTEXT`
+- `Conversation history is non-authoritative and privacy-filtered.`
+
 This contract does **not** alter any M8 trust boundary:
 - Deterministic eligibility, cutoff, shortlist, and choice-order authority remain untouched.
+- `GOVERNED_CONTEXT` contains only authoritative deterministic and governed facts.
+- `UNTRUSTED_CONVERSATION_CONTEXT` is transmitted as a separate continuity-only block containing only semantic cues and canonical IDs—never raw prior student turns, marks, cutoffs, subject scores, community, quota, PII, or unsupported factual assertions.
 - Governed knowledge retrieval, provenance, and year/entity scoping remain mandatory.
 - Output validation (`validateLlmReply`) remains mandatory for all providers, with exact decimal numeric fidelity (`198` vs `198.5` never treated as equivalent).
 - T08 operational controls (`3-turn` cap, `15 req/min` session limit, `280-char` input limit, zero-PII logs, kill switch) remain unchanged.

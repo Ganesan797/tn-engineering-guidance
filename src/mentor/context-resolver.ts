@@ -16,6 +16,7 @@ import {
   type MentorIntent,
   type MentorRequest,
   type SelectedEvidenceSummary,
+  type UntrustedConversationContext,
 } from "./types.ts";
 import { selectQuestionRelevantPracticalFacts } from "./practical-facts.ts";
 
@@ -259,10 +260,7 @@ export function buildLlmContextPayload(
   minimizedQuestion: string,
   governedPracticalFacts: readonly GovernedPracticalFact[] = [],
   retrievedKnowledge: readonly GovernedRetrievalGroundingItem[] = [],
-  conversationHistory: readonly {
-    readonly role: "student" | "mentor";
-    readonly text: string;
-  }[] = []
+  untrustedConversationContext?: UntrustedConversationContext
 ): LlmContextPayload {
   const lookupMark = (item: SelectedEvidenceSummary, targetYear: number): number | null => {
     if (item.evidenceState === "HELD_NEEDS_REVIEW") return null;
@@ -321,7 +319,7 @@ export function buildLlmContextPayload(
     shortlist_order_immutable: context.shortlist_items_selected_by_student,
     ...(practical_facts.length > 0 ? { practical_facts } : {}),
     ...(retrievedKnowledge.length > 0 ? { retrieved_knowledge: retrievedKnowledge } : {}),
-    ...(conversationHistory.length > 0 ? { conversation_history: conversationHistory } : {}),
+    ...(untrustedConversationContext ? { untrusted_conversation_context: untrustedConversationContext } : {}),
     truth_boundary:
       "Derived provisional allotment minimum marks only; not official closing cutoffs, not admission predictions, and final choice order belongs strictly to the student.",
   };
