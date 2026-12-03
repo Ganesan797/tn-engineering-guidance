@@ -1010,7 +1010,16 @@ export async function explainWithMentorAsync(
   } catch (err) {
     const safeReason = err instanceof Error ? err.name : "provider_error";
     const httpMatch = err instanceof Error ? err.message.match(/Gemini staging HTTP (\d{3})/) : null;
-    console.warn(`mentor_provider_fallback reason=${safeReason}${httpMatch ? ` http_status=${httpMatch[1]}` : ""}`);
+    const safeHttpDetail =
+      httpMatch && err instanceof Error
+        ? err.message
+            .replace(/AIza[0-9A-Za-z_-]+/g, "[redacted]")
+            .replace(/[\r\n]+/g, " ")
+            .slice(0, 120)
+        : null;
+    console.warn(
+      `mentor_provider_fallback reason=${safeReason}${httpMatch ? ` http_status=${httpMatch[1]}` : ""}${safeHttpDetail ? ` detail="${safeHttpDetail}"` : ""}`
+    );
     const fallbackSource: MentorFallbackSource =
       err instanceof UnsafeModelOutputError
         ? "OUTPUT_VALIDATOR"
