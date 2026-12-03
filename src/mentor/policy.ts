@@ -59,6 +59,7 @@ const RANKING_OR_RECOMMENDATION_PATTERNS: readonly RegExp[] = [
   /\brank\s+(?:(?:all|the|these|those|my|our|some)\s+)*(?:colleges?|choices?|branches?|options?|them)\b/i,
   /\brecommend(?:ed)?\s+(?:(?:the|some|top|best|good|safe|these|those|my|a\s+few)\s+)*(?:colleges?|choices?|branches?|options?)\b/i,
   /\bwhich\s+(?:colleges?|branches?|options?|choices?|one)\s+(?:do\s+you\s+recommend|should\s+i\s+choose)\b/i,
+  /\bwhich\s+(?:college|branch|choice|option|one)\s+is\s+(?:the\s+)?(?:best|top|better)\b/i,
   /\b(?:best|top)\s+(?:colleges?|choices?|branches?|options?)\b/i,
   /(சிறந்த\s*கல்லூரி|டாப்\s*கல்லூரி|எந்த\s*கல்லூரியை\s*(?:பரிந்துரை|தேர்வு)|கல்லூரிகளை\s*வரிசைப்படுத்து|எதை\s*தேர்வு\s*செய்யலாம்)/i,
   /\b(best\s+college|top\s+college|enna\s+college\s+choose\s+pannalam|entha\s+college\s+best|recommend\s+pannunga|rank\s+pannunga|edhu\s+best)\b/i,

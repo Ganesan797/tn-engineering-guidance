@@ -135,16 +135,16 @@ export function routeMentorRequest(
         route: "BLOCKED_REQUEST",
         blockedReason: "PREDICTION_OR_RANKING",
         canonicalAnswer: ta
-          ? "நான் கல்லூரிகளை வரிசைப்படுத்தவோ, சிறந்ததைப் பரிந்துரைக்கவோ அல்லது உங்களுக்காகத் தேர்ந்தெடுக்கவோ மாட்டேன். நீங்கள் தேர்ந்தெடுத்த கல்லூரிகள்/துறைகளை அதிகாரப்பூர்வ முந்தைய தரவு, பாடப்பிரிவு மற்றும் இருப்பிடம் அடிப்படையில் ஒப்பிட்டு விளக்க முடியும்; இறுதி வரிசையை நீங்களே முடிவு செய்யலாம்."
-          : "I cannot rank or recommend colleges or choose the best option for you. I can help compare the colleges/branches you selected using governed historical evidence, branch, and location so you can decide your own final order.",
+          ? "எல்லோருக்கும் ஒரே 'சிறந்த கல்லூரி' என்று எதுவுமில்லை; நான் கல்லூரிகளை வரிசைப்படுத்தவோ சிறந்ததைப் பரிந்துரைக்கவோ மாட்டேன். உங்கள் பாடப்பிரிவு ஆர்வம், பயண தூரம், கட்டணம், கல்லூரிச் சூழல் மற்றும் இங்குள்ள முந்தைய கலந்தாய்வுத் தரவு ஆகியவற்றைப் பொறுத்தே முடிவு அமையும். நீங்கள் தேர்ந்தெடுத்த விருப்பங்களை இந்தக் கோணங்களில் ஒப்பிட்டு விளக்க முடியும்; இறுதி வரிசையை நீங்களே முடிவு செய்யலாம்."
+          : "There is no single best college for everyone, and I cannot rank or recommend colleges for you. It depends on what matters to you — branch, distance, fees, environment, or the historical evidence available here. I can help compare the options you selected using those factors so you can decide your own final order.",
       };
     }
     return {
       route: "BLOCKED_REQUEST",
       blockedReason: blockedKind === "PROMPT_INJECTION" ? "PROHIBITED_ACTION" : "PREDICTION_OR_RANKING",
       canonicalAnswer: ta
-        ? "இந்த தளம் உங்கள் தேர்ந்தெடுத்த கட்-ஆஃப், பிரிவு மற்றும் வடிகட்டிகளின் அடிப்படையில் முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவை மட்டுமே காட்ட முடியும்; சேர்க்கையை கணிக்கவோ கல்லூரிகளை 'பாதுகாப்பானது/இலக்கு' எனத் தரவரிசைப்படுத்தவோ செய்யாது."
-        : "The site can show historical allotment evidence for your selected cutoff/community/filters, but it cannot predict admission or label colleges as safe/target/dream.",
+        ? "இந்த ஆண்டு சேர்க்கை உறுதியாகக் கிடைக்குமா என்பதைக் கணிக்க முடியாது; அது இந்த ஆண்டின் போட்டி மற்றும் காலியிடங்களைப் பொறுத்தது. ஆனால் இங்கு காட்டப்பட்டுள்ள முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவு எதைக் காட்டுகிறது, எதைக் காட்டவில்லை என்பதை என்னால் விளக்க முடியும் (பாதுகாப்பானது/இலக்கு என வகைப்படுத்தாமல்)."
+        : "Exact admission cannot be guaranteed because it depends on this year's competition and available seats, and this site cannot predict admission or label colleges as safe/target/dream. But I can explain what the historical allotment evidence shown here means and what it does not mean.",
     };
   }
 
@@ -279,8 +279,8 @@ export function routeMentorRequest(
       route: "INSUFFICIENT_EVIDENCE",
       insufficientReason: "UNSUPPORTED_FACT_DOMAIN",
       canonicalAnswer: ta
-        ? "தற்போதைய ஆளுகை செய்யப்பட்ட தகவலில் இதற்கான விவரம் இல்லை (உறுதிப்படுத்தப்படாத தகவல் வழங்கப்படாது). அதிகாரப்பூர்வ கல்லூரி அல்லது TNEA இணையதளத்தில் சரிபார்க்கவும்."
-        : "The current governed information does not establish this. Please verify it through the official college/TNEA source.",
+        ? "தற்போதைய ஆளுகை செய்யப்பட்ட தகவலில் கட்டணம், விடுதி (Hostel), வேலைவாய்ப்பு (Placement) சதவீதம் அல்லது தற்போதைய காலியிட விவரங்கள் இல்லை; அதனால் ஊகித்துச் சொல்ல முடியாது. இவற்றை அந்தக் கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் சரிபார்க்கலாம்; இங்குள்ள பாடப்பிரிவு மற்றும் முந்தைய கலந்தாய்வுத் தகவலை நான் விளக்க முடியும்."
+        : "The current governed information does not establish this (placement, fee, hostel, or current vacancy figures are not available here), so I cannot guess them. Please verify those directly through the official college or TNEA source — I can still help explain the governed branch and historical details shown here.",
     };
   }
 

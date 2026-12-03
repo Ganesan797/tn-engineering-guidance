@@ -428,6 +428,10 @@ export interface LlmContextPayload {
   readonly shortlist_order_immutable: readonly string[];
   readonly practical_facts?: readonly GovernedPracticalFact[];
   readonly retrieved_knowledge?: readonly GovernedRetrievalGroundingItem[];
+  readonly conversation_history?: readonly {
+    readonly role: "student" | "mentor";
+    readonly text: string;
+  }[];
   readonly truth_boundary: string;
 }
 

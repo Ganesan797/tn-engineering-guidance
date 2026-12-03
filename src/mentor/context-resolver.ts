@@ -258,7 +258,11 @@ export function buildLlmContextPayload(
   intent: MentorIntent,
   minimizedQuestion: string,
   governedPracticalFacts: readonly GovernedPracticalFact[] = [],
-  retrievedKnowledge: readonly GovernedRetrievalGroundingItem[] = []
+  retrievedKnowledge: readonly GovernedRetrievalGroundingItem[] = [],
+  conversationHistory: readonly {
+    readonly role: "student" | "mentor";
+    readonly text: string;
+  }[] = []
 ): LlmContextPayload {
   const lookupMark = (item: SelectedEvidenceSummary, targetYear: number): number | null => {
     if (item.evidenceState === "HELD_NEEDS_REVIEW") return null;
@@ -317,6 +321,7 @@ export function buildLlmContextPayload(
     shortlist_order_immutable: context.shortlist_items_selected_by_student,
     ...(practical_facts.length > 0 ? { practical_facts } : {}),
     ...(retrievedKnowledge.length > 0 ? { retrieved_knowledge: retrievedKnowledge } : {}),
+    ...(conversationHistory.length > 0 ? { conversation_history: conversationHistory } : {}),
     truth_boundary:
       "Derived provisional allotment minimum marks only; not official closing cutoffs, not admission predictions, and final choice order belongs strictly to the student.",
   };

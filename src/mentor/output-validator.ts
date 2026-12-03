@@ -499,7 +499,8 @@ export function validateLlmReply(
     }
 
     // b) Explicit parenthesized or "college/code <1-4 digits>" citations (catches short codes like 1, 4, 2006)
-    const explicitCodeRegex = /(?:college\s*(?:code)?\s*#?\s*|code\s*#?\s*|\()(\d{1,4})\b/gi;
+    // Negative lookahead (?!\.\d) ensures decimal marks like "(198.5)" are never misread as college code "198".
+    const explicitCodeRegex = /(?:college\s*(?:code)?\s*#?\s*|code\s*#?\s*|\()(\d{1,4})\b(?!\.\d)/gi;
     let codeMatch: RegExpExecArray | null;
     while ((codeMatch = explicitCodeRegex.exec(cleaned)) !== null) {
       const num = codeMatch[1];
@@ -695,8 +696,9 @@ export function validateLlmReply(
     }
 
     // Check 2 (Cutoff / Mark Numbers):
-    // Any decimal mark (e.g. 186.50, 198.5) or 3-digit score (100-200) must match supplied marks or canonical constants
-    const numericMatches = cleaned.match(/\b\d{2,3}\.\d{1,2}\b|\b(?:1\d{2}|200)\b/g) ?? [];
+    // Any decimal mark (e.g. 186.50, 198.5) or 3-digit score (100-200) must match supplied marks or canonical constants.
+    // Lookarounds ensure "198" and "198.5" / "198.500" are never treated as substrings of each other.
+    const numericMatches = cleaned.match(/\b\d{2,3}\.\d+\b|(?<!\d\.)\b(?:1\d{2}|200)\b(?!\.\d)/g) ?? [];
     for (const numStr of numericMatches) {
       const val = Number(numStr);
       if (!Number.isFinite(val)) continue;

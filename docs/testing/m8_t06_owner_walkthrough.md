@@ -81,3 +81,19 @@ OWNER_WALKTHROUGH = PASS / PASS_WITH_NOTES / HOLD
 OWNER_NOTES = ...
 READY_TO_ADVANCE_BEYOND_T07_PLANNING = YES / NO
 ```
+
+---
+
+## M8-T09A Conversational Polish Update (Pending Owner Re-Review)
+
+- **Conversational Contract:** [m8_t09a_conversational_mentor_contract_v1.md](../planning/m8_t09a_conversational_mentor_contract_v1.md) ("patient senior / mentor for a first-generation engineering applicant").
+- **Changes Applied:**
+  - Direct-answer-first prompt structure, reduced boilerplate/disclaimers, and natural Tamil/Tanglish/English tone (`src/mentor/gemini-staging-provider.ts`).
+  - Bounded 3-turn `conversation_history` continuity passed through `LlmContextPayload` (`src/mentor/types.ts`, `src/mentor/context-resolver.ts`, `src/mentor/index.ts`).
+  - Helpful safety redirects for ranking, prediction, and unsupported-fact queries without loosening deterministic boundaries (`src/mentor/router.ts`).
+  - Numeric validator exact decimal matching fix (`198` vs `198.5`) in `src/mentor/output-validator.ts`.
+  - 20-intent Student Intent Bank, 25-conversation Golden Benchmark, and 10-criterion quality rubric in `tests/mentor/conversational-benchmark.ts` & `tests/mentor/t09a-conversational-polish.test.ts`.
+- **Known Limitations:**
+  - Static `DeterministicScriptedMockProvider` remains a deterministic fallback template when Gemini is disabled or unavailable.
+  - Real-student Gemini use remains strictly **`NOT_AUTHORIZED`** (`REAL_STUDENT_PROVIDER_COMPLIANCE = UNRESOLVED`, `READY_FOR_SUPERVISED_STUDENT_AI_PILOT = NO`).
+- **Status:** `READY_FOR_OWNER_LIVE_RETEST = YES` (pending owner live re-review on Render staging).

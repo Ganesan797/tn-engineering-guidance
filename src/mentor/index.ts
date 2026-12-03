@@ -907,12 +907,18 @@ export async function explainWithMentorAsync(
     activeProvider = new MockMentorExplanationProvider();
   }
 
+  const conversationHistory = temporaryConversation.recentTurns.slice(-4).map((t) => ({
+    role: t.role,
+    text: t.text,
+  }));
+
   const llmPayload = buildLlmContextPayload(
     context,
     request.intent ?? "EXPLAIN_SELECTED_RESULT",
     minimizedQuestion,
     options.governedPracticalFacts,
-    retrievedKnowledge
+    retrievedKnowledge,
+    conversationHistory
   );
 
   try {
