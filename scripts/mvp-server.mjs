@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
+import { timingSafeEqual } from "node:crypto";
 
 // Suppress Node's ExperimentalWarning for Type Stripping when launched directly via --experimental-strip-types
 const originalEmitWarning = process.emitWarning.bind(process);
@@ -195,6 +196,40 @@ function sendPayloadTooLarge(response, language) {
   );
 }
 
+function constantTimeEqual(a, b) {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
+function checkOwnerQaAccess(request, url) {
+  const secret = (process.env.MENTOR_OWNER_QA_SECRET ?? "").trim();
+  if (!secret) return { authorized: true, setCookie: null };
+  const headerToken = String(request.headers["x-mentor-qa-token"] ?? "").trim();
+  const authHeader = String(request.headers.authorization ?? "").trim();
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  const queryToken = (url.searchParams.get("qa_token") ?? "").trim();
+  const cookieHeader = String(request.headers.cookie ?? "");
+  const cookieMatch = cookieHeader.match(/(?:^|;\s*)mentor_qa_auth=([^;]+)/);
+  const cookieToken = cookieMatch ? decodeURIComponent(cookieMatch[1]) : "";
+
+  if (
+    (headerToken && constantTimeEqual(headerToken, secret)) ||
+    (bearerToken && constantTimeEqual(bearerToken, secret)) ||
+    (cookieToken && constantTimeEqual(cookieToken, secret))
+  ) {
+    return { authorized: true, setCookie: null };
+  }
+  if (queryToken && constantTimeEqual(queryToken, secret)) {
+    return {
+      authorized: true,
+      setCookie: `mentor_qa_auth=${encodeURIComponent(secret)}; HttpOnly; SameSite=Lax; Path=/`,
+    };
+  }
+  return { authorized: false, setCookie: null };
+}
+
 const server = createServer(async (request, response) => {
   let language = "ta";
   try {
@@ -277,11 +312,38 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === "GET") {
       // Sensitive student cutoff and community are NEVER read from GET query params
+      const qaAccess = checkOwnerQaAccess(request, url);
+      if (qaAccess.setCookie) {
+        response.writeHead(200, {
+          "content-type": "text/html; charset=utf-8",
+          "X-Robots-Tag": "noindex, nofollow",
+          "Set-Cookie": qaAccess.setCookie,
+        });
+        response.end(renderM5GuidancePage(url.searchParams));
+        return;
+      }
       send(response, 200, renderM5GuidancePage(url.searchParams));
       return;
     }
   }
   if (request.method === "POST" && url.pathname === "/api/mentor/explain") {
+    const qaAccess = checkOwnerQaAccess(request, url);
+    if (!qaAccess.authorized) {
+      response.writeHead(401, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      });
+      response.end(
+        JSON.stringify({
+          status: "error",
+          responseStatus: "BLOCKED",
+          mentorMode: "MOCK_ONLY",
+          reply: "Owner QA authentication required.",
+        })
+      );
+      return;
+    }
     let body = "";
     try {
       body = await readBoundedBody(request, MAX_MENTOR_BODY_BYTES);

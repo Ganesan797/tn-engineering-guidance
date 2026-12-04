@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spawn } from "node:child_process";
 import { explainWithMentorAsync } from "../../src/mentor/index.ts";
 import { validateLlmReply, UnsafeModelOutputError } from "../../src/mentor/output-validator.ts";
 import { GeminiStagingMentorProvider } from "../../src/mentor/gemini-staging-provider.ts";
@@ -574,4 +575,84 @@ test("T09A Coding-readiness follow-up omits cutoff evidence, keeps CSE topic, an
   );
   assert.equal(cutoffPayloads[0].selected_offerings[0].observed_marks["2026"], 195.5);
   assert.match(fbCutoff.reply, /195\.50/);
+});
+
+test("T09A Server-side Owner QA access control blocks unauthenticated /api/mentor/explain calls when MENTOR_OWNER_QA_SECRET is set", async () => {
+  const port = "3198";
+  const secret = "owner-qa-test-secret-98765";
+  const srv = spawn(
+    process.execPath,
+    ["--disable-warning=ExperimentalWarning", "--experimental-strip-types", "scripts/mvp-server.mjs"],
+    {
+      env: {
+        ...process.env,
+        PORT: port,
+        MENTOR_QA_ENABLED: "1",
+        MENTOR_QA_PROVIDER: "mock",
+        MENTOR_OWNER_QA_SECRET: secret,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  );
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Server start timeout")), 15000);
+      srv.stdout.on("data", (d) => {
+        if (d.toString().includes("TN Engineering Guidance MVP")) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+      srv.on("exit", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`Server exited early with ${code}`));
+      });
+    });
+
+    const payload = {
+      intent: "EXPLAIN_SHORTLIST",
+      language: "ta",
+      year: 2026,
+      round: "ROUND_1",
+      community: "OC",
+      quota: "GENERAL_ACADEMIC",
+      contextIds: ["2007~CS"],
+      shortlistIdsInOrder: ["2007~CS"],
+      question: "Which branch am I currently asking about?",
+    };
+
+    // 1) Unauthenticated POST must fail closed with 401
+    const unauth = await fetch(`http://127.0.0.1:${port}/api/mentor/explain`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(unauth.status, 401);
+
+    // 2) Authenticated via x-mentor-qa-token succeeds
+    const authHeader = await fetch(`http://127.0.0.1:${port}/api/mentor/explain`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-mentor-qa-token": secret },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(authHeader.status, 200);
+
+    // 3) Browser login via ?qa_token= sets HttpOnly cookie for subsequent Mentor POST
+    const loginRes = await fetch(
+      `http://127.0.0.1:${port}/m5-guidance?tab=shortlist&lang=ta&shortlist=2007~CS&qa_token=${secret}`
+    );
+    assert.equal(loginRes.status, 200);
+    const cookie = (loginRes.headers.get("set-cookie") ?? "").match(/mentor_qa_auth=[^;]+/)?.[0] ?? "";
+    assert.ok(cookie.startsWith("mentor_qa_auth="));
+
+    const authCookie = await fetch(`http://127.0.0.1:${port}/api/mentor/explain`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(authCookie.status, 200);
+  } finally {
+    srv.kill();
+  }
 });
