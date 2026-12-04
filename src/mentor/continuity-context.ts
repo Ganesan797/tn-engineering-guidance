@@ -36,13 +36,13 @@ function classifyIntentCue(studentText: string): ContinuityTurnCue["intent_cue"]
   if (/\b(cutoff|marks?|score|198|180|maths|physics|chemistry)\b|கட்-?ஆஃப்|மதிப்பெண்/i.test(q)) {
     return "CONFLICTING_CUTOFF_FOLLOWUP";
   }
-  if (/\b(software|coding|programming|it\s+job)\b/i.test(q)) {
+  if (/\b(software|coding|programming|it\s+job)\b|கோடிங்|நிரலாக்கம்/i.test(q)) {
     return "CAREER_SOFTWARE_FOLLOWUP";
   }
   if (/\bcompare\b|ஒப்பிடு|vs\b/i.test(q)) {
     return "COMPARISON";
   }
-  if (/\b(na\s+enna|what\s+is|என்றால்\s+என்ன|branch)\b/i.test(q)) {
+  if (/\b(na\s+enna|what\s+is|branch)\b|என்றால்\s*என்ன|என்ன\s*படிப்பேன்|என்ன\s*படிப்போம்/i.test(q)) {
     return "BRANCH_EXPLANATION";
   }
   if (/\b(result|shown|காட்டப்படுகிறது|kaatuthu|explain\s+this)\b/i.test(q)) {

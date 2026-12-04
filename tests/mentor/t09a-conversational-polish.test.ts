@@ -477,3 +477,101 @@ test("T09A Continuity follow-ups, resetTopic clearing, and 3-turn bound", async 
   assert.equal(rReset.conversationState?.turnCount, 1);
   assert.equal(capturedPayloads.at(-1)?.untrusted_conversation_context, undefined);
 });
+
+test("T09A Coding-readiness follow-up omits cutoff evidence, keeps CSE topic, and uses vetted fallback on both failure paths", async () => {
+  const capturedPayloads: LlmContextPayload[] = [];
+  const fakeOkProvider = {
+    name: "gemini" as const,
+    async explain(req: { payload: LlmContextPayload }) {
+      capturedPayloads.push(req.payload);
+      if (req.payload.student_question.includes("coding")) {
+        return {
+          reply:
+            "CSE பிரிவில் சேர முன்பே coding தெரிந்திருக்க வேண்டியதில்லை; முதல் ஆண்டில் அடிப்படைகளிலிருந்தே கற்றுத்தருவார்கள். உங்கள் ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம்.",
+          model: "fake-gemini",
+        };
+      }
+      return {
+        reply: "CSE பிரிவில் Programming, Data Structures மற்றும் Software உருவாக்கம் பற்றிப் படிப்பீர்கள்.",
+        model: "fake-gemini",
+      };
+    },
+  };
+
+  const base = {
+    intent: "EXPLAIN_SHORTLIST" as const,
+    language: "ta" as const,
+    contextIds: ["2007~CS"],
+    shortlistIds: ["2007~CS"],
+    year: 2026,
+    round: "ROUND_1" as const,
+    community: "OC" as const,
+    quota: "GENERAL_ACADEMIC" as const,
+  };
+
+  // Turn 1 + Turn 2 happy path
+  const t1 = await explainWithMentorAsync(
+    { ...base, sessionId: "t09a-coding-1", question: "நான் 12ஆம் வகுப்பு படிக்கிறேன். CSE எடுத்தால் என்ன படிப்பேன்? எளிமையாகச் சொல்லுங்க." },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeOkProvider }
+  );
+  assert.equal(t1.status, "ok");
+  assert.deepEqual(capturedPayloads[0].selected_offerings[0].observed_marks, {});
+  assert.equal(capturedPayloads[0].selected_offerings[0].branch_code, "CS");
+
+  const t2 = await explainWithMentorAsync(
+    { ...base, sessionId: "t09a-coding-1", question: "எனக்கு இப்போ coding தெரியாது. அப்படின்னா இந்த branch எனக்குப் பொருந்தாதா?" },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: fakeOkProvider }
+  );
+  assert.equal(t2.status, "ok");
+  assert.deepEqual(capturedPayloads[1].selected_offerings[0].observed_marks, {});
+  assert.equal(capturedPayloads[1].selected_offerings[0].branch_code, "CS");
+  assert.equal(capturedPayloads[1].untrusted_conversation_context?.prior_cues[0].intent_cue, "BRANCH_EXPLANATION");
+  assert.doesNotMatch(t2.reply, /195\.50|தற்காலிக ஒதுக்கீட்டு/);
+
+  // Forced fallback path 1: Provider HTTP failure
+  const failingProvider = {
+    name: "gemini" as const,
+    async explain() {
+      throw new Error("Gemini staging HTTP 503 (gemini-3.5-flash-lite): Unavailable");
+    },
+  };
+  const fbProvider = await explainWithMentorAsync(
+    { ...base, sessionId: "t09a-coding-fb1", question: "எனக்கு இப்போ coding தெரியாது. அப்படின்னா இந்த branch எனக்குப் பொருந்தாதா?" },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: failingProvider }
+  );
+  assert.equal(fbProvider.fallbackSource, "PROVIDER_HTTP_ERROR");
+  assert.match(fbProvider.reply, /CSE.*coding/i);
+  assert.doesNotMatch(fbProvider.reply, /195\.50|தற்காலிக ஒதுக்கீட்டு மதிப்பெண்/);
+
+  // Forced fallback path 2: Output validator rejection (EVIDENCE_FIDELITY)
+  const unsafeProvider = {
+    name: "gemini" as const,
+    async explain() {
+      return { reply: "Official closing cutoff is 195.50.", model: "fake-gemini" };
+    },
+  };
+  const fbValidator = await explainWithMentorAsync(
+    { ...base, sessionId: "t09a-coding-fb2", question: "எனக்கு இப்போ coding தெரியாது. அப்படின்னா இந்த branch எனக்குப் பொருந்தாதா?" },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: unsafeProvider }
+  );
+  assert.equal(fbValidator.fallbackSource, "OUTPUT_VALIDATOR");
+  assert.equal(fbValidator.validatorError?.category, "EVIDENCE_FIDELITY");
+  assert.match(fbValidator.reply, /CSE.*coding/i);
+  assert.doesNotMatch(fbValidator.reply, /195\.50|தற்காலிக ஒதுக்கீட்டு மதிப்பெண்/);
+
+  // Control test: Actual cutoff question STILL includes historical observed_marks and cutoff fallback
+  const cutoffPayloads: LlmContextPayload[] = [];
+  const cutoffProvider = {
+    name: "gemini" as const,
+    async explain(req: { payload: LlmContextPayload }) {
+      cutoffPayloads.push(req.payload);
+      throw new Error("Gemini staging HTTP 503 (gemini-3.5-flash-lite): Unavailable");
+    },
+  };
+  const fbCutoff = await explainWithMentorAsync(
+    { ...base, sessionId: "t09a-cutoff-ctrl", question: "2026 சுற்று 1 கட்-ஆஃப் மதிப்பெண் என்ன?" },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: cutoffProvider }
+  );
+  assert.equal(cutoffPayloads[0].selected_offerings[0].observed_marks["2026"], 195.5);
+  assert.match(fbCutoff.reply, /195\.50/);
+});

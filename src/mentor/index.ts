@@ -1,4 +1,8 @@
-import { buildLlmContextPayload, resolveBoundedContext } from "./context-resolver.ts";
+import {
+  buildLlmContextPayload,
+  isCodingReadinessOrBranchStudyQuery,
+  resolveBoundedContext,
+} from "./context-resolver.ts";
 import {
   buildMentorWorkspaceContext,
   classifyMentorTopic,
@@ -922,6 +926,24 @@ export async function explainWithMentorAsync(
     untrustedContinuity
   );
 
+  const isCodingReadiness = isCodingReadinessOrBranchStudyQuery(
+    minimizedQuestion,
+    untrustedContinuity
+  );
+  const vettedFallbackReply = (): string => {
+    if (isCodingReadiness) {
+      const branchCode = context.selected_evidence[0]?.programmeCode ?? "CS";
+      const branchLabel =
+        branchCode === "CS"
+          ? "CSE (Computer Science and Engineering)"
+          : context.selected_evidence[0]?.programmeName ?? branchCode;
+      return language === "ta"
+        ? `${branchLabel} படிப்பில் சேர முன்பே coding தெரிந்திருக்க வேண்டிய அவசியமில்லை; முதல் ஆண்டில் அடிப்படைகளிலிருந்தே கற்றுக்கொடுக்கப்படும். உங்கள் ஆர்வத்தையும் கற்றுக்கொள்ளும் விருப்பத்தையும் பொறுத்து இந்தப் பிரிவு பொருந்துமா என்பதை நீங்களே முடிவு செய்யலாம்.`
+        : `You do not need prior coding experience to start ${branchLabel}; programming fundamentals are taught from scratch in the first year. Whether this branch suits you depends on your interest and willingness to practice, and the final choice is yours.`;
+    }
+    return new MockMentorProvider().explain(context, "");
+  };
+
   try {
     const result = await activeProvider.explain({ payload: llmPayload, groundingPacket });
     const latencyMs = Date.now() - started;
@@ -951,7 +973,7 @@ export async function explainWithMentorAsync(
         valErr instanceof UnsafeModelOutputError
           ? { category: valErr.category, detail: valErr.detail }
           : { category: "OTHER_VALIDATOR_ERROR", detail: "Output validation failed" };
-      reply = new MockMentorProvider().explain(context, "");
+      reply = vettedFallbackReply();
     }
 
     if (activeProvider.name !== "mock" && validationResult === "PASS") {
@@ -1040,7 +1062,7 @@ export async function explainWithMentorAsync(
       err instanceof UnsafeModelOutputError
         ? { category: err.category, detail: err.message }
         : null;
-    const fallback = new MockMentorProvider().explain(context, "");
+    const fallback = vettedFallbackReply();
     const nextConv = recordServerTurn(
       temporaryConversation,
       minimizedQuestion,

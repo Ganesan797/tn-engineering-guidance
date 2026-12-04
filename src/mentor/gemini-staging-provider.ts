@@ -61,6 +61,7 @@ export class SlidingWindowRateLimiter {
 function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayload): string {
   const { intent } = payload;
   const hasSevenPointFive = payload.selected_offerings.some((o) => o.quota === "GOVT_SCHOOL_7_5");
+  const hasHistoricalMarks = payload.selected_offerings.some((o) => Object.keys(o.observed_marks).length > 0);
   const langRule =
     language === "ta"
       ? "Write in natural, warm, conversational Tamil (using 'நீங்கள்') that a Tamil-medium Class 12 student and parent can easily follow. Common technical/TNEA terms like branch, counselling, cutoff, college, choice filling, placement, CSE, ECE, AI&DS may stay in natural usage or brackets. Never mix English words mid-word (avoid 'முன்னர்observed'), never output Hindi/Devanagari, and avoid stiff bureaucratic translation."
@@ -93,7 +94,9 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     "2. NEVER predict admission chances, label colleges as safe/target/dream/likely, or rank/recommend colleges. If asked for 'best' or 'guaranteed', explain why no single best/guaranteed answer exists and offer a neutral comparison angle instead.",
     "3. NEVER infer 7.5% eligibility, First Graduate waivers, or counselling rounds from free text.",
     `4. ${sevenPointFiveRule}`,
-    "5. Mention briefly that observed marks are past provisional allotment minimums (not official cutoffs or guarantees) ONLY when discussing marks, cutoffs, or admission chances—do not repeat it on unrelated questions.",
+    hasHistoricalMarks
+      ? "5. Mention briefly that observed marks are past provisional allotment minimums (not official cutoffs or guarantees) ONLY when discussing marks, cutoffs, or admission chances—do not repeat it on unrelated questions."
+      : "5. BRANCH / CODING-READINESS MODE: Historical cutoff marks are omitted because the student is asking about what the branch teaches or coding readiness. Answer their worry directly (e.g., prior coding is not required to start; fundamentals are taught from Year 1), preserve the active branch as the topic, do NOT mention cutoffs/marks/rounds, and leave the final branch choice to the student.",
     "6. Mention tneaonline.org or seat-guarantee warnings ONLY when the question asks about counselling procedure, dates, or guarantees.",
     "7. Never choose or reorder the student's shortlist; final choice order belongs strictly to the student.",
     `8. Keep your reply concise (well under ${MAX_RESPONSE_LENGTH} characters).`,

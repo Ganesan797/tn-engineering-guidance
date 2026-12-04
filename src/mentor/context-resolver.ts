@@ -254,6 +254,37 @@ export function resolveBoundedContext(request: MentorRequest): BoundedExplanatio
  * Builds the minimal LLM_CONTEXT_SCHEMA payload, stripping internal engine flags,
  * provenance arrays, and unverified eligibility/fee-waiver claims.
  */
+/**
+ * Returns true when the student is asking about coding readiness or branch study scope
+ * rather than historical cutoff / allotment marks.
+ */
+export function isCodingReadinessOrBranchStudyQuery(
+  question: string,
+  untrustedContinuity?: UntrustedConversationContext
+): boolean {
+  const q = question.trim();
+  if (!q) return false;
+  // Never omit historical evidence if the question mentions marks, cutoffs, rounds, or result-why
+  if (
+    /\b(cutoff|cut-off|marks?|score|round|allotment|rank|why\s+is\s+this\s+shown|historical)\b|கட்-?ஆஃப்|மதிப்பெண்|சுற்று|ஒதுக்கீடு|தரவரிசை|ஏன்\s*காட்டப்படுகிறது/i.test(
+      q
+    )
+  ) {
+    return false;
+  }
+  if (
+    /\b(coding|programming|without\s+coding|prior\s+coding)\b|கோடிங்|நிரலாக்கம்|என்ன\s*படிப்பேன்|என்ன\s*படிப்போம்|பொருந்தாதா|பொருந்துமா/i.test(
+      q
+    )
+  ) {
+    return true;
+  }
+  const hasBranchPrior = untrustedContinuity?.prior_cues.some(
+    (c) => c.intent_cue === "BRANCH_EXPLANATION" || c.intent_cue === "CAREER_SOFTWARE_FOLLOWUP"
+  );
+  return Boolean(hasBranchPrior && /\b(suit|fit|ready|difficult|hard)\b|தெரியாது|கஷ்டமா/i.test(q));
+}
+
 export function buildLlmContextPayload(
   context: BoundedExplanationContext,
   intent: MentorIntent,
@@ -262,6 +293,10 @@ export function buildLlmContextPayload(
   retrievedKnowledge: readonly GovernedRetrievalGroundingItem[] = [],
   untrustedConversationContext?: UntrustedConversationContext
 ): LlmContextPayload {
+  const omitHistoricalMarks = isCodingReadinessOrBranchStudyQuery(
+    minimizedQuestion,
+    untrustedConversationContext
+  );
   const lookupMark = (item: SelectedEvidenceSummary, targetYear: number): number | null => {
     if (item.evidenceState === "HELD_NEEDS_REVIEW") return null;
     if (targetYear === item.year) return item.observedMinimumMark;
@@ -282,8 +317,10 @@ export function buildLlmContextPayload(
   const availableYears = HISTORICAL_OBSERVATIONS.getAvailableYears().slice().sort((a, b) => a - b);
   const selected_offerings: LlmOfferingContextEntry[] = context.selected_evidence.map((item, idx) => {
     const observed_marks: Record<string, number | null> = {};
-    for (const yr of availableYears) {
-      observed_marks[String(yr)] = lookupMark(item, yr);
+    if (!omitHistoricalMarks) {
+      for (const yr of availableYears) {
+        observed_marks[String(yr)] = lookupMark(item, yr);
+      }
     }
     return {
       order: idx + 1,
@@ -320,7 +357,8 @@ export function buildLlmContextPayload(
     ...(practical_facts.length > 0 ? { practical_facts } : {}),
     ...(retrievedKnowledge.length > 0 ? { retrieved_knowledge: retrievedKnowledge } : {}),
     ...(untrustedConversationContext ? { untrusted_conversation_context: untrustedConversationContext } : {}),
-    truth_boundary:
-      "Derived provisional allotment minimum marks only; not official closing cutoffs, not admission predictions, and final choice order belongs strictly to the student.",
+    truth_boundary: omitHistoricalMarks
+      ? "Branch-study and coding-readiness guidance only; historical cutoff marks are omitted because the student did not ask about cutoffs. Do not decide the branch for the student and do not predict admission or job outcomes."
+      : "Derived provisional allotment minimum marks only; not official closing cutoffs, not admission predictions, and final choice order belongs strictly to the student.",
   };
 }
