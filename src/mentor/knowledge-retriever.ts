@@ -302,6 +302,11 @@ function buildTinyT07ACorpus(): readonly GovernedKnowledgeItem[] {
       queryAliases: [
         "difference between cse and it",
         "cse vs it vs aids",
+        "what do i study in cse",
+        "what will i study in cse",
+        "cse subjects",
+        "cse எடுத்தால் என்ன படிப்பேன்",
+        "cse என்ன படிப்பேன்",
         "ai and data science branch",
         "cse it வித்தியாசம்",
         "cse it enna difference",

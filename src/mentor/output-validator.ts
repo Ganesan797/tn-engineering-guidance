@@ -566,7 +566,16 @@ export function validateLlmReply(
         "SFC",
       ]);
       const requestedBranchCodes = new Set(detectRequestedBranchCodes(payload.student_question ?? ""));
+      const isSingleBranchStudyRequest =
+        requestedBranchCodes.size === 1 &&
+        /what\s+(?:will\s+i|do\s+you)\s+study|என்ன\s*படிப்பேன்|என்ன\s*படிப்போம்|பத்தி\s*சொல்லுங்க/i.test(
+          payload.student_question ?? ""
+        );
       const isBranchAllowed = (bCode: string): boolean => {
+        // When the student explicitly asks what one branch studies, do not let another
+        // branch in the active shortlist replace that topic. Its selected facts remain
+        // available only for a question that actually asks about that selected option.
+        if (isSingleBranchStudyRequest) return requestedBranchCodes.has(bCode);
         if (allowedBranchCodes.has(bCode)) return true;
         // Allow general academic discussion of a branch explicitly requested by the student
         // (e.g. "EEE எடுத்தால் என்ன படிப்பேன்?" or "ECE vs EEE") as long as no college-branch

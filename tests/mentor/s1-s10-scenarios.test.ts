@@ -84,10 +84,11 @@ test("S1 & S2: External academic branch study & ECE-vs-EEE comparison pass valid
   assert.match(s1Fallback.reply, /EEE/);
   assert.doesNotMatch(s1Fallback.reply, /CSE.*coding/i);
 
-  // 3) S2 with only 1 shortlisted item must NOT fail with COMPARISON_NEEDS_TWO_OPTIONS
+  // 3) S2 with only 1 shortlisted item (even under COMPARE_SELECTED_OPTIONS) must NOT fail with COMPARISON_NEEDS_TWO_OPTIONS
   const s2Fallback = await explainWithMentorAsync(
     {
       sessionId: "test-s2-503",
+      intent: "COMPARE_SELECTED_OPTIONS",
       language: "ta",
       question: "ECE-க்கும் EEE-க்கும் என்ன வித்தியாசம்?",
       contextIds: ["2007~CS"],
@@ -264,10 +265,11 @@ test("S9: 3-turn continuity, ECE switch without CS bleed, and clean reset", asyn
   assert.match(t1.reply, /CSE/);
 
   const t2 = await explainWithMentorAsync(
-    { ...baseReq, question: "Parents-க்கு எப்படி சொல்லலாம்?" },
+    { ...baseReq, question: "இதை என் பெற்றோருக்கு எப்படி சொல்லலாம்?" },
     { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, sessionStore: store, explanationProvider: failing503Provider }
   );
   assert.match(t2.reply, /பெற்றோருக்கு/);
+  assert.doesNotMatch(t2.reply, /198\.50/);
 
   const t3 = await explainWithMentorAsync(
     { ...baseReq, question: "சரி, ECE பத்தி சொல்லுங்க" },
@@ -287,5 +289,63 @@ test("S9: 3-turn continuity, ECE switch without CS bleed, and clean reset", asyn
     { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, sessionStore: store, explanationProvider: failing503Provider }
   );
   assert.equal(afterReset.conversationState.turnCount, 1);
+  assert.match(afterReset.reply, /ECE/);
   assert.doesNotMatch(afterReset.reply, /coding/i);
+  assert.doesNotMatch(afterReset.reply, /198\.50/);
+});
+
+test("S9-T1: explicit CSE study question is not replaced by selected ECE; governed context and history remain separated", async () => {
+  const request = {
+    sessionId: "test-s9-t1-mismatch",
+    language: "ta" as const,
+    question: "CSE எடுத்தால் என்ன படிப்பேன்?",
+    contextIds: ["2006~EC"],
+    shortlistIds: ["2006~EC"],
+    year: 2026,
+    round: "ROUND_1" as const,
+    community: "OC" as const,
+    quota: "GENERAL_ACADEMIC" as const,
+  };
+  const payload = makeOfferingPayload({
+    college_code: "2006",
+    college_name: "Anna University, Chennai",
+    branch_code: "EC",
+    branch_name: "ELECTRONICS AND COMMUNICATION ENGINEERING",
+    observed_marks: {},
+  }, { student_question: request.question, retrieved_knowledge: [{
+    knowledgeId: "t07a-branch-guide-cse-it-aids",
+    factFamily: "BRANCH_CONCEPT_GUIDE",
+    content: "CSE covers core computing theory, systems, algorithms, and software; IT focuses on enterprise software, networking, and applied systems; AI & Data Science focuses on machine learning, statistics, and data engineering.",
+    sourceType: "REVIEWED_GUIDE", sourceId: "IS-REVIEWED-BRANCH-FAQ-2026-V1",
+    effectiveYear: 2026, yearClassification: "YEAR_SCOPED", entityScope: "GLOBAL", entityId: "GLOBAL",
+    governanceState: "APPROVED", officialOrExplanatory: "EXPLANATORY",
+    provenance: { sourceName: "Reviewed Bilingual Branch Guide", sourceReference: "src/mentor/faq-registry.ts", publisher: "India Sudar", publicationDate: "2026-11-30", pageOrSection: "Branch Concepts" },
+    retrievalReason: "Exact branch-study query",
+  }] });
+  assert.throws(
+    () => validateLlmReply("ECE (Electronics and Communication Engineering) covers circuits and communication systems.", payload),
+    (error: unknown) => error instanceof UnsafeModelOutputError && error.category === "ENTITY_FIDELITY"
+  );
+  assert.match(validateLlmReply("CSE covers core computing theory, systems, algorithms, and software.", payload), /CSE covers core computing/);
+
+  const store = new MentorSessionStore();
+  const provider = {
+    name: "gemini" as const,
+    async explain(req: { payload: LlmContextPayload }) {
+      assert.equal(req.payload.selected_offerings[0].branch_code, "EC");
+      assert.equal(req.payload.selected_offerings[0].observed_marks && Object.keys(req.payload.selected_offerings[0].observed_marks).length, 0);
+      assert.equal(req.payload.retrieved_knowledge?.[0]?.knowledgeId, "t07a-branch-guide-cse-it-aids");
+      assert.equal(JSON.stringify(req.payload).includes("raw"), false);
+      return { reply: "ECE (Electronics and Communication Engineering) covers circuits and communication systems.", model: "fake-gemini" };
+    },
+  };
+  const response = await explainWithMentorAsync(request, {
+    env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" },
+    sessionStore: store,
+    explanationProvider: provider,
+  });
+  assert.equal(response.fallbackSource, "OUTPUT_VALIDATOR");
+  assert.match(response.reply, /CSE covers core computing theory, systems, algorithms, and software/);
+  assert.match(response.reply, /current|தற்போதைய/);
+  assert.doesNotMatch(response.reply, /circuits and communication systems/);
 });

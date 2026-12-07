@@ -157,18 +157,29 @@ export function buildVettedFallbackReply(input: {
   // 4. Branch-study scope question (S1 / S9-T3 / S10a)
   if (isBranchStudyQuery(question)) {
     const branchCode = requestedBranches[0] ?? context.selected_evidence[0]?.programmeCode ?? "CS";
-    const summary = BRANCH_STUDY_SUMMARIES[branchCode];
-    if (summary) {
-      return ta ? summary.ta : summary.en;
+    const approvedBranchKnowledge = llmPayload.retrieved_knowledge?.find(
+      (item) => item.factFamily === "BRANCH_CONCEPT_GUIDE" &&
+        (item.content.toUpperCase().includes(branchCode === "CS" ? "CSE" : branchCode))
+    );
+    if (approvedBranchKnowledge) {
+      const selected = context.selected_evidence[0];
+      const requestedBranchLabel = BRANCH_STUDY_SUMMARIES[branchCode]?.label ?? branchCode;
+      const contextNote = selected && selected.programmeCode !== branchCode
+        ? ta
+          ? `நீங்கள் ${requestedBranchLabel} பற்றி பொதுவாகக் கேட்டுள்ளீர்கள். தற்போதைய தேர்வு ${selected.programmeName} (${selected.programmeCode}); அதன் தேர்வு சார்ந்த உண்மைகள் தனியாகவே இருக்கும். `
+          : `You asked about ${requestedBranchLabel} generally. Your current selection is ${selected.programmeName} (${selected.programmeCode}); facts about that selection remain separate. `
+        : "";
+      return `${contextNote}${approvedBranchKnowledge.content}`;
     }
-    const fallbackName = context.selected_evidence[0]?.programmeName ?? branchCode;
+    const fallbackName = BRANCH_STUDY_SUMMARIES[branchCode]?.label ?? branchCode;
     return ta
-      ? `${fallbackName} பிரிவில் முதல் ஆண்டில் அடிப்படைப் பொறியியல் பாடங்களும், தொடர்ந்து அந்தத் துறையின் முக்கியப் பாடங்களும் கற்றுக்கொடுக்கப்படும். உங்கள் ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம்.`
-      : `In ${fallbackName}, first-year engineering fundamentals are followed by core domain subjects. Choose based on your interest.`;
+      ? `நீங்கள் ${fallbackName} பற்றி கேட்டுள்ளீர்கள். தற்போது தேர்ந்தெடுத்த விருப்பத்தின் தரவு வேறு பிரிவைச் சார்ந்தது; ${fallbackName} பாடத்திட்டத்தைப் பற்றி சரிபார்க்கப்பட்ட வழிகாட்டி இப்போது கிடைக்கவில்லை.`
+      : `You asked about ${fallbackName}. The current selection describes a different branch, and a reviewed guide for ${fallbackName} is not available in this response.`;
   }
 
   // 5. Parents communication follow-up (S9-T2)
-  if (/parents|பெற்றோர்/i.test(question)) {
+  // Note: Tamil "பெற்றோருக்கு" starts with "பெற்றோரு", so match "பெற்றோர" to cover all inflections.
+  if (/parents|பெற்றோர/i.test(question)) {
     const active = context.selected_evidence[0];
     const topicLabel = active ? `${active.programmeName} (${active.programmeCode})` : "இந்தப் பாடப்பிரிவு";
     return ta
@@ -176,7 +187,20 @@ export function buildVettedFallbackReply(input: {
       : `When explaining to your parents, highlight that ${topicLabel} builds fundamentals from the first year and that your family can decide the shortlist order together using historical data, fees, and commute.`;
   }
 
-  // 6. Multi-year / missing-year mark question (S5)
+  // 6. Neutral branch-fit / suitability criteria question (S9-T4 post-reset)
+  if (/\b(suit|fit)\b|பொருந்துமா|பொருந்தாதா/i.test(question)) {
+    const branchCode = requestedBranches[0] ?? context.selected_evidence[0]?.programmeCode ?? "CS";
+    const summary = BRANCH_STUDY_SUMMARIES[branchCode];
+    if (summary) {
+      return ta ? summary.ta : summary.en;
+    }
+    const activeName = context.selected_evidence[0]?.programmeName ?? branchCode;
+    return ta
+      ? `${activeName} பிரிவு உங்களுக்குப் பொருந்துமா என்பது அந்தப் பாடத்திட்டத்தின் மீதான உங்கள் ஆர்வத்தையும் கற்றுக்கொள்ளும் விருப்பத்தையும் பொறுத்தது; கட்-ஆஃப் தரவைப் பார்த்து நீங்களே முடிவு செய்யலாம்.`
+      : `Whether ${activeName} suits you depends on your interest in its core subjects and willingness to learn; review the historical data and make your own choice.`;
+  }
+
+  // 7. Multi-year / missing-year mark question (S5)
   if (/\b202[4-6]\b/.test(question) && llmPayload.selected_offerings.length === 1) {
     return buildMultiYearMarkFallback(llmPayload.selected_offerings[0], language);
   }
