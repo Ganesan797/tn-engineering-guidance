@@ -172,9 +172,11 @@ export function buildVettedFallbackReply(input: {
       return `${contextNote}${approvedBranchKnowledge.content}`;
     }
     const fallbackName = BRANCH_STUDY_SUMMARIES[branchCode]?.label ?? branchCode;
+    const selected = context.selected_evidence[0];
+    const differentSelection = selected && selected.programmeCode !== branchCode;
     return ta
-      ? `நீங்கள் ${fallbackName} பற்றி கேட்டுள்ளீர்கள். தற்போது தேர்ந்தெடுத்த விருப்பத்தின் தரவு வேறு பிரிவைச் சார்ந்தது; ${fallbackName} பாடத்திட்டத்தைப் பற்றி சரிபார்க்கப்பட்ட வழிகாட்டி இப்போது கிடைக்கவில்லை.`
-      : `You asked about ${fallbackName}. The current selection describes a different branch, and a reviewed guide for ${fallbackName} is not available in this response.`;
+      ? `நீங்கள் ${fallbackName} பற்றி கேட்டுள்ளீர்கள். ${differentSelection ? `தற்போதைய தேர்வு ${selected.programmeName} (${selected.programmeCode}) என்ற வேறு பிரிவு. ` : ""}${fallbackName} பாடத்திட்டத்தைப் பற்றி சரிபார்க்கப்பட்ட வழிகாட்டி இப்போது கிடைக்கவில்லை.`
+      : `You asked about ${fallbackName}. ${differentSelection ? `Your current selection is ${selected.programmeName} (${selected.programmeCode}), a different branch. ` : ""}A reviewed guide for ${fallbackName} is not available in this response.`;
   }
 
   // 5. Parents communication follow-up (S9-T2)

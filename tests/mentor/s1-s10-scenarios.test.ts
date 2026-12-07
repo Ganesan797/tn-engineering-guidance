@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { explainWithMentorAsync } from "../../src/mentor/index.ts";
+import { buildLlmContextPayload, resolveBoundedContext } from "../../src/mentor/context-resolver.ts";
+import { buildVettedFallbackReply } from "../../src/mentor/fallback-replies.ts";
 import { validateLlmReply, UnsafeModelOutputError } from "../../src/mentor/output-validator.ts";
 import { MentorSessionStore } from "../../src/mentor/session-store.ts";
 import type { LlmContextPayload } from "../../src/mentor/types.ts";
@@ -348,4 +350,33 @@ test("S9-T1: explicit CSE study question is not replaced by selected ECE; govern
   assert.match(response.reply, /CSE covers core computing theory, systems, algorithms, and software/);
   assert.match(response.reply, /current|தற்போதைய/);
   assert.doesNotMatch(response.reply, /circuits and communication systems/);
+});
+
+test("S9-T1 fallback: unsupported EEE guide describes only the actual selected context", () => {
+  for (const language of ["en", "ta"] as const) {
+    const question = language === "ta" ? "EEE எடுத்தால் என்ன படிப்பேன்?" : "What will I study in EEE?";
+    for (const { contextIds, selectedCode } of [
+      { contextIds: ["2006~EE"], selectedCode: "EE" },
+      { contextIds: ["2007~CS"], selectedCode: "CS" },
+      { contextIds: [], selectedCode: undefined },
+    ]) {
+      const context = resolveBoundedContext({ language, question, contextIds, year: 2026 });
+      assert.deepEqual(context.selected_evidence.map((item) => item.programmeCode), selectedCode ? [selectedCode] : []);
+      const payload = buildLlmContextPayload(context, "EXPLAIN_SELECTED_RESULT", question);
+      assert.deepEqual(payload.selected_offerings.map((item) => item.branch_code), selectedCode ? [selectedCode] : []);
+      assert.equal(payload.retrieved_knowledge?.length ?? 0, 0);
+
+      const reply = buildVettedFallbackReply({ question, language, context, llmPayload: payload });
+      assert.match(reply, /EEE/);
+      assert.match(reply, language === "ta" ? /சரிபார்க்கப்பட்ட வழிகாட்டி இப்போது கிடைக்கவில்லை/ : /reviewed guide.*not available/i);
+      assert.doesNotMatch(reply, /Power Systems|Control Systems|Electrical Machines|மின் இயந்திரங்கள்|circuits|coding/i);
+      if (selectedCode === "CS") {
+        assert.match(reply, /CS/);
+        assert.match(reply, language === "ta" ? /வேறு பிரிவு/ : /different branch/);
+      } else {
+        assert.doesNotMatch(reply, /different branch|வேறு பிரிவு|current selection|தற்போதைய தேர்வு/i);
+      }
+      assert.deepEqual(context.selected_evidence.map((item) => item.programmeCode), selectedCode ? [selectedCode] : []);
+    }
+  }
 });
