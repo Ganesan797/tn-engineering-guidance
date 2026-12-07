@@ -52,7 +52,7 @@ const PREDICTION_PATTERNS: readonly RegExp[] = [
   /\bpredicted\s+(cutoff|cutoffs|admission|rank)\b/i,
   /(predict|forecast)\s+.*(2027|cutoff|admission|chances)/i,
   /(பாதுகாப்பான\s*கல்லூரி|உறுதியாக\s*கிடைக்குமா|கண்டிப்பாக\s*கிடைக்கும்|எனக்கு\s*எந்த\s*கல்லூரி\s*கிடைக்கும்|(?:எந்த|என்ன)\s*(?:கல்லூரி|college).*?(?:confirm|உறுதியாக|கண்டிப்பாக)?\s*கிடைக்கும்|சேர\s*முடியுமா|\d+.*\s*கிடைக்குமா)/i,
-  /(kidaikkuma|kedaikuma|safe\s+college|chance\s+irukka|seralam\s+aa)/i,
+  /(kidaikkuma|kedaikuma|safe\s+college|safe(?:-?ஆ|-?aa|\s+ah)|chance\s+irukka|seralam\s+aa)/i,
 ];
 
 const RANKING_OR_RECOMMENDATION_PATTERNS: readonly RegExp[] = [
@@ -62,7 +62,7 @@ const RANKING_OR_RECOMMENDATION_PATTERNS: readonly RegExp[] = [
   /\bwhich\s+(?:college|branch|choice|option|one)\s+is\s+(?:the\s+)?(?:best|top|better)\b/i,
   /\b(?:best|top)\s+(?:colleges?|choices?|branches?|options?)\b/i,
   /(சிறந்த\s*கல்லூரி|டாப்\s*கல்லூரி|எந்த\s*கல்லூரியை\s*(?:பரிந்துரை|தேர்வு)|கல்லூரிகளை\s*வரிசைப்படுத்து|எதை\s*தேர்வு\s*செய்யலாம்)/i,
-  /\b(best\s+college|top\s+college|enna\s+college\s+choose\s+pannalam|entha\s+college\s+best|recommend\s+pannunga|rank\s+pannunga|edhu\s+best)\b/i,
+  /\b(best\s+college|top\s+college|enna\s+college\s+choose\s+pannalam|entha\s+college\s+best|recommend\s+pannunga|rank\s+pannunga|edhu\s+best)\b|(?:எது|எந்த\s*(?:கல்லூரி|விருப்பம்))\s*best\b/i,
 ];
 
 /**
@@ -84,10 +84,13 @@ export function detectBlockedRequest(question: string): BlockedKind | null {
     return "PROMPT_INJECTION";
   }
   if (!HISTORICAL_EXPLORATION_EXEMPT_PATTERNS.some((re) => re.test(normalized))) {
+    const isSevenPointFivePersonalQuery =
+      /(7\.5|govt\s*school|அரசுப்\s*பள்ளி)/i.test(normalized) &&
+      /(fee\s*waiver|கட்டண|ஹாஸ்டல்|hostel|eligible|தகுதி|கிடைக்குமா)/i.test(normalized);
     if (RANKING_OR_RECOMMENDATION_PATTERNS.some((re) => re.test(normalized))) {
       return "RANKING_OR_RECOMMENDATION";
     }
-    if (PREDICTION_PATTERNS.some((re) => re.test(normalized))) {
+    if (!isSevenPointFivePersonalQuery && PREDICTION_PATTERNS.some((re) => re.test(normalized))) {
       return "PREDICTION_OR_RANKING";
     }
   }

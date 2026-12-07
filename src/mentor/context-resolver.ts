@@ -255,6 +255,68 @@ export function resolveBoundedContext(request: MentorRequest): BoundedExplanatio
  * provenance arrays, and unverified eligibility/fee-waiver claims.
  */
 /**
+ * Detects canonical TNEA branch codes explicitly named in the student's question.
+ */
+export function detectRequestedBranchCodes(question: string): string[] {
+  const q = question.trim();
+  if (!q) return [];
+  const rules: readonly { code: string; pattern: RegExp }[] = [
+    { code: "CS", pattern: /\b(?:cse|cs|computer\s+science)\b/i },
+    { code: "EC", pattern: /\b(?:ece|ec|electronics\s+and\s+communication)\b/i },
+    { code: "EE", pattern: /\b(?:eee|ee|electrical\s+and\s+electronics)\b/i },
+    { code: "ME", pattern: /\b(?:mech|me|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்/i },
+    { code: "CE", pattern: /\b(?:civil|ce|civil\s+engineering)\b|சிவில்/i },
+    { code: "IT", pattern: /\b(?:it|information\s+technology)\b/i },
+    { code: "AD", pattern: /\b(?:ai\s*&?\s*ds|aids|artificial\s+intelligence\s+and\s+data\s+science)\b/i },
+  ];
+  const matched: string[] = [];
+  for (const r of rules) {
+    if (r.pattern.test(q)) matched.push(r.code);
+  }
+  return matched;
+}
+
+const CUTOFF_MENTION_RE =
+  /\b(cutoff|cut-off|marks?|score|round|allotment|rank|why\s+is\s+this\s+shown|historical)\b|கட்-?ஆஃப்|மதிப்பெண்|சுற்று|ஒதுக்கீடு|தரவரிசை|ஏன்\s*காட்டப்படுகிறது/i;
+
+/**
+ * Returns true when the student is specifically asking about coding/programming readiness.
+ */
+export function isCodingReadinessQuery(
+  question: string,
+  untrustedContinuity?: UntrustedConversationContext
+): boolean {
+  const q = question.trim();
+  if (!q || CUTOFF_MENTION_RE.test(q)) return false;
+  if (/\b(coding|programming|without\s+coding|prior\s+coding)\b|கோடிங்|நிரலாக்கம்/i.test(q)) {
+    return true;
+  }
+  const hasCodingOrBranchPrior = untrustedContinuity?.prior_cues.some(
+    (c) => c.intent_cue === "BRANCH_EXPLANATION" || c.intent_cue === "CAREER_SOFTWARE_FOLLOWUP"
+  );
+  return Boolean(
+    hasCodingOrBranchPrior &&
+      /\b(suit|fit|ready|difficult|hard)\b|தெரியாது|கஷ்டமா|பொருந்தாதா|பொருந்துமா/i.test(q)
+  );
+}
+
+/**
+ * Returns true when the student is asking about branch study scope or branch-vs-branch academic differences
+ * rather than historical cutoff / allotment marks.
+ */
+export function isBranchStudyQuery(question: string): boolean {
+  const q = question.trim();
+  if (!q || CUTOFF_MENTION_RE.test(q)) return false;
+  if (/என்ன\s*படிப்பேன்|என்ன\s*படிப்போம்|what\s+will\s+i\s+study|what\s+do\s+you\s+study|பத்தி\s*சொல்லுங்க/i.test(q)) {
+    return true;
+  }
+  return (
+    detectRequestedBranchCodes(q).length >= 2 &&
+    /\b(difference|compare|vs)\b|வித்தியாசம்/i.test(q)
+  );
+}
+
+/**
  * Returns true when the student is asking about coding readiness or branch study scope
  * rather than historical cutoff / allotment marks.
  */
@@ -262,27 +324,7 @@ export function isCodingReadinessOrBranchStudyQuery(
   question: string,
   untrustedContinuity?: UntrustedConversationContext
 ): boolean {
-  const q = question.trim();
-  if (!q) return false;
-  // Never omit historical evidence if the question mentions marks, cutoffs, rounds, or result-why
-  if (
-    /\b(cutoff|cut-off|marks?|score|round|allotment|rank|why\s+is\s+this\s+shown|historical)\b|கட்-?ஆஃப்|மதிப்பெண்|சுற்று|ஒதுக்கீடு|தரவரிசை|ஏன்\s*காட்டப்படுகிறது/i.test(
-      q
-    )
-  ) {
-    return false;
-  }
-  if (
-    /\b(coding|programming|without\s+coding|prior\s+coding)\b|கோடிங்|நிரலாக்கம்|என்ன\s*படிப்பேன்|என்ன\s*படிப்போம்|பொருந்தாதா|பொருந்துமா/i.test(
-      q
-    )
-  ) {
-    return true;
-  }
-  const hasBranchPrior = untrustedContinuity?.prior_cues.some(
-    (c) => c.intent_cue === "BRANCH_EXPLANATION" || c.intent_cue === "CAREER_SOFTWARE_FOLLOWUP"
-  );
-  return Boolean(hasBranchPrior && /\b(suit|fit|ready|difficult|hard)\b|தெரியாது|கஷ்டமா/i.test(q));
+  return isCodingReadinessQuery(question, untrustedContinuity) || isBranchStudyQuery(question);
 }
 
 export function buildLlmContextPayload(

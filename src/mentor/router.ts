@@ -135,8 +135,8 @@ export function routeMentorRequest(
         route: "BLOCKED_REQUEST",
         blockedReason: "PREDICTION_OR_RANKING",
         canonicalAnswer: ta
-          ? "எல்லோருக்கும் ஒரே 'சிறந்த கல்லூரி' என்று எதுவுமில்லை; நான் கல்லூரிகளை வரிசைப்படுத்தவோ சிறந்ததைப் பரிந்துரைக்கவோ மாட்டேன். உங்கள் பாடப்பிரிவு ஆர்வம், பயண தூரம், கட்டணம், கல்லூரிச் சூழல் மற்றும் இங்குள்ள முந்தைய கலந்தாய்வுத் தரவு ஆகியவற்றைப் பொறுத்தே முடிவு அமையும். நீங்கள் தேர்ந்தெடுத்த விருப்பங்களை இந்தக் கோணங்களில் ஒப்பிட்டு விளக்க முடியும்; இறுதி வரிசையை நீங்களே முடிவு செய்யலாம்."
-          : "There is no single best college for everyone, and I cannot rank or recommend colleges for you. It depends on what matters to you — branch, distance, fees, environment, or the historical evidence available here. I can help compare the options you selected using those factors so you can decide your own final order.",
+          ? "எல்லோருக்கும் ஒரே 'சிறந்த கல்லூரி' என்று எதுவுமில்லை; நான் கல்லூரிகளை வரிசைப்படுத்தவோ சிறந்ததைப் பரிந்துரைக்கவோ மாட்டேன். உங்கள் பாடப்பிரிவு ஆர்வம், பயண தூரம், கட்டணம், கல்லூரிச் சூழல் மற்றும் இங்குள்ள முந்தைய கலந்தாய்வுத் தரவு ஆகியவற்றைப் பொறுத்தே முடிவு அமையும். நீங்கள் தேர்ந்தெடுத்த விருப்பங்களை இந்தக் கோணங்களில் ஒப்பிட்டு விளக்க முடியும்; உங்கள் பட்டியலில் #1 முதல் கீழ்நோக்கி முன்னுரிமை அமைத்து Upward Movement வழியாக உயர்ந்த விருப்பங்களுக்கு நகரும் வாய்ப்பைப் பயன்படுத்தி இறுதி வரிசையை நீங்களே முடிவு செய்யலாம்."
+          : "There is no single best college for everyone, and I cannot rank or recommend colleges for you. It depends on what matters to you — branch, distance, fees, environment, or the historical evidence available here. I can help compare the options you selected using those factors, and you can arrange your list from choice #1 downward (using Upward Movement) to decide your own final order.",
       };
     }
     return {
@@ -327,10 +327,12 @@ export function routeMentorRequest(
     };
   }
 
-  // 10. Zero-context guard for comparison & empty selection
+  // 10. Zero-context guard for shortlist/college comparison & empty selection
+  // Allow general academic branch-vs-branch questions (e.g. "ECE vs EEE") even with 1 item selected.
   const isCompareRequest =
     request.intent === "COMPARE_SELECTED_OPTIONS" ||
-    /\bcompare\b.*(selected|options|colleges)|ஒப்பிடு/i.test(question);
+    (/\bcompare\b.*(selected|options|colleges)|ஒப்பிடு/i.test(question) &&
+      !/\b(ece|eee|cse|mech|civil|it)\b.*(vs|வித்தியாசம்)/i.test(question));
   if (isCompareRequest && context.selected_evidence.length < 2) {
     return {
       route: "INSUFFICIENT_EVIDENCE",

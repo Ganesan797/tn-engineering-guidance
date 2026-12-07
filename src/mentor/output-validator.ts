@@ -1,5 +1,6 @@
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
+import { detectRequestedBranchCodes } from "./context-resolver.ts";
 import {
   MAX_RESPONSE_LENGTH,
   type GovernedPracticalFact,
@@ -430,7 +431,7 @@ export function validateLlmReply(
           if (claimsPrivate) return t === "SFC";
           if (claimsAided) return t === "AIDED";
           if (claimsConstituent) return t === "CONSTITUENT" || t === "GOVERNMENT";
-          if (claimsUniv) return t === "UNIVERSITY" || t === "GOVERNMENT";
+          if (claimsUniv) return t === "UNIVERSITY" || t === "GOVERNMENT" || t === "CONSTITUENT";
           if (claimsGovt) return t === "GOVERNMENT" || t === "UNIVERSITY" || t === "CONSTITUENT";
           return false;
         };
@@ -564,18 +565,27 @@ export function validateLlmReply(
         "CONSTITUENT",
         "SFC",
       ]);
+      const requestedBranchCodes = new Set(detectRequestedBranchCodes(payload.student_question ?? ""));
+      const isBranchAllowed = (bCode: string): boolean => {
+        if (allowedBranchCodes.has(bCode)) return true;
+        // Allow general academic discussion of a branch explicitly requested by the student
+        // (e.g. "EEE எடுத்தால் என்ன படிப்பேன்?" or "ECE vs EEE") as long as no college-branch
+        // pairing or ungrounded mark is asserted.
+        return requestedBranchCodes.has(bCode);
+      };
+
       const branchCodeParenMatches = cleaned.match(/\(([A-Z]{2,4})\)/g) ?? [];
       for (const token of branchCodeParenMatches) {
         const bCode = token.slice(1, -1).toUpperCase();
         if (bCode === "OC" || bCode === "BC" || bCode === "SC" || bCode === "ST" || bCode === "TNEA") continue;
         if (GOVERNED_INSTITUTION_TYPE_TOKENS.has(bCode)) continue;
         if (allowedAliasesUpper.has(bCode)) continue;
-        if (!allowedBranchCodes.has(bCode)) {
+        if (!isBranchAllowed(bCode)) {
           throw new UnsafeModelOutputError(`Entity mismatch: unpaired or fake branch code ${bCode}`, "ENTITY_FIDELITY");
         }
       }
       for (const kb of KNOWN_BRANCH_NAMES) {
-        if (kb.pattern.test(cleaned) && !allowedBranchCodes.has(kb.code)) {
+        if (kb.pattern.test(cleaned) && !isBranchAllowed(kb.code)) {
           throw new UnsafeModelOutputError(`Entity mismatch: unpaired branch name ${kb.code}`, "ENTITY_FIDELITY");
         }
       }
@@ -593,7 +603,9 @@ export function validateLlmReply(
 
       const commMatches = cleaned.match(/\b(OC|BC|BCM|MBC|SC|SCA|ST)\b/g) ?? [];
       for (const cm of commMatches) {
-        if (!allowedCommunities.has(cm.toUpperCase())) {
+        const upper = cm.toUpperCase();
+        if (allowedBranchCodes.has(upper)) continue;
+        if (!allowedCommunities.has(upper)) {
           throw new UnsafeModelOutputError(`Evidence mismatch: ungrounded community ${cm}`, "EVIDENCE_FIDELITY");
         }
       }
