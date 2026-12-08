@@ -148,7 +148,23 @@ test("4 & 5. Fallback answers Maths difficulty & historical provenance accuratel
     { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, sessionStore: store, explanationProvider: failingProvider }
   );
   assert.match(mathsFb.reply, /கணித/);
+  assert.match(mathsFb.reply, /மெதுவாகக் கற்றுக்கொள்ளலாம்/);
+  assert.doesNotMatch(mathsFb.reply, /முதல் ஆண்டில்/);
   assert.doesNotMatch(mathsFb.reply, /195\.50/);
+
+  const heldWhyFb = await explainWithMentorAsync(
+    {
+      ...base,
+      sessionId: "fix-fb-why-held",
+      question: "இந்த கல்லூரி மற்றும் பாடப்பிரிவின் முந்தைய ஒதுக்கீட்டு மதிப்பெண் ஏன் காட்டப்படுகிறது?",
+      contextIds: ["1516~CS"],
+      shortlistIds: ["1516~CS"],
+    },
+    { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, sessionStore: store, explanationProvider: failingProvider }
+  );
+  assert.match(heldWhyFb.reply, /1516/);
+  assert.match(heldWhyFb.reply, /2026.*ROUND_1.*OC.*GENERAL_ACADEMIC/);
+  assert.match(heldWhyFb.reply, /கிடைக்கவில்லை அல்லது நிறுத்தி வைக்கப்பட்டுள்ளது/);
 
   const whyFb = await explainWithMentorAsync(
     {

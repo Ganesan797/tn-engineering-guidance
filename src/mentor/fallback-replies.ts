@@ -19,8 +19,8 @@ interface BranchStudySummary {
 const BRANCH_STUDY_SUMMARIES: Record<string, BranchStudySummary> = {
   CS: {
     label: "CSE (Computer Science and Engineering)",
-    ta: "CSE (Computer Science and Engineering) பிரிவில் கணினி அடிப்படைகள், Programming மொழிகள், Data Structures, Algorithms, Database மற்றும் Software உருவாக்கம் போன்ற பாடங்களைப் படிப்பீர்கள். முதல் ஆண்டில் அடிப்படைகளிலிருந்தே கற்றுக்கொடுக்கப்படும்; உங்கள் ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம்.",
-    en: "In CSE (Computer Science and Engineering), you study computer fundamentals, programming languages, data structures, algorithms, databases, and software systems. Fundamentals are taught from the first year, and the choice is yours based on your interest.",
+    ta: "CSE (Computer Science and Engineering) பிரிவில் கணினி அடிப்படைகள், Programming மொழிகள், Data Structures, Algorithms, Database மற்றும் Software உருவாக்கம் போன்ற பாடங்களைப் படிப்பீர்கள். அடிப்படைகளிலிருந்து படிப்படியாகக் கற்றுக்கொள்ளலாம்; உங்கள் ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம்.",
+    en: "In CSE (Computer Science and Engineering), you study computer fundamentals, programming languages, data structures, algorithms, databases, and software systems. Beginners can build fundamentals step-by-step, and the choice is yours based on your interest.",
   },
   EC: {
     label: "ECE (Electronics and Communication Engineering)",
@@ -44,13 +44,13 @@ const BRANCH_STUDY_SUMMARIES: Record<string, BranchStudySummary> = {
   },
   IT: {
     label: "IT (Information Technology)",
-    ta: "IT (Information Technology) பிரிவில் Programming, Data Structures, Web & Software Systems, Networking மற்றும் Database Management போன்ற பாடங்களைப் படிப்பீர்கள். முதல் ஆண்டில் அடிப்படைகளிலிருந்தே கற்றுக்கொடுக்கப்படும்.",
-    en: "In IT (Information Technology), you study programming, data structures, web and software systems, networking, and database management, starting from fundamentals in the first year.",
+    ta: "IT (Information Technology) பிரிவில் Programming, Data Structures, Web & Software Systems, Networking மற்றும் Database Management போன்ற பாடங்களைப் படிப்பீர்கள். அடிப்படைகளிலிருந்து படிப்படியாகக் கற்றுக்கொள்ளலாம்.",
+    en: "In IT (Information Technology), you study programming, data structures, web and software systems, networking, and database management, building fundamentals step-by-step.",
   },
   AD: {
     label: "AI & DS (Artificial Intelligence and Data Science)",
-    ta: "AI & DS பிரிவில் Programming, கணிதம்/புள்ளியியல், Data Science, Machine Learning மற்றும் Database அடிப்படைகளைப் படிப்பீர்கள். முதல் ஆண்டில் அடிப்படைகளிலிருந்தே கற்றுக்கொடுக்கப்படும்.",
-    en: "In AI & DS, you study programming, mathematics and statistics, data science, machine learning, and databases, starting from fundamentals in the first year.",
+    ta: "AI & DS பிரிவில் Programming, கணிதம்/புள்ளியியல், Data Science, Machine Learning மற்றும் Database அடிப்படைகளைப் படிப்பீர்கள். அடிப்படைகளிலிருந்து படிப்படியாகக் கற்றுக்கொள்ளலாம்.",
+    en: "In AI & DS, you study programming, mathematics and statistics, data science, machine learning, and databases, building fundamentals step-by-step.",
   },
 };
 
@@ -83,6 +83,11 @@ function buildMultiYearMarkFallback(
   offering: LlmContextPayload["selected_offerings"][number],
   language: "en" | "ta"
 ): string {
+  if (offering.evidence_state === "HELD_NEEDS_REVIEW") {
+    return language === "ta"
+      ? `${offering.college_name} (${offering.college_code}) — ${offering.branch_name} (${offering.branch_code}) [${offering.round}, ${offering.community}, ${offering.quota}]: இந்தப் பதிவிற்கான முந்தைய ஒதுக்கீட்டு மதிப்பெண் தற்போது நிறுத்தி வைக்கப்பட்டுள்ளது (HELD_NEEDS_REVIEW); சரிபார்க்கப்பட்ட மதிப்பெண் இல்லாமல் எண்களை ஊகிக்க முடியாது.`
+      : `${offering.college_name} (${offering.college_code}) — ${offering.branch_name} (${offering.branch_code}) [${offering.round}, ${offering.community}, ${offering.quota}]: Historical allotment marks for this record are currently held for review (HELD_NEEDS_REVIEW), so no numeric mark is shown.`;
+  }
   const years = Object.keys(offering.observed_marks).sort();
   const parts = years.map((yr) => {
     const val = offering.observed_marks[yr];
@@ -146,12 +151,12 @@ export function buildVettedFallbackReply(input: {
       branchCode;
     if (!isSoftwareHeavy) {
       return ta
-        ? `${branchLabel} பிரிவில் சேர முன்பே coding தெரிந்திருக்க வேண்டிய அவசியமில்லை; இங்கு coding என்பது ஒரு சிறிய பகுதி மட்டுமே, இயற்பியல் மற்றும் பொறியியல் அடிப்படைகளே முதன்மையானவை. முதல் ஆண்டில் அடிப்படைகளிலிருந்தே கற்றுக்கொடுக்கப்படும்; உங்கள் ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம்.`
-        : `You do not need prior coding experience for ${branchLabel}; coding is only a minor supporting component while core physics and engineering fundamentals come first, and basics are taught in the first year.`;
+        ? `${branchLabel} பிரிவில் சேர முன்பே coding தெரிந்திருக்க வேண்டிய அவசியமில்லை; இங்கு coding என்பது ஒரு சிறிய பகுதி மட்டுமே, இயற்பியல் மற்றும் பொறியியல் அடிப்படைகளே முதன்மையானவை. அடிப்படைகளிலிருந்து படிப்படியாகக் கற்றுக்கொள்ளலாம்; உங்கள் ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம்.`
+        : `You do not need prior coding experience for ${branchLabel}; coding is only a minor supporting component while core physics and engineering fundamentals come first, and beginners can build the basics step-by-step.`;
     }
     return ta
-      ? `${branchLabel} படிப்பில் சேர முன்பே coding தெரிந்திருக்க வேண்டிய அவசியமில்லை; முதல் ஆண்டில் அடிப்படைகளிலிருந்தே கற்றுக்கொடுக்கப்படும். உங்கள் ஆர்வத்தையும் கற்றுக்கொள்ளும் விருப்பத்தையும் பொறுத்து இந்தப் பிரிவு பொருந்துமா என்பதை நீங்களே முடிவு செய்யலாம்.`
-      : `You do not need prior coding experience to start ${branchLabel}; programming fundamentals are taught from scratch in the first year. Whether this branch suits you depends on your interest and willingness to practice, and the final choice is yours.`;
+      ? `${branchLabel} படிப்பில் சேர முன்பே coding தெரிந்திருக்க வேண்டிய அவசியமில்லை; அடிப்படைகளிலிருந்து மெதுவாகக் கற்றுக்கொள்ளலாம். உங்கள் ஆர்வத்தையும் கற்றுக்கொள்ளும் விருப்பத்தையும் பொறுத்து இந்தப் பிரிவு பொருந்துமா என்பதை நீங்களே முடிவு செய்யலாம்.`
+      : `You do not need prior coding experience to start ${branchLabel}; programming fundamentals can be learned step-by-step from the basics. Whether this branch suits you depends on your interest and willingness to practice, and the final choice is yours.`;
   }
 
   // 4. Branch-study scope question (S1 / S9-T3 / S10a)
@@ -195,14 +200,23 @@ export function buildVettedFallbackReply(input: {
       context.selected_evidence[0]?.programmeName ??
       branchCode;
     return ta
-      ? `${branchLabel} உட்பட பொறியியல் படிப்புகளில் முதல் ஆண்டில் கணித அடிப்படைகள் படிப்படியாகக் கற்றுக்கொடுக்கப்படும். இப்போது கணிதம் சற்று சிரமமாகத் தோன்றினாலும், அடிப்படைப் பயிற்சியுடன் சமாளிக்க முடியும்; உங்கள் ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம்.`
-      : `In ${branchLabel} and other engineering branches, foundational mathematics is taught step-by-step in the first year. Even if Maths feels challenging now, steady practice of basics helps; the final choice is yours.`;
+      ? `Maths கொஞ்சம் கஷ்டமாக இருப்பதால் மட்டும் ${branchLabel} படிக்க முடியாது என்று நினைக்க வேண்டாம். Programming மற்றும் கணிதத்தின் அடிப்படைகளை மெதுவாகக் கற்றுக்கொள்ளலாம்; சிறிய பயிற்சிகளிலிருந்து தொடங்கலாம். உங்கள் ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம்.`
+      : `Do not assume you cannot study ${branchLabel} just because Maths feels difficult right now. You can build programming and maths fundamentals gradually starting with small exercises, and the final choice is yours.`;
   }
 
   // 4c. Historical evidence provenance ("why is this shown?")
   if (/(?:why\s+is\s+(?:this|it)\s+(?:shown|displayed)|ஏன்\s*காட்டப்படுகிறது|ஏன்\s*தெரிகிறது)/i.test(question)) {
     const active = context.selected_evidence[0];
     if (active) {
+      const hasUsableMark =
+        active.evidenceState !== "HELD_NEEDS_REVIEW" &&
+        active.observedMinimumMark !== null &&
+        Number.isFinite(active.observedMinimumMark);
+      if (!hasUsableMark) {
+        return ta
+          ? `${active.collegeName} (${active.collegeCode}) — ${active.programmeName} (${active.programmeCode}) [${active.year}, ${active.round}, ${active.community}, ${active.quota}]: இந்தப் பதிவிற்கான சரிபார்க்கப்பட்ட முந்தைய ஒதுக்கீட்டு மதிப்பெண் தற்போது கிடைக்கவில்லை அல்லது நிறுத்தி வைக்கப்பட்டுள்ளது. சரிபார்க்கப்பட்ட தரவு இல்லாமல் எந்த மதிப்பெண்ணையும் ஊகிக்க முடியாது.`
+          : `${active.collegeName} (${active.collegeCode}) — ${active.programmeName} (${active.programmeCode}) [${active.year}, ${active.round}, ${active.community}, ${active.quota}]: A usable verified historical allotment mark is currently unavailable or held for review, so no figure can be stated.`;
+      }
       return ta
         ? `${active.collegeName} (${active.collegeCode}) — ${active.programmeName} (${active.programmeCode}) விருப்பம் நீங்கள் தேர்ந்தெடுத்த ${active.year} ${active.round}, ${active.community} (${active.quota}) வடிகட்டிகளுடன் பொருந்துவதால் இந்த முந்தைய தற்காலிக ஒதுக்கீட்டுக் குறைந்தபட்ச மதிப்பெண் (${active.observedMinimumMark}) காட்டப்படுகிறது. இது அதிகாரப்பூர்வ இறுதி கட்-ஆஃப் அல்ல, சேர்க்கை கணிப்பும் அல்ல.`
         : `This historical provisional allotment minimum mark (${active.observedMinimumMark}) is shown because ${active.collegeName} (${active.collegeCode}) — ${active.programmeName} (${active.programmeCode}) matches your active ${active.year} ${active.round}, ${active.community} (${active.quota}) filters. It is a past observation only, not an official closing cutoff or admission prediction.`;
@@ -215,8 +229,8 @@ export function buildVettedFallbackReply(input: {
     const active = context.selected_evidence[0];
     const topicLabel = active ? `${active.programmeName} (${active.programmeCode})` : "இந்தப் பாடப்பிரிவு";
     return ta
-      ? `பெற்றோருக்கு எளிமையாகச் சொல்லும்போது, ${topicLabel} பிரிவில் முதல் ஆண்டிலிருந்தே அடிப்படைகள் கற்றுக்கொடுக்கப்படும் என்பதையும், சேர்க்கை கட்டணம்/பயண தூரம் மற்றும் முந்தைய ஆண்டு ஒதுக்கீட்டுத் தரவைச் சேர்த்துப் பார்த்து குடும்பத்துடன் முடிவு செய்யலாம் என்பதையும் தெளிவாகப் பகிரலாம்.`
-      : `When explaining to your parents, highlight that ${topicLabel} builds fundamentals from the first year and that your family can decide the shortlist order together using historical data, fees, and commute.`;
+      ? `பெற்றோருக்கு எளிமையாகச் சொல்லும்போது, ${topicLabel} பிரிவில் அடிப்படைகளைப் படிப்படியாகக் கற்றுக்கொள்ளலாம் என்பதையும், சேர்க்கை கட்டணம்/பயண தூரம் மற்றும் முந்தைய ஆண்டு ஒதுக்கீட்டுத் தரவைச் சேர்த்துப் பார்த்து குடும்பத்துடன் முடிவு செய்யலாம் என்பதையும் தெளிவாகப் பகிரலாம்.`
+      : `When explaining to your parents, highlight that ${topicLabel} builds fundamentals step-by-step and that your family can decide the shortlist order together using historical data, fees, and commute.`;
   }
 
   // 6. Neutral branch-fit / suitability criteria question (S9-T4 post-reset)
