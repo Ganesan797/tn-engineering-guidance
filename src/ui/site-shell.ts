@@ -120,14 +120,19 @@ export function renderSiteHeader(
   languageControl: string,
   context?: "owner" | "synthetic",
   stepOverride?: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff",
+  shortlistQuery?: string,
 ): string {
   const en = language === "en";
+  const cleanShortlist = (shortlistQuery ?? "").trim();
+  const plannerHref = cleanShortlist
+    ? `/m5-guidance?tab=shortlist&lang=${language}&shortlist=${encodeURIComponent(cleanShortlist)}`
+    : `/m5-guidance?lang=${language}`;
   const nav: readonly [string, string, typeof current][] = [
     [en ? "Home" : "முகப்பு", en ? "/?lang=en" : "/", "home"],
     [en ? "Guidance" : "வழிகாட்டி", `/journey?step=awareness&lang=${language}`, "journey"],
     [en ? "Study" : "படிப்புகள்", `/journey?step=study&lang=${language}`, "study"],
     [en ? "Colleges" : "கல்லூரிகள்", `/colleges?lang=${language}`, "colleges"],
-    [en ? "Choice Planner" : "விருப்பப் பட்டியல்", `/m5-guidance?lang=${language}`, "planner"],
+    [en ? "Choice Planner" : "விருப்பப் பட்டியல்", plannerHref, "planner"],
   ];
   const label = en ? "Main navigation" : "முதன்மை வழிசெலுத்தல்";
   const contextLabel = context === "owner" ? (en ? "Internal owner preview" : "உள்நிலை உரிமையாளர் ஆய்வு")
@@ -154,15 +159,21 @@ export function renderSiteHeader(
 
 export function renderIndependenceFooter(language: "ta" | "en"): string {
   const en = language === "en";
-  return `<footer class="site-independence-footer" role="contentinfo"><div class="independence-inner"><p class="independence-title"><strong>${en ? "Independent Guidance Notice" : "முக்கிய அறிவிப்பு"}</strong></p><p class="independence-text">${en ? "This application is an independent, public-interest guidance tool designed to help students and parents navigate admissions clearly. It is not an official portal of the Government of Tamil Nadu or TNEA. All historical cutoff and college data are verified against official TNEA and DOTE published sources. Official registration, document verification, counselling fee payment, and final choice submission must be performed exclusively on the official portal at <a href=\"https://www.tneaonline.org/\" target=\"_blank\" rel=\"noopener\">tneaonline.org</a>." : "இது மாணவர்கள் மற்றும் பெற்றோர்களின் புரிதலுக்காக உருவாக்கப்பட்ட இலவச வழிகாட்டுதல் தளம் மட்டுமே; தமிழ்நாடு அரசு அல்லது TNEA அமைப்பின் அதிகாரப்பூர்வ இணையதளம் அல்ல. இங்குள்ள தகவல்கள் அதிகாரப்பூர்வ TNEA மற்றும் DOTE அறிவிப்புகளின் அடிப்படையில் தொகுக்கப்பட்டுள்ளன. சேர்க்கை விண்ணப்பம், கட்டணம் செலுத்துதல் மற்றும் விருப்பப் பதிவு அனைத்தையும் <a href=\"https://www.tneaonline.org/\" target=\"_blank\" rel=\"noopener\">tneaonline.org</a> என்ற அதிகாரப்பூர்வ இணையதளத்தில் மட்டுமே செய்ய வேண்டும்."}</p></div></footer>`;
+  const shortlistSyncScript = `<script>(function(){try{var KEY="tnea_working_shortlist_v1",VALID=/^\\d+~[A-Z0-9]+(?:,\\d+~[A-Z0-9]+)*$/i,p=new URLSearchParams(window.location.search),m=document.querySelector(".m5-container"),srv=m?m.getAttribute("data-working-shortlist")||"":"";if(p.has("shortlist")){var qv=(p.get("shortlist")||"").trim();if(!qv){sessionStorage.removeItem(KEY);}else if(VALID.test(qv)){sessionStorage.setItem(KEY,qv);}}else if(srv&&VALID.test(srv)){sessionStorage.setItem(KEY,srv);}var saved=sessionStorage.getItem(KEY)||"";if(!saved||!VALID.test(saved))return;if(window.location.pathname==="/m5-guidance"&&!p.has("shortlist")&&!srv&&!p.get("tab")){p.set("tab","shortlist");p.set("shortlist",saved);window.location.replace("/m5-guidance?"+p.toString());return;}document.querySelectorAll('a[href*="/m5-guidance"]').forEach(function(a){var h=a.getAttribute("href")||"";if(!h||h.indexOf("shortlist=")!==-1)return;var u=new URL(h,window.location.origin);if(!u.searchParams.has("shortlist")){if(!u.searchParams.get("tab"))u.searchParams.set("tab","shortlist");u.searchParams.set("shortlist",saved);a.setAttribute("href",u.pathname+u.search);}});var bNav=document.querySelector('#site-bottom-nav a[href*="/m5-guidance"] .nav-icon-wrap');if(bNav&&!bNav.querySelector(".nav-badge")){var cnt=saved.split(",").filter(Boolean).length;if(cnt>0){var sp=document.createElement("span");sp.className="nav-badge";sp.textContent=String(cnt);bNav.appendChild(sp);}}}catch(e){}})();</script>`;
+  return `<footer class="site-independence-footer" role="contentinfo"><div class="independence-inner"><p class="independence-title"><strong>${en ? "Independent Guidance Notice" : "முக்கிய அறிவிப்பு"}</strong></p><p class="independence-text">${en ? "This application is an independent, public-interest guidance tool designed to help students and parents navigate admissions clearly. It is not an official portal of the Government of Tamil Nadu or TNEA. All historical cutoff and college data are verified against official TNEA and DOTE published sources. Official registration, document verification, counselling fee payment, and final choice submission must be performed exclusively on the official portal at <a href=\"https://www.tneaonline.org/\" target=\"_blank\" rel=\"noopener\">tneaonline.org</a>." : "இது மாணவர்கள் மற்றும் பெற்றோர்களின் புரிதலுக்காக உருவாக்கப்பட்ட இலவச வழிகாட்டுதல் தளம் மட்டுமே; தமிழ்நாடு அரசு அல்லது TNEA அமைப்பின் அதிகாரப்பூர்வ இணையதளம் அல்ல. இங்குள்ள தகவல்கள் அதிகாரப்பூர்வ TNEA மற்றும் DOTE அறிவிப்புகளின் அடிப்படையில் தொகுக்கப்பட்டுள்ளன. சேர்க்கை விண்ணப்பம், கட்டணம் செலுத்துதல் மற்றும் விருப்பப் பதிவு அனைத்தையும் <a href=\"https://www.tneaonline.org/\" target=\"_blank\" rel=\"noopener\">tneaonline.org</a> என்ற அதிகாரப்பூர்வ இணையதளத்தில் மட்டுமே செய்ய வேண்டும்."}</p></div></footer>${shortlistSyncScript}`;
 }
 
 export function renderSiteBottomNav(
   language: "ta" | "en",
   activeTab: "guide" | "colleges" | "cutoff" | "shortlist" | "home",
   shortlistCount?: number,
+  shortlistQuery?: string,
 ): string {
   const en = language === "en";
+  const cleanShortlist = (shortlistQuery ?? "").trim();
+  const shortlistHref = cleanShortlist
+    ? `/m5-guidance?tab=shortlist&lang=${language}&shortlist=${encodeURIComponent(cleanShortlist)}`
+    : `/m5-guidance?tab=shortlist&lang=${language}`;
   const tabs = [
     {
       id: "home",
@@ -188,7 +199,7 @@ export function renderSiteBottomNav(
     {
       id: "shortlist",
       label: en ? "Shortlist" : "பட்டியல்",
-      href: `/m5-guidance?tab=shortlist&lang=${language}`,
+      href: shortlistHref,
       icon: `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>`,
       isActive: activeTab === "shortlist",
     },

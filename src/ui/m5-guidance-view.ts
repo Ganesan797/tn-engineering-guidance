@@ -1785,8 +1785,8 @@ export function renderM5GuidancePage(
   </style>
 </head>
 <body>
-  ${renderSiteHeader(lang, "planner", langControl)}
-  <main class="m5-container">
+  ${renderSiteHeader(lang, "planner", langControl, undefined, undefined, rawShortlist)}
+  <main class="m5-container" data-working-shortlist="${esc(rawShortlist)}">
     <header class="m5-header-card" ${hasSearched && activeTab === "comparison" ? 'style="display: none;"' : ""}>
       <h1>${esc(copy.title)}</h1>
       <p style="font-size: 0.95rem; color: #334155; margin: 0.25rem 0 0.5rem; line-height: 1.5; font-weight: 500;">
@@ -1907,7 +1907,7 @@ export function renderM5GuidancePage(
     }
   </main>
   ${renderIndependenceFooter(lang)}
-  ${renderSiteBottomNav(lang, activeTab === "shortlist" ? "shortlist" : activeTab === "comparison" && studentCutoff !== null ? "cutoff" : "shortlist", shortIds.length)}
+  ${renderSiteBottomNav(lang, activeTab === "shortlist" ? "shortlist" : activeTab === "comparison" && studentCutoff !== null ? "cutoff" : "shortlist", shortIds.length, rawShortlist)}
 </body>
 </html>`;
 }
@@ -3463,8 +3463,8 @@ function renderShortlistTab(
   return `
     <section>
       <div class="print-header print-only">
-        <h1>${esc(t("தமிழ்நாடு பொறியியல் சேர்க்கை (TNEA) — மாணவர் விருப்ப முன்னுரிமைப் பணித்தாள்", "Tamil Nadu Engineering Admissions (TNEA) — Student Choice Preference Worksheet"))}</h1>
-        <p>${esc(t("அதிகாரப்பூர்வ TNEA விருப்பப் பதிவு முன்னுரிமைப் பணித்தாள் — கணிப்பு அல்லாத குறிப்புப் படிவம்", "Official TNEA Choice Entry Preference Worksheet — Non-predictive Reference"))}</p>
+        <h1>${esc(t("தமிழ்நாடு பொறியியல் சேர்க்கை (TNEA) — மாணவர் விருப்பத் திட்டமிடல் பணித்தாள்", "Tamil Nadu Engineering Admissions (TNEA) — Student Choice-Planning Worksheet"))}</h1>
+        <p>${esc(t("மாணவர் விருப்பத் திட்டமிடல் பணித்தாள் — அதிகாரப்பூர்வ TNEA சமர்ப்பிப்பு அல்ல (கணிப்பு அல்லாத குறிப்பு)", "Student Choice-Planning Worksheet — Not an Official TNEA Submission (Non-predictive Reference)"))}</p>
         <p style="margin-top: 4pt; font-size: 8.5pt; color: #555;">${esc(t("அதிகாரப்பூர்வ TNEA இணையதளத்தில் உங்கள் விருப்பங்களை வரிசைப்படி பதிவு செய்வதற்கான குறிப்புப் பட்டியல்.", "Student-controlled preference worksheet organized according to genuine priority for official TNEA online choice filling."))}</p>
         <p style="margin-top: 4pt; font-size: 8.5pt; font-weight: bold; color: #b91c1c;">${esc(t("⚠️ முக்கியக் குறிப்பு: TNEA இணையதளத்தில் விருப்பத் தேர்வு நிரப்பும் போது கல்லூரியின் 4-இலக்கக் குறியீட்டை (College Code) கட்டாயம் சரிபார்க்கவும்! (ஒரே பெயரில் வெவ்வேறு கல்லூரிகள் உள்ளன)", "⚠️ Important: Always verify the 4-digit TNEA College Code when entering choices on tneaonline.org (Colleges with similar names have distinct codes)."))}</p>
       </div>

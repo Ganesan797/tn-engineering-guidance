@@ -225,7 +225,7 @@ test("M6-T04: Real Browser & Mobile Layout Audit across 320px, 360px, 390px, 768
         if (p.name === "Shortlist TA") {
           const taHeaderText: string = evalPrint.result.value.headerText;
           assert.ok(
-            taHeaderText.includes("அதிகாரப்பூர்வ TNEA விருப்பப் பதிவு முன்னுரிமைப் பணித்தாள் — கணிப்பு அல்லாத குறிப்புப் படிவம்"),
+            taHeaderText.includes("மாணவர் விருப்பத் திட்டமிடல் பணித்தாள் — அதிகாரப்பூர்வ TNEA சமர்ப்பிப்பு அல்ல (கணிப்பு அல்லாத குறிப்பு)"),
             `Rendered Tamil print header missing Tamil subtitle: ${taHeaderText}`
           );
           assert.ok(
