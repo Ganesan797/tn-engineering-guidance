@@ -1838,8 +1838,8 @@ export function renderM5GuidancePage(
       <p style="font-size: 0.95rem; color: #334155; margin: 0.25rem 0 0.5rem; line-height: 1.5; font-weight: 500;">
         ${pageSubtitle}
       </p>
-      <details class="gov-header-details" style="border-left: 3px solid #2563eb; padding-left: 0.75rem; margin-top: 0.4rem;">
-        <summary style="cursor: pointer; font-size: 0.88rem; font-weight: 700; color: #1d4ed8; padding: 0.2rem 0;">
+      <details class="gov-header-details" style="border-left: 3px solid #0f766e; padding-left: 0.75rem; margin-top: 0.4rem;">
+        <summary style="cursor: pointer; font-size: 0.88rem; font-weight: 700; color: #0f766e; padding: 0.2rem 0;">
           ${t("முக்கியக் குறிப்பு: இந்த கட்-ஆஃப் ஒப்பீட்டை எப்படிப் புரிந்துகொள்வது?", "Important note: How to understand this historical cutoff comparison")}
         </summary>
         <div style="margin-top: 0.5rem;">
@@ -2550,7 +2550,7 @@ function renderComparisonTab(
           <input type="hidden" name="community_selected" value="${communitySelected ? "1" : "0"}">
           ${studentCutoff !== null ? `<input type="hidden" name="cutoff" value="${studentCutoff}">` : ""}
           ${communitySelected ? `<input type="hidden" name="community" value="${community}">` : ""}
-          <button type="submit" class="active-chips-clear-all" style="background: none; border: none; color: #2563eb; font-weight: 600; font-size: 0.84rem; cursor: pointer; text-decoration: underline; padding: 0.2rem 0.4rem;">
+          <button type="submit" class="active-chips-clear-all" style="background: none; border: none; color: #0f766e; font-weight: 650; font-size: 0.84rem; cursor: pointer; text-decoration: underline; padding: 0.2rem 0.4rem;">
             ${t("அனைத்தையும் நீக்கு", "Clear all")}
           </button>
         </form>
@@ -2597,7 +2597,7 @@ function renderComparisonTab(
     <div style="margin: 1.25rem 0;">
       <!-- Learn before comparing accordion -->
       <details class="learn-before-comparing screen-only" style="margin: 0 0 1rem; padding: 0.85rem 1rem; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 10px;">
-        <summary style="cursor: pointer; font-weight: 700; color: #1e40af; font-size: 0.98rem; padding: 0.2rem 0;">
+        <summary style="cursor: pointer; font-weight: 700; color: #0f766e; font-size: 0.98rem; padding: 0.2rem 0;">
           ${t("📖 ஒப்பிடும் முன் தெரிந்துகொள்ள வேண்டியவை (அதிகாரப்பூர்வ வழிகாட்டி &amp; குறிப்புகள்)", "📖 Learn Before Comparing (Official Guides, Rounds &amp; Disclosures)")}
         </summary>
         <div style="margin-top: 0.85rem; display: flex; flex-direction: column; gap: 0.85rem;">

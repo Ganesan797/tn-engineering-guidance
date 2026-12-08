@@ -47,7 +47,7 @@ export const SITE_SHELL_CSS = `
 .nav-tab-item.active .nav-icon-wrap{background:#e6f4ea}
 .nav-tab-item.active .nav-icon{stroke:#0f766e}
 .nav-tab-item .nav-icon{width:22px;height:22px;flex-shrink:0}
-.nav-tab-label{font-size:0.72rem;line-height:1.2;text-align:center;font-weight:650}
+.nav-tab-label{font-size:0.76rem;line-height:1.25;text-align:center;font-weight:650}
 .nav-badge{position:absolute;top:-2px;right:4px;min-width:16px;height:16px;padding:0 4px;background:#d97706;color:#ffffff;border-radius:9999px;font-size:0.62rem;font-weight:800;display:flex;align-items:center;justify-content:center;line-height:1}
 @media(min-width:768px){.site-bottom-nav{display:none !important}}
 .site-language .lang-short{display:none !important}
@@ -64,7 +64,7 @@ export const SITE_SHELL_CSS = `
   .site-brand-sub{display:block;font-size:0.64rem;color:#ccfbf1;font-weight:500;line-height:1.2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .civic-trust-badge{display:none}
   .site-language{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;background:rgba(0,0,0,0.25);padding:2px;border-radius:9999px;border:1px solid rgba(255,255,255,0.25)}
-  .site-language a,.site-language button,.site-language span{min-height:36px;padding:4px 10px;font-size:0.75rem;background:transparent;color:#e6fffa;border:none;border-radius:9999px;font-weight:600;text-decoration:none;box-sizing:border-box}
+  .site-language a,.site-language button,.site-language span{min-height:44px;padding:6px 12px;font-size:0.8rem;background:transparent;color:#e6fffa;border:none;border-radius:9999px;font-weight:600;text-decoration:none;box-sizing:border-box}
   .site-language [aria-current]{background:#ffffff !important;color:#0f766e !important;font-weight:800;border:none;box-shadow:0 1px 3px rgba(0,0,0,0.15)}
   .site-language [aria-current] *{color:#0f766e !important}
   .site-nav{display:none !important}
@@ -78,7 +78,7 @@ export const SITE_SHELL_CSS = `
 .quick-tile:hover{transform:translateY(-2px);border-color:#0f766e;box-shadow:0 4px 12px rgba(15,118,110,0.12)}
 .quick-tile-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .quick-tile-title{font-size:0.92rem;font-weight:800;color:#0f172a;line-height:1.25}
-.quick-tile-sub{font-size:0.74rem;color:#64748b;line-height:1.3}
+.quick-tile-sub{font-size:0.8rem;color:#475569;line-height:1.35}
 .phone-chips-card{background:#ffffff;border:1.5px solid #dce7e5;border-radius:16px;padding:14px 16px;margin:0.75rem 0 1rem;box-shadow:0 1px 3px rgba(15,23,42,0.03)}
 .phone-chips-label{font-size:0.85rem;font-weight:800;color:#0f172a;margin-bottom:10px}
 .chips-wrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
