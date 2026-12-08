@@ -39,6 +39,21 @@ export interface StudentEntryOptions {
   readonly chemistry?: string;
 }
 
+export function routeHomeQuestion(question: string, language: "ta" | "en"): string {
+  const q = question.trim();
+  if (!q) return `/journey/questions?lang=${language}`;
+  if (/(cutoff|கட்-?ஆஃப்\s*கணக்|calculate|marks|மதிப்பெண்)/i.test(q)) {
+    return `/personal?lang=${language}`;
+  }
+  if (/(7\.5|quota|ஒதுக்கீடு|upward|வரிசை|choice|counselling|கலந்தாய்வு)/i.test(q)) {
+    return `/m5-guidance?tab=counselling&lang=${language}`;
+  }
+  if (/(cse|ece|eee|mech|civil|coimbatore|chennai|கோவை|சென்னை|college|கல்லூரி|படிப்பு)/i.test(q)) {
+    return `/colleges?lang=${language}&q=${encodeURIComponent(q)}`;
+  }
+  return `/journey/questions?lang=${language}`;
+}
+
 export function renderStudentEntryPage(
   state: StudentEntryState,
   pack: AwarenessPack,
@@ -158,7 +173,7 @@ export function renderStudentEntryPage(
 .content-main .module,.content-main .card{padding:1rem;border-radius:10px}
 .content-main .card.counselling-card{background:transparent;border:none;box-shadow:none;padding:0;margin:1rem 0}
 }
-</style></head><body>${renderSiteHeader(language, route === "home" ? "home" : "journey", localeControl, undefined, stepOverride)}<main class="${route === "home" ? "home-main" : "content-main"}">${body}${options.review ? `<aside class="review-only">${message("entry.review.only")}</aside>` : ""}</main>${renderIndependenceFooter(language)}${renderSiteBottomNav(language, navTab)}</body></html>`;
+</style></head><body>${renderSiteHeader(language, route === "home" ? "home" : "journey", localeControl, undefined, stepOverride)}<main class="${route === "home" ? "home-main" : "content-main"}">${body}${options.review ? `<aside class="review-only">${message("entry.review.only")}</aside>` : ""}</main>${renderIndependenceFooter(language, route !== "beginner")}${renderSiteBottomNav(language, navTab)}</body></html>`;
   const evidence = (item: AwarenessItem) => {
     let locations = item.source_locations;
     for (const source of item.sources) locations = locations.replaceAll('`' + source.source_id + '`', source.name);
@@ -222,6 +237,43 @@ export function renderStudentEntryPage(
         <div class="door-cta-btn">${ta ? "கட்-ஆஃப் கணக்கிடுங்கள் →" : "Calculate &amp; Plan Choices →"}</div>
       </a>`;
 
+      const askChips = ta
+        ? [
+            "என் கட்-ஆஃப் கணக்கிடு",
+            "கோவையில் CSE படிப்புகள்",
+            "7.5% இட ஒதுக்கீடு",
+            "விருப்ப வரிசை எப்படி?",
+          ]
+        : [
+            "Calculate my cutoff",
+            "CSE in Coimbatore",
+            "7.5% Govt School Quota",
+            "How to order choices?",
+          ];
+
+      const askSection = `<section class="home-ask-section" aria-labelledby="home-ask-label" style="margin:1.15rem 0 1.25rem;background:#ffffff;border:1.5px solid #cbd5e1;border-radius:16px;padding:1rem 1.15rem;box-shadow:0 2px 8px rgba(15,23,42,0.04);">
+        <form method="GET" action="/ask" style="margin:0;">
+          <input type="hidden" name="lang" value="${language}">
+          <label id="home-ask-label" for="home-ask-input" style="display:block;font-size:1rem;font-weight:800;color:#0f172a;margin-bottom:0.55rem;">
+            ${ta ? "TNEA பற்றி என்ன தெரிந்துகொள்ள விரும்புகிறீர்கள்?" : "What would you like to know about TNEA?"}
+          </label>
+          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+            <input id="home-ask-input" type="search" name="q" placeholder="${ta ? "எ.கா. என் கட்-ஆஃப் கணக்கிடு, கோவையில் CSE, 7.5% இட ஒதுக்கீடு..." : "e.g. Calculate cutoff, CSE in Coimbatore, 7.5% quota..."}" style="flex:1 1 220px;min-height:44px;padding:0.5rem 0.9rem;border:1.5px solid #cbd5e1;border-radius:9999px;font-size:0.95rem;color:#0f172a;background:#f8fafc;" />
+            <button type="submit" style="min-height:44px;padding:0.5rem 1.15rem;border:none;border-radius:9999px;background:#0f766e;color:#ffffff;font-weight:750;font-size:0.92rem;cursor:pointer;">
+              ${ta ? "தேடுங்கள் →" : "Ask →"}
+            </button>
+          </div>
+        </form>
+        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.7rem;" aria-label="${ta ? "பரிந்துரைக்கப்பட்ட கேள்விகள்" : "Suggested starting questions"}">
+          ${askChips
+            .map(
+              (chip) =>
+                `<a href="/ask?lang=${language}&amp;q=${encodeURIComponent(chip)}" style="display:inline-flex;align-items:center;min-height:36px;padding:0.25rem 0.75rem;border-radius:9999px;background:#f0fdfa;border:1px solid #99e2da;color:#0f766e;font-size:0.84rem;font-weight:650;text-decoration:none;">${escape(chip)}</a>`
+            )
+            .join("")}
+        </div>
+      </section>`;
+
       const doorsGrid = `<div class="home-doors" aria-label="${ta ? "முக்கிய வழிகாட்டல் தேர்வுகள்" : "Main Guidance Doors"}">
         ${door1}
         ${door2}
@@ -265,7 +317,7 @@ export function renderStudentEntryPage(
         </div>
       </section>`;
 
-      return shell(`<div class="home-main">${heroSection}${doorsGrid}${exploreSection}${ownerEntry}</div>`, "guide", "home");
+      return shell(`<div class="home-main">${heroSection}${askSection}${doorsGrid}${exploreSection}${ownerEntry}</div>`, "guide", "home");
     }
     const directions = `<nav aria-label="${message("entry.next")}"><h2>${message("entry.next")}</h2><ul>${route !== "beginner" ? `<li>${link("beginner", "entry.beginner")}</li>` : ""}${route !== "personal" ? `<li>${link("personal", "entry.personal")}</li>` : ""}<li>${link("home", "entry.return")}</li></ul></nav>`;
     if (route === "beginner") {

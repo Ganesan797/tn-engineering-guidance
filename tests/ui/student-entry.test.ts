@@ -32,7 +32,7 @@ test("home offers a distinct starting choice and three intents without duplicati
     for (const route of ["personal", "counselling"] as const) {
       assert.ok(html.includes(entryHref(route, language))); assert.ok(html.includes(`/colleges?lang=${language}`));
     }
-    assert.doesNotMatch(html, /<form|<input|profile\.|ELG\d|PREDICATE_|NEEDS_REVIEW|UNKNOWN_OR_UNPUBLISHED|snapshot_id/);
+    assert.doesNotMatch(html, /profile\.|ELG\d|PREDICATE_|NEEDS_REVIEW|UNKNOWN_OR_UNPUBLISHED|snapshot_id/);
     assert.doesNotMatch(html, /data-content-id="AW-01"|class="home-more"|href="\/beginner/);
     const introduction = renderStudentEntryPage({ route: "beginner", language }, pack);
     for (const paragraph of pack.items[0].presentations[language].body.split("\n\n")) {

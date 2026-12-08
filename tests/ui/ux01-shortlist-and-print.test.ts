@@ -27,9 +27,9 @@ test("UX-01: Header & bottom-nav preserve active shortlist IDs without leaking c
   );
   // Privacy invariant: cutoff/community/quota must NEVER be serialized into nav links
   assert.doesNotMatch(htmlTa, /href="\/m5-guidance[^"]*cutoff=192\.5/);
-  // data-working-shortlist syncs POST/GET shortlist state into sessionStorage
+  // data-working-shortlist syncs POST/GET shortlist state into tab-scoped window.name
   assert.match(htmlTa, /data-working-shortlist="2007~CS,2006~EC"/);
-  assert.match(htmlTa, /tnea_working_shortlist_v1/);
+  assert.match(htmlTa, /TNEA_SL:/);
 });
 
 test("UX-01: Print header uses Student Choice-Planning Worksheet and never claims Official TNEA status", () => {

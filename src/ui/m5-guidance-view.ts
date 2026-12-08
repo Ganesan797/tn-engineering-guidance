@@ -3313,10 +3313,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     contextSummaryLabel,
   } = input;
   const t = (taStr: string, enStr: string) => (lang === "ta" ? taStr : enStr);
-  const stagingModeLabel =
-    mentorConfig.provider === "gemini"
-      ? t("சோதனை · Live", "Staging · Live")
-      : t("சோதனை · Mock", "Staging · Mock");
+  const stagingModeLabel = t("AI உதவி வழிகாட்டி", "Optional AI Guide");
 
   const summaryTitle =
     idPrefix === "shortlist"
@@ -3381,14 +3378,14 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `if(d.officialEscalation&&d.officialEscalation.explanation){msg+=' ['+d.officialEscalation.explanation+']';}` +
     `out.textContent=msg;` +
     `if(turnEl&&d.conversationState&&typeof d.conversationState.turnCount==='number'){` +
-    `turnEl.textContent='${esc(t("சுற்று", "Turn"))} '+d.conversationState.turnCount+'/3';` +
+    `turnEl.textContent='${esc(t("கேள்வி", "Question"))} '+d.conversationState.turnCount+'/3';` +
     `}` +
     `if(actBox){actBox.innerHTML='';(d.suggestedActions||[]).slice(0,3).forEach(function(a){` +
     `var b=document.createElement('button');b.type='button';b.className='mentor-action-btn';` +
     `b.style.cssText='font-size:0.76rem;padding:0.28rem 0.55rem;border-radius:6px;border:1px solid #0f766e;background:#fff;color:#0f766e;cursor:pointer;margin-right:6px;margin-top:4px;';` +
     `b.textContent=a.displayLabel||a.actionKind;` +
     `b.onclick=function(){` +
-    `if(a.actionKind==='RESET_TOPIC'){window.__mentorResetNext=true;if(q)q.value='';out.textContent='';actBox.innerHTML='';if(turnEl)turnEl.textContent='${esc(t("சுற்று", "Turn"))} 0/3';}` +
+    `if(a.actionKind==='RESET_TOPIC'){window.__mentorResetNext=true;if(q)q.value='';out.textContent='';actBox.innerHTML='';if(turnEl)turnEl.textContent='${esc(t("3 கேள்விகள் வரை", "Up to 3 follow-ups"))}';}` +
     `else if(a.actionKind==='SHOW_OFFICIAL_GUIDANCE'&&a.payload&&a.payload.url==='https://www.tneaonline.org/'){window.open('https://www.tneaonline.org/','_blank','noopener');}` +
     `else if(a.actionKind==='OPEN_SHORTLIST'){window.location.href='?tab=shortlist&lang=${lang}&shortlist=${esc(shortlistIds.join(","))}';}` +
     `};actBox.appendChild(b);});}` +
@@ -3401,7 +3398,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
         <span>${summaryTitle}</span>
         <span class="mentor-badge-row">
           <span class="mentor-staging-badge">${esc(stagingModeLabel)}</span>
-          <span id="${turnId}" class="mentor-turn-badge">${esc(t("சுற்று", "Turn"))} 0/3</span>
+          <span id="${turnId}" class="mentor-turn-badge">${esc(t("3 கேள்விகள் வரை", "Up to 3 follow-ups"))}</span>
         </span>
       </summary>
       <p style="margin: 0.45rem 0; font-size: 0.8rem; color: #475569; line-height: 1.45;">
@@ -3421,7 +3418,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
         <button type="button" id="${submitId}" class="btn-action" style="min-height: 40px; background: #0f766e; color: #fff; border: none; border-radius: 6px; padding: 0.45rem 0.9rem; font-weight: 700; cursor: pointer;" onclick="${onSubmitJs}">
           ${t("விளக்கவும்", "Ask Mentor")}
         </button>
-        <button type="button" id="${resetId}" class="btn-action" style="min-height: 40px; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.45rem 0.7rem; font-size: 0.8rem; cursor: pointer;" onclick="(function(){window.__mentorResetNext=true;var q=document.getElementById('${qId}');var out=document.getElementById('${outId}');var act=document.getElementById('${actionsId}');var turnEl=document.getElementById('${turnId}');if(q)q.value='';if(out)out.textContent='';if(act)act.innerHTML='';if(turnEl)turnEl.textContent='${esc(t("சுற்று", "Turn"))} 0/3';})()">
+        <button type="button" id="${resetId}" class="btn-action" style="min-height: 40px; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.45rem 0.7rem; font-size: 0.8rem; cursor: pointer;" onclick="(function(){window.__mentorResetNext=true;var q=document.getElementById('${qId}');var out=document.getElementById('${outId}');var act=document.getElementById('${actionsId}');var turnEl=document.getElementById('${turnId}');if(q)q.value='';if(out)out.textContent='';if(act)act.innerHTML='';if(turnEl)turnEl.textContent='${esc(t("3 கேள்விகள் வரை", "Up to 3 follow-ups"))}';})()">
           ${t("புதிய தலைப்பு", "Reset Topic")}
         </button>
       </div>

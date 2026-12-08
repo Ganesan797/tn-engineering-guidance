@@ -26,7 +26,7 @@ const {
   submitStudentGuidanceForm,
 } = await import("../src/ui/student-guidance.ts");
 const { entryStateFromUrl } = await import("../src/student-entry/routing.ts");
-const { renderStudentEntryPage, renderReferenceGuidancePage } = await import("../src/ui/student-entry.ts");
+const { renderStudentEntryPage, renderReferenceGuidancePage, routeHomeQuestion } = await import("../src/ui/student-entry.ts");
 const { blankReferenceRequest } = await import("../src/ui/reference-request.ts");
 const { parseAwarenessPack, applyApprovedTamilStudentCopy } = await import("../src/student-semantics/awareness.ts");
 const { answerJourneyQuestion, editJourneyAnswer, EMPTY_JOURNEY, nextJourneyQuestion, parseJourneyState, retryUnknown } = await import("../src/m2/journey.ts");
@@ -432,6 +432,12 @@ const server = createServer(async (request, response) => {
     return;
   }
   // Local, opt-in owner review only; no request parameter supplies approvals.
+  if (request.method === "GET" && url.pathname === "/ask") {
+    const dest = routeHomeQuestion(url.searchParams.get("q") ?? "", language);
+    response.writeHead(302, { Location: dest, "Cache-Control": "no-store" });
+    response.end();
+    return;
+  }
   if (request.method === "GET" && url.pathname === "/colleges" && publicDirectory) {
     send(response, 200, renderGovernedPilot(url.searchParams, undefined, publicDirectory, undefined, "/colleges"));
     return;

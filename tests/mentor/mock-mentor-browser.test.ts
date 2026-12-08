@@ -263,7 +263,7 @@ test("M8-T06: AI-off full journey (MENTOR_QA_ENABLED=0) hides Mentor UI and pres
     const shortRes = await fetch(`${baseUrl}/m5-guidance?tab=shortlist&shortlist=1~CS,1217~CB&lang=en`);
     assert.equal(shortRes.status, 200);
     const shortHtml = await shortRes.text();
-    assert.ok(shortHtml.includes("Choice Order Planner"));
+    assert.ok(shortHtml.includes("Choice-list workspace"));
     assert.ok(!shortHtml.includes('<details class="mentor-explain-details'));
 
     // Held/no-data row renders deterministically with AI disabled
@@ -336,8 +336,8 @@ test("M8-T06: Bounded staging UI (comparison + shortlist, visible context chips,
     assert.ok(ctaIdx > 0 && mentorIdx > ctaIdx, "Mentor panel must appear AFTER deterministic results and CTA");
     assert.ok(compHtml.includes("mentor-context-chips"));
     assert.ok(compHtml.includes("Held / No historical data"));
-    assert.ok(compHtml.includes("Staging · Mock"));
-    assert.ok(compHtml.includes("Turn 0/3"));
+    assert.ok(compHtml.includes("Optional AI Guide"));
+    assert.ok(compHtml.includes("Up to 3 follow-ups"));
     assert.ok(!compHtml.includes("gemini-3.5-flash-lite"), "Model name must not leak into user-facing UI");
     assert.ok(!compHtml.includes("localStorage") && !compHtml.includes("sessionStorage"), "No persistent transcript storage");
 
