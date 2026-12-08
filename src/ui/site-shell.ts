@@ -119,7 +119,7 @@ export function renderSiteHeader(
   current: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff",
   languageControl: string,
   context?: "owner" | "synthetic",
-  stepOverride?: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff",
+  stepOverride?: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff" | "comparison" | "counselling",
   shortlistQuery?: string,
 ): string {
   const en = language === "en";
@@ -145,8 +145,10 @@ export function renderSiteHeader(
     study: { label: en ? "Admissions Flow: Stage 1 / 4 • TNEA Guide" : "சேர்க்கைப் பாதை: நிலை 1 / 4 · வழிகாட்டி", pct: "25%", width: "25%" },
     colleges: { label: en ? "Admissions Flow: Stage 2 / 4 • Colleges Directory" : "சேர்க்கைப் பாதை: நிலை 2 / 4 · கல்லூரிகள் பட்டியல்", pct: "50%", width: "50%" },
     cutoff: { label: en ? "Admissions Flow: Stage 3 / 4 • Cutoff Calculator" : "சேர்க்கைப் பாதை: நிலை 3 / 4 · கட்-ஆஃப் கணக்கீடு", pct: "75%", width: "75%" },
-    planner: { label: en ? "Admissions Flow: Stage 4 / 4 • Choice Order Planner" : "சேர்க்கைப் பாதை: நிலை 4 / 4 · விருப்பப் பட்டியல்", pct: "100%", width: "100%" },
-    review: { label: en ? "Review Mode" : "ஆய்வுப் பகுதி", pct: "100%", width: "100%" },
+    planner: { label: en ? "Choice-list workspace" : "விருப்பப் பட்டியல் பணியிடம்", pct: en ? "Workspace" : "பணியிடம்", width: "100%" },
+    comparison: { label: en ? "Compare using my cutoff" : "கட்-ஆஃப் ஒப்பீடு", pct: en ? "Compare" : "ஒப்பீடு", width: "75%" },
+    counselling: { label: en ? "Counselling guide" : "கலந்தாய்வு வழிகாட்டி", pct: en ? "Guide" : "வழிகாட்டி", width: "100%" },
+    review: { label: en ? "Review Mode" : "ஆய்வுப் பகுதி", pct: en ? "Review" : "ஆய்வு", width: "100%" },
   };
   const currentMeta = stepMeta[effectiveStep] ?? stepMeta.home;
 

@@ -682,6 +682,34 @@ export function renderM5GuidancePage(
       </a>
     </nav>`;
 
+  const headerStep =
+    activeTab === "shortlist"
+      ? "planner"
+      : activeTab === "counselling"
+      ? "counselling"
+      : "comparison";
+  const pageHeading =
+    activeTab === "shortlist"
+      ? t("விருப்பப் பட்டியல் பணியிடம்", "Choice-list workspace")
+      : activeTab === "counselling"
+      ? t("கலந்தாய்வு வழிகாட்டி", "Counselling guide")
+      : copy.title;
+  const pageSubtitle =
+    activeTab === "shortlist"
+      ? t(
+          "உங்கள் விருப்பங்களை முன்னுரிமைப்படி வரிசைப்படுத்தி, TNEA இணையதளப் பதிவிற்குத் தயாராக்குங்கள்.",
+          "Arrange your saved choices in priority order and prepare them for official TNEA entry."
+        )
+      : activeTab === "counselling"
+      ? t(
+          "TNEA சுற்றுகள், மேல்நோக்கிய நகர்வு (Upward Movement), மற்றும் சான்றிதழ் சரிபார்ப்பு பற்றிய அதிகாரப்பூர்வ வழிகாட்டி.",
+          "Verified guidance on TNEA rounds, Upward Movement, and official counselling steps."
+        )
+      : t(
+          "உங்கள் கட்-ஆஃப் மதிப்பெண்ணை TNEA அதிகாரப்பூர்வ தற்காலிக ஒதுக்கீடுகளுடன் ஒப்பிட்டு, உங்களுக்கான விருப்பப் பட்டியலைத் திட்டமிடுங்கள்.",
+          "Compare your marks with governed TNEA official provisional allotments and organize a balanced choice list for your counselling journey."
+        );
+
   return `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
@@ -1803,15 +1831,12 @@ export function renderM5GuidancePage(
   </style>
 </head>
 <body>
-  ${renderSiteHeader(lang, "planner", langControl, undefined, undefined, rawShortlist)}
+  ${renderSiteHeader(lang, "planner", langControl, undefined, headerStep, rawShortlist)}
   <main class="m5-container" data-working-shortlist="${esc(rawShortlist)}">
     <header class="m5-header-card" ${hasSearched && activeTab === "comparison" ? 'style="display: none;"' : ""}>
-      <h1>${esc(copy.title)}</h1>
+      <h1>${esc(pageHeading)}</h1>
       <p style="font-size: 0.95rem; color: #334155; margin: 0.25rem 0 0.5rem; line-height: 1.5; font-weight: 500;">
-        ${t(
-          "உங்கள் கட்-ஆஃப் மதிப்பெண்ணை TNEA அதிகாரப்பூர்வ தற்காலிக ஒதுக்கீடுகளுடன் ஒப்பிட்டு, உங்களுக்கான விருப்பப் பட்டியலைத் திட்டமிடுங்கள்.",
-          "Compare your marks with governed TNEA official provisional allotments and organize a balanced choice list for your counselling journey."
-        )}
+        ${pageSubtitle}
       </p>
       <details class="gov-header-details" style="border-left: 3px solid #2563eb; padding-left: 0.75rem; margin-top: 0.4rem;">
         <summary style="cursor: pointer; font-size: 0.88rem; font-weight: 700; color: #1d4ed8; padding: 0.2rem 0;">
@@ -2553,7 +2578,17 @@ function renderComparisonTab(
         <button type="button" class="filter-sheet-close" onclick="var d=document.getElementById('m5-filter-dialog'); if(d) d.close();" aria-label="${t("மூடு", "Close")}">✕</button>
       </div>
       <div class="filter-sheet-body">
-        ${renderSearchForm()}
+        <div class="screen-only" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-bottom: 1rem;">
+        <a href="/colleges?lang=${lang}" style="display: block; padding: 0.85rem 1rem; border-radius: 10px; background: #ffffff; border: 1.5px solid #cbd5e1; text-decoration: none; color: #0f172a;">
+          <strong style="display: block; font-size: 0.96rem; color: #0f766e;">${t("மதிப்பெண் இல்லாமல் தேடு", "Explore without marks")}</strong>
+          <span style="display: block; font-size: 0.82rem; color: #475569; margin-top: 0.2rem;">${t("கட்-ஆஃப் இல்லாமல் கல்லூரிகள் மற்றும் பாடப்பிரிவுகளைப் பார்க்கவும்.", "Browse colleges and branches freely without entering cutoff marks.")}</span>
+        </a>
+        <div style="padding: 0.85rem 1rem; border-radius: 10px; background: #f0fdfa; border: 1.5px solid #0f766e; color: #0f172a;">
+          <strong style="display: block; font-size: 0.96rem; color: #0f766e;">${t("என் கட்-ஆஃப் கொண்டு ஒப்பிடு", "Compare using my cutoff")}</strong>
+          <span style="display: block; font-size: 0.82rem; color: #334155; margin-top: 0.2rem;">${t("கீழே உங்கள் கட்-ஆஃப் மற்றும் பிரிவை உள்ளிட்டு முந்தைய ஆண்டு ஒதுக்கீட்டுடன் ஒப்பிடுங்கள்.", "Enter your cutoff and category below to compare with past allotments.")}</span>
+        </div>
+      </div>
+      ${renderSearchForm()}
       </div>
     </dialog>
   `;
@@ -2715,6 +2750,16 @@ function renderComparisonTab(
       </aside>`
           : ""
       }
+      <div class="screen-only" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-bottom: 1rem;">
+        <a href="/colleges?lang=${lang}" style="display: block; padding: 0.85rem 1rem; border-radius: 10px; background: #ffffff; border: 1.5px solid #cbd5e1; text-decoration: none; color: #0f172a;">
+          <strong style="display: block; font-size: 0.96rem; color: #0f766e;">${t("மதிப்பெண் இல்லாமல் தேடு", "Explore without marks")}</strong>
+          <span style="display: block; font-size: 0.82rem; color: #475569; margin-top: 0.2rem;">${t("கட்-ஆஃப் இல்லாமல் கல்லூரிகள் மற்றும் பாடப்பிரிவுகளைப் பார்க்கவும்.", "Browse colleges and branches freely without entering cutoff marks.")}</span>
+        </a>
+        <div style="padding: 0.85rem 1rem; border-radius: 10px; background: #f0fdfa; border: 1.5px solid #0f766e; color: #0f172a;">
+          <strong style="display: block; font-size: 0.96rem; color: #0f766e;">${t("என் கட்-ஆஃப் கொண்டு ஒப்பிடு", "Compare using my cutoff")}</strong>
+          <span style="display: block; font-size: 0.82rem; color: #334155; margin-top: 0.2rem;">${t("கீழே உங்கள் கட்-ஆஃப் மற்றும் பிரிவை உள்ளிட்டு முந்தைய ஆண்டு ஒதுக்கீட்டுடன் ஒப்பிடுங்கள்.", "Enter your cutoff and category below to compare with past allotments.")}</span>
+        </div>
+      </div>
       ${renderSearchForm()}
       ${renderLearnBeforeComparing()}
     </section>
