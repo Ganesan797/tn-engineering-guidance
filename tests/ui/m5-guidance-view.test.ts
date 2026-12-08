@@ -145,7 +145,7 @@ test("M5 UI: Shortlist tab displays choice order and reordering controls without
   });
   const html = renderM5GuidancePage(params);
 
-  assert.ok(html.includes("Choice Order Planner"), "Must show shortlist planner title");
+  assert.ok(html.includes("Choice-list workspace"), "Must show shortlist planner title");
   assert.ok(html.includes("#1"), "Must display Choice #1");
   assert.ok(html.includes("#2"), "Must display Choice #2");
   assert.ok(html.includes("#3"), "Must display Choice #3");
@@ -212,11 +212,11 @@ test("M6-T02 Choice List Print & Export: Ink-friendly @media print stylesheet, p
   assert.ok(printHeaderMatch, "Tamil shortlist must render print-header block");
   const taPrintHeader = printHeaderMatch[1];
   assert.ok(
-    taPrintHeader.includes("தமிழ்நாடு பொறியியல் சேர்க்கை (TNEA) — மாணவர் விருப்ப முன்னுரிமைப் பணித்தாள்"),
+    taPrintHeader.includes("தமிழ்நாடு பொறியியல் சேர்க்கை (TNEA) — மாணவர் விருப்பத் திட்டமிடல் பணித்தாள்"),
     "Tamil print header must display Tamil worksheet title"
   );
   assert.ok(
-    taPrintHeader.includes("அதிகாரப்பூர்வ TNEA விருப்பப் பதிவு முன்னுரிமைப் பணித்தாள் — கணிப்பு அல்லாத குறிப்புப் படிவம்"),
+    taPrintHeader.includes("மாணவர் விருப்பத் திட்டமிடல் பணித்தாள் — அதிகாரப்பூர்வ TNEA சமர்ப்பிப்பு அல்ல (கணிப்பு அல்லாத குறிப்பு)"),
     "Tamil print header must display Tamil non-predictive reference subtitle"
   );
   assert.ok(

@@ -47,7 +47,7 @@ export const SITE_SHELL_CSS = `
 .nav-tab-item.active .nav-icon-wrap{background:#e6f4ea}
 .nav-tab-item.active .nav-icon{stroke:#0f766e}
 .nav-tab-item .nav-icon{width:22px;height:22px;flex-shrink:0}
-.nav-tab-label{font-size:0.72rem;line-height:1.2;text-align:center;font-weight:650}
+.nav-tab-label{font-size:0.76rem;line-height:1.25;text-align:center;font-weight:650}
 .nav-badge{position:absolute;top:-2px;right:4px;min-width:16px;height:16px;padding:0 4px;background:#d97706;color:#ffffff;border-radius:9999px;font-size:0.62rem;font-weight:800;display:flex;align-items:center;justify-content:center;line-height:1}
 @media(min-width:768px){.site-bottom-nav{display:none !important}}
 .site-language .lang-short{display:none !important}
@@ -64,7 +64,7 @@ export const SITE_SHELL_CSS = `
   .site-brand-sub{display:block;font-size:0.64rem;color:#ccfbf1;font-weight:500;line-height:1.2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .civic-trust-badge{display:none}
   .site-language{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;background:rgba(0,0,0,0.25);padding:2px;border-radius:9999px;border:1px solid rgba(255,255,255,0.25)}
-  .site-language a,.site-language button,.site-language span{min-height:36px;padding:4px 10px;font-size:0.75rem;background:transparent;color:#e6fffa;border:none;border-radius:9999px;font-weight:600;text-decoration:none;box-sizing:border-box}
+  .site-language a,.site-language button,.site-language span{min-height:44px;padding:6px 12px;font-size:0.8rem;background:transparent;color:#e6fffa;border:none;border-radius:9999px;font-weight:600;text-decoration:none;box-sizing:border-box}
   .site-language [aria-current]{background:#ffffff !important;color:#0f766e !important;font-weight:800;border:none;box-shadow:0 1px 3px rgba(0,0,0,0.15)}
   .site-language [aria-current] *{color:#0f766e !important}
   .site-nav{display:none !important}
@@ -78,7 +78,7 @@ export const SITE_SHELL_CSS = `
 .quick-tile:hover{transform:translateY(-2px);border-color:#0f766e;box-shadow:0 4px 12px rgba(15,118,110,0.12)}
 .quick-tile-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .quick-tile-title{font-size:0.92rem;font-weight:800;color:#0f172a;line-height:1.25}
-.quick-tile-sub{font-size:0.74rem;color:#64748b;line-height:1.3}
+.quick-tile-sub{font-size:0.8rem;color:#475569;line-height:1.35}
 .phone-chips-card{background:#ffffff;border:1.5px solid #dce7e5;border-radius:16px;padding:14px 16px;margin:0.75rem 0 1rem;box-shadow:0 1px 3px rgba(15,23,42,0.03)}
 .phone-chips-label{font-size:0.85rem;font-weight:800;color:#0f172a;margin-bottom:10px}
 .chips-wrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -119,15 +119,20 @@ export function renderSiteHeader(
   current: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff",
   languageControl: string,
   context?: "owner" | "synthetic",
-  stepOverride?: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff",
+  stepOverride?: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff" | "comparison" | "counselling",
+  shortlistQuery?: string,
 ): string {
   const en = language === "en";
+  const cleanShortlist = (shortlistQuery ?? "").trim();
+  const plannerHref = cleanShortlist
+    ? `/m5-guidance?tab=shortlist&lang=${language}&shortlist=${encodeURIComponent(cleanShortlist)}`
+    : `/m5-guidance?lang=${language}`;
   const nav: readonly [string, string, typeof current][] = [
     [en ? "Home" : "முகப்பு", en ? "/?lang=en" : "/", "home"],
     [en ? "Guidance" : "வழிகாட்டி", `/journey?step=awareness&lang=${language}`, "journey"],
     [en ? "Study" : "படிப்புகள்", `/journey?step=study&lang=${language}`, "study"],
     [en ? "Colleges" : "கல்லூரிகள்", `/colleges?lang=${language}`, "colleges"],
-    [en ? "Choice Planner" : "விருப்பப் பட்டியல்", `/m5-guidance?lang=${language}`, "planner"],
+    [en ? "Choice Planner" : "விருப்பப் பட்டியல்", plannerHref, "planner"],
   ];
   const label = en ? "Main navigation" : "முதன்மை வழிசெலுத்தல்";
   const contextLabel = context === "owner" ? (en ? "Internal owner preview" : "உள்நிலை உரிமையாளர் ஆய்வு")
@@ -140,8 +145,10 @@ export function renderSiteHeader(
     study: { label: en ? "Admissions Flow: Stage 1 / 4 • TNEA Guide" : "சேர்க்கைப் பாதை: நிலை 1 / 4 · வழிகாட்டி", pct: "25%", width: "25%" },
     colleges: { label: en ? "Admissions Flow: Stage 2 / 4 • Colleges Directory" : "சேர்க்கைப் பாதை: நிலை 2 / 4 · கல்லூரிகள் பட்டியல்", pct: "50%", width: "50%" },
     cutoff: { label: en ? "Admissions Flow: Stage 3 / 4 • Cutoff Calculator" : "சேர்க்கைப் பாதை: நிலை 3 / 4 · கட்-ஆஃப் கணக்கீடு", pct: "75%", width: "75%" },
-    planner: { label: en ? "Admissions Flow: Stage 4 / 4 • Choice Order Planner" : "சேர்க்கைப் பாதை: நிலை 4 / 4 · விருப்பப் பட்டியல்", pct: "100%", width: "100%" },
-    review: { label: en ? "Review Mode" : "ஆய்வுப் பகுதி", pct: "100%", width: "100%" },
+    planner: { label: en ? "Choice-list workspace" : "விருப்பப் பட்டியல் பணியிடம்", pct: en ? "Workspace" : "பணியிடம்", width: "100%" },
+    comparison: { label: en ? "Compare using my cutoff" : "கட்-ஆஃப் ஒப்பீடு", pct: en ? "Compare" : "ஒப்பீடு", width: "75%" },
+    counselling: { label: en ? "Counselling guide" : "கலந்தாய்வு வழிகாட்டி", pct: en ? "Guide" : "வழிகாட்டி", width: "100%" },
+    review: { label: en ? "Review Mode" : "ஆய்வுப் பகுதி", pct: en ? "Review" : "ஆய்வு", width: "100%" },
   };
   const currentMeta = stepMeta[effectiveStep] ?? stepMeta.home;
 
@@ -152,17 +159,28 @@ export function renderSiteHeader(
   return `<header class="site-header"><div class="site-header-inner"><div class="site-brand-container"><a class="site-brand" href="${en ? "/?lang=en" : "/"}">${LOGO_CONCEPT_2_SVG}<div class="site-brand-text"><span class="site-brand-title">${en ? "TN Engineering Guidance" : "தமிழ்நாடு பொறியியல் வழிகாட்டி"}</span><span class="site-brand-sub">${en ? "Free • No Ads • No Tracking" : "இலவசம் • விளம்பரமில்லை • தரவு சேமிப்பில்லை"}</span></div></a>${trustBadge}</div><nav class="site-nav" aria-label="${label}">${nav.map(([text, href, key]) => `<a href="${href}"${key === current ? ' aria-current="page"' : ""}>${text}</a>`).join("")}</nav><div class="site-language" aria-label="${en ? "Language" : "மொழி"}">${languageControl}</div>${contextLabel ? `<div class="site-context">${contextLabel}</div>` : ""}</div>${wayfindingBar}</header>`;
 }
 
-export function renderIndependenceFooter(language: "ta" | "en"): string {
+export function renderIndependenceFooter(
+  language: "ta" | "en",
+  includeShortlistSync: boolean = true,
+): string {
   const en = language === "en";
-  return `<footer class="site-independence-footer" role="contentinfo"><div class="independence-inner"><p class="independence-title"><strong>${en ? "Independent Guidance Notice" : "முக்கிய அறிவிப்பு"}</strong></p><p class="independence-text">${en ? "This application is an independent, public-interest guidance tool designed to help students and parents navigate admissions clearly. It is not an official portal of the Government of Tamil Nadu or TNEA. All historical cutoff and college data are verified against official TNEA and DOTE published sources. Official registration, document verification, counselling fee payment, and final choice submission must be performed exclusively on the official portal at <a href=\"https://www.tneaonline.org/\" target=\"_blank\" rel=\"noopener\">tneaonline.org</a>." : "இது மாணவர்கள் மற்றும் பெற்றோர்களின் புரிதலுக்காக உருவாக்கப்பட்ட இலவச வழிகாட்டுதல் தளம் மட்டுமே; தமிழ்நாடு அரசு அல்லது TNEA அமைப்பின் அதிகாரப்பூர்வ இணையதளம் அல்ல. இங்குள்ள தகவல்கள் அதிகாரப்பூர்வ TNEA மற்றும் DOTE அறிவிப்புகளின் அடிப்படையில் தொகுக்கப்பட்டுள்ளன. சேர்க்கை விண்ணப்பம், கட்டணம் செலுத்துதல் மற்றும் விருப்பப் பதிவு அனைத்தையும் <a href=\"https://www.tneaonline.org/\" target=\"_blank\" rel=\"noopener\">tneaonline.org</a> என்ற அதிகாரப்பூர்வ இணையதளத்தில் மட்டுமே செய்ய வேண்டும்."}</p></div></footer>`;
+  const shortlistSyncScript = includeShortlistSync
+    ? `<script data-shortlist-sync="1">(function(){try{var PFX="TNEA_SL:",VALID=/^\\d+~[A-Z0-9]+(?:,\\d+~[A-Z0-9]+)*$/i,p=new URLSearchParams(window.location.search),m=document.querySelector(".m5-container"),srv=m?m.getAttribute("data-working-shortlist")||"":"",readSaved=function(){return window.name&&window.name.indexOf(PFX)===0?window.name.slice(PFX.length):"";},writeSaved=function(v){window.name=v?PFX+v:"";};if(p.has("shortlist")){var qv=(p.get("shortlist")||"").trim();if(!qv){writeSaved("");}else if(VALID.test(qv)){writeSaved(qv);}}else if(srv&&VALID.test(srv)){writeSaved(srv);}var saved=readSaved();if(!saved||!VALID.test(saved))return;if(window.location.pathname==="/m5-guidance"&&!p.has("shortlist")&&!srv&&!p.get("tab")){p.set("tab","shortlist");p.set("shortlist",saved);window.location.replace("/m5-guidance?"+p.toString());return;}document.querySelectorAll('a[href*="/m5-guidance"]').forEach(function(a){var h=a.getAttribute("href")||"";if(!h||h.indexOf("shortlist=")!==-1)return;var u=new URL(h,window.location.origin);if(!u.searchParams.has("shortlist")){if(!u.searchParams.get("tab"))u.searchParams.set("tab","shortlist");u.searchParams.set("shortlist",saved);a.setAttribute("href",u.pathname+u.search);}});var bNav=document.querySelector('#site-bottom-nav a[href*="/m5-guidance"] .nav-icon-wrap');if(bNav&&!bNav.querySelector(".nav-badge")){var cnt=saved.split(",").filter(Boolean).length;if(cnt>0){var sp=document.createElement("span");sp.className="nav-badge";sp.textContent=String(cnt);bNav.appendChild(sp);}}}catch(e){}})();</script>`
+    : "";
+  return `<footer class="site-independence-footer" role="contentinfo"><div class="independence-inner"><p class="independence-title"><strong>${en ? "Independent Guidance Notice" : "முக்கிய அறிவிப்பு"}</strong></p><p class="independence-text">${en ? "This application is an independent, public-interest guidance tool designed to help students and parents navigate admissions clearly. It is not an official portal of the Government of Tamil Nadu or TNEA. All historical cutoff and college data are verified against official TNEA and DOTE published sources. Official registration, document verification, counselling fee payment, and final choice submission must be performed exclusively on the official portal at <a href=\"https://www.tneaonline.org/\" target=\"_blank\" rel=\"noopener\">tneaonline.org</a>." : "இது மாணவர்கள் மற்றும் பெற்றோர்களின் புரிதலுக்காக உருவாக்கப்பட்ட இலவச வழிகாட்டுதல் தளம் மட்டுமே; தமிழ்நாடு அரசு அல்லது TNEA அமைப்பின் அதிகாரப்பூர்வ இணையதளம் அல்ல. இங்குள்ள தகவல்கள் அதிகாரப்பூர்வ TNEA மற்றும் DOTE அறிவிப்புகளின் அடிப்படையில் தொகுக்கப்பட்டுள்ளன. சேர்க்கை விண்ணப்பம், கட்டணம் செலுத்துதல் மற்றும் விருப்பப் பதிவு அனைத்தையும் <a href=\"https://www.tneaonline.org/\" target=\"_blank\" rel=\"noopener\">tneaonline.org</a> என்ற அதிகாரப்பூர்வ இணையதளத்தில் மட்டுமே செய்ய வேண்டும்."}</p></div></footer>${shortlistSyncScript}`;
 }
 
 export function renderSiteBottomNav(
   language: "ta" | "en",
   activeTab: "guide" | "colleges" | "cutoff" | "shortlist" | "home",
   shortlistCount?: number,
+  shortlistQuery?: string,
 ): string {
   const en = language === "en";
+  const cleanShortlist = (shortlistQuery ?? "").trim();
+  const shortlistHref = cleanShortlist
+    ? `/m5-guidance?tab=shortlist&lang=${language}&shortlist=${encodeURIComponent(cleanShortlist)}`
+    : `/m5-guidance?tab=shortlist&lang=${language}`;
   const tabs = [
     {
       id: "home",
@@ -188,7 +206,7 @@ export function renderSiteBottomNav(
     {
       id: "shortlist",
       label: en ? "Shortlist" : "பட்டியல்",
-      href: `/m5-guidance?tab=shortlist&lang=${language}`,
+      href: shortlistHref,
       icon: `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>`,
       isActive: activeTab === "shortlist",
     },

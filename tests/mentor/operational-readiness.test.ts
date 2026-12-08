@@ -58,7 +58,7 @@ test("M8-T08 Configuration, Multi-Gate Live Activation, and Kill Switch", async 
   process.env.MENTOR_QA_ENABLED = "0";
   try {
     const html = renderM5GuidancePage(new URLSearchParams("tab=shortlist&shortlist=1~CS&lang=ta"));
-    assert.ok(html.includes("Choice Order Planner"));
+    assert.ok(html.includes("விருப்பப் பட்டியல் பணியிடம்"));
     assert.ok(!html.includes('<details class="mentor-explain-details'));
   } finally {
     if (prevFlag === undefined) delete process.env.MENTOR_QA_ENABLED;
