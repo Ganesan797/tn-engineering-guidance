@@ -169,6 +169,11 @@ export function buildVettedFallbackReply(input: {
           ? `நீங்கள் ${requestedBranchLabel} பற்றி பொதுவாகக் கேட்டுள்ளீர்கள். தற்போதைய தேர்வு ${selected.programmeName} (${selected.programmeCode}); அதன் தேர்வு சார்ந்த உண்மைகள் தனியாகவே இருக்கும். `
           : `You asked about ${requestedBranchLabel} generally. Your current selection is ${selected.programmeName} (${selected.programmeCode}); facts about that selection remain separate. `
         : "";
+      if (ta) {
+        const localizedTa = BRANCH_STUDY_SUMMARIES[branchCode]?.ta;
+        if (localizedTa) return `${contextNote}${localizedTa}`;
+        return `${contextNote}${requestedBranchLabel} பாடத்திட்டத்தைப் பற்றி சரிபார்க்கப்பட்ட தமிழ் வழிகாட்டி இப்போது கிடைக்கவில்லை.`;
+      }
       return `${contextNote}${approvedBranchKnowledge.content}`;
     }
     const fallbackName = BRANCH_STUDY_SUMMARIES[branchCode]?.label ?? branchCode;
@@ -177,6 +182,31 @@ export function buildVettedFallbackReply(input: {
     return ta
       ? `நீங்கள் ${fallbackName} பற்றி கேட்டுள்ளீர்கள். ${differentSelection ? `தற்போதைய தேர்வு ${selected.programmeName} (${selected.programmeCode}) என்ற வேறு பிரிவு. ` : ""}${fallbackName} பாடத்திட்டத்தைப் பற்றி சரிபார்க்கப்பட்ட வழிகாட்டி இப்போது கிடைக்கவில்லை.`
       : `You asked about ${fallbackName}. ${differentSelection ? `Your current selection is ${selected.programmeName} (${selected.programmeCode}), a different branch. ` : ""}A reviewed guide for ${fallbackName} is not available in this response.`;
+  }
+
+  // 4b. Subject / Maths difficulty follow-up (never dump unrelated cutoff data)
+  if (
+    /\b(maths?|mathematics|physics|chemistry)\b|கணிதம்|இயற்பியல்|வேதியியல்/i.test(question) &&
+    /\b(difficult|hard|tough|weak|struggl)\b|கஷ்டம்|சிரமம்|அப்போ/i.test(question)
+  ) {
+    const branchCode = requestedBranches[0] ?? context.selected_evidence[0]?.programmeCode ?? "CS";
+    const branchLabel =
+      BRANCH_STUDY_SUMMARIES[branchCode]?.label ??
+      context.selected_evidence[0]?.programmeName ??
+      branchCode;
+    return ta
+      ? `${branchLabel} உட்பட பொறியியல் படிப்புகளில் முதல் ஆண்டில் கணித அடிப்படைகள் படிப்படியாகக் கற்றுக்கொடுக்கப்படும். இப்போது கணிதம் சற்று சிரமமாகத் தோன்றினாலும், அடிப்படைப் பயிற்சியுடன் சமாளிக்க முடியும்; உங்கள் ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம்.`
+      : `In ${branchLabel} and other engineering branches, foundational mathematics is taught step-by-step in the first year. Even if Maths feels challenging now, steady practice of basics helps; the final choice is yours.`;
+  }
+
+  // 4c. Historical evidence provenance ("why is this shown?")
+  if (/(?:why\s+is\s+(?:this|it)\s+(?:shown|displayed)|ஏன்\s*காட்டப்படுகிறது|ஏன்\s*தெரிகிறது)/i.test(question)) {
+    const active = context.selected_evidence[0];
+    if (active) {
+      return ta
+        ? `${active.collegeName} (${active.collegeCode}) — ${active.programmeName} (${active.programmeCode}) விருப்பம் நீங்கள் தேர்ந்தெடுத்த ${active.year} ${active.round}, ${active.community} (${active.quota}) வடிகட்டிகளுடன் பொருந்துவதால் இந்த முந்தைய தற்காலிக ஒதுக்கீட்டுக் குறைந்தபட்ச மதிப்பெண் (${active.observedMinimumMark}) காட்டப்படுகிறது. இது அதிகாரப்பூர்வ இறுதி கட்-ஆஃப் அல்ல, சேர்க்கை கணிப்பும் அல்ல.`
+        : `This historical provisional allotment minimum mark (${active.observedMinimumMark}) is shown because ${active.collegeName} (${active.collegeCode}) — ${active.programmeName} (${active.programmeCode}) matches your active ${active.year} ${active.round}, ${active.community} (${active.quota}) filters. It is a past observation only, not an official closing cutoff or admission prediction.`;
+    }
   }
 
   // 5. Parents communication follow-up (S9-T2)

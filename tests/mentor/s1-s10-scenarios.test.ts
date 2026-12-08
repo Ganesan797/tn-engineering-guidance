@@ -347,7 +347,8 @@ test("S9-T1: explicit CSE study question is not replaced by selected ECE; govern
     explanationProvider: provider,
   });
   assert.equal(response.fallbackSource, "OUTPUT_VALIDATOR");
-  assert.match(response.reply, /CSE covers core computing theory, systems, algorithms, and software/);
+  assert.match(response.reply, /CSE \(Computer Science and Engineering\) பிரிவில்/);
+  assert.doesNotMatch(response.reply, /CSE covers core computing theory/);
   assert.match(response.reply, /current|தற்போதைய/);
   assert.doesNotMatch(response.reply, /circuits and communication systems/);
 });

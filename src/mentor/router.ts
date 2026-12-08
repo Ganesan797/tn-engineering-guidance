@@ -329,10 +329,12 @@ export function routeMentorRequest(
 
   // 10. Zero-context guard for shortlist/college comparison & empty selection
   // Allow general academic branch-vs-branch questions (e.g. "ECE vs EEE") even with 1 item selected.
+  const isAcademicBranchComparison =
+    /\b(ece|eee|cse|mech|civil|it)\b.*(vs|வித்தியாசம்)/i.test(question);
   const isCompareRequest =
-    request.intent === "COMPARE_SELECTED_OPTIONS" ||
-    (/\bcompare\b.*(selected|options|colleges)|ஒப்பிடு/i.test(question) &&
-      !/\b(ece|eee|cse|mech|civil|it)\b.*(vs|வித்தியாசம்)/i.test(question));
+    !isAcademicBranchComparison &&
+    (request.intent === "COMPARE_SELECTED_OPTIONS" ||
+      /\bcompare\b.*(selected|options|colleges)|ஒப்பிடு/i.test(question));
   if (isCompareRequest && context.selected_evidence.length < 2) {
     return {
       route: "INSUFFICIENT_EVIDENCE",

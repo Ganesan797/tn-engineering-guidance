@@ -99,7 +99,9 @@ export class MentorSessionStore {
       };
     }
 
-    const topicChanged = existing.topicId !== input.nextTopicId;
+    const topicChanged =
+      existing.topicId !== input.nextTopicId &&
+      input.nextTopicId !== "GENERAL_ENGINEERING_AWARENESS";
     const workspaceChanged = existing.workspaceRevision !== input.currentWorkspaceRevision;
     if (topicChanged || workspaceChanged) {
       this.sessions.delete(input.sessionId);

@@ -583,13 +583,23 @@ export function validateLlmReply(
         return requestedBranchCodes.has(bCode);
       };
 
-      const branchCodeParenMatches = cleaned.match(/\(([A-Z]{2,4})\)/g) ?? [];
+      const BRANCH_CODE_ALIASES: Record<string, string> = {
+        CSE: "CS",
+        ECE: "EC",
+        EEE: "EE",
+        MECH: "ME",
+        CIVIL: "CE",
+        AIDS: "AD",
+      };
+      const normalizeBranchCode = (code: string): string => BRANCH_CODE_ALIASES[code] ?? code;
+
+      const branchCodeParenMatches = cleaned.match(/\(([A-Z]{2,5})\)/g) ?? [];
       for (const token of branchCodeParenMatches) {
         const bCode = token.slice(1, -1).toUpperCase();
         if (bCode === "OC" || bCode === "BC" || bCode === "SC" || bCode === "ST" || bCode === "TNEA") continue;
         if (GOVERNED_INSTITUTION_TYPE_TOKENS.has(bCode)) continue;
         if (allowedAliasesUpper.has(bCode)) continue;
-        if (!isBranchAllowed(bCode)) {
+        if (!isBranchAllowed(normalizeBranchCode(bCode))) {
           throw new UnsafeModelOutputError(`Entity mismatch: unpaired or fake branch code ${bCode}`, "ENTITY_FIDELITY");
         }
       }
