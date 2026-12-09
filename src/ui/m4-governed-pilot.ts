@@ -189,7 +189,7 @@ export function renderGovernedPilot(params: URLSearchParams, input: PilotInput =
   if (branch && i.programme !== branch) return false;
   if (college && college !== "all" && i.college !== college) return false;
   if (district) {
-   const itemDist = (i.district ?? (usesApprovedDirectory ? COHORT_300_METADATA[i.college]?.district ?? "" : "")).toLowerCase();
+   const itemDist = (i.district ?? "").toLowerCase();
    if (!itemDist || itemDist !== district.toLowerCase()) return false;
   }
   if (type) {
@@ -207,7 +207,7 @@ export function renderGovernedPilot(params: URLSearchParams, input: PilotInput =
    if (!isMatch) return false;
   }
   const meta = usesApprovedDirectory ? COHORT_300_METADATA[i.college] : undefined;
-  const distText = i.district ?? meta?.district ?? "";
+  const distText = i.district ?? "";
   const aliasText = (meta?.aliases ?? []).join(" ");
   return matchesSearch((i.collegeName+" "+i.college+" "+i.programmeName+" "+i.programme+(distText?" "+distText:"")+(aliasText?" "+aliasText:"")).toLowerCase(), i.collegeName, search);
  });
@@ -225,12 +225,7 @@ export function renderGovernedPilot(params: URLSearchParams, input: PilotInput =
    .trim()
    .toLowerCase()
    .replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
- const rawDistrictCandidates = usesApprovedDirectory
-  ? [
-     ...items.map(i=>i.district).filter((v):v is string=>!!v),
-     ...Object.values(COHORT_300_METADATA).map(m=>m.district).filter(Boolean),
-    ]
-  : items.map(i=>i.district).filter((v):v is string=>!!v);
+ const rawDistrictCandidates = items.map(i=>i.district).filter((v):v is string=>!!v);
  const districtMap = new Map<string, string>();
  for (const d of rawDistrictCandidates) {
   const key = d.trim().toLowerCase();
@@ -264,8 +259,7 @@ export function renderGovernedPilot(params: URLSearchParams, input: PilotInput =
   const uniqueCols = new Map<string, { code: string; name: string; district: string; catKey: string }>();
   for (const i of items) {
    if (!uniqueCols.has(i.college)) {
-    const meta = COHORT_300_METADATA[i.college];
-    const dist = i.district ?? meta?.district ?? "";
+    const dist = i.district ?? "";
     const cat = getDoteCategoryForItem(i).key;
     uniqueCols.set(i.college, {
      code: i.college,
@@ -313,8 +307,7 @@ export function renderGovernedPilot(params: URLSearchParams, input: PilotInput =
  const textLink=(values:Record<string,string>,label:string,keepContext=true)=>`<a class="text-link" href="${esc(query(values,keepContext))}">${esc(label)}</a>`;
  const primary=(values:Record<string,string>,label:string)=>`<a class="action primary" href="${esc(query(values))}">${esc(label)}</a>`;
  const guidance=(label:string,emphasized=false)=>`<a class="${emphasized?"action primary":"text-link"}" href="/journey?step=awareness&amp;lang=${lang}">${esc(label)}</a>`;
- const resolvedDistrict = (i: (typeof items)[number]): string | null =>
-  i.district ?? (usesApprovedDirectory ? COHORT_300_METADATA[i.college]?.district ?? null : null);
+ const resolvedDistrict = (i: (typeof items)[number]): string | null => i.district ?? null;
  const resolvedTypeName = (i: (typeof items)[number]): string => {
   if (i.type && types[i.type]) return typeName(i.type);
   if (usesApprovedDirectory && COHORT_300_METADATA[i.college]) {
