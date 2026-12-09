@@ -1827,13 +1827,82 @@ export function renderM5GuidancePage(
     .mentor-chip {
       display: inline-block;
       font-size: 0.75rem;
-      padding: 0.18rem 0.5rem;
+      padding: 0.18rem 0.55rem;
       border-radius: 6px;
-      background: #eef2ff;
-      color: #1e3a8a;
-      border: 1px solid #c7d2fe;
+      background: #FAF6EE;
+      color: #0f2c59;
+      border: 1px solid #E7E2D8;
       max-width: 100%;
       overflow-wrap: anywhere;
+    }
+    .mentor-thread {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      margin: 0.75rem 0;
+    }
+    .mentor-msg-user {
+      align-self: flex-end;
+      max-width: 88%;
+      background: #f0fdfa;
+      border: 1px solid #99e2da;
+      color: #0f2c59;
+      border-radius: 14px 14px 4px 14px;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+    .mentor-msg-bot {
+      align-self: flex-start;
+      max-width: 96%;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-left: 3.5px solid #0f766e;
+      color: #0f172a;
+      border-radius: 4px 14px 14px 14px;
+      padding: 0.7rem 0.9rem;
+      font-size: 0.94rem;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+    }
+    .mentor-msg-bot.is-fallback {
+      border-left-color: #d97706;
+      background: #fffbeb;
+    }
+    .mentor-msg-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 750;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      margin-bottom: 0.35rem;
+      background: #f0fdfa;
+      color: #0f766e;
+      border: 1px solid #ccfbf1;
+    }
+    .mentor-msg-bot.is-fallback .mentor-msg-tag {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: #fde68a;
+    }
+    .mentor-msg-bot p {
+      margin: 0.3rem 0;
+    }
+    .mentor-sources-drawer {
+      margin-top: 0.5rem;
+      padding-top: 0.4rem;
+      border-top: 1px solid #f1f5f9;
+      font-size: 0.82rem;
+      color: #475569;
+    }
+    .mentor-sources-drawer summary {
+      cursor: pointer;
+      font-weight: 650;
+      color: #0f766e;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
     }
     .mentor-input-row {
       display: flex;
@@ -1845,12 +1914,29 @@ export function renderM5GuidancePage(
       min-width: 0;
       width: 100%;
       flex: 1 1 200px;
-      min-height: 40px;
-      padding: 0.4rem 0.65rem;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      font-size: 0.85rem;
+      min-height: 44px;
+      padding: 0.5rem 0.75rem;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 1rem;
+      background: #ffffff;
+      color: #0f172a;
       box-sizing: border-box;
+    }
+    .mentor-input-row input:focus {
+      outline: none;
+      border-color: #0f766e;
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+    }
+    .mentor-footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-top: 0.65rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid #e2e8f0;
     }
     .mentor-quick-pill {
       max-width: 100%;
@@ -3388,54 +3474,128 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const qId = `mentor-${idPrefix}-q`;
   const submitId = `mentor-${idPrefix}-submit`;
   const resetId = `mentor-${idPrefix}-reset`;
+  const threadId = `mentor-${idPrefix}-thread`;
   const outId = `mentor-${idPrefix}-out`;
   const actionsId = `mentor-${idPrefix}-actions`;
   const turnId = `mentor-${idPrefix}-turn`;
 
+  const resetLabelDefault = esc(t("3 கேள்விகள் வரை", "Up to 3 follow-ups"));
+  const sendLabel = esc(t("விளக்கவும் →", "Ask Mentor →"));
+  const sendingLabel = esc(t("அனுப்புகிறது...", "Sending..."));
+  const emptyMsg = esc(t("தயவுசெய்து உங்கள் கேள்வியை உள்ளிடவும்.", "Please enter your question first."));
+  const loadingMsg = esc(t("விளக்கம் தயாராகிறது...", "Preparing explanation..."));
+  const errorMsg = esc(t("தற்போது விளக்கம் கிடைக்கவில்லை. கீழே உள்ள அதிகாரப்பூர்வத் தரவைப் பார்க்கவும்.", "Explanation unavailable right now. Please refer to the governed data on this page."));
+  const retryLabel = esc(t("மீண்டும் முயற்சி", "Try again"));
+  const guideLabel = esc(t("கலந்தாய்வு வழிகாட்டிக்குச் செல் →", "Go to Counselling Guide →"));
+  const youLabel = esc(t("நீங்கள்", "You"));
+  const aiLabel = esc(t("AI உதவி விளக்கம்", "AI-assisted explanation"));
+  const fallbackLabel = esc(t("அதிகாரப்பூர்வத் தரவுக் குறிப்பு (AI பதில் அல்ல)", "Official-data fallback (not an AI reply)"));
+  const detailsLabel = esc(t("ஆதாரம் & நிபந்தனைகள்", "Sources & limitations"));
+  const limitReachedMsg = esc(t("இந்தத் தலைப்பில் 3 கேள்விகள் முடிந்தன. தொடர “புதிய தலைப்பு” பொத்தானை அழுத்தவும்.", "3-question limit reached for this topic. Press “Reset Topic” to start a new question."));
+
+  const resetJs =
+    `(function(){` +
+    `window.__mentorResetNext=true;` +
+    `window.__mentorPending_${idPrefix}=false;` +
+    `var q=document.getElementById('${qId}');` +
+    `var sub=document.getElementById('${submitId}');` +
+    `var th=document.getElementById('${threadId}');` +
+    `var out=document.getElementById('${outId}');` +
+    `var act=document.getElementById('${actionsId}');` +
+    `var turnEl=document.getElementById('${turnId}');` +
+    `if(q)q.value='';` +
+    `if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}` +
+    `if(th)th.innerHTML='';` +
+    `if(out)out.innerHTML='';` +
+    `if(act)act.innerHTML='';` +
+    `if(turnEl)turnEl.textContent='${resetLabelDefault}';` +
+    `})();`;
+
   const onSubmitJs =
     `(function(){` +
-    `var out=document.getElementById('${outId}');` +
+    `if(window.__mentorPending_${idPrefix})return;` +
     `var q=document.getElementById('${qId}');` +
+    `var sub=document.getElementById('${submitId}');` +
+    `var th=document.getElementById('${threadId}');` +
+    `var out=document.getElementById('${outId}');` +
     `var turnEl=document.getElementById('${turnId}');` +
     `var actBox=document.getElementById('${actionsId}');` +
     `if(!out)return;` +
-    `out.textContent='${esc(t("விளக்கம் தயாராகிறது...", "Preparing explanation..."))}';` +
-    `var req=Object.assign({},${esc(JSON.stringify(payloadBase))},{question:q?q.value:'',resetTopic:!!window.__mentorResetNext});` +
+    `var txt=q?q.value.trim():'';` +
+    `if(!txt){if(th){while(out.firstChild){if(out.firstChild.classList&&(out.firstChild.classList.contains('mentor-msg-user')||out.firstChild.classList.contains('mentor-msg-bot')))th.appendChild(out.firstChild);else out.removeChild(out.firstChild);}}out.textContent='${emptyMsg}';if(q)q.focus();return;}` +
+    `window.__mentorPending_${idPrefix}=true;` +
+    `if(sub){sub.disabled=true;sub.textContent='${sendingLabel}';sub.setAttribute('aria-busy','true');}` +
+    `if(th){while(out.firstChild){if(out.firstChild.classList&&(out.firstChild.classList.contains('mentor-msg-user')||out.firstChild.classList.contains('mentor-msg-bot')))th.appendChild(out.firstChild);else out.removeChild(out.firstChild);}}` +
+    `out.textContent='${loadingMsg}';` +
+    `var req=Object.assign({},${esc(JSON.stringify(payloadBase))},{question:txt,resetTopic:!!window.__mentorResetNext});` +
+    `function showRecovery(msgText){` +
+    `out.innerHTML='';` +
+    `var box=document.createElement('p');box.className='mentor-status-msg';` +
+    `var p=document.createElement('span');p.textContent=msgText+' ';box.appendChild(p);` +
+    `var rb=document.createElement('button');rb.type='button';rb.className='btn-action';rb.style.cssText='font-size:0.78rem;padding:0.25rem 0.6rem;min-height:36px;margin-right:6px;border:1px solid #0f766e;color:#0f766e;background:#fff;';rb.textContent='${retryLabel}';` +
+    `rb.onclick=function(){if(sub&&!sub.disabled)sub.click();};box.appendChild(rb);` +
+    `var gl=document.createElement('a');gl.href='?tab=counselling&lang=${lang}&shortlist=${esc(shortlistIds.join(","))}';gl.style.cssText='font-size:0.8rem;font-weight:700;color:#0f766e;';gl.textContent='${guideLabel}';box.appendChild(gl);` +
+    `out.appendChild(box);` +
+    `}` +
     `fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req)})` +
-    `.then(function(r){window.__mentorResetNext=false;return r.json().catch(function(){return null;});})` +
-    `.then(function(d){` +
-    `if(!d||typeof d.reply!=='string'){out.textContent='${esc(t("தற்போது விளக்கம் கிடைக்கவில்லை. கீழே உள்ள அதிகாரப்பூர்வத் தரவைப் பார்க்கவும்.", "Explanation unavailable right now. Please refer to the governed data on this page."))}';return;}` +
-    `var msg=d.reply+(d.provenance?' — '+d.provenance:'');` +
-    `if(d.officialEscalation&&d.officialEscalation.explanation){msg+=' ['+d.officialEscalation.explanation+']';}` +
-    `out.textContent=msg;` +
+    `.then(function(r){window.__mentorResetNext=false;return r.json().then(function(j){return{ok:r.ok,data:j};}).catch(function(){return{ok:false,data:null};});})` +
+    `.then(function(res){` +
+    `window.__mentorPending_${idPrefix}=false;` +
+    `if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}` +
+    `var d=res.data;` +
+    `if(!res.ok||!d||d.status==='error'||typeof d.reply!=='string'){showRecovery((d&&typeof d.reply==='string'&&d.reply)||'${errorMsg}');return;}` +
+    `out.innerHTML='';` +
+    `if(q)q.value='';` +
+    `var uDiv=document.createElement('div');uDiv.className='mentor-msg-user';` +
+    `var uStrong=document.createElement('strong');uStrong.style.cssText='display:block;font-size:0.74rem;color:#0f766e;margin-bottom:2px;';uStrong.textContent='${youLabel}';uDiv.appendChild(uStrong);` +
+    `var uSpan=document.createElement('span');uSpan.textContent=txt;uDiv.appendChild(uSpan);` +
+    `out.appendChild(uDiv);` +
+    `var isFb=(d.responseStatus==='FALLBACK'||d.validationResult==='FALLBACK');` +
+    `var bDiv=document.createElement('div');bDiv.className='mentor-msg-bot'+(isFb?' is-fallback':'');` +
+    `var tag=document.createElement('span');tag.className='mentor-msg-tag';tag.textContent=isFb?'${fallbackLabel}':'${aiLabel}';bDiv.appendChild(tag);` +
+    `d.reply.split(/\\n+/).filter(Boolean).forEach(function(para){var p=document.createElement('p');p.textContent=para;bDiv.appendChild(p);});` +
+    `if(d.provenance||(d.officialEscalation&&d.officialEscalation.explanation)){` +
+    `var det=document.createElement('details');det.className='mentor-sources-drawer';` +
+    `var sum=document.createElement('summary');sum.textContent='${detailsLabel}';det.appendChild(sum);` +
+    `if(d.provenance){var pp=document.createElement('p');pp.textContent=d.provenance;det.appendChild(pp);}` +
+    `if(d.officialEscalation&&d.officialEscalation.explanation){var ep=document.createElement('p');ep.textContent=d.officialEscalation.explanation;det.appendChild(ep);}` +
+    `bDiv.appendChild(det);}` +
+    `out.appendChild(bDiv);` +
+    `var reachedLimit=false;` +
     `if(turnEl&&d.conversationState&&typeof d.conversationState.turnCount==='number'){` +
     `turnEl.textContent='${esc(t("கேள்வி", "Question"))} '+d.conversationState.turnCount+'/3';` +
+    `if(d.conversationState.turnCount>=3){reachedLimit=true;}` +
     `}` +
+    `if(reachedLimit){var lm=document.createElement('p');lm.className='mentor-status-msg';lm.style.cssText='font-size:0.84rem;color:#92400e;margin:0.25rem 0;';lm.textContent='${limitReachedMsg}';out.appendChild(lm);}` +
     `if(actBox){actBox.innerHTML='';(d.suggestedActions||[]).slice(0,3).forEach(function(a){` +
     `var b=document.createElement('button');b.type='button';b.className='mentor-action-btn';` +
-    `b.style.cssText='font-size:0.76rem;padding:0.28rem 0.55rem;border-radius:6px;border:1px solid #0f766e;background:#fff;color:#0f766e;cursor:pointer;margin-right:6px;margin-top:4px;';` +
+    `b.style.cssText='font-size:0.78rem;padding:0.3rem 0.65rem;min-height:36px;border-radius:8px;border:1px solid #0f766e;background:#fff;color:#0f766e;cursor:pointer;margin-right:6px;margin-top:4px;';` +
     `b.textContent=a.displayLabel||a.actionKind;` +
     `b.onclick=function(){` +
-    `if(a.actionKind==='RESET_TOPIC'){window.__mentorResetNext=true;if(q)q.value='';out.textContent='';actBox.innerHTML='';if(turnEl)turnEl.textContent='${esc(t("3 கேள்விகள் வரை", "Up to 3 follow-ups"))}';}` +
+    `if(a.actionKind==='RESET_TOPIC'){${resetJs}}` +
     `else if(a.actionKind==='SHOW_OFFICIAL_GUIDANCE'&&a.payload&&a.payload.url==='https://www.tneaonline.org/'){window.open('https://www.tneaonline.org/','_blank','noopener');}` +
     `else if(a.actionKind==='OPEN_SHORTLIST'){window.location.href='?tab=shortlist&lang=${lang}&shortlist=${esc(shortlistIds.join(","))}';}` +
     `};actBox.appendChild(b);});}` +
-    `}).catch(function(){out.textContent='${esc(t("தற்போது விளக்கம் கிடைக்கவில்லை. கீழே உள்ள அதிகாரப்பூர்வத் தரவைப் பார்க்கவும்.", "Explanation unavailable right now. Please refer to the governed data on this page."))}';});` +
+    `}).catch(function(){` +
+    `window.__mentorPending_${idPrefix}=false;` +
+    `if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}` +
+    `showRecovery('${errorMsg}');` +
+    `});` +
     `})();`;
 
   return `
-    <details class="mentor-explain-details screen-only" style="margin-top: 0.9rem; padding: 0.75rem 0.9rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
-      <summary class="mentor-explain-header" style="cursor: pointer; font-weight: 700; color: #0f766e; font-size: 0.9rem;">
+    <details class="mentor-explain-details screen-only" style="margin-top: 0.9rem; padding: 0.85rem 1rem; background: #FAF6EE; border: 1px solid #D5E5E2; border-radius: 12px;">
+      <summary class="mentor-explain-header" style="cursor: pointer; font-weight: 750; color: #0f766e; font-size: 0.94rem; min-height: 44px;">
         <span>${summaryTitle}</span>
         <span class="mentor-badge-row">
           <span class="mentor-staging-badge">${esc(stagingModeLabel)}</span>
           <span id="${turnId}" class="mentor-turn-badge">${esc(t("3 கேள்விகள் வரை", "Up to 3 follow-ups"))}</span>
         </span>
       </summary>
-      <p style="margin: 0.45rem 0; font-size: 0.8rem; color: #475569; line-height: 1.45;">
+      <p style="margin: 0.45rem 0; font-size: 0.82rem; color: #334155; line-height: 1.5;">
         ${t(
-          "AI உதவி விளக்கம் (மனித ஆலோசகர் அல்ல; தவறுகள் இருக்கலாம்): தேர்ந்தெடுத்த அதிகாரப்பூர்வ/ஆளுகை செய்யப்பட்ட தகவலின் அடிப்படையில் மட்டுமே விளக்குகிறது. இது சேர்க்கையை கணிக்காது; உங்கள் விருப்பப் பட்டியலைத் தேர்ந்தெடுக்கவோ மாற்றவோ செய்யாது.",
-          "AI-assisted explanation (not a human counsellor; may be mistaken): based only on selected official/governed information. It does not predict admission or choose or reorder your final list."
+          "AI உதவி விளக்கம் (மனித ஆலோசகர் அல்ல; தவறுகள் இருக்கலாம்): தேர்ந்தெடுத்த அதிகாரப்பூர்வத் தகவலின் அடிப்படையில் மட்டுமே விளக்கும். இது சேர்க்கையை கணிக்காது; உங்கள் பட்டியலை மாற்றாது.",
+          "AI-assisted explanation (not a human counsellor; may be mistaken): based only on selected governed information. It does not predict admission or modify your list."
         )}
       </p>
       <div class="mentor-context-chips" aria-label="${esc(t("பயன்படுத்தப்படும் சூழல்", "Context used by Mentor"))}">
@@ -3443,26 +3603,30 @@ function renderMentorPanel(input: MentorPanelInput): string {
         <span class="mentor-chip">${esc(`${year} · ${roundLabel} · ${community} · ${quotaLabel}`)}</span>
         ${heldLabel}
       </div>
+      <div id="${threadId}" class="mentor-thread" aria-label="${esc(t("முந்தைய உரையாடல்", "Previous turns"))}"></div>
+      <div id="${outId}" class="mentor-thread" role="status" aria-live="polite" aria-label="${esc(t("உரையாடல்", "Conversation thread"))}"></div>
       <div class="mentor-input-row">
         <label for="${qId}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
-        <input id="${qId}" type="text" maxlength="280" placeholder="${esc(t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
-        <button type="button" id="${submitId}" class="btn-action" style="min-height: 40px; background: #0f766e; color: #fff; border: none; border-radius: 6px; padding: 0.45rem 0.9rem; font-weight: 700; cursor: pointer;" onclick="${onSubmitJs}">
-          ${t("விளக்கவும்", "Ask Mentor")}
-        </button>
-        <button type="button" id="${resetId}" class="btn-action" style="min-height: 40px; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.45rem 0.7rem; font-size: 0.8rem; cursor: pointer;" onclick="(function(){window.__mentorResetNext=true;var q=document.getElementById('${qId}');var out=document.getElementById('${outId}');var act=document.getElementById('${actionsId}');var turnEl=document.getElementById('${turnId}');if(q)q.value='';if(out)out.textContent='';if(act)act.innerHTML='';if(turnEl)turnEl.textContent='${esc(t("3 கேள்விகள் வரை", "Up to 3 follow-ups"))}';})()">
-          ${t("புதிய தலைப்பு", "Reset Topic")}
+        <input id="${qId}" type="text" maxlength="280" onkeydown="if(event.key==='Enter'){event.preventDefault();var s=document.getElementById('${submitId}');if(s&&!s.disabled)s.click();}" placeholder="${esc(t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
+        <button type="button" id="${submitId}" class="btn-action" style="min-height: 44px; background: #0f766e; color: #fff; border: none; border-radius: 10px; padding: 0.5rem 1.05rem; font-weight: 750; cursor: pointer;" onclick="${onSubmitJs}">
+          ${sendLabel}
         </button>
       </div>
-      <div class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.5rem;">
+      <div id="${actionsId}" class="mentor-actions-bar" style="margin-top: 0.5rem;"></div>
+      <div class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.55rem;">
         ${quickPrompts
           .map(
             (promptText) =>
-              `<button type="button" class="mentor-quick-pill" style="font-size: 0.78rem; padding: 0.3rem 0.6rem; min-height: 36px; border-radius: 999px; border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e; cursor: pointer; text-align: left;" onclick="(function(b){var q=document.getElementById('${qId}');var s=document.getElementById('${submitId}');if(q){q.value=b.getAttribute('data-prompt')||'';}if(s){s.click();}})(this)" data-prompt="${esc(promptText)}">💡 ${esc(promptText)}</button>`
+              `<button type="button" class="mentor-quick-pill" style="font-size: 0.78rem; padding: 0.3rem 0.65rem; min-height: 36px; border-radius: 999px; border: 1px solid #99e2da; background: #ffffff; color: #0f766e; cursor: pointer; text-align: left;" onclick="(function(b){var q=document.getElementById('${qId}');var s=document.getElementById('${submitId}');if(q){q.value=b.getAttribute('data-prompt')||'';}if(s&&!s.disabled){s.click();}})(this)" data-prompt="${esc(promptText)}">💡 ${esc(promptText)}</button>`
           )
           .join("")}
       </div>
-      <div id="${outId}" role="status" aria-live="polite" style="margin-top: 0.55rem; font-size: 0.85rem; color: #1e293b; line-height: 1.5;"></div>
-      <div id="${actionsId}" class="mentor-actions-bar" style="margin-top: 0.35rem;"></div>
+      <div class="mentor-footer-row">
+        <span style="font-size: 0.78rem; color: #64748b;">${t("மதிப்பெண் இல்லாமலும் பொதுவான கேள்விகள் கேட்கலாம்.", "Marks-free questions are supported.")}</span>
+        <button type="button" id="${resetId}" class="btn-action" style="min-height: 44px; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.85rem; font-size: 0.82rem; cursor: pointer;" onclick="${resetJs}">
+          ${t("புதிய தலைப்பு", "Reset Topic")}
+        </button>
+      </div>
     </details>
   `;
 }
