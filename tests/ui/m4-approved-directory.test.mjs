@@ -106,13 +106,13 @@ test("college groups, distinct counts and compact college detail preserve source
 
 test("navigation and temporary comparison selections survive pages without publishing held records", () => {
   const q="lang=en&view=colleges&branch=CS&district=CHENNAI&q=university&page=2&pick=1%7ECS&pick=4%7ECS";
-  const html=render(q);assert.match(html,/2 selected to compare/);assert.match(html,/Compare selected/);
+  const html=render(q);assert.match(html,/2 \/ 3 selected to compare/);assert.match(html,/Compare selected/);
   assert.match(html,/branch=CS&amp;district=CHENNAI&amp;q=university&amp;page=2/);
   assert.match(html,/pick=1%7ECS&amp;pick=4%7ECS/);
   const detail=render("lang=en&view=detail&college=1&programme=CS&branch=CS&district=CHENNAI&q=university&page=2");
   assert.match(detail,/view=colleges&amp;branch=CS&amp;district=CHENNAI&amp;q=university&amp;page=2|branch=CS&amp;district=CHENNAI&amp;q=university&amp;page=2&amp;view=colleges/);
   const tooMany=render("lang=en&view=colleges&pick=1%7ECS&pick=4%7ECS&pick=1304%7ECS&pick=2603%7EEE");
-  assert.match(tooMany,/3 selected to compare/);assert.doesNotMatch(tooMany,/pick=2603%7EEE/);
+  assert.match(tooMany,/3 \/ 3 selected to compare/);assert.doesNotMatch(tooMany,/pick=2603%7EEE/);
   const forged=render("lang=en&view=colleges&pick=1133%7ECS&pick=1%7ECS");
   assert.doesNotMatch(forged,/Nellai Nadar|value="1133~CS"/);
 });
@@ -143,7 +143,7 @@ test("branch context, immediate comparison and recovery stay in real owner-previ
   const one=render("lang=en&view=colleges&branch=CM&district=CHENNAI");
   assert.match(one,/1 college/);
   const compare=render("lang=en&view=colleges&pick=1%7ECS&page=2");
-  assert.match(compare,/1 selected to compare/);
+  assert.match(compare,/1 \/ 3 selected to compare/);
   assert.match(compare,/<a[^>]*page=3[^>]*pick=1%7ECS[^>]*>Next page/);
 });
 
@@ -199,7 +199,7 @@ test("a single matching programme offers comparison without an extra disclosure"
   assert.match(firstCard, /Add to comparison/);
   assert.doesNotMatch(firstCard, /Choose a programme to compare/);
   const selected = render("lang=en&view=colleges&branch=CS&pick=1%7ECS");
-  assert.match(selected, /Selected for comparison/);
+  assert.match(selected, /In comparison · Remove/);
 });
 
 
@@ -219,6 +219,19 @@ test("readable details preserve exact names, unknown fields, and pending explana
   }
   const conflict = render("lang=en&view=detail&college=1303&programme=CS");
   assert.match(conflict, /<dt>District<\/dt><dd>Not known<\/dd>/);
+  assert.doesNotMatch(conflict, /Chengalpattu/i);
+  const conflictCollege = render("lang=en&view=college&college=1303");
+  assert.match(conflictCollege, /<dt>District<\/dt><dd>Not known<\/dd>/);
+  assert.doesNotMatch(conflictCollege, /Chengalpattu/i);
+  const conflictListing = render("lang=en&view=colleges&college=1303");
+  const card1303 = conflictListing.match(/<article class="card result-card">[\s\S]*?<\/article>/)?.[0] ?? "";
+  assert.ok(card1303.includes("1303"), "Must render college 1303 card");
+  assert.doesNotMatch(card1303, /Chengalpattu/i);
+  assert.doesNotMatch(conflictListing, /value="1303"[^>]*>[^<]*Chengalpattu/i);
+  const conflictCompare = render("lang=en&view=compare&pick=1%7ECS&pick=1303%7ECS");
+  assert.match(conflictCompare, /<dt>District<\/dt><dd>Not known<\/dd>/);
+  assert.match(conflictCompare, /<dt>District<\/dt><dd>CHENNAI<\/dd>/i);
+  assert.doesNotMatch(conflictCompare, /Chengalpattu/i);
   const unenriched = render("lang=en&view=college&college=1102");
   assert.match(unenriched, /<dt>Institution type<\/dt><dd>Not known<\/dd>/);
   assert.doesNotMatch(unenriched, /Official Website|Autonomous status|Minority status/);
@@ -352,8 +365,9 @@ test("stage 4 marks-free college exploration supports official DOTE categories, 
   assert.ok(htmlEn.includes("Self Financing Engineering Colleges"), "Must list DOTE Self-Financing colleges");
   assert.ok(htmlEn.includes('id="district-filter"'), "Must have district filter");
   assert.ok(htmlEn.includes('id="college-select"'), "Must have specific college select dropdown");
-  assert.ok(htmlEn.includes("dote-guide"), "Must have DOTE official guide card");
-  assert.ok(htmlEn.includes("https://dte.tn.gov.in/"), "Must link to official DOTE portal");
+  const homeEn = render("lang=en");
+  assert.ok(homeEn.includes("dote-guide"), "Must have DOTE official guide card in exploration entry");
+  assert.ok(homeEn.includes("https://dte.tn.gov.in/"), "Must link to official DOTE portal");
 
   // 2. Tamil Directory Page renders localized DOTE categories and options
   const htmlTa = render("lang=ta&view=colleges");
@@ -387,8 +401,9 @@ test("stage 4 marks-free college exploration supports official DOTE categories, 
   // 6. Simple student guidance without confusing 55-college or 2025 cutoff wording
   assert.ok(!htmlEn.includes("55 colleges"), "Must not mention confusing 55 colleges split in scope banner");
   assert.ok(!htmlTa.includes("55 கல்லூரிகள்"), "Must not mention confusing 55 colleges split in Tamil scope banner");
-  assert.ok(htmlEn.includes("Explore colleges without cutoff marks"), "Must provide simple marks-free guidance");
-  assert.ok(htmlTa.includes("மதிப்பெண்கள் இன்றி கல்லூரிகளை ஆராயலாம்"), "Must provide simple marks-free guidance in Tamil");
+  const homeTa = render("lang=ta");
+  assert.ok(homeEn.includes("Explore colleges without cutoff marks"), "Must provide simple marks-free guidance");
+  assert.ok(homeTa.includes("மதிப்பெண்கள் இன்றி கல்லூரிகளை ஆராயலாம்"), "Must provide simple marks-free guidance in Tamil");
 
   // 7. Neutral DOTE guidance without highlighting aided or any institutions
   assert.ok(!htmlEn.includes("premier"), "Must not highlight aided or any institutions as premier");

@@ -17,7 +17,7 @@ function escape(value: string): string {
     .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-const STYLE = `*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font:16px/1.65 ${SHARED_FONT_FAMILY};letter-spacing:normal}html[lang=ta] body{line-height:1.75}main{max-width:820px;margin:auto;padding:28px 20px}h1{font-size:1.85rem;font-weight:800;letter-spacing:-0.02em}h2{font-size:1.35rem;font-weight:750;letter-spacing:-0.015em}h3{font-size:1.15rem;font-weight:700}h1,h2,h3{line-height:1.45;margin:0 0 1rem;color:#0f172a}p{margin:.55rem 0 1.15rem;color:#334155}a{color:#2563eb;text-underline-offset:.2em}a:focus-visible,summary:focus-visible{outline:3px solid #2563eb;outline-offset:4px}.languages{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin-bottom:1.5rem}.languages a,summary{padding:.5rem 0}.choice-card,.card,.awareness{padding:1.4rem;border:1px solid #e2e8f0;border-radius:12px;background:white;margin:1.2rem 0;box-shadow:0 1px 3px rgba(0,0,0,0.03)}.choice-card{display:block;text-decoration:none;color:inherit;transition:all .15s ease}.choice-card:hover,.choice-card:focus-visible{background:#eff6ff;border-color:#2563eb;box-shadow:0 4px 12px rgba(37,99,235,0.08)}.choice-card strong{display:block;color:#1d4ed8;font-size:1.18rem;font-weight:750}.choice-card .action{display:inline-flex;align-items:center;min-height:44px;color:#2563eb;font-weight:700;margin-top:.7rem}.choice-card p{margin:.5rem 0;color:#475569}.notice{font-size:.9rem;color:#64748b}nav ul{padding-left:1.2rem}nav li{margin:.7rem 0}details{margin-top:1rem}summary{cursor:pointer;color:#2563eb;font-weight:650}.module{margin:2rem 0;padding-bottom:1.5rem;border-bottom:1px solid #e2e8f0}.module li{margin:.65rem 0}.formula{white-space:normal;overflow-wrap:anywhere;padding:.8rem;background:#f1f5f9;border-radius:8px;font-family:monospace}.group-nav{display:flex;flex-wrap:wrap;gap:.6rem;margin:1.4rem 0}.group-nav a{padding:.5rem .85rem;border:1px solid #cbd5e1;border-radius:8px;min-height:44px;display:inline-flex;align-items:center;font-weight:600;font-size:0.92rem;text-decoration:none;color:#334155}.group-nav [aria-current=page]{background:#2563eb;color:white;border-color:#2563eb}.steps{display:flex;gap:1rem;justify-content:space-between;margin:1.5rem 0}.steps a{padding:.65rem;min-height:44px;display:inline-flex;align-items:center}.review-only{border:2px dashed #94a3b8;padding:1rem;margin-top:2rem;border-radius:8px}.calc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin:1rem 0}.calc-row{display:flex;flex-direction:column;gap:.35rem;margin-bottom:.8rem}.calc-row label{font-size:.88rem;font-weight:700;color:#334155;text-transform:uppercase;letter-spacing:0.03em}.calc-row input{padding:.65rem .8rem;font-size:1.05rem;border:1.5px solid #cbd5e1;border-radius:8px;outline:none;min-height:44px;font-family:inherit}.calc-row input:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.15)}.calc-submit-btn{min-height:48px;padding:.75rem 1.5rem;background:#2563eb;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:1rem;cursor:pointer;transition:background .15s}.calc-submit-btn:hover{background:#1d4ed8}.cutoff-result{background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:1.4rem;margin:1.4rem 0}.cutoff-result h2{color:#166534;margin:0 0 .5rem;font-size:1.25rem}.cutoff-score-display{font-size:2.4rem;font-weight:800;color:#15803d;margin:.3rem 0 .6rem;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}.formula-breakdown{font-family:monospace;background:#dcfce7;padding:.5rem .8rem;border-radius:6px;display:inline-block;font-size:.95rem;color:#14532d;margin:0 0 .8rem}.mandatory-warning{background:#fffbeb;border-left:4px solid #f59e0b;padding:.9rem 1.1rem;border-radius:6px;margin:1rem 0}.mandatory-warning p{margin:.35rem 0;font-size:.95rem;color:#92400e;line-height:1.6}.calc-next-actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.1rem}.calc-next-actions .action{display:inline-flex;align-items:center;min-height:44px;padding:.6rem 1.2rem;background:#2563eb;color:#fff;border-radius:8px;font-weight:650;text-decoration:none}.calc-next-actions .action.secondary{background:#fff;color:#2563eb;border:1.5px solid #cbd5e1}.counselling-rules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin:.75rem 0}.gov-summary-card{background:#ffffff;border:1.5px solid #cbd5e1;border-radius:10px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,0.03)}.gov-summary-card-header{background:#f1f5f9;border-bottom:1px solid #cbd5e1;padding:.8rem 1rem}.gov-summary-card-header h4{margin:0;color:#0f2c59;font-size:1.02rem;font-weight:750;line-height:1.4}.gov-summary-card-body{padding:1rem}.gov-summary-card-body p{margin:.45rem 0;font-size:.94rem;line-height:1.6;color:#334155}.gov-summary-card-body ul{padding-left:1.15rem;margin:.5rem 0}.gov-summary-card-body li{margin:.45rem 0;font-size:.92rem;line-height:1.55;color:#334155}.nhs-expander{border:1.5px solid #cbd5e1;border-left:4px solid #174ea6;border-radius:10px;background:#fff;margin:.9rem 0;padding:0;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,0.02)}.nhs-expander summary{display:flex;align-items:flex-start;gap:.65rem;padding:.85rem 1rem;min-height:48px;background:#f8fafc;cursor:pointer;list-style:none;font-weight:750;color:#0f2c59;line-height:1.45}.nhs-expander summary::-webkit-details-marker{display:none}.nhs-expander summary::before{content:"+";display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-top:2px;border-radius:6px;background:#dbeafe;color:#1e40af;font-weight:800;font-size:1.05rem;flex-shrink:0}.nhs-expander[open] summary{background:#eff6ff;border-bottom:1px solid #dbeafe}.nhs-expander[open] summary::before{content:"−";background:#1e40af;color:#fff}.nhs-expander-body{padding:1rem 1.1rem}.rule-condition{background:#eff6ff;border-left:4px solid #2563eb;padding:.7rem .85rem;border-radius:6px;margin:.7rem 0}.rule-condition strong{color:#1e40af}.gov-details{border:none;border-left:4px solid #94a3b8;background:transparent;padding:.2rem 0 .2rem .85rem;margin:1.1rem 0}.gov-details summary{padding:.3rem 0;min-height:40px;font-size:.94rem;color:#174ea6;text-decoration:underline}.counselling-actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.25rem}.counselling-actions a{display:inline-flex;align-items:center;min-height:44px;padding:.65rem 1.15rem;background:#174ea6;color:#fff;border-radius:8px;font-weight:650;text-decoration:none}.counselling-actions a:hover{background:#0b3780}@media(max-width:35rem){body{font-size:16px}main{padding:12px}.choice-card,.card,.awareness{padding:1rem}h1{font-size:1.45rem}.group-nav{font-size:.88rem}.nhs-expander summary{padding:.75rem .85rem}.nhs-expander-body{padding:.85rem .9rem}.gov-summary-card-header{padding:.7rem .85rem}.gov-summary-card-body{padding:.8rem .85rem}.rule-condition{padding:.6rem .75rem}.calc-submit-btn,.calc-next-actions .action,.counselling-actions a{width:100%;justify-content:center}}`;
+const STYLE = `*{box-sizing:border-box}body{margin:0;background:#FCFBF8;color:#0f172a;font:16px/1.65 ${SHARED_FONT_FAMILY};letter-spacing:normal}html[lang=ta] body{line-height:1.75}main{max-width:820px;margin:auto;padding:28px 20px}h1{font-size:1.85rem;font-weight:800;letter-spacing:-0.02em}h2{font-size:1.35rem;font-weight:750;letter-spacing:-0.015em}h3{font-size:1.15rem;font-weight:700}h1,h2,h3{line-height:1.4;margin:0 0 .85rem;color:#0f2c59}p{margin:.5rem 0 1rem;color:#334155}a{color:#0f766e;text-underline-offset:.2em}a:focus-visible,summary:focus-visible{outline:3px solid #0f766e;outline-offset:4px}.languages{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin-bottom:1.5rem}.languages a,summary{padding:.5rem 0}.choice-card,.card,.awareness{padding:1.35rem;border:1px solid #e2e8f0;border-radius:14px;background:white;margin:1.1rem 0;box-shadow:none}.choice-card{display:block;text-decoration:none;color:inherit;transition:border-color .15s ease,background .15s ease}.choice-card:hover,.choice-card:focus-visible{background:#f0fdfa;border-color:#0f766e}.choice-card strong{display:block;color:#0f2c59;font-size:1.15rem;font-weight:750}.choice-card .action{display:inline-flex;align-items:center;min-height:44px;color:#0f766e;font-weight:700;margin-top:.7rem}.choice-card p{margin:.5rem 0;color:#475569}.notice{font-size:.9rem;color:#475569}nav ul{padding-left:1.2rem}nav li{margin:.7rem 0}details{margin-top:1rem}summary{cursor:pointer;color:#0f766e;font-weight:650}.module{margin:1.75rem 0;padding-bottom:1.25rem;border-bottom:1px solid #e2e8f0}.module li{margin:.65rem 0}.formula{white-space:normal;overflow-wrap:anywhere;padding:.8rem;background:#FAF6EE;border-radius:8px;font-family:monospace}.group-nav{display:flex;flex-wrap:wrap;gap:.6rem;margin:1.25rem 0}.group-nav a{padding:.5rem .85rem;border:1px solid #cbd5e1;border-radius:8px;min-height:44px;display:inline-flex;align-items:center;font-weight:600;font-size:0.92rem;text-decoration:none;color:#334155}.group-nav [aria-current=page]{background:#0f766e;color:white;border-color:#0f766e}.steps{display:flex;gap:1rem;justify-content:space-between;margin:1.5rem 0}.steps a{padding:.65rem;min-height:44px;display:inline-flex;align-items:center}.review-only{border:2px dashed #94a3b8;padding:1rem;margin-top:2rem;border-radius:8px}.calc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.85rem;margin:.75rem 0 1rem}.calc-row{display:flex;flex-direction:column;gap:.3rem;margin-bottom:.25rem}.calc-row label{font-size:.86rem;font-weight:750;color:#0f2c59}.calc-row input{padding:.6rem .8rem;font-size:1.05rem;border:1.5px solid #cbd5e1;border-radius:10px;outline:none;min-height:46px;font-family:inherit;background:#f8fafc}.calc-row input:focus{border-color:#0f766e;background:#fff;box-shadow:0 0 0 3px rgba(15,118,110,.14)}.calc-submit-btn{min-height:48px;padding:.7rem 1.6rem;background:#0f766e;color:#fff;border:none;border-radius:10px;font-weight:750;font-size:1rem;cursor:pointer;transition:background .15s}.calc-submit-btn:hover{background:#0d655e}.cutoff-result{background:#f0fdf4;border:1.5px solid #86efac;border-radius:14px;padding:1.35rem;margin:1.25rem 0}.cutoff-result h2{color:#166534;margin:0 0 .4rem;font-size:1.2rem}.cutoff-score-display{font-size:2.3rem;font-weight:800;color:#15803d;margin:.25rem 0 .5rem;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}.formula-breakdown{font-family:monospace;background:#dcfce7;padding:.45rem .8rem;border-radius:6px;display:inline-block;font-size:.95rem;color:#14532d;margin:0 0 .75rem}.mandatory-warning{background:#FAF6EE;border-left:4px solid #d97706;padding:.9rem 1.1rem;border-radius:8px;margin:1rem 0}.mandatory-warning p{margin:.35rem 0;font-size:.94rem;color:#78350f;line-height:1.6}.calc-next-actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.1rem}.calc-next-actions .action{display:inline-flex;align-items:center;min-height:44px;padding:.6rem 1.2rem;background:#0f766e;color:#fff;border-radius:10px;font-weight:650;text-decoration:none;border:none;cursor:pointer;font-family:inherit;font-size:.94rem}.calc-next-actions .action.secondary{background:#fff;color:#0f766e;border:1.5px solid #0f766e}.counselling-rules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin:.75rem 0}.gov-summary-card{background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden}.gov-summary-card-header{background:#FAF6EE;border-bottom:1px solid #E7E2D8;padding:.8rem 1rem}.gov-summary-card-header h4{margin:0;color:#0f2c59;font-size:1.02rem;font-weight:750;line-height:1.4}.gov-summary-card-body{padding:1rem}.gov-summary-card-body p{margin:.45rem 0;font-size:.94rem;line-height:1.6;color:#334155}.gov-summary-card-body ul{padding-left:1.15rem;margin:.5rem 0}.gov-summary-card-body li{margin:.45rem 0;font-size:.92rem;line-height:1.55;color:#334155}.nhs-expander{border:1px solid #cbd5e1;border-left:4px solid #0f766e;border-radius:12px;background:#fff;margin:.85rem 0;padding:0;overflow:hidden}.nhs-expander summary{display:flex;align-items:flex-start;gap:.65rem;padding:.85rem 1rem;min-height:48px;background:#FAF6EE;cursor:pointer;list-style:none;font-weight:750;color:#0f2c59;line-height:1.45}.nhs-expander summary::-webkit-details-marker{display:none}.nhs-expander summary::before{content:"+";display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-top:2px;border-radius:6px;background:#ccfbf1;color:#0f766e;font-weight:800;font-size:1.05rem;flex-shrink:0}.nhs-expander[open] summary{background:#f0fdfa;border-bottom:1px solid #ccfbf1}.nhs-expander[open] summary::before{content:"−";background:#0f766e;color:#fff}.nhs-expander-body{padding:1rem 1.1rem}.rule-condition{background:#f0fdfa;border-left:4px solid #0f766e;padding:.7rem .85rem;border-radius:6px;margin:.7rem 0}.rule-condition strong{color:#0f766e}.gov-details{border:none;border-left:3px solid #94a3b8;background:transparent;padding:.2rem 0 .2rem .85rem;margin:1rem 0}.gov-details summary{padding:.3rem 0;min-height:44px;font-size:.94rem;color:#0f766e;text-decoration:underline}.counselling-actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.15rem}.counselling-actions a{display:inline-flex;align-items:center;min-height:44px;padding:.65rem 1.15rem;background:#0f766e;color:#fff;border-radius:10px;font-weight:650;text-decoration:none}.counselling-actions a:hover{background:#0d655e}@media(max-width:35rem){body{font-size:16px}main{padding:12px}.choice-card,.card,.awareness{padding:1rem}h1{font-size:1.42rem}.group-nav{font-size:.88rem}.nhs-expander summary{padding:.75rem .85rem}.nhs-expander-body{padding:.85rem .9rem}.gov-summary-card-header{padding:.7rem .85rem}.gov-summary-card-body{padding:.8rem .85rem}.rule-condition{padding:.6rem .75rem}.calc-submit-btn,.calc-next-actions .action,.counselling-actions a{width:100%;justify-content:center}}`;
 
 // Limited rendering of the frozen pack's paragraphs, lists and formula blocks; no raw HTML.
 export function contentMarkup(text: string): string {
@@ -73,24 +73,68 @@ export function renderStudentEntryPage(
     navTab: "guide" | "colleges" | "cutoff" | "shortlist" = "guide",
     stepOverride?: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff",
   ) => `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${GOOGLE_FONTS_HTML}<title>${message("entry.site")}</title><style>${STYLE}${SITE_SHELL_CSS}
-.home-main{max-width:780px;margin:0 auto;padding:16px;box-sizing:border-box}
-@media(min-width:900px){.home-main{max-width:1120px;padding:24px 20px}}
-.home-hero-split{display:grid;grid-template-columns:minmax(115px,42%) minmax(0,1fr);gap:14px;align-items:center;background:#FAF7F2;border:1px solid #EFEAE0;border-radius:16px;padding:12px 14px;margin-bottom:14px}
-@media(min-width:640px){.home-hero-split{grid-template-columns:minmax(220px,36%) minmax(0,1fr);gap:24px;padding:20px 24px}}
-@media(min-width:900px){.home-hero-split{grid-template-columns:280px minmax(0,1fr);gap:32px;padding:22px 32px;margin-bottom:18px}}
-.home-hero-art{width:100%;border-radius:12px;overflow:hidden;box-shadow:0 3px 12px rgba(15,23,42,0.08)}
-.home-hero-img{width:100%;height:195px;object-fit:cover;object-position:center 75%;display:block}
-@media(min-width:640px){.home-hero-img{height:230px}}
+.home-main{width:100%;max-width:100%;margin:0;padding:0;box-sizing:border-box;background:#FCFBF8}
+.home-hero-band{background:linear-gradient(180deg,#FAF6EE 0%,#FCFBF8 100%);border-bottom:1px solid #EFEAE0;padding:34px 24px 28px}
+.home-hero-inner{max-width:920px;margin:0 auto}
+.home-hero-top{display:flex;align-items:center;gap:22px;margin-bottom:22px}
+.home-hero-portrait{width:108px;height:108px;border-radius:22px;object-fit:cover;object-position:center 45%;flex-shrink:0;box-shadow:0 8px 22px rgba(15,44,89,0.12);border:3px solid #FFFFFF;display:block}
 .home-hero-copy{text-align:left;min-width:0}
-.home-badge-tag{display:inline-block;padding:3px 9px;background:#f0fdfa;border:1px solid #ccfbf1;border-radius:9999px;font-size:0.72rem;font-weight:750;color:#0f766e;margin-bottom:0.45rem;line-height:1.3}
-.home-title{font-size:1.35rem;font-weight:800;color:#0f2c59;line-height:1.22;margin:0 0 0.4rem;letter-spacing:-0.02em;word-break:break-word}
-@media(min-width:640px){.home-title{font-size:1.85rem}}
-@media(min-width:900px){.home-title{font-size:2.15rem}}
-.home-sub{font-size:0.86rem;color:#475569;line-height:1.45;margin:0}
-@media(min-width:640px){.home-sub{font-size:1rem}}
-@media(min-width:900px){.home-sub{font-size:1.06rem;max-width:56ch}}
-.home-trust-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:0.85rem}
-.home-trust-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;background:#ffffff;border:1px solid #e2e8f0;border-radius:9999px;font-size:0.78rem;color:#334155;font-weight:650;box-shadow:0 1px 2px rgba(15,23,42,0.03)}
+.home-hero-kicker{font-size:0.82rem;font-weight:700;color:#0F766E;margin:0 0 6px;line-height:1.4}
+.home-title{font-size:2.05rem;font-weight:800;color:#0F2C59;line-height:1.25;margin:0 0 8px;letter-spacing:-0.02em;word-break:break-word}
+.home-sub{font-size:1rem;color:#475569;line-height:1.55;margin:0;max-width:56ch}
+.home-ask-wrap{background:#FFFFFF;border:1.5px solid #CFE3DF;border-radius:20px;padding:12px 16px;box-shadow:0 10px 28px rgba(15,118,110,0.08)}
+.home-ask-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.home-ask-row{display:flex;align-items:center;gap:10px}
+.home-ask-input{flex:1 1 180px;min-width:0;min-height:44px;border:none;outline:none;font-size:1rem;padding:8px 10px;color:#0F172A;background:transparent;font-family:inherit}
+.home-ask-input::placeholder{color:#64748B}
+.home-ask-input:focus-visible{outline:2px solid #0F766E;outline-offset:2px;border-radius:10px}
+.home-ask-btn{min-height:46px;padding:0 22px;border:none;border-radius:9999px;background:#0F766E;color:#FFFFFF;font-weight:750;font-size:0.94rem;cursor:pointer;flex-shrink:0;white-space:nowrap;font-family:inherit}
+.home-ask-btn:hover{background:#0D655E}
+.home-ask-chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 6px 2px;border-top:1px solid #F1F5F9;margin-top:8px}
+.home-ask-chip{display:inline-flex;align-items:center;min-height:36px;padding:4px 13px;border-radius:9999px;background:#F0FDFA;color:#0F766E;font-size:0.84rem;font-weight:650;text-decoration:none}
+.home-ask-chip:hover{background:#CCFBF1}
+.home-start-hint{margin:14px 4px 0;font-size:0.9rem;color:#475569}
+.home-start-hint a{color:#0F766E;font-weight:750;text-decoration:none;border-bottom:1.5px solid #99E2DA;padding-bottom:1px}
+.home-start-hint a:hover{border-bottom-color:#0F766E}
+.home-paths-section{max-width:920px;margin:0 auto;padding:30px 24px 20px}
+.home-paths-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.home-path-item,.home-path-item.choice-card{text-decoration:none;color:inherit;padding:18px 0 10px;margin:0;border:none;border-top:2.5px solid #0F766E;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;justify-content:space-between;transition:opacity 0.15s ease}
+.home-path-item--alt,.home-path-item--alt.choice-card{border-top-color:#C2410C}
+.home-path-item:hover,.home-path-item.choice-card:hover,.home-path-item.choice-card:focus-visible{background:transparent;border-color:transparent;border-top-color:#0F766E;box-shadow:none}
+.home-path-item--alt:hover,.home-path-item--alt.choice-card:hover{border-top-color:#C2410C}
+.home-path-item:hover .home-path-title{color:#0F766E}
+.home-path-item--alt:hover .home-path-title{color:#C2410C}
+.home-path-label{font-size:0.78rem;font-weight:750;color:#0F766E;margin-bottom:6px}
+.home-path-item--alt .home-path-label{color:#C2410C}
+.home-path-title{font-size:1.24rem;font-weight:800;color:#0F2C59;margin:0 0 8px;line-height:1.35;display:block}
+.home-path-desc{font-size:0.94rem;color:#475569;margin:0 0 12px;line-height:1.55}
+.home-path-cta{font-size:0.92rem;font-weight:750;color:#0F766E;min-height:44px;display:inline-flex;align-items:center}
+.home-path-item--alt .home-path-cta{color:#C2410C}
+.home-quiet-links{max-width:920px;margin:0 auto;padding:8px 24px 28px;display:flex;flex-wrap:wrap;gap:14px 18px;align-items:center;font-size:0.88rem;color:#64748B}
+.home-quiet-links a{color:#0F2C59;font-weight:650;text-decoration:none;border-bottom:1px solid #CBD5E1;padding:6px 0;min-height:44px;display:inline-flex;align-items:center}
+.home-quiet-links a:hover{color:#0F766E;border-bottom-color:#0F766E}
+@media(max-width:639px){
+  .home-hero-band{padding:16px 14px 18px}
+  .home-hero-top{gap:12px;margin-bottom:14px;align-items:flex-start}
+  .home-hero-portrait{width:76px;height:76px;border-radius:18px}
+  .home-hero-kicker{font-size:0.76rem;margin-bottom:4px}
+  .home-title{font-size:1.3rem;margin-bottom:4px}
+  .home-sub{font-size:0.85rem;line-height:1.45}
+  .home-ask-wrap{padding:10px 12px;border-radius:16px}
+  .home-ask-row{flex-wrap:wrap;gap:8px}
+  .home-ask-input{flex:1 1 140px;font-size:0.9rem;padding:6px 4px}
+  .home-ask-btn{min-height:44px;padding:0 16px;font-size:0.88rem}
+  .home-ask-chips{padding:8px 2px 2px;gap:6px}
+  .home-ask-chip{font-size:0.78rem;padding:4px 11px;min-height:36px}
+  .home-ask-chip:nth-child(n+3){display:none}
+  .home-start-hint{margin-top:10px;font-size:0.84rem}
+  .home-paths-section{padding:16px 14px 10px}
+  .home-paths-grid{grid-template-columns:1fr;gap:10px}
+  .home-path-item{padding:14px 0 6px}
+  .home-path-title{font-size:1.1rem}
+  .home-path-desc{font-size:0.86rem;margin-bottom:6px}
+  .home-quiet-links{padding:4px 14px 18px;gap:8px 16px;font-size:0.84rem}
+}
 .home-doors{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:1.25rem}
 @media(min-width:860px){.home-doors{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-bottom:1.5rem;align-items:stretch}}
 .choice-card.recommended{background:#FFFFFF;border:1px solid #d1e7e2;border-top:3.5px solid #0f766e;color:#0f172a;box-shadow:0 2px 10px rgba(15,23,42,0.04);display:flex;flex-direction:column;justify-content:space-between;padding:1.35rem 1.45rem;border-radius:16px;text-decoration:none;transition:transform 0.15s ease,box-shadow 0.15s ease;min-width:0;box-sizing:border-box;position:relative;margin:0}
@@ -195,47 +239,7 @@ export function renderStudentEntryPage(
       const ta = language === "ta";
       const ownerEntry = options.ownerPreview ? `<section class="home-review" aria-labelledby="owner-explore"><h2 id="owner-explore">${ta ? "உரிமையாளர் ஆய்வு" : "Owner review"}</h2><p>${ta ? "2026 மூலப் பட்டியலிலுள்ள உண்மையான கல்லூரி–படிப்பு பதிவுகளை ஆய்வுக்காக மட்டும் பாருங்கள். கல்வி விளக்கங்கள் தனியாக ஒப்புதல் பெற வேண்டும்; இது மாணவர் வெளியீடு அல்ல." : "Browse real college–programme records from the 2026 source listing for review only. Educational explanations need separate approval; this is not a student release."}</p><a class="choice-card" href="/internal/m4-pilot?lang=${language}"><strong>${ta ? "படிப்புகள் மற்றும் கல்லூரிகளைப் பார்க்கலாம்" : "Explore courses and colleges"}</strong><span class="action">${message("entry.action")} →</span></a></section>` : "";
       
-      const heroImg = `<img class="home-hero-img" src="/assets/tnea-hero-portrait.jpg" alt="${ta ? "தமிழ்நாடு பள்ளி மாணவர்கள் உயர்கல்வி வழிகாட்டிப் புத்தகத்தைப் படிக்கும் காட்சி" : "Tamil Nadu school students reading the TNEA Career Guidance book"}" width="240" height="245" loading="eager" decoding="async">`;
-
-      const heroSection = `<section class="home-hero-split" aria-labelledby="home-hero-title">
-        <div class="home-hero-art">${heroImg}</div>
-        <div class="home-hero-copy">
-          <div class="home-badge-tag"><span>• ${ta ? "TNEA சேர்க்கை வழிகாட்டி" : "TNEA Engineering Guide"}</span></div>
-          <h1 id="home-hero-title" class="home-title">${ta ? "சரியான வழிகாட்டுதல், சரியான நேரத்தில்" : "Right guidance, at the right time"}</h1>
-          <p class="home-sub">${ta ? "பொறியியல் படிப்புகள், கட்-ஆஃப், கலந்தாய்வு — 12-ஆம் வகுப்புக்குப் பிறகு தேவைப்படும் அனைத்தும் எளிய தமிழில்." : "Simple, step-by-step guidance for Tamil Nadu engineering admissions."}</p>
-          <div class="home-trust-pills" aria-label="${ta ? "முக்கிய உத்தரவாதங்கள்" : "Key Assurances"}">
-            <span class="home-trust-pill">${ta ? "✓ 7.5% அரசுப் பள்ளி ஒதுக்கீடு" : "✓ 7.5% Govt School Quota"}</span>
-            <span class="home-trust-pill">${ta ? "✓ முதல் பட்டதாரி சலுகை" : "✓ First Graduate Fee Support"}</span>
-            <span class="home-trust-pill">${ta ? "✓ பதிவு தேவையில்லை" : "✓ No Login Needed"}</span>
-          </div>
-        </div>
-      </section>`;
-
-      const door1 = `<a class="choice-card recommended" href="/journey${ta ? "" : "?lang=en"}">
-        <div>
-          <span class="door-tag">${ta ? "படி 1 • முதலில் அறிந்துகொள்ள" : "Step 1 • Guided Start"}</span>
-          <strong id="entry-choice" class="door-title">${ta ? "பொறியியல் சேர்க்கை — எளிய அறிமுகம்" : "Guided Journey — 3 Simple Steps to Begin"}</strong>
-          <ul class="door-bullets">
-            <li><span class="door-check" aria-hidden="true">✓</span><span>${ta ? "CSE, ECE, Mech போன்ற படிப்புகள் பற்றிய எளிய விளக்கம்" : "Clear overview of CSE, ECE, Mech and other branches"}</span></li>
-            <li><span class="door-check" aria-hidden="true">✓</span><span>${ta ? "TNEA கலந்தாய்வு எப்படி நடக்கும்? (படிப்படியாக)" : "Step-by-step walkthrough of TNEA counselling rounds"}</span></li>
-            <li><span class="door-check" aria-hidden="true">✓</span><span>${ta ? "மதிப்பெண் இல்லாமலேயே இப்போதே தெரிந்துகொள்ளலாம்" : "Start learning now with zero marks required"}</span></li>
-          </ul>
-        </div>
-        <div class="door-cta-btn">${ta ? "இப்போதே தொடங்குங்கள் →" : "Start Guided Journey →"}</div>
-      </a>`;
-
-      const door2 = `<a class="choice-card door-mark" href="${entryHref("personal", language)}">
-        <div>
-          <span class="door-tag">${ta ? "படி 2 • மதிப்பெண் தெரிந்திருந்தால்" : "Step 2 • If You Have Marks"}</span>
-          <strong class="door-title">${ta ? "உங்கள் கட்-ஆஃப் மற்றும் கல்லூரிகள்" : "I Have My Marks — Check Cutoff &amp; Choices"}</strong>
-          <ul class="door-bullets">
-            <li><span class="door-check" aria-hidden="true">✓</span><span>${ta ? "200-க்கு உங்கள் கட்-ஆஃப் மதிப்பெண்ணை உடனே கணக்கிடலாம்" : "Calculate your 200-mark TNEA cutoff immediately"}</span></li>
-            <li><span class="door-check" aria-hidden="true">✓</span><span>${ta ? "7.5% அரசுப் பள்ளி மற்றும் இடஒதுக்கீடு விவரம்" : "Check 7.5% Govt School quota and category eligibility"}</span></li>
-            <li><span class="door-check" aria-hidden="true">✓</span><span>${ta ? "300+ கல்லூரிகளின் கடந்த ஆண்டு கட்-ஆஃப் ஒப்பீடு" : "Compare past cutoffs across 300+ approved colleges"}</span></li>
-          </ul>
-        </div>
-        <div class="door-cta-btn">${ta ? "கட்-ஆஃப் கணக்கிடுங்கள் →" : "Calculate &amp; Plan Choices →"}</div>
-      </a>`;
+      const heroImg = `<img class="home-hero-portrait" src="/assets/tnea-hero-portrait.jpg" alt="${ta ? "தமிழ்நாடு பள்ளி மாணவர்கள் உயர்கல்வி வழிகாட்டிப் புத்தகத்தைப் படிக்கும் காட்சி" : "Tamil Nadu school students reading the TNEA Career Guidance book"}" width="108" height="108" loading="eager" decoding="async">`;
 
       const askChips = ta
         ? [
@@ -251,73 +255,77 @@ export function renderStudentEntryPage(
             "How to order choices?",
           ];
 
-      const askSection = `<section class="home-ask-section" aria-labelledby="home-ask-label" style="margin:1.15rem 0 1.25rem;background:#ffffff;border:1.5px solid #cbd5e1;border-radius:16px;padding:1rem 1.15rem;box-shadow:0 2px 8px rgba(15,23,42,0.04);">
-        <form method="GET" action="/ask" style="margin:0;">
-          <input type="hidden" name="lang" value="${language}">
-          <label id="home-ask-label" for="home-ask-input" style="display:block;font-size:1rem;font-weight:800;color:#0f172a;margin-bottom:0.55rem;">
-            ${ta ? "TNEA பற்றி என்ன தெரிந்துகொள்ள விரும்புகிறீர்கள்?" : "What would you like to know about TNEA?"}
-          </label>
-          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
-            <input id="home-ask-input" type="search" name="q" placeholder="${ta ? "எ.கா. என் கட்-ஆஃப் கணக்கிடு, கோவையில் CSE, 7.5% இட ஒதுக்கீடு..." : "e.g. Calculate cutoff, CSE in Coimbatore, 7.5% quota..."}" style="flex:1 1 220px;min-height:44px;padding:0.5rem 0.9rem;border:1.5px solid #cbd5e1;border-radius:9999px;font-size:0.95rem;color:#0f172a;background:#f8fafc;" />
-            <button type="submit" style="min-height:44px;padding:0.5rem 1.15rem;border:none;border-radius:9999px;background:#0f766e;color:#ffffff;font-weight:750;font-size:0.92rem;cursor:pointer;">
-              ${ta ? "தேடுங்கள் →" : "Ask →"}
-            </button>
+      const heroWithAskSection = `<section class="home-hero-band" aria-labelledby="home-hero-title">
+        <div class="home-hero-inner">
+          <div class="home-hero-top">
+            ${heroImg}
+            <div class="home-hero-copy">
+              <p class="home-hero-kicker">${ta ? "இலவசம் · பதிவு தேவையில்லாத சுயாதீன TNEA வழிகாட்டி" : "Free · Independent TNEA Guide · No Login"}</p>
+              <h1 id="home-hero-title" class="home-title">${ta ? "சரியான வழிகாட்டுதல், சரியான நேரத்தில்" : "Right guidance, at the right time"}</h1>
+              <p class="home-sub">${ta ? "12-ஆம் வகுப்புக்குப் பிறகு பொறியியல் படிப்புகள், கட்-ஆஃப், 7.5% அரசுப் பள்ளி ஒதுக்கீடு மற்றும் கலந்தாய்வு — அனைத்தும் எளிய தமிழில்." : "Engineering branches, 200-mark cutoff, 7.5% Govt School quota and counselling — explained simply."}</p>
+            </div>
           </div>
-        </form>
-        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.7rem;" aria-label="${ta ? "பரிந்துரைக்கப்பட்ட கேள்விகள்" : "Suggested starting questions"}">
-          ${askChips
-            .map(
-              (chip) =>
-                `<a href="/ask?lang=${language}&amp;q=${encodeURIComponent(chip)}" style="display:inline-flex;align-items:center;min-height:36px;padding:0.25rem 0.75rem;border-radius:9999px;background:#f0fdfa;border:1px solid #99e2da;color:#0f766e;font-size:0.84rem;font-weight:650;text-decoration:none;">${escape(chip)}</a>`
-            )
-            .join("")}
+
+          <div class="home-ask-wrap" role="search" aria-label="${ta ? "TNEA கேள்வித் தேடல்" : "TNEA question search"}">
+            <form method="GET" action="/ask" style="margin:0;">
+              <input type="hidden" name="lang" value="${language}">
+              <label id="home-ask-label" for="home-ask-input" class="home-ask-label">
+                ${ta ? "TNEA பற்றி என்ன தெரிந்துகொள்ள விரும்புகிறீர்கள்?" : "What would you like to know about TNEA?"}
+              </label>
+              <div class="home-ask-row">
+                <input id="home-ask-input" class="home-ask-input" type="search" name="q" placeholder="${ta ? "TNEA பற்றி என்ன தெரிந்துகொள்ள விரும்புகிறீர்கள்?" : "What would you like to know about TNEA?"}" aria-labelledby="home-ask-label" />
+                <button type="submit" class="home-ask-btn">
+                  ${ta ? "தேடுங்கள் →" : "Ask →"}
+                </button>
+              </div>
+            </form>
+            <div class="home-ask-chips" aria-label="${ta ? "பரிந்துரைக்கப்பட்ட கேள்விகள்" : "Suggested starting questions"}">
+              ${askChips
+                .map(
+                  (chip) =>
+                    `<a class="home-ask-chip" href="/ask?lang=${language}&amp;q=${encodeURIComponent(chip)}">${escape(chip)}</a>`
+                )
+                .join("")}
+            </div>
+          </div>
+
+          <p class="home-start-hint">
+            ${ta ? "எங்கே தொடங்குவது என்று தெரியவில்லையா?" : "Not sure where to begin?"}
+            <a href="/journey${ta ? "" : "?lang=en"}">${ta ? "எளிய வழிகாட்டலைத் தொடங்குங்கள் →" : "Start guidance →"}</a>
+          </p>
         </div>
       </section>`;
 
-      const doorsGrid = `<div class="home-doors" aria-label="${ta ? "முக்கிய வழிகாட்டல் தேர்வுகள்" : "Main Guidance Doors"}">
-        ${door1}
-        ${door2}
-      </div>`;
+      const pathsSection = `<section class="home-paths-section" aria-label="${ta ? "முக்கிய வழிகாட்டல் தேர்வுகள்" : "Main Guidance Paths"}">
+        <div class="home-paths-grid">
+          <a class="choice-card recommended" href="/journey${ta ? "" : "?lang=en"}" style="border:none;border-top:2.5px solid #0F766E;border-radius:0;background:transparent;box-shadow:none;padding:18px 0 10px;margin:0;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div class="home-path-label">${ta ? "படி 1 · மதிப்பெண் இல்லாமல்" : "Step 1 · No marks needed"}</div>
+              <strong id="entry-choice" class="home-path-title">${ta ? "பொறியியல் சேர்க்கை — எளிய அறிமுகம்" : "Guided Journey — 3 Simple Steps to Begin"}</strong>
+              <p class="home-path-desc">${ta ? "CSE, ECE, Mech போன்ற படிப்புகள் பற்றிய எளிய விளக்கம் மற்றும் TNEA கலந்தாய்வு விவரங்கள்." : "Clear overview of CSE, ECE, Mech and other branches, plus how TNEA counselling works."}</p>
+            </div>
+            <span class="home-path-cta">${ta ? "அறிமுகத்தைத் தொடங்குங்கள் →" : "Start guidance →"}</span>
+          </a>
 
-      const exploreSection = `<section class="home-explore" aria-label="${ta ? "முக்கியப் பகுதிகள்" : "Helpful TNEA Guides"}">
-        <h2 class="home-explore-title">${ta ? "முக்கியப் பகுதிகள்" : "Helpful TNEA Guides"}</h2>
-        <div class="home-explore-grid">
-          <a class="explore-card" href="/journey?step=study${ta ? "" : "&amp;lang=en"}">
-            <span class="explore-icon explore-icon--mint" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg></span>
-            <div class="explore-text">
-              <strong class="explore-heading">${ta ? "பொறியியல் படிப்புகள்" : "Engineering Branches"}</strong>
-              <span class="explore-sub">${ta ? "CSE, IT, ECE, EEE, Mech விவரம்" : "CSE, ECE, Mech &amp; scope"}</span>
+          <a class="home-path-item home-path-item--alt" href="${entryHref("personal", language)}">
+            <div>
+              <div class="home-path-label">${ta ? "படி 2 · மதிப்பெண் தெரிந்திருந்தால்" : "Step 2 · If you have marks"}</div>
+              <strong class="home-path-title">${ta ? "உங்கள் கட்-ஆஃப் மற்றும் கல்லூரிகள்" : "Explore Cutoffs &amp; Colleges"}</strong>
+              <p class="home-path-desc">${ta ? "200-க்கு உங்கள் கட்-ஆஃப் மதிப்பெண்ணைக் கணக்கிட்டு, 300+ கல்லூரிகளின் கடந்த ஆண்டு கட்-ஆஃப் தரவுகளை ஒப்பிடுங்கள்." : "Calculate your 200-mark cutoff and compare past cutoffs across 300+ approved colleges."}</p>
             </div>
-            <span class="explore-arrow">→</span>
-          </a>
-          <a class="explore-card" href="${entryHref("counselling", language)}">
-            <span class="explore-icon explore-icon--lavender" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
-            <div class="explore-text">
-              <strong class="explore-heading">${ta ? "கலந்தாய்வு விதிகள்" : "Counselling Rules"}</strong>
-              <span class="explore-sub">${ta ? "இடஒதுக்கீடு, 7.5%, Upward Movement" : "Allotment &amp; 7.5% Quota"}</span>
-            </div>
-            <span class="explore-arrow">→</span>
-          </a>
-          <a class="explore-card" href="/colleges?lang=${language}">
-            <span class="explore-icon explore-icon--peach" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg></span>
-            <div class="explore-text">
-              <strong class="explore-heading">${ta ? "கல்லூரிகள் பட்டியல்" : "Colleges Directory"}</strong>
-              <span class="explore-sub">${ta ? "300+ கல்லூரிகள் மற்றும் கோடு" : "Search &amp; browse colleges"}</span>
-            </div>
-            <span class="explore-arrow">→</span>
-          </a>
-          <a class="explore-card" href="/journey/questions?lang=${language}">
-            <span class="explore-icon explore-icon--rose" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
-            <div class="explore-text">
-              <strong class="explore-heading">${ta ? "பொதுவான சந்தேகங்கள்" : "Questions &amp; Answers (FAQs)"}</strong>
-              <span class="explore-sub">${ta ? "கட்-ஆஃப், ரேங்க் மற்றும் விதிகள்" : "Cutoff vs. Rank, rounds &amp; rules"}</span>
-            </div>
-            <span class="explore-arrow">→</span>
+            <span class="home-path-cta">${ta ? "கட்-ஆஃப் கணக்கிடுங்கள் →" : "Check cutoff &amp; colleges →"}</span>
           </a>
         </div>
       </section>`;
 
-      return shell(`<div class="home-main">${heroSection}${askSection}${doorsGrid}${exploreSection}${ownerEntry}</div>`, "guide", "home");
+      const quietLinks = `<nav class="home-quiet-links" aria-label="${ta ? "கூடுதல் வழிகாட்டிகள்" : "More TNEA Guides"}">
+        <span>${ta ? "கூடுதல் வழிகாட்டிகள்:" : "More guides:"}</span>
+        <a href="${entryHref("counselling", language)}">${ta ? "கலந்தாய்வு விதிகள் &amp; 7.5% ஒதுக்கீடு" : "Counselling Rules &amp; 7.5% Quota"}</a>
+        <a href="/journey/questions?lang=${language}">${ta ? "பொதுவான சந்தேகங்கள் (FAQs)" : "Common Questions (FAQs)"}</a>
+        <a href="/colleges?lang=${language}">${ta ? "கல்லூரிகள் பட்டியல்" : "Colleges Directory"}</a>
+      </nav>`;
+
+      return shell(`${heroWithAskSection}${pathsSection}${quietLinks}${ownerEntry}`, "guide", "home");
     }
     const directions = `<nav aria-label="${message("entry.next")}"><h2>${message("entry.next")}</h2><ul>${route !== "beginner" ? `<li>${link("beginner", "entry.beginner")}</li>` : ""}${route !== "personal" ? `<li>${link("personal", "entry.personal")}</li>` : ""}<li>${link("home", "entry.return")}</li></ul></nav>`;
     if (route === "beginner") {
@@ -375,25 +383,24 @@ export function renderStudentEntryPage(
 </section>`;
 
       // Nonpersistent POST form: marks never appear in GET query strings or browser history URLs
-      const formBlock = `<section class="card cutoff-calculator">
-  <h2>${ta ? "பாட மதிப்பெண்கள் (100-க்கு)" : "Subject Marks (out of 100)"}</h2>
-  <p>${ta ? "TNEA பொதுக் கல்விப் பிரிவில் +2 கணிதம், இயற்பியல், வேதியியல் மதிப்பெண்களைக் கொண்டு 200-க்கு Cutoff கணக்கிடப்படுகிறது. கீழே மதிப்பெண்களை உள்ளிட்டு உங்கள் Cutoff-ஐ உடனே அறியலாம்." : "Enter your standard 100-point marks for Mathematics, Physics, and Chemistry to calculate your academic cutoff via the official rule:"}</p>
+      const formBlock = `<section class="card cutoff-calculator" style="border-top:3px solid #0f766e;">
   <form id="cutoff-calc-form" method="POST" action="/personal?lang=${language}">
     <div class="calc-grid">
       <div class="calc-row">
-        <label for="calc-m">${ta ? "கணிதம் (Mathematics — 100-க்கு):" : "Mathematics (out of 100):"}</label>
+        <label for="calc-m">${ta ? "கணிதம் (Mathematics — 100-க்கு)" : "Mathematics (out of 100)"}</label>
         <input type="number" id="calc-m" name="maths" min="0" max="100" aria-label="${ta ? "கணிதம் (Mathematics — 100-க்கு)" : "Mathematics (out of 100)"}" step="0.5" required placeholder="0 - 100" value="${escape(mVal ?? "")}">
       </div>
       <div class="calc-row">
-        <label for="calc-p">${ta ? "இயற்பியல் (Physics — 100-க்கு):" : "Physics (out of 100):"}</label>
+        <label for="calc-p">${ta ? "இயற்பியல் (Physics — 100-க்கு)" : "Physics (out of 100)"}</label>
         <input type="number" id="calc-p" name="physics" min="0" max="100" aria-label="${ta ? "இயற்பியல் (Physics — 100-க்கு)" : "Physics (out of 100)"}" step="0.5" required placeholder="0 - 100" value="${escape(pVal ?? "")}">
       </div>
       <div class="calc-row">
-        <label for="calc-c">${ta ? "வேதியியல் (Chemistry — 100-க்கு):" : "Chemistry (out of 100):"}</label>
+        <label for="calc-c">${ta ? "வேதியியல் (Chemistry — 100-க்கு)" : "Chemistry (out of 100)"}</label>
         <input type="number" id="calc-c" name="chemistry" min="0" max="100" aria-label="${ta ? "வேதியியல் (Chemistry — 100-க்கு)" : "Chemistry (out of 100)"}" step="0.5" required placeholder="0 - 100" value="${escape(cVal ?? "")}">
       </div>
     </div>
     <button type="submit" class="calc-submit-btn" aria-label="${ta ? "கட்-ஆஃப் கணக்கிடுக" : "Calculate Cutoff"}">${ta ? "கட்-ஆஃப் கணக்கிடுக" : "Calculate Cutoff"}</button>
+    <p class="notice" style="margin:0.75rem 0 0;font-size:0.84rem;color:#475569;">🔒 ${ta ? "மதிப்பெண்கள் URL அல்லது சர்வரில் சேமிக்கப்படாது." : "Marks are never stored in URLs or saved on the server."} ${ta ? "கட்-ஆஃப் என்பது கணக்கிடப்பட்ட மதிப்பெண் மட்டுமே; TNEA தரவரிசை (Rank) அல்ல." : "Cutoff is a calculated mark, not your TNEA rank."}</p>
   </form>
 </section>`;
 
@@ -402,21 +409,18 @@ export function renderStudentEntryPage(
 
       const journeyCard = `<section class="card"><h2>${ta ? "முழுமையான தகுதி மற்றும் விதி வழிகாட்டல்" : "Complete Eligibility & Rule-Based Guidance"}</h2><p>${ta ? "Cutoff மட்டுமின்றி உங்கள் பள்ளிப் படிப்பு, இடஒதுக்கீடு மற்றும் பிற தகுதிகளின் அடிப்படையில் அதிகாரப்பூர்வ விதிகளைச் சரிபார்க்க:" : CHECK_COPY.personalIntro[1]}</p><a class="choice-card" href="/journey?step=check${language === "en" ? "&amp;lang=en" : ""}"><strong>${ta ? "படிப்படியான சரிபார்ப்பைத் தொடங்க →" : CHECK_COPY.start[1]}</strong></a></section>`;
 
-      const pageHeading = ta ? "உங்கள் TNEA கட்-ஆஃப் கணக்கிடுங்கள் (Cutoff Calculator)" : message("entry.personal");
-      const cutoffNotice = `<p class="notice" style="margin: 0 0 1rem; padding: 0.75rem 1rem; background: #f8fafc; border-left: 4px solid #2563eb; border-radius: 6px; font-size: 0.95rem; color: #1e293b; line-height: 1.5;"><strong>${ta ? "முக்கியக் குறிப்பு:" : "Essential Note:"}</strong> ${ta ? "கட்-ஆஃப் என்பது கணக்கிடப்பட்ட மதிப்பெண் மட்டுமே. இது உங்கள் TNEA தரவரிசை (Rank) அல்ல; சேர்க்கைக்கான உத்தரவாதமும் அல்ல." : "Cutoff is a calculated mark. It is not your TNEA rank and does not guarantee a seat."}</p>`;
-      const privacyDeclaration = `<div class="privacy-declaration-strip"><span class="privacy-lock-icon" aria-hidden="true">🔒</span><div><strong>${ta ? "தரவு சேமிக்கப்படாது (Zero Tracking):" : "Zero Tracking (Nothing Stored):"}</strong> <span>${ta ? "உங்கள் மதிப்பெண்கள் URL அல்லது சர்வரில் சேமிக்கப்படாது. பாதுகாப்பான நேரடி கணக்கீடு மட்டுமே." : "Marks are never placed in the URL or saved on the server. Safe private calculation only."}</span></div></div>`;
+      const pageHeading = ta ? "உங்கள் TNEA கட்-ஆஃப் கணக்கிடுங்கள்" : message("entry.personal");
+      const cutoffLead = `<p style="margin:0 0 1rem;color:#475569;">${ta ? "உங்கள் +2 கணிதம், இயற்பியல், வேதியியல் மதிப்பெண்களிலிருந்து 200-க்கு TNEA கட்-ஆஃப் கணக்கிடுங்கள்." : "Calculate your 200-mark TNEA academic cutoff from your Class 12 Maths, Physics, and Chemistry marks."}</p>`;
       if (calculatedCutoff !== null) {
         const recalcToggle = `<details class="calc-recalculate-details"><summary>${ta ? "↺ வேறு மதிப்பெண்களை உள்ளிட்டுக் கணக்கிட" : "↺ Recalculate with different marks"}</summary>${formBlock}</details>`;
-        return shell(`<h1>${pageHeading}</h1>${cutoffNotice}${privacyDeclaration}${resultBlock}${recalcToggle}${clientScript}`, "cutoff", "cutoff");
+        return shell(`<h1>${pageHeading}</h1>${cutoffLead}${resultBlock}${recalcToggle}${clientScript}`, "cutoff", "cutoff");
       }
-      return shell(`<h1>${pageHeading}</h1>${cutoffNotice}${privacyDeclaration}${resultBlock}${formBlock}${clientScript}${journeyCard}${directions}`, "cutoff", "cutoff");
+      return shell(`<h1>${pageHeading}</h1>${cutoffLead}${resultBlock}${formBlock}${clientScript}<details class="card"><summary>${ta ? "முழுமையான தகுதி மற்றும் விதி சரிபார்ப்பு வேண்டுமா?" : "Need full eligibility &amp; rule verification?"}</summary>${journeyCard}</details><details><summary>${message("entry.next")}</summary>${directions}</details>`, "cutoff", "cutoff");
     }
     if (route === "counselling") {
       const ta = language === "ta";
       // Official TNEA 2026 counselling procedures, Accept & Upward conditions, and 7.5% Government school quota evidence
       const counsellingProcedures = `<section class="card counselling-card" aria-labelledby="counsel-rules">
-  <h2 id="counsel-rules">${ta ? "TNEA கலந்தாய்வு நடைமுறைகள் — எளிய வழிகாட்டி" : "Key TNEA Counselling Procedures &amp; Guidance"}</h2>
-  <p class="notice">${ta ? "கலந்தாய்வில் விருப்பப் பட்டியல் (Choice List) தயார் செய்வதற்கு முன், மாணவர்களும் பெற்றோரும் தெரிந்துகொள்ள வேண்டிய 3 முக்கிய நடைமுறைகள் (ஒவ்வொரு பகுதியையும் தேர்வு செய்து விரிவாகப் படிக்கலாம்):" : "Three essential official procedures every student and parent should understand before choice filling (expand each section below for full details):"}</p>
   <details class="nhs-expander" open>
     <summary><h3 style="display:inline;margin:0;font-size:1.05rem">${ta ? "1. விருப்பப் பட்டியல் வரிசை தயாரிப்பு மற்றும் இட ஒதுக்கீடு (Choice Ordering &amp; Seat Allotment)" : "1. Choice Ordering &amp; Seat Allotment"}</h3></summary>
     <div class="nhs-expander-body">
@@ -475,7 +479,7 @@ export function renderStudentEntryPage(
   </div>
 </section>`;
 
-      return shell(`<h1>${message("entry.counselling")}</h1><p>${message("entry.counselling.intro")}</p>${counsellingProcedures}${directions}`, "guide", "journey");
+      return shell(`<h1 id="counsel-rules">${message("entry.counselling")}</h1><p>${message("entry.counselling.intro")}</p>${counsellingProcedures}<details><summary>${message("entry.next")}</summary>${directions}</details>`, "guide", "journey");
     }
     return shell(`<h1>${message("entry.counselling")}</h1><p>${message("entry.counselling.intro")}</p><nav class="group-nav">${["admission", "choices", "support", "next"].map((key) => `<a href="${sectionHref(key)}">${message(`entry.group.${key}` as StudentSemanticMessage["key"])}</a>`).join("")}</nav>${directions}`, "guide", "journey");
   } catch (error) {
