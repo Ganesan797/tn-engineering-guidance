@@ -723,24 +723,25 @@ export function renderM5GuidancePage(
     html, body {
       margin: 0; padding: 0; width: 100%; max-width: 100vw; overflow-x: hidden;
       font-family: ${SHARED_FONT_FAMILY};
-      background: #f8fafc; color: #0f172a; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+      background: #FCFBF8; color: #0f172a; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
     }
     .m5-container { max-width: 1280px; margin: 0 auto; padding: 1.5rem 1.25rem; width: 100%; overflow-x: hidden; }
     @media (max-width: 640px) {
       .m5-container { padding: 0.75rem; }
     }
     .m5-header-card {
-      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.15rem 1.4rem; margin-bottom: 1rem; box-shadow: none;
     }
-    .m5-header-card h1 { margin: 0 0 0.35rem; font-size: 1.7rem; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; }
+    .m5-header-card h1 { margin: 0 0 0.3rem; font-size: 1.6rem; font-weight: 800; color: #0f2c59; letter-spacing: -0.02em; }
     .nav-tabs {
-      display: inline-flex; background: #e2e8f0; padding: 0.3rem; border-radius: 10px; gap: 0.25rem; margin-bottom: 1.25rem; border: none; flex-wrap: wrap; width: 100%;
+      display: inline-flex; background: #EFEAE0; padding: 0.3rem; border-radius: 10px; gap: 0.25rem; margin-bottom: 1rem; border: none; flex-wrap: wrap; width: 100%;
     }
     .nav-tab {
-      padding: 0.65rem 1.15rem; font-weight: 600; text-decoration: none; color: #475569; border-radius: 8px; border: none; min-height: 44px; display: inline-flex; align-items: center; font-size: 0.93rem; line-height: 1.35; transition: all 0.15s ease;
+      padding: 0.6rem 1rem; font-weight: 600; text-decoration: none; color: #475569; border-radius: 8px; border: none; min-height: 44px; display: inline-flex; align-items: center; font-size: 0.92rem; line-height: 1.35; transition: all 0.15s ease;
     }
-    .nav-tab:hover { color: #0f172a; background: rgba(255, 255, 255, 0.6); }
-    .nav-tab.active { background: #ffffff; color: #1d4ed8; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .nav-tab:hover { color: #0f2c59; background: rgba(255, 255, 255, 0.7); }
+    .nav-tab.active { background: #ffffff; color: #0f766e; font-weight: 750; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .shortlist-badge { margin-left: 0.45rem; padding: 0.1rem 0.5rem; border-radius: 9999px; background: #f0fdfa; color: #0f766e; font-size: 0.76rem; font-weight: 800; border: 1px solid #99e2da; }
     .form-grid {
       display: flex; flex-direction: column; gap: 1rem; background: #ffffff; padding: 1.25rem 1.5rem; border-radius: 12px; margin-bottom: 1.25rem; border: 1px solid #e2e8f0; width: 100%; box-shadow: 0 2px 6px rgba(0,0,0,0.03);
     }
@@ -1693,10 +1694,19 @@ export function renderM5GuidancePage(
       cursor: pointer;
       transition: all 0.15s ease;
     }
+    .shortlist-actions-primary .btn-reorder {
+      border-color: #99e2da;
+      color: #0f766e;
+      background: #f0fdfa;
+    }
     .btn-primary {
-      background: #1d4ed8;
+      background: #0f766e;
       color: #ffffff;
-      border: 1px solid #1d4ed8;
+      border: 1px solid #0f766e;
+    }
+    .btn-primary:hover {
+      background: #0d655e;
+      border-color: #0d655e;
     }
     @media (max-width: 480px) {
       .btn-action { padding: 0.4rem 0.65rem; font-size: 0.84rem; min-height: 36px; min-width: 44px; }
@@ -3478,10 +3488,13 @@ function renderShortlistTab(
 
   if (shortIds.length === 0) {
     return `
-      <section>
-        <h2>${t("என் விருப்பப் பட்டியல்", "My Shortlist")}</h2>
-        <p>${t("உங்கள் விருப்பப் பட்டியலில் இதுவரை எந்தக் கல்லூரியும் இல்லை. கட்-ஆஃப் ஒப்பீட்டுப் பக்கத்திற்குச் சென்று உங்களுக்குப் பிடித்த கல்லூரி மற்றும் துறைகளைத் தேர்வு செய்யலாம்.", "Your shortlist is empty. Browse the comparison directory to add college-programme choices.")}</p>
-        <p><a class="btn-action btn-primary" href="?tab=comparison&amp;lang=${lang}">${t("கல்லூரிகளைத் தேர்வு செய்ய →", "Browse Colleges")}</a></p>
+      <section style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1.35rem 1.45rem;">
+        <h2 style="margin: 0 0 0.5rem; color: #0f2c59;">${t("என் விருப்பப் பட்டியல்", "My Shortlist")}</h2>
+        <p style="margin: 0 0 1rem; color: #475569; line-height: 1.6;">${t("உங்கள் விருப்பப் பட்டியலில் இதுவரை எந்தக் கல்லூரியும் இல்லை. கல்லூரி மற்றும் துறைகளைத் தேடி உங்கள் விருப்பப் பட்டியலை உருவாக்கலாம்.", "Your shortlist is empty. Explore colleges and programmes to add your preferred choices.")}</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center;">
+          <a class="btn-action btn-primary" href="?tab=comparison&amp;lang=${lang}">${t("கல்லூரிகளைத் தேர்வு செய்ய →", "Browse Colleges →")}</a>
+          <a class="btn-action" href="/colleges?lang=${lang}" style="border: 1.5px solid #0f766e; color: #0f766e; background: #fff;">${t("மதிப்பெண் இன்றி கல்லூரிகளைப் பார் →", "Explore without marks →")}</a>
+        </div>
       </section>
     `;
   }
@@ -3550,13 +3563,16 @@ function renderShortlistTab(
         <p style="margin-top: 4pt; font-size: 8.5pt; font-weight: bold; color: #b91c1c;">${esc(t("⚠️ முக்கியக் குறிப்பு: TNEA இணையதளத்தில் விருப்பத் தேர்வு நிரப்பும் போது கல்லூரியின் 4-இலக்கக் குறியீட்டை (College Code) கட்டாயம் சரிபார்க்கவும்! (ஒரே பெயரில் வெவ்வேறு கல்லூரிகள் உள்ளன)", "⚠️ Important: Always verify the 4-digit TNEA College Code when entering choices on tneaonline.org (Colleges with similar names have distinct codes)."))}</p>
       </div>
 
-      <div class="screen-only" style="background: #ffffff; border: 1px solid #cbd5e1; border-left: 4px solid #0f766e; border-radius: 10px; padding: 0.85rem 1.1rem; margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between;">
+      <div class="screen-only" style="background: #ffffff; border: 1px solid #cbd5e1; border-left: 4px solid #0f766e; border-radius: 12px; padding: 0.85rem 1.1rem; margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; justify-content: space-between;">
         <div>
-          <h2 style="margin: 0; font-size: 1.15rem; color: #0f172a;">${esc(t(`என் விருப்பப் பட்டியல் (${shortIds.length} விருப்பங்கள்)`, `My Choice List (${shortIds.length} choices)`))}</h2>
+          <h2 style="margin: 0; font-size: 1.15rem; color: #0f2c59;">${esc(t(`என் விருப்பப் பட்டியல் (${shortIds.length} விருப்பங்கள்)`, `My Choice List (${shortIds.length} choices)`))}</h2>
           <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: #475569; line-height: 1.45;">
             ${t("திட்டமிடல் பட்டியல் மட்டுமே — அதிகாரப்பூர்வ TNEA இணையதளத்தில் நீங்களே விருப்பங்களைப் பதிவு செய்ய வேண்டும்.", "Planning list only — submit your final choices on tneaonline.org.")}
           </p>
         </div>
+        <a class="btn-action btn-primary" href="#shortlist-export-panel" style="white-space: nowrap;">
+          ${t("🖨️ அச்சிடு / நகலெடு →", "🖨️ Export / Print →")}
+        </a>
       </div>
 
       <div class="table-responsive">
@@ -3685,7 +3701,8 @@ function renderShortlistTab(
                                 ${positionOptions}
                               </select>
                             </label>
-                            <a class="btn-action btn-reorder" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=${esc(remList.join(","))}" aria-label="${t(`விருப்பம் #${item.order}-ஐ நீக்கு`, `Remove Choice #${item.order}`)}" title="${t("நீக்கு", "Remove")}" style="color: #dc2626;">✕</a>
+                            <a class="btn-action btn-reorder" href="/colleges?view=detail&amp;college=${esc(item.collegeCode)}&amp;programme=${esc(item.programmeCode)}&amp;lang=${lang}" aria-label="${t(`விருப்பம் #${item.order} விவரம்`, `View details for Choice #${item.order}`)}" title="${t("படிப்பு விவரம்", "Details")}" style="color: #0f766e; font-size: 0.8rem;">${t("விவரம்", "Details")}</a>
+                            <a class="btn-action btn-reorder" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=${esc(remList.join(","))}" aria-label="${t(`விருப்பம் #${item.order}-ஐ நீக்கு`, `Remove Choice #${item.order}`)}" title="${t("நீக்கு", "Remove")}" style="color: #b91c1c;">✕</a>
                           </div>
                         </details>
                       </div>
@@ -3698,22 +3715,50 @@ function renderShortlistTab(
         </table>
       </div>
 
-      <div class="screen-only" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0.9rem 1.1rem; margin-top: 1rem;">
+      <div id="shortlist-export-panel" class="screen-only export-container" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 1rem 1.15rem; margin-top: 1rem;">
         <p style="margin: 0 0 0.75rem; font-size: 0.86rem; color: #92400e; font-weight: 600;">
-          ⚠️ ${t("TNEA இணையதளத்தில் பதிவு செய்யும் போது 4-இலக்கக் கல்லூரிக் குறியீட்டைச் சரிபார்க்கவும்.", "Verify the 4-digit College Code when entering choices on tneaonline.org.")}
+          ⚠️ ${t("திட்டமிடல் பணித்தாள் மட்டுமே: TNEA இணையதளத்தில் (tneaonline.org) பதிவு செய்யும் போது 4-இலக்கக் கல்லூரிக் குறியீட்டைச் சரிபார்க்கவும்.", "Planning worksheet only: verify the 4-digit College Code when entering choices on tneaonline.org.")}
         </p>
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; justify-content: space-between;">
-          <button type="button" class="btn-action btn-primary" onclick="window.print()" aria-label="${t("அச்சுப் படிவம் அல்லது PDF ஆகச் சேமி", "Print Worksheet or Save as PDF")}" title="${t("அச்சுப் படிவம் / PDF பதிவிறக்கு", "Print Worksheet / Save as PDF")}">
-            ${t("🖨️ அச்சிடு / PDF ஆகச் சேமி", "🖨️ Print / Save PDF")}
-          </button>
-          <a class="btn-action" aria-label="${t("விருப்பப் பட்டியலை முழுமையாக அழி", "Clear entire shortlist")}" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=" style="color: #c53030;">
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+            <button type="button" class="btn-action btn-primary" onclick="window.print()" aria-label="${t("அச்சுப் படிவம் அல்லது PDF ஆகச் சேமி", "Print Worksheet or Save as PDF")}" title="${t("அச்சுப் படிவம் / PDF பதிவிறக்கு", "Print Worksheet / Save as PDF")}">
+              ${t("🖨️ அச்சிடு / PDF ஆகச் சேமி", "🖨️ Print / Save PDF")}
+            </button>
+            <button type="button" class="btn-action" style="border: 1.5px solid #0f766e; color: #0f766e; background: #f0fdfa;" aria-label="${t("விருப்பப் பட்டியலை உரை வடிவில் நகலெடு", "Copy choice list as plain text")}" title="${t("விருப்பப் பட்டியலை உரை வடிவில் நகலெடு", "Copy choice list as plain text")}" onclick="navigator.clipboard?.writeText(document.getElementById('export-text').value); alert('${t("உரை கிளிப்போர்டில் நகலெடுக்கப்பட்டது!", "Plain text copied to clipboard!")}')">
+              ${t("📋 நகலெடு (Text)", "📋 Copy Plain Text")}
+            </button>
+            <button type="button" class="btn-action" style="border: 1.5px solid #0f766e; color: #0f766e; background: #fff;" aria-label="${t("விருப்பப் பட்டியலை CSV வடிவில் நகலெடு", "Copy choice list as CSV")}" title="${t("விருப்பப் பட்டியலை CSV வடிவில் நகலெடு", "Copy choice list as CSV")}" onclick="navigator.clipboard?.writeText(document.getElementById('export-csv').value); alert('${t("CSV கிளிப்போர்டில் நகலெடுக்கப்பட்டது!", "CSV copied to clipboard!")}')">
+              ${t("📊 CSV நகலெடு", "📊 Copy CSV")}
+            </button>
+          </div>
+          <a class="btn-action" aria-label="${t("விருப்பப் பட்டியலை முழுமையாக அழி", "Clear entire shortlist")}" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=" style="color: #b91c1c; border: 1px solid #fecaca; background: #fef2f2;">
             ${t("பட்டியலை அழி", "Clear Shortlist")}
           </a>
         </div>
+
+        <details class="export-details" style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid #f1f5f9;">
+          <summary style="font-size: 0.92rem; font-weight: 700; color: #0f766e; cursor: pointer; min-height: 44px; display: flex; align-items: center;">
+            ${t("📋 உரை மற்றும் CSV வடிவங்களைப் பார்க்க", "📋 View Plain Text &amp; CSV Export")}
+          </summary>
+          <div style="display: flex; flex-direction: column; gap: 0.85rem; margin-top: 0.65rem;">
+            <div>
+              <label for="export-text" style="font-size: 0.825rem; font-weight: 600; color: #475569; display: block; margin-bottom: 0.25rem;">
+                ${t("உரை வடிவம் (Plain Text):", "Plain Text Format:")}
+              </label>
+              <textarea id="export-text" aria-label="${t("விருப்பப் பட்டியல் உரை ஏற்றுமதி", "Choice list plain text export")}" readonly rows="6" style="width: 100%; max-width: 100%; box-sizing: border-box; font-family: monospace, Consolas, sans-serif; font-size: 0.85rem; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; line-height: 1.4; resize: vertical;">${esc(plainTextExport)}</textarea>
+            </div>
+            <div>
+              <label for="export-csv" style="font-size: 0.825rem; font-weight: 600; color: #475569; display: block; margin-bottom: 0.25rem;">
+                ${t("CSV அட்டவணை வடிவம்:", "CSV Format:")}
+              </label>
+              <textarea id="export-csv" aria-label="${t("விருப்பப் பட்டியல் CSV ஏற்றுமதி", "Choice list CSV export")}" readonly rows="5" style="width: 100%; max-width: 100%; box-sizing: border-box; font-family: monospace, Consolas, sans-serif; font-size: 0.85rem; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; line-height: 1.4; resize: vertical;">${esc(csvExport)}</textarea>
+            </div>
+          </div>
+        </details>
       </div>
 
-      <details class="screen-only" style="margin-top: 1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.85rem 1.1rem;">
-        <summary style="font-size: 0.95rem; font-weight: 700; color: #0f172a; cursor: pointer;">
+      <details class="screen-only" style="margin-top: 1rem; background: #FAF6EE; border: 1px solid #E7E2D8; border-radius: 10px; padding: 0.75rem 1.1rem;">
+        <summary style="font-size: 0.94rem; font-weight: 700; color: #0f2c59; cursor: pointer;">
           ${t("விருப்ப வரிசை & குறியீடு சரிபார்ப்பு வழிகாட்டி", "How choice order & code checks work")}
         </summary>
         <ul style="margin: 0.65rem 0 0.75rem; padding-left: 1.2rem; font-size: 0.88rem; color: #334155; line-height: 1.55;">
@@ -3727,51 +3772,9 @@ function renderShortlistTab(
         ${mentorShortlistWidget}
       </div>
 
-      <details class="screen-only export-details export-container" style="margin-top: 1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem;">
-        <summary style="font-size: 1.05rem; font-weight: 700; color: #1e3a8a; cursor: pointer; padding: 0.25rem 0;">
-          📋 ${t("விருப்பப் பட்டியலை நகலெடுக்க (TNEA இணையதளப் பதிவிற்கு)", "Choice List Copy &amp; Export (For Official TNEA Portal)")}
-        </summary>
-        <p style="font-size: 0.875rem; color: #4a5568; margin: 0.75rem 0 1rem; line-height: 1.5;">
-          ${t(
-            "அதிகாரப்பூர்வ TNEA இணையதளத்தில் விருப்பங்களைப் பிழையின்றி வரிசைப்படி பதிவு செய்ய, இந்தப் பட்டியலை நகலெடுத்து (Copy) வைத்துக்கொள்ளலாம்.",
-            "Copy your finalized ordered choices as plain text or CSV format for reference when filling choices in the official TNEA counselling portal."
-          )}
-        </p>
-
-        <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
-          <button type="button" class="btn-action" aria-label="${t("விருப்பப் பட்டியலை உரை வடிவில் நகலெடு", "Copy choice list as plain text")}" title="${t("விருப்பப் பட்டியலை உரை வடிவில் நகலெடு", "Copy choice list as plain text")}" onclick="navigator.clipboard?.writeText(document.getElementById('export-text').value); alert('${t("உரை கிளிப்போர்டில் நகலெடுக்கப்பட்டது!", "Plain text copied to clipboard!")}')">
-            ${t("📋 பட்டியலை நகலெடு (Text)", "📋 Copy Plain Text")}
-          </button>
-          <button type="button" class="btn-action" aria-label="${t("விருப்பப் பட்டியலை CSV வடிவில் நகலெடு", "Copy choice list as CSV")}" title="${t("விருப்பப் பட்டியலை CSV வடிவில் நகலெடு", "Copy choice list as CSV")}" onclick="navigator.clipboard?.writeText(document.getElementById('export-csv').value); alert('${t("CSV கிளிப்போர்டில் நகலெடுக்கப்பட்டது!", "CSV copied to clipboard!")}')">
-            ${t("📊 CSV வடிவில் நகலெடு", "📊 Copy CSV")}
-          </button>
-        </div>
-
-        <div style="display: flex; flex-direction: column; gap: 1rem;">
-          <div>
-            <label for="export-text" style="font-size: 0.825rem; font-weight: 600; color: #4a5568; display: block; margin-bottom: 0.25rem;">
-              ${t("உரை வடிவம் (Plain Text):", "Plain Text Format:")}
-            </label>
-            <textarea id="export-text" aria-label="${t("விருப்பப் பட்டியல் உரை ஏற்றுமதி", "Choice list plain text export")}" readonly rows="6" style="width: 100%; max-width: 100%; box-sizing: border-box; font-family: monospace, Consolas, sans-serif; font-size: 0.85rem; padding: 0.6rem; border: 1px solid #cbd5e0; border-radius: 4px; background: #fff; line-height: 1.4; resize: vertical;">${esc(plainTextExport)}</textarea>
-          </div>
-
-          <details>
-            <summary style="font-size: 0.85rem; font-weight: 600; color: #2b6cb0; cursor: pointer; padding: 0.25rem 0;">
-              ${t("📊 அட்டவணை வடிவம் (CSV) பார்க்க", "📊 View Tabular CSV Format")}
-            </summary>
-            <div style="margin-top: 0.5rem;">
-              <label for="export-csv" style="font-size: 0.825rem; font-weight: 600; color: #4a5568; display: block; margin-bottom: 0.25rem;">
-                ${t("CSV அட்டவணை வடிவம்:", "CSV Format:")}
-              </label>
-              <textarea id="export-csv" aria-label="${t("விருப்பப் பட்டியல் CSV ஏற்றுமதி", "Choice list CSV export")}" readonly rows="5" style="width: 100%; max-width: 100%; box-sizing: border-box; font-family: monospace, Consolas, sans-serif; font-size: 0.85rem; padding: 0.6rem; border: 1px solid #cbd5e0; border-radius: 4px; background: #fff; line-height: 1.4; resize: vertical;">${esc(csvExport)}</textarea>
-            </div>
-          </details>
-        </div>
-      </details>
-
-      <div class="next-step-card screen-only" style="margin-top: 1.75rem; padding: 1.25rem; background: #ebf8ff; border: 1.5px solid #bee3f8; border-radius: 8px;">
-        <h3 style="margin: 0 0 0.5rem; color: #2b6cb0;">${t("அடுத்த படி: TNEA கலந்தாய்வு ஒதுக்கீட்டு விதிகளை அறிதல்", "Next Step: Understand Official TNEA Allocation &amp; Upward Movement")}</h3>
-        <p style="margin: 0 0 1rem; color: #2d3748; font-size: 0.95rem; line-height: 1.5;">
+      <div class="next-step-card screen-only" style="margin-top: 1.25rem; padding: 1.15rem 1.25rem; background: #FAF6EE; border: 1px solid #99e2da; border-left: 4px solid #0f766e; border-radius: 12px;">
+        <h3 style="margin: 0 0 0.4rem; color: #0f2c59;">${t("அடுத்த படி: TNEA கலந்தாய்வு ஒதுக்கீட்டு விதிகளை அறிதல்", "Next Step: Understand Official TNEA Allocation &amp; Upward Movement")}</h3>
+        <p style="margin: 0 0 0.85rem; color: #334155; font-size: 0.93rem; line-height: 1.55;">
           ${t("உங்கள் விருப்பப் பட்டியலை வரிசைப்படுத்திய பிறகு, TNEA கலந்தாய்வில் இட ஒதுக்கீடு எப்படி நடக்கிறது என்பதையும், 'மேல்நோக்கிய நகர்வு' (Upward Movement) விதிகளையும் தெளிவாகத் தெரிந்துகொள்ளுங்கள்.", "Once your preference order is set, learn how single-window counselling evaluates choices sequentially from Choice #1 downwards and how upward movement allows you to reach higher preferences without risk.")}
         </p>
         <a class="btn-action btn-primary" style="min-height: 44px; display: inline-flex; align-items: center; justify-content: center;" href="?tab=counselling&amp;lang=${lang}&amp;shortlist=${esc(shortIds.join(","))}">
@@ -3792,7 +3795,7 @@ function renderCounsellingTab(
     <section>
       <h2>${esc(guidance.title)}</h2>
       <p>${esc(guidance.subtitle)}</p>
-      <p class="screen-only" style="margin: 0 0 1rem; padding: 0.75rem 1rem; background: #ebf8ff; border-left: 4px solid #3182ce; border-radius: 4px; font-size: 0.9rem; color: #2d3748; line-height: 1.5;">
+      <p class="screen-only" style="margin: 0 0 1rem; padding: 0.75rem 1rem; background: #FAF6EE; border-left: 4px solid #0f766e; border-radius: 6px; font-size: 0.9rem; color: #334155; line-height: 1.5;">
         ${t(
           `இது விருப்பப் பட்டியல் தயாரிப்பிற்கான சுருக்க வழிகாட்டி. TFC அறிக்கை சமர்ப்பித்தல், Accept vs Decline விதிகள், முதல் பட்டதாரி மற்றும் PMSS கட்டணச் சலுகைகளின் முழு விவரங்களுக்கு <a href="/counselling?lang=ta">முழு TNEA கலந்தாய்வு வழிகாட்டியைப் பார்க்கவும் →</a>.`,
           `This tab summarizes choice-filling and allotment rules alongside your shortlist. For complete procedural details (Accept vs. Decline, TFC reporting, First Graduate, and PMSS fee concessions), open the <a href="/counselling?lang=en">Full TNEA Counselling Guide →</a>.`
