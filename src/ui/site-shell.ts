@@ -52,7 +52,7 @@ export const SITE_SHELL_CSS = `
 @media(min-width:768px){.site-bottom-nav{display:none !important}}
 .site-language .lang-short{display:none !important}
 @media(max-width:767px){
-  body{padding-bottom:76px !important}
+  body{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px)) !important}
   .site-header{background:#0f766e;border-top:none;border-bottom:1px solid #0d6b64}
   .site-header-inner{padding:8px 12px;background:#0f766e;display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:8px}
   .site-brand-container{display:flex;align-items:center;gap:6px;flex:1;min-width:0;overflow:hidden}

@@ -73,24 +73,40 @@ export function renderStudentEntryPage(
     navTab: "guide" | "colleges" | "cutoff" | "shortlist" = "guide",
     stepOverride?: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff",
   ) => `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${GOOGLE_FONTS_HTML}<title>${message("entry.site")}</title><style>${STYLE}${SITE_SHELL_CSS}
-.home-main{max-width:780px;margin:0 auto;padding:16px;box-sizing:border-box}
-@media(min-width:900px){.home-main{max-width:1120px;padding:24px 20px}}
-.home-hero-split{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:center;background:#FAF7F2;border:1px solid #EFEAE0;border-radius:16px;padding:14px 16px;margin-bottom:14px}
-@media(min-width:640px){.home-hero-split{grid-template-columns:minmax(220px,36%) minmax(0,1fr);gap:24px;padding:20px 24px}}
-@media(min-width:900px){.home-hero-split{grid-template-columns:280px minmax(0,1fr);gap:32px;padding:22px 32px;margin-bottom:18px}}
-.home-hero-art{width:100%;border-radius:12px;overflow:hidden;box-shadow:0 3px 12px rgba(15,23,42,0.08)}
-.home-hero-img{width:100%;height:175px;object-fit:cover;object-position:center 55%;display:block}
-@media(min-width:640px){.home-hero-img{height:230px}}
+.home-main{max-width:780px;margin:0 auto;padding:10px 12px;box-sizing:border-box}
+@media(min-width:640px){.home-main{padding:16px}}
+@media(min-width:900px){.home-main{max-width:1080px;padding:20px 20px}}
+.home-hero-split{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:center;background:#FAF7F2;border:1px solid #EFEAE0;border-radius:16px;padding:10px 12px;margin-bottom:10px}
+@media(min-width:640px){.home-hero-split{grid-template-columns:minmax(200px,32%) minmax(0,1fr);gap:20px;padding:16px 20px;margin-bottom:14px}}
+@media(min-width:900px){.home-hero-split{grid-template-columns:240px minmax(0,1fr);gap:28px;padding:18px 26px;margin-bottom:16px}}
+.home-hero-art{width:100%;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,0.07)}
+.home-hero-img{width:100%;height:130px;object-fit:cover;object-position:center 72%;display:block}
+@media(min-width:640px){.home-hero-img{height:180px;object-position:center 52%}}
+@media(min-width:900px){.home-hero-img{height:192px}}
 .home-hero-copy{text-align:left;min-width:0}
-.home-badge-tag{display:inline-block;padding:3px 9px;background:#f0fdfa;border:1px solid #ccfbf1;border-radius:9999px;font-size:0.72rem;font-weight:750;color:#0f766e;margin-bottom:0.45rem;line-height:1.3}
-.home-title{font-size:1.35rem;font-weight:800;color:#0f2c59;line-height:1.22;margin:0 0 0.4rem;letter-spacing:-0.02em;word-break:break-word}
-@media(min-width:640px){.home-title{font-size:1.85rem}}
-@media(min-width:900px){.home-title{font-size:2.15rem}}
-.home-sub{font-size:0.86rem;color:#475569;line-height:1.45;margin:0}
-@media(min-width:640px){.home-sub{font-size:1rem}}
-@media(min-width:900px){.home-sub{font-size:1.06rem;max-width:56ch}}
-.home-trust-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:0.85rem}
-.home-trust-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;background:#ffffff;border:1px solid #e2e8f0;border-radius:9999px;font-size:0.78rem;color:#334155;font-weight:650;box-shadow:0 1px 2px rgba(15,23,42,0.03)}
+.home-title{font-size:1.25rem;font-weight:800;color:#0f2c59;line-height:1.24;margin:0 0 0.3rem;letter-spacing:-0.02em;word-break:break-word}
+@media(min-width:640px){.home-title{font-size:1.7rem}}
+@media(min-width:900px){.home-title{font-size:2rem}}
+.home-sub{font-size:0.86rem;color:#334155;line-height:1.45;margin:0}
+@media(min-width:640px){.home-sub{font-size:0.98rem}}
+@media(min-width:900px){.home-sub{font-size:1.02rem;max-width:56ch}}
+.home-support-line{font-size:0.78rem;font-weight:650;color:#0f766e;line-height:1.4;margin:0.45rem 0 0}
+@media(min-width:640px){.home-support-line{font-size:0.84rem;margin-top:0.55rem}}
+.home-ask-section{margin:0 0 14px;background:#ffffff;border:1.5px solid #99e2da;border-top:3.5px solid #0f766e;border-radius:16px;padding:12px 14px;box-shadow:0 4px 14px rgba(15,118,110,0.08)}
+@media(min-width:640px){.home-ask-section{padding:16px 20px;margin:0 0 18px}}
+.home-ask-label{display:block;font-size:0.96rem;font-weight:800;color:#0f172a;margin-bottom:0.5rem;line-height:1.35}
+@media(min-width:640px){.home-ask-label{font-size:1.04rem}}
+.home-ask-row{display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center}
+.home-ask-input{flex:1 1 140px;min-width:0;min-height:44px;padding:0.5rem 0.85rem;border:1.5px solid #cbd5e1;border-radius:9999px;font-size:0.9rem;color:#0f172a;background:#f8fafc;font-family:inherit}
+.home-ask-input:focus{outline:none;border-color:#0f766e;background:#ffffff;box-shadow:0 0 0 3px rgba(15,118,110,0.14)}
+.home-ask-btn{min-height:44px;padding:0.5rem 1.1rem;border:none;border-radius:9999px;background:#0f766e;color:#ffffff;font-weight:750;font-size:0.9rem;cursor:pointer;flex-shrink:0;white-space:nowrap}
+.home-ask-btn:hover{background:#0d655e}
+.home-ask-chips{display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.6rem}
+.home-ask-chip{display:inline-flex;align-items:center;min-height:36px;padding:0.2rem 0.7rem;border-radius:9999px;background:#f0fdfa;border:1px solid #99e2da;color:#0f766e;font-size:0.8rem;font-weight:650;text-decoration:none}
+.home-ask-chip:hover{background:#ccfbf1;border-color:#0f766e}
+.home-quick-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin:0.5rem 0 0.75rem;padding-top:0.75rem;border-top:1px solid #e2e8f0}
+.home-quick-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0.45rem 0.95rem;border-radius:9999px;background:#ffffff;border:1px solid #cbd5e1;color:#0f2c59;font-size:0.86rem;font-weight:700;text-decoration:none;transition:border-color 0.15s ease,background 0.15s ease}
+.home-quick-link:hover{border-color:#0f766e;background:#f0fdfa;color:#0f766e}
 .home-doors{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:1.25rem}
 @media(min-width:860px){.home-doors{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-bottom:1.5rem;align-items:stretch}}
 .choice-card.recommended{background:#FFFFFF;border:1px solid #d1e7e2;border-top:3.5px solid #0f766e;color:#0f172a;box-shadow:0 2px 10px rgba(15,23,42,0.04);display:flex;flex-direction:column;justify-content:space-between;padding:1.35rem 1.45rem;border-radius:16px;text-decoration:none;transition:transform 0.15s ease,box-shadow 0.15s ease;min-width:0;box-sizing:border-box;position:relative;margin:0}
@@ -200,14 +216,9 @@ export function renderStudentEntryPage(
       const heroSection = `<section class="home-hero-split" aria-labelledby="home-hero-title">
         <div class="home-hero-art">${heroImg}</div>
         <div class="home-hero-copy">
-          <div class="home-badge-tag"><span>• ${ta ? "TNEA சேர்க்கை வழிகாட்டி" : "TNEA Engineering Guide"}</span></div>
           <h1 id="home-hero-title" class="home-title">${ta ? "சரியான வழிகாட்டுதல், சரியான நேரத்தில்" : "Right guidance, at the right time"}</h1>
           <p class="home-sub">${ta ? "பொறியியல் படிப்புகள், கட்-ஆஃப், கலந்தாய்வு — 12-ஆம் வகுப்புக்குப் பிறகு தேவைப்படும் அனைத்தும் எளிய தமிழில்." : "Simple, step-by-step guidance for Tamil Nadu engineering admissions."}</p>
-          <div class="home-trust-pills" aria-label="${ta ? "முக்கிய உத்தரவாதங்கள்" : "Key Assurances"}">
-            <span class="home-trust-pill">${ta ? "✓ 7.5% அரசுப் பள்ளி ஒதுக்கீடு" : "✓ 7.5% Govt School Quota"}</span>
-            <span class="home-trust-pill">${ta ? "✓ முதல் பட்டதாரி சலுகை" : "✓ First Graduate Fee Support"}</span>
-            <span class="home-trust-pill">${ta ? "✓ பதிவு தேவையில்லை" : "✓ No Login Needed"}</span>
-          </div>
+          <p class="home-support-line">${ta ? "7.5% அரசுப் பள்ளி · முதல் பட்டதாரி · பதிவு இல்லாத சுயாதீன வழிகாட்டி" : "7.5% Govt School · First Graduate · Independent guide, no login"}</p>
         </div>
       </section>`;
 
@@ -251,24 +262,24 @@ export function renderStudentEntryPage(
             "How to order choices?",
           ];
 
-      const askSection = `<section class="home-ask-section" aria-labelledby="home-ask-label" style="margin:1.15rem 0 1.25rem;background:#ffffff;border:1.5px solid #cbd5e1;border-radius:16px;padding:1rem 1.15rem;box-shadow:0 2px 8px rgba(15,23,42,0.04);">
+      const askSection = `<section class="home-ask-section" aria-labelledby="home-ask-label">
         <form method="GET" action="/ask" style="margin:0;">
           <input type="hidden" name="lang" value="${language}">
-          <label id="home-ask-label" for="home-ask-input" style="display:block;font-size:1rem;font-weight:800;color:#0f172a;margin-bottom:0.55rem;">
+          <label id="home-ask-label" for="home-ask-input" class="home-ask-label">
             ${ta ? "TNEA பற்றி என்ன தெரிந்துகொள்ள விரும்புகிறீர்கள்?" : "What would you like to know about TNEA?"}
           </label>
-          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
-            <input id="home-ask-input" type="search" name="q" placeholder="${ta ? "எ.கா. என் கட்-ஆஃப் கணக்கிடு, கோவையில் CSE, 7.5% இட ஒதுக்கீடு..." : "e.g. Calculate cutoff, CSE in Coimbatore, 7.5% quota..."}" style="flex:1 1 220px;min-height:44px;padding:0.5rem 0.9rem;border:1.5px solid #cbd5e1;border-radius:9999px;font-size:0.95rem;color:#0f172a;background:#f8fafc;" />
-            <button type="submit" style="min-height:44px;padding:0.5rem 1.15rem;border:none;border-radius:9999px;background:#0f766e;color:#ffffff;font-weight:750;font-size:0.92rem;cursor:pointer;">
+          <div class="home-ask-row">
+            <input id="home-ask-input" class="home-ask-input" type="search" name="q" placeholder="${ta ? "எ.கா. என் கட்-ஆஃப் கணக்கிடு, கோவையில் CSE..." : "e.g. Calculate cutoff, CSE in Coimbatore..."}" />
+            <button type="submit" class="home-ask-btn">
               ${ta ? "தேடுங்கள் →" : "Ask →"}
             </button>
           </div>
         </form>
-        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.7rem;" aria-label="${ta ? "பரிந்துரைக்கப்பட்ட கேள்விகள்" : "Suggested starting questions"}">
+        <div class="home-ask-chips" aria-label="${ta ? "பரிந்துரைக்கப்பட்ட கேள்விகள்" : "Suggested starting questions"}">
           ${askChips
             .map(
               (chip) =>
-                `<a href="/ask?lang=${language}&amp;q=${encodeURIComponent(chip)}" style="display:inline-flex;align-items:center;min-height:36px;padding:0.25rem 0.75rem;border-radius:9999px;background:#f0fdfa;border:1px solid #99e2da;color:#0f766e;font-size:0.84rem;font-weight:650;text-decoration:none;">${escape(chip)}</a>`
+                `<a class="home-ask-chip" href="/ask?lang=${language}&amp;q=${encodeURIComponent(chip)}">${escape(chip)}</a>`
             )
             .join("")}
         </div>
@@ -279,43 +290,10 @@ export function renderStudentEntryPage(
         ${door2}
       </div>`;
 
-      const exploreSection = `<section class="home-explore" aria-label="${ta ? "முக்கியப் பகுதிகள்" : "Helpful TNEA Guides"}">
-        <h2 class="home-explore-title">${ta ? "முக்கியப் பகுதிகள்" : "Helpful TNEA Guides"}</h2>
-        <div class="home-explore-grid">
-          <a class="explore-card" href="/journey?step=study${ta ? "" : "&amp;lang=en"}">
-            <span class="explore-icon explore-icon--mint" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg></span>
-            <div class="explore-text">
-              <strong class="explore-heading">${ta ? "பொறியியல் படிப்புகள்" : "Engineering Branches"}</strong>
-              <span class="explore-sub">${ta ? "CSE, IT, ECE, EEE, Mech விவரம்" : "CSE, ECE, Mech &amp; scope"}</span>
-            </div>
-            <span class="explore-arrow">→</span>
-          </a>
-          <a class="explore-card" href="${entryHref("counselling", language)}">
-            <span class="explore-icon explore-icon--lavender" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
-            <div class="explore-text">
-              <strong class="explore-heading">${ta ? "கலந்தாய்வு விதிகள்" : "Counselling Rules"}</strong>
-              <span class="explore-sub">${ta ? "இடஒதுக்கீடு, 7.5%, Upward Movement" : "Allotment &amp; 7.5% Quota"}</span>
-            </div>
-            <span class="explore-arrow">→</span>
-          </a>
-          <a class="explore-card" href="/colleges?lang=${language}">
-            <span class="explore-icon explore-icon--peach" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg></span>
-            <div class="explore-text">
-              <strong class="explore-heading">${ta ? "கல்லூரிகள் பட்டியல்" : "Colleges Directory"}</strong>
-              <span class="explore-sub">${ta ? "300+ கல்லூரிகள் மற்றும் கோடு" : "Search &amp; browse colleges"}</span>
-            </div>
-            <span class="explore-arrow">→</span>
-          </a>
-          <a class="explore-card" href="/journey/questions?lang=${language}">
-            <span class="explore-icon explore-icon--rose" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
-            <div class="explore-text">
-              <strong class="explore-heading">${ta ? "பொதுவான சந்தேகங்கள்" : "Questions &amp; Answers (FAQs)"}</strong>
-              <span class="explore-sub">${ta ? "கட்-ஆஃப், ரேங்க் மற்றும் விதிகள்" : "Cutoff vs. Rank, rounds &amp; rules"}</span>
-            </div>
-            <span class="explore-arrow">→</span>
-          </a>
-        </div>
-      </section>`;
+      const exploreSection = `<nav class="home-quick-links" aria-label="${ta ? "கூடுதல் வழிகாட்டிகள்" : "More TNEA Guides"}">
+        <a class="home-quick-link" href="${entryHref("counselling", language)}">${ta ? "கலந்தாய்வு விதிகள்" : "Counselling Rules"} →</a>
+        <a class="home-quick-link" href="/journey/questions?lang=${language}">${ta ? "பொதுவான சந்தேகங்கள் (FAQs)" : "Common Questions (FAQs)"} →</a>
+      </nav>`;
 
       return shell(`<div class="home-main">${heroSection}${askSection}${doorsGrid}${exploreSection}${ownerEntry}</div>`, "guide", "home");
     }
