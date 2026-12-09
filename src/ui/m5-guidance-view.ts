@@ -1594,7 +1594,8 @@ export function renderM5GuidancePage(
         box-shadow: 0 1px 3px rgba(0,0,0,0.03);
         box-sizing: border-box;
       }
-      .shortlist-table td {
+      .shortlist-table td,
+      .shortlist-table td.screen-only {
         display: block;
         width: 100%;
         border: none;
@@ -1627,10 +1628,30 @@ export function renderM5GuidancePage(
         gap: 0.45rem;
         flex: 1 1 100%;
       }
+      .shortlist-more-actions {
+        flex: 1 1 100%;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #ffffff;
+        padding: 0.25rem 0.5rem;
+      }
+      .shortlist-more-actions > summary {
+        cursor: pointer;
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: #475569;
+        min-height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        list-style: none;
+      }
       .shortlist-actions-secondary {
         display: flex;
         gap: 0.35rem;
-        flex: 1 1 100%;
+        padding-top: 0.4rem;
+        margin-top: 0.25rem;
+        border-top: 1px solid #f1f5f9;
         align-items: center;
       }
       .shortlist-actions .btn-reorder {
@@ -3550,7 +3571,7 @@ function renderShortlistTab(
               <th scope="col" class="print-only">${t("பாடப்பிரிவு பெயர்", "Branch Name")}</th>
               <th scope="col" class="print-only">${esc(t(`கடந்த குறைந்தபட்சம் (${roundShort} · ${benchmarkCtx.community})`, `Past Min (${roundShort} · ${benchmarkCtx.community})`))}</th>
               <th scope="col" class="print-only" style="width: 44px; text-align: center;">${t("பதிவு சரி", "Entered")}</th>
-              <th scope="col" class="screen-only" style="width: 280px;">${t("வரிசை மாற்று", "Actions")}</th>
+              <th scope="col" class="screen-only" style="width: 240px;">${t("வரிசை மாற்று", "Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -3645,25 +3666,28 @@ function renderShortlistTab(
                               : `<span class="btn-action btn-reorder" aria-disabled="true" style="opacity: 0.4; cursor: not-allowed;">↓ ${t("கீழே", "Move Down")}</span>`
                           }
                         </div>
-                        <div class="shortlist-actions-secondary">
-                          ${
-                            index > 0
-                              ? `<a class="btn-action btn-reorder" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=${esc(topIds.join(","))}" aria-label="${t(`விருப்பம் #${item.order}-ஐ முதல் இடத்திற்கு (#1) நகர்த்து`, `Move Choice #${item.order} to top (#1)`)}" title="${t("முதல் இடத்திற்கு (#1) நகர்த்து", "Move to Top (#1)")}">⇈</a>`
-                              : `<span class="btn-action btn-reorder" aria-disabled="true" style="opacity: 0.35; cursor: not-allowed;" title="${t("முதல் இடத்தில் உள்ளது", "Already at Top")}">⇈</span>`
-                          }
-                          ${
-                            index < shortIds.length - 1
-                              ? `<a class="btn-action btn-reorder" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=${esc(bottomIds.join(","))}" aria-label="${t(`விருப்பம் #${item.order}-ஐ கடைசி இடத்திற்கு நகர்த்து`, `Move Choice #${item.order} to bottom`)}" title="${t("கடைசி இடத்திற்கு நகர்த்து", "Move to Bottom")}">⇊</a>`
-                              : `<span class="btn-action btn-reorder" aria-disabled="true" style="opacity: 0.35; cursor: not-allowed;" title="${t("கடைசி இடத்தில் உள்ளது", "Already at Bottom")}">⇊</span>`
-                          }
-                          <label for="pos-select-${item.order}" style="font-size: 0.75rem; font-weight: 600; color: #475569; display: inline-flex; align-items: center; gap: 2px; margin: 0;">
-                            <span class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;">${t(`விருப்பம் #${item.order} வரிசை எண் மாற்று`, `Move Choice #${item.order} to position`)}</span>
-                            <select id="pos-select-${item.order}" class="position-jump-select" aria-label="${t(`விருப்பம் #${item.order} வரிசை எண் மாற்று`, `Move Choice #${item.order} to position`)}" title="${t("குறிப்பிட்ட வரிசை எண்ணுக்கு நகர்த்து", "Move directly to position")}" onchange="if(this.value)window.location.href=this.value" style="min-height: 44px; padding: 0.25rem 0.45rem; border: 1.5px solid #cbd5e1; border-radius: 8px; font-weight: 700; font-size: 0.85rem; background: #fff; color: #0f172a; cursor: pointer;">
-                              ${positionOptions}
-                            </select>
-                          </label>
-                          <a class="btn-action btn-reorder" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=${esc(remList.join(","))}" aria-label="${t(`விருப்பம் #${item.order}-ஐ நீக்கு`, `Remove Choice #${item.order}`)}" title="${t("நீக்கு", "Remove")}" style="color: #dc2626;">✕</a>
-                        </div>
+                        <details class="shortlist-more-actions">
+                          <summary>${t("மேலும் (நிலை / நீக்கு)", "More (Position / Remove)")}</summary>
+                          <div class="shortlist-actions-secondary">
+                            ${
+                              index > 0
+                                ? `<a class="btn-action btn-reorder" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=${esc(topIds.join(","))}" aria-label="${t(`விருப்பம் #${item.order}-ஐ முதல் இடத்திற்கு (#1) நகர்த்து`, `Move Choice #${item.order} to top (#1)`)}" title="${t("முதல் இடத்திற்கு (#1) நகர்த்து", "Move to Top (#1)")}">⇈</a>`
+                                : `<span class="btn-action btn-reorder" aria-disabled="true" style="opacity: 0.35; cursor: not-allowed;" title="${t("முதல் இடத்தில் உள்ளது", "Already at Top")}">⇈</span>`
+                            }
+                            ${
+                              index < shortIds.length - 1
+                                ? `<a class="btn-action btn-reorder" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=${esc(bottomIds.join(","))}" aria-label="${t(`விருப்பம் #${item.order}-ஐ கடைசி இடத்திற்கு நகர்த்து`, `Move Choice #${item.order} to bottom`)}" title="${t("கடைசி இடத்திற்கு நகர்த்து", "Move to Bottom")}">⇊</a>`
+                                : `<span class="btn-action btn-reorder" aria-disabled="true" style="opacity: 0.35; cursor: not-allowed;" title="${t("கடைசி இடத்தில் உள்ளது", "Already at Bottom")}">⇊</span>`
+                            }
+                            <label for="pos-select-${item.order}" style="font-size: 0.75rem; font-weight: 600; color: #475569; display: inline-flex; align-items: center; gap: 2px; margin: 0;">
+                              <span class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;">${t(`விருப்பம் #${item.order} வரிசை எண் மாற்று`, `Move Choice #${item.order} to position`)}</span>
+                              <select id="pos-select-${item.order}" class="position-jump-select" aria-label="${t(`விருப்பம் #${item.order} வரிசை எண் மாற்று`, `Move Choice #${item.order} to position`)}" title="${t("குறிப்பிட்ட வரிசை எண்ணுக்கு நகர்த்து", "Move directly to position")}" onchange="if(this.value)window.location.href=this.value" style="min-height: 44px; padding: 0.25rem 0.45rem; border: 1.5px solid #cbd5e1; border-radius: 8px; font-weight: 700; font-size: 0.85rem; background: #fff; color: #0f172a; cursor: pointer;">
+                                ${positionOptions}
+                              </select>
+                            </label>
+                            <a class="btn-action btn-reorder" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=${esc(remList.join(","))}" aria-label="${t(`விருப்பம் #${item.order}-ஐ நீக்கு`, `Remove Choice #${item.order}`)}" title="${t("நீக்கு", "Remove")}" style="color: #dc2626;">✕</a>
+                          </div>
+                        </details>
                       </div>
                     </td>
                   </tr>

@@ -75,11 +75,11 @@ export function renderStudentEntryPage(
   ) => `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${GOOGLE_FONTS_HTML}<title>${message("entry.site")}</title><style>${STYLE}${SITE_SHELL_CSS}
 .home-main{max-width:780px;margin:0 auto;padding:16px;box-sizing:border-box}
 @media(min-width:900px){.home-main{max-width:1120px;padding:24px 20px}}
-.home-hero-split{display:grid;grid-template-columns:minmax(115px,42%) minmax(0,1fr);gap:14px;align-items:center;background:#FAF7F2;border:1px solid #EFEAE0;border-radius:16px;padding:12px 14px;margin-bottom:14px}
+.home-hero-split{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:center;background:#FAF7F2;border:1px solid #EFEAE0;border-radius:16px;padding:14px 16px;margin-bottom:14px}
 @media(min-width:640px){.home-hero-split{grid-template-columns:minmax(220px,36%) minmax(0,1fr);gap:24px;padding:20px 24px}}
 @media(min-width:900px){.home-hero-split{grid-template-columns:280px minmax(0,1fr);gap:32px;padding:22px 32px;margin-bottom:18px}}
 .home-hero-art{width:100%;border-radius:12px;overflow:hidden;box-shadow:0 3px 12px rgba(15,23,42,0.08)}
-.home-hero-img{width:100%;height:195px;object-fit:cover;object-position:center 75%;display:block}
+.home-hero-img{width:100%;height:175px;object-fit:cover;object-position:center 55%;display:block}
 @media(min-width:640px){.home-hero-img{height:230px}}
 .home-hero-copy{text-align:left;min-width:0}
 .home-badge-tag{display:inline-block;padding:3px 9px;background:#f0fdfa;border:1px solid #ccfbf1;border-radius:9999px;font-size:0.72rem;font-weight:750;color:#0f766e;margin-bottom:0.45rem;line-height:1.3}
