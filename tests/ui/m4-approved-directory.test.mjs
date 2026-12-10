@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadApprovedDirectory } from "../../src/m4/approved-directory-preview.mjs";
-import { renderGovernedPilot } from "../../src/ui/m4-governed-pilot.ts";
+import { DELIVERY_VARIANT_PARENT_MAP, getApprovedParentReuseForHeldVariant, renderGovernedPilot } from "../../src/ui/m4-governed-pilot.ts";
 import { APPROVED_FAMILY_MAPPINGS } from "../../src/m4/family-mapping.ts";
+import { evaluateBranchApproval } from "../../src/m4/branch-copy.ts";
+import { BATCH_2A_GENERAL_REFERENCES, getBatch2AGeneralReference } from "../../src/m4/batch2a-references.ts";
 
 const root = new URL("../../experiments/m4-governance-census/directory-candidates-2026/", import.meta.url);
 const view = loadApprovedDirectory();
@@ -416,4 +418,56 @@ test("stage 4 marks-free college exploration supports official DOTE categories, 
   const emptySearchTa = render("lang=ta&view=colleges&searched=1");
   assert.equal((emptySearchTa.match(/<article class="card result-card">/g) ?? []).length, 0, "Tamil empty search submission must not list colleges by default");
   assert.match(emptySearchTa, /தேடல் விவரங்கள் எதுவும் உள்ளிடப்படவில்லை/);
+});
+
+test("Batch 1: 23 active delivery variants reuse approved parent general copy while staying HELD and fail-closed", () => {
+  const entries = Object.entries(DELIVERY_VARIANT_PARENT_MAP);
+  assert.equal(entries.length, 23);
+
+  for (const [code, { parent }] of entries) {
+    // 1. Preserve HELD status in approval evaluator
+    const approval = evaluateBranchApproval(code);
+    assert.equal(approval.displayApproved, false, `${code} must remain HELD`);
+    assert.equal(approval.holdReason, "DELIVERY_VARIANT_HOLD", `${code} must retain DELIVERY_VARIANT_HOLD`);
+
+    // 2. Bilingual EN & TA rendering shows under-review notice + separated parent reference without 5-part headers
+    const en = render(`lang=en&view=branch&branch=${code}`);
+    const ta = render(`lang=ta&view=branch&branch=${code}`);
+    assert.match(en, /The educational explanation for this programme is still under review/i, `${code} EN must stay under review`);
+    assert.match(ta, /இந்தப் பாடப்பிரிவின் கல்வி விளக்கம் இன்னும் மதிப்பாய்வில் உள்ளது/, `${code} TA must stay under review`);
+    assert.match(en, new RegExp(`General field reference \\(from reviewed ${parent} branch overview\\)`), `${code} EN must label parent ${parent} reference`);
+    assert.match(ta, new RegExp(`பொதுவான துறைக் கற்றல் அறிமுகம் \\(மதிப்பாய்வு செய்யப்பட்ட ${parent} குறிப்பு\\)`), `${code} TA must label parent ${parent} reference`);
+    assert.match(en, /Variant-specific conditions remain under review/i);
+    assert.match(en, new RegExp(`No equivalence with ${parent} is claimed`));
+    assert.doesNotMatch(en, /<h3>Simple explanation<\/h3>|<h3>Typical subjects<\/h3>/, `${code} must not expose 5-part headers as its own`);
+  }
+
+  // 3. Variants with held parents (IS, MY, PN), held core branches outside Batch 2A (IB, PR, SF), and non-approved mode fail closed
+  for (const blocked of ["IS", "MY", "PN", "IB", "PR", "SF"]) {
+    assert.equal(getApprovedParentReuseForHeldVariant(blocked, true), null, `${blocked} must fail closed`);
+    assert.equal(getBatch2AGeneralReference(blocked, true), null, `${blocked} must fail closed for Batch 2A`);
+    const html = render(`lang=en&view=branch&branch=${blocked}`);
+    assert.doesNotMatch(html, /variant-general-reuse|batch2a-general-reference/, `${blocked} must not render general-reuse card`);
+  }
+  assert.equal(getApprovedParentReuseForHeldVariant("CM", false), null, "Must fail closed outside approved directory mode");
+  assert.equal(getBatch2AGeneralReference("CB", false), null, "Batch 2A must fail closed outside approved directory mode");
+});
+
+test("Batch 2A: six core branches (CB, AL, VL, CA, CY, GI) show bilingual R2025 general references while remaining HELD", () => {
+  const codes = ["CB", "AL", "VL", "CA", "CY", "GI"];
+  assert.deepEqual(Object.keys(BATCH_2A_GENERAL_REFERENCES), codes);
+
+  for (const code of codes) {
+    const approval = evaluateBranchApproval(code);
+    assert.equal(approval.displayApproved, false, `${code} governed approval must remain HELD`);
+
+    const en = render(`lang=en&view=branch&branch=${code}`);
+    const ta = render(`lang=ta&view=branch&branch=${code}`);
+    assert.match(en, /The educational explanation for this programme is still under review/i, `${code} EN preserves under-review notice`);
+    assert.match(ta, /இந்தப் பாடப்பிரிவின் கல்வி விளக்கம் இன்னும் மதிப்பாய்வில் உள்ளது/, `${code} TA preserves under-review notice`);
+    assert.match(en, /General field learning reference \(Anna University R2025 reference\)/, `${code} EN renders Batch 2A reference heading`);
+    assert.match(ta, /பொதுவான துறைக் கற்றல் அறிமுகம் \(Anna University R2025 குறிப்பு\)/, `${code} TA renders Batch 2A reference heading`);
+    assert.match(en, /https:\/\/cac\.annauniv\.edu\/aidetails\/afug_2025_fu/, `${code} cites R2025 CAC PDF`);
+    assert.doesNotMatch(en, /<h3>Simple explanation<\/h3>|<h3>Typical subjects<\/h3>/, `${code} must not expose 5-part headers as its own`);
+  }
 });
