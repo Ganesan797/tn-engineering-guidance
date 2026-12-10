@@ -1,6 +1,29 @@
 # TN Engineering Guidance — Project Status
 
-## Frozen M8-T09 Plan & Current Completion State (2026-12-08)
+## Current Integrated Baseline on `main` (2026-12-10)
+
+- **Main branch HEAD:** `8e0873dd07afa55e9380696717aed8d74aeae0ea` (Render live pilot: `https://tn-guidance-pilot.onrender.com/`).
+- **Recent Integrated Milestones on `main`:**
+  - **UX Modernization (`UX-D02`, `UX-R01`–`UX-R08`, merged at `f77cc49`):** Modern Tamil School / Conversational Welcome homepage, mobile/desktop readability fixes, shortlist workspace, Mentor conversation UI, district provenance fix (`1303`), and end-to-end release validation.
+  - **M7 Mobile UX Cleanup (merged at `d615f3e`):** Fixed cutoff delta card wrapping, kept `CM` held fail-closed with a general CS overview link (`ee8d91d`), decluttered comparison cards, added a non-fabricated fee verification checklist, replaced hardcoded directory count with `Explore Colleges` (`63e8fd3`), and simplified shortlist exports (`333853f`).
+  - **Branch Explanation Coverage — Batch 1 + 2A (merged at `db00073`):** Conditional general-copy reuse for 23 held delivery variants while preserving `HELD` status (`841efe4`), plus bilingual R2025 general-learning references for 6 core branches (`CB`, `AL`, `VL`, `CA`, `CY`, `GI`, `a4e84c8`).
+  - **M8-T09A & Student Fee/Concession Guidance (merged at `8e0873d`):**
+    - `T09A` staging deployed and verified on Render with `gemini-3.5-flash-lite`; public AI Mentor enabled on the pilot (`MENTOR_QA_ENABLED=1`) per owner direction.
+    - Added U1–U6 student-perspective fee, concession (`7.5%`, `First Graduate`, `AICTE TFW < Rs. 8.0L`, `PMSS < Rs. 2,50,000`), TFC `Accept & Join` / `Accept & Upward` fee reporting, hostel/transport, and placement guidance (`3e72720`, grounded in TNEA 2026 Information Brochure pp. 11–14) so Mentor fallbacks never dump unrelated historical cutoff summaries.
+- **Verification Baseline (`8e0873d`):**
+  - `npm.cmd run typecheck`: **PASS**
+  - Mentor test suites (8 files): **53 / 53 PASS**
+  - Full `npm.cmd test` suite in detached worktree: **474 / 475 PASS** (`tests/smoke/hosting-readiness.test.ts` fails only on worktree-specific `UNKNOWN` commit SHA check; `0` product failures)
+- **M8 Stage Status:**
+  - `T01 = ACCEPTED` | `T02 = ACCEPTED_WITH_NOTES` | `T03 = ACCEPTED` | `T04 = ACCEPTED` | `T05 = ACCEPTED_CLOSED` | `T06 = ACCEPTED` | `T07 = ACCEPTED_COMPLETE` | `T08 = ACCEPTED`
+  - `T09A_IMPLEMENTATION = COMPLETE` | `T09A_RENDER_DEPLOYMENT = VERIFIED` | `M8_T09A_FEE_GUIDANCE = INTEGRATED_ON_MAIN`
+  - `T09B = NOT_STARTED` | `T09C = NOT_STARTED` | `M8_FINAL_CLOSURE = NOT_STARTED`
+- **Model & Pilot Boundaries:** `PREFERRED_STAGING_MODEL = gemini-3.5-flash-lite`, `PRODUCTION_MODEL = UNDECIDED`, `PUBLIC_AI_MENTOR_PILOT = ENABLED_BY_OWNER`, `REAL_STUDENT_PROVIDER_COMPLIANCE = UNRESOLVED`, `PUBLICATION = NOT_AUTHORIZED`.
+- **Next Actions:**
+  - Verify Render auto-deployment of `8e0873dd07afa55e9380696717aed8d74aeae0ea` via `/api/version` and smoke-test U1–U6 fee/concession/TFC queries in live Mentor.
+  - Proceed with **M7 Wave 2** field validation and remaining **Batch 2B+** held branch coverage as prioritized by the owner.
+
+## Frozen M8-T09 Plan & Historical Completion Snapshot (2026-12-08)
 
 - **Branch context:** Main M8 development branch: `m8-state-aware-mentor`. Latest independently accepted T09A correction branch: `fix/t09a-coding-readiness-followup`, commit `2a46e3a2bad8ccd8cd067bee60d97f867e7dfbed`. Previous accepted T09A baseline: `bdc6ed5b7f2248a2af795a8c2b5c282c8dfa6606`. This status update is on the correction branch; it does not claim that branch has been merged or deployed.
 - **M8 Stage Status:**

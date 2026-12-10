@@ -1,6 +1,8 @@
 # Documentation guide
 
-**Current accepted experience baseline (2026-11-15):** `f3c83d6499302bd49d8a33d4d067437e86cfba61` on `origin/main`. `M4_ACCEPTANCE = PASS`; `M4_TECHNICAL_CLOSEOUT = COMPLETE`; `M0_M4_EXPERIENCE_REFINEMENT = PASS`. Full test baseline 333/333 PASS; typecheck PASS. Governance remains 41 approved profiles / 116 codes; 38 identity, 26 delivery-variant, five evidence and six scope holds; family navigation INACTIVE. `REAL_STUDENT_VALIDATION = NOT_RUN`. Acceptance tag `v0.4.0-m4-acceptance` remains at `7458cc8`; no tag movement. Milestone M5 is in a bounded planning and authorization-reconciliation state.
+**Current baseline (2026-12-10):** See [Project Status](../PROJECT_STATUS.md) (`main` at `8e0873dd07afa55e9380696717aed8d74aeae0ea`) for the current integrated state (UX Modernization, M7 Mobile UX Cleanup, Batch 1 + 2A branch explanations, and M8-T09A + U1–U6 fee/concession/TFC Mentor guidance).
+
+**Historical M4 experience baseline (2026-11-15):** `f3c83d6499302bd49d8a33d4d067437e86cfba61` on `origin/main`. `M4_ACCEPTANCE = PASS`; `M4_TECHNICAL_CLOSEOUT = COMPLETE`; `M0_M4_EXPERIENCE_REFINEMENT = PASS`. Full test baseline 333/333 PASS; typecheck PASS. Governance remains 41 approved profiles / 116 codes; 38 identity, 26 delivery-variant, five evidence and six scope holds; family navigation INACTIVE. `REAL_STUDENT_VALIDATION = NOT_RUN`. Acceptance tag `v0.4.0-m4-acceptance` remains at `7458cc8`; no tag movement. Milestone M5 is in a bounded planning and authorization-reconciliation state.
 
 Start with [Project Status](../PROJECT_STATUS.md) for the project state and [Current execution plan](planning/current_execution_plan.md) for the single current task map, owners, dependencies, authorization and next decisions.
 
