@@ -85,6 +85,7 @@ export interface BoundedExplanationContext {
 }
 
 export interface MentorRequest {
+  readonly m9Mode?: boolean;
   readonly sessionId?: string;
   readonly intent?: MentorIntent;
   readonly language?: SupportedLanguage;

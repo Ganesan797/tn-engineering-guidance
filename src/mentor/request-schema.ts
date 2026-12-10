@@ -108,6 +108,9 @@ export function validateMentorRequestPayload(raw: unknown): RequestValidationRes
   if (raw.resetTopic !== undefined && typeof raw.resetTopic !== "boolean") {
     return { ok: false, error: "resetTopic must be a boolean." };
   }
+  if (raw.m9Mode !== undefined && typeof raw.m9Mode !== "boolean") {
+    return { ok: false, error: "m9Mode must be a boolean." };
+  }
   if (
     raw.computedCutoff !== undefined &&
     raw.computedCutoff !== null &&
@@ -133,6 +136,7 @@ export function validateMentorRequestPayload(raw: unknown): RequestValidationRes
   return {
     ok: true,
     value: {
+      m9Mode: raw.m9Mode as MentorRequest["m9Mode"],
       intent: raw.intent as MentorRequest["intent"],
       language: raw.language as MentorRequest["language"],
       question: raw.question as MentorRequest["question"],

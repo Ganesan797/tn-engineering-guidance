@@ -230,12 +230,43 @@ function checkOwnerQaAccess(request, url) {
   return { authorized: false, setCookie: null };
 }
 
+function checkM9OwnerAccess(request, url) {
+  if (process.env.M9_OWNER_ENABLED !== "1" || process.env.MENTOR_QA_ENABLED !== "1" || !(process.env.MENTOR_OWNER_QA_SECRET ?? "").trim()) return false;
+  if (url.searchParams.has("qa_token")) return false;
+  const secret = process.env.MENTOR_OWNER_QA_SECRET.trim();
+  const headerToken = String(request.headers["x-mentor-qa-token"] ?? "").trim();
+  const cookieMatch = String(request.headers.cookie ?? "").match(/(?:^|;\s*)m9_owner_auth=([^;]+)/);
+  let cookieToken = "";
+  try { cookieToken = cookieMatch ? decodeURIComponent(cookieMatch[1]) : ""; } catch { return false; }
+  return Boolean((headerToken && constantTimeEqual(headerToken, secret)) || (cookieToken && constantTimeEqual(cookieToken, secret)));
+}
+
 const server = createServer(async (request, response) => {
   let language = "ta";
   try {
   const url = new URL(request.url ?? "/", "http://localhost");
   language = url.searchParams.get("lang") === "en" ? "en" : "ta";
   const entry = entryStateFromUrl(url);
+  if (url.pathname === "/internal/m9-auth") {
+    if (url.searchParams.has("qa_token")) { send(response, 403, "<!doctype html><title>Access denied</title>"); return; }
+    const available = process.env.M9_OWNER_ENABLED === "1" && process.env.MENTOR_QA_ENABLED === "1" && Boolean((process.env.MENTOR_OWNER_QA_SECRET ?? "").trim());
+    if (!available) { send(response, 404, "<!doctype html><title>Not found</title>"); return; }
+    if (request.method === "GET") {
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" });
+      response.end('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner AI Guidance</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>Owner AI Guidance access</h1><form method="post" action="/internal/m9-auth"><label for="owner-token">Owner access key</label><input id="owner-token" name="owner_token" type="password" required autocomplete="off" style="display:block;width:100%;min-height:44px;margin:.7rem 0"><button type="submit" style="min-height:44px">Continue</button></form></main></html>');
+      return;
+    }
+    if (request.method === "POST") {
+      const values = new URLSearchParams(await readBoundedBody(request, 1024));
+      const supplied = values.get("owner_token") ?? "";
+      if (!supplied || !constantTimeEqual(supplied, process.env.MENTOR_OWNER_QA_SECRET.trim())) { send(response, 403, "<!doctype html><title>Access denied</title>"); return; }
+      const secure = process.env.NODE_ENV === "production" || request.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+      response.writeHead(303, { Location: "/m5-guidance?tab=ai&lang=ta", "Cache-Control": "no-store", "Set-Cookie": `m9_owner_auth=${encodeURIComponent(supplied)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=1800${secure}`, "X-Robots-Tag": "noindex, nofollow" });
+      response.end();
+      return;
+    }
+    send(response, 405, "Method not allowed"); return;
+  }
   if (request.method === "GET" && url.pathname === "/api/version") {
     const resolved = resolveDeployedGitCommit();
     const payload = JSON.stringify({
@@ -277,6 +308,11 @@ const server = createServer(async (request, response) => {
   }
   // Milestone M5 Internal Review Preview (Isolated from public /colleges route)
   if (url.pathname === "/m5-guidance") {
+    const m9OwnerAccess = checkM9OwnerAccess(request, url);
+    if (url.searchParams.get("tab") === "ai" && !m9OwnerAccess) {
+      send(response, 403, "<!doctype html><title>Access denied</title><h1>Owner access required</h1>");
+      return;
+    }
     if (request.method === "POST") {
       const body = await readBoundedBody(request, 8192);
       const values = new URLSearchParams(body);
@@ -307,7 +343,7 @@ const server = createServer(async (request, response) => {
         if (val !== null) effectiveParams.set(key, val);
       }
 
-      send(response, 200, renderM5GuidancePage(effectiveParams, { studentCutoff, quota, community, round, communitySelected, year, roundExplicit }));
+      send(response, 200, renderM5GuidancePage(effectiveParams, { studentCutoff, quota, community, round, communitySelected, year, roundExplicit, m9OwnerAccess }));
       return;
     }
     if (request.method === "GET") {
@@ -319,16 +355,16 @@ const server = createServer(async (request, response) => {
           "X-Robots-Tag": "noindex, nofollow",
           "Set-Cookie": qaAccess.setCookie,
         });
-        response.end(renderM5GuidancePage(url.searchParams));
+        response.end(renderM5GuidancePage(url.searchParams, { m9OwnerAccess }));
         return;
       }
-      send(response, 200, renderM5GuidancePage(url.searchParams));
+      send(response, 200, renderM5GuidancePage(url.searchParams, { m9OwnerAccess }));
       return;
     }
   }
   if (request.method === "POST" && url.pathname === "/api/mentor/explain") {
     const qaAccess = checkOwnerQaAccess(request, url);
-    if (!qaAccess.authorized) {
+    if (!qaAccess.authorized && !checkM9OwnerAccess(request, url)) {
       response.writeHead(401, {
         "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "no-store",
@@ -378,6 +414,11 @@ const server = createServer(async (request, response) => {
           reply: validation.error ?? "Invalid mentor request.",
         })
       );
+      return;
+    }
+    if (validation.value.m9Mode && !checkM9OwnerAccess(request, url)) {
+      response.writeHead(403, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      response.end(JSON.stringify({ status: "error", responseStatus: "BLOCKED", reply: "Owner access required." }));
       return;
     }
 

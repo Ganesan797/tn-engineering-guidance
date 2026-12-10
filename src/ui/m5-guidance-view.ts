@@ -243,6 +243,7 @@ export function matchesOfferingSearch(
 }
 
 export interface M5GuidanceRenderOptions {
+  m9OwnerAccess?: boolean;
   studentCutoff?: number | null;
   quota?: QuotaStream;
   community?: CommunityCategory;
@@ -357,6 +358,7 @@ export function renderM5GuidancePage(
 ): string {
   const lang: SupportedLanguage = params.get("lang") === "ta" ? "ta" : "en";
   const activeTab = params.get("tab") ?? "comparison";
+  const m9Enabled = inputState.m9OwnerAccess === true && resolveMentorConfig().enabled;
   const copy = getComparisonCopy(lang);
   const guidance = getCounsellingGuidance(lang);
 
@@ -680,6 +682,7 @@ export function renderM5GuidancePage(
       <a class="nav-tab ${activeTab === "counselling" ? "active" : ""}" href="?tab=counselling&amp;lang=${lang}&amp;shortlist=${esc(rawShortlist)}">
         ${t("கலந்தாய்வு வழிகாட்டி", "Counselling Procedure Guidance")}
       </a>
+      ${m9Enabled ? `<a class="nav-tab ${activeTab === "ai" ? "active" : ""}" href="?tab=ai&amp;lang=${lang}">${t("AI வழிகாட்டல்", "AI Guidance")}</a>` : ""}
     </nav>`;
 
   const headerStep =
@@ -689,13 +692,17 @@ export function renderM5GuidancePage(
       ? "counselling"
       : "comparison";
   const pageHeading =
-    activeTab === "shortlist"
+    activeTab === "ai" && m9Enabled
+      ? t("AI வழிகாட்டல்", "AI Guidance")
+      : activeTab === "shortlist"
       ? t("விருப்பப் பட்டியல் பணியிடம்", "Choice-list workspace")
       : activeTab === "counselling"
       ? t("கலந்தாய்வு வழிகாட்டி", "Counselling guide")
       : copy.title;
   const pageSubtitle =
-    activeTab === "shortlist"
+    activeTab === "ai" && m9Enabled
+      ? t("உங்கள் கேள்வியைத் தமிழிலோ ஆங்கிலத்திலோ கேளுங்கள். அதிகாரப்பூர்வ முடிவுகளுக்கு வழக்கமான கருவிகளைப் பயன்படுத்துங்கள்.", "Ask a question in Tamil or English. Use the regular tools for official results.")
+      : activeTab === "shortlist"
       ? t(
           "உங்கள் விருப்பங்களை முன்னுரிமைப்படி வரிசைப்படுத்தி, TNEA இணையதளப் பதிவிற்குத் தயாராக்குங்கள்.",
           "Arrange your saved choices in priority order and prepare them for official TNEA entry."
@@ -1806,7 +1813,16 @@ export function renderM5GuidancePage(
     }
     ${
       resolveMentorConfig().enabled
-        ? `.mentor-explain-details {
+        ? `.m9-guidance-mode { width: 100%; max-width: 850px; margin: 0 auto; }
+    .m9-chat { background: #FAF6EE; }
+    .m9-chat .mentor-thread { max-height: min(55vh, 540px); overflow-y: auto; }
+    @media (max-width: 600px) {
+      .m9-guidance-mode { max-width: 100%; }
+      .m9-chat { padding: 0.75rem !important; }
+      .m9-chat .mentor-input-row input, .m9-chat .mentor-input-row button { flex: 1 1 100%; width: 100%; }
+      .m9-chat .mentor-thread { max-height: 50vh; }
+    }
+    .mentor-explain-details {
       box-sizing: border-box;
       max-width: 100%;
       width: 100%;
@@ -2045,7 +2061,9 @@ export function renderM5GuidancePage(
     ${navTabsHtml}
 
     ${
-      activeTab === "counselling"
+      activeTab === "ai" && m9Enabled
+        ? `<section class="m9-guidance-mode" aria-label="${t("AI வழிகாட்டல் உரையாடல்", "AI Guidance conversation")}">${renderMentorPanel({idPrefix: "ai", lang, intent: "GENERAL_GUIDANCE", activePage: "guidance", contextIds: [], shortlistIds: [], year: 2026, round: "ALL", community: "OC", quota: "GENERAL_ACADEMIC", hasHeldOrNoData: false, contextSummaryLabel: t("பொதுவான கேள்வி", "General question")})}<p><a href="?tab=comparison&amp;lang=${lang}">${t("வழக்கமான வழிகாட்டலுக்குத் திரும்பு", "Return to regular guidance")}</a></p></section>`
+        : activeTab === "counselling"
         ? renderCounsellingTab(guidance, lang, rawShortlist)
         : activeTab === "shortlist"
         ? renderShortlistTab(shortIds, lang, { round, quota, community })
@@ -3417,12 +3435,13 @@ function renderOfferingRow(
 }
 
 interface MentorPanelInput {
-  readonly idPrefix: "shortlist" | "comparison";
+  readonly idPrefix: "shortlist" | "comparison" | "ai";
   readonly lang: SupportedLanguage;
   readonly intent:
     | "EXPLAIN_SELECTED_RESULT"
     | "COMPARE_SELECTED_OPTIONS"
-    | "EXPLAIN_SHORTLIST";
+      | "EXPLAIN_SHORTLIST"
+      | "GENERAL_GUIDANCE";
   readonly activePage: "shortlist" | "guidance";
   readonly contextIds: readonly string[];
   readonly shortlistIds: readonly string[];
@@ -3456,7 +3475,9 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const stagingModeLabel = t("AI உதவி வழிகாட்டி", "Optional AI Guide");
 
   const summaryTitle =
-    idPrefix === "shortlist"
+    idPrefix === "ai"
+      ? t("AI வழிகாட்டல் — உங்கள் கேள்வியைக் கேளுங்கள்", "AI Guidance — Ask your question")
+      : idPrefix === "shortlist"
       ? t("AI உதவி விளக்கம் — என் பட்டியலை எளிய தமிழில் விளக்கவும்", "AI-assisted explanation — Explain my shortlist")
       : t("AI உதவி விளக்கம் — தேர்ந்தெடுத்த முடிவுகளை எளிய தமிழில் விளக்கவும்", "AI-assisted explanation — Explain selected results");
 
@@ -3467,7 +3488,9 @@ function renderMentorPanel(input: MentorPanelInput): string {
     : "";
 
   const quickPrompts =
-    idPrefix === "shortlist"
+    idPrefix === "ai"
+      ? [t("பொறியியல் துறைகளை எப்படிப் புரிந்துகொள்வது?", "How can I learn about engineering fields?"), t("TNEA கலந்தாய்வு என்றால் என்ன?", "What is TNEA counselling?")]
+      : idPrefix === "shortlist"
       ? [
           t("இந்த முடிவை விளக்கவும்", "Explain this"),
           t("தேர்ந்தெடுத்த விருப்பங்களை ஒப்பிடவும்", "Compare selected options"),
@@ -3483,6 +3506,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
         ];
 
   const payloadBase = {
+    ...(idPrefix === "ai" ? { m9Mode: true } : {}),
     intent,
     activePage,
     language: lang,
@@ -3607,7 +3631,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `})();`;
 
   return `
-    <details class="mentor-explain-details screen-only" style="margin-top: 0.9rem; padding: 0.85rem 1rem; background: #FAF6EE; border: 1px solid #D5E5E2; border-radius: 12px;">
+    <details class="mentor-explain-details screen-only${idPrefix === "ai" ? " m9-chat" : ""}"${idPrefix === "ai" ? " open" : ""} style="margin-top: 0.9rem; padding: 0.85rem 1rem; background: #FAF6EE; border: 1px solid #D5E5E2; border-radius: 12px;">
       <summary class="mentor-explain-header" style="cursor: pointer; font-weight: 750; color: #0f766e; font-size: 0.94rem; min-height: 44px;">
         <span>${summaryTitle}</span>
         <span class="mentor-badge-row">
@@ -3621,16 +3645,16 @@ function renderMentorPanel(input: MentorPanelInput): string {
           "AI-assisted explanation (not a human counsellor; may be mistaken): based only on selected governed information. It does not predict admission or modify your list."
         )}
       </p>
-      <div class="mentor-context-chips" aria-label="${esc(t("பயன்படுத்தப்படும் சூழல்", "Context used by Mentor"))}">
+      ${idPrefix === "ai" ? "" : `<div class="mentor-context-chips" aria-label="${esc(t("பயன்படுத்தப்படும் சூழல்", "Context used by Mentor"))}">
         <span class="mentor-chip">${esc(t("சூழல்:", "Context:"))} ${esc(contextSummaryLabel)}</span>
         <span class="mentor-chip">${esc(`${year} · ${roundLabel} · ${community} · ${quotaLabel}`)}</span>
         ${heldLabel}
-      </div>
+      </div>`}
       <div id="${threadId}" class="mentor-thread" aria-label="${esc(t("முந்தைய உரையாடல்", "Previous turns"))}"></div>
       <div id="${outId}" class="mentor-thread" role="status" aria-live="polite" aria-label="${esc(t("உரையாடல்", "Conversation thread"))}"></div>
       <div class="mentor-input-row">
         <label for="${qId}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
-        <input id="${qId}" type="text" maxlength="280" onkeydown="if(event.key==='Enter'){event.preventDefault();var s=document.getElementById('${submitId}');if(s&&!s.disabled)s.click();}" placeholder="${esc(t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
+        <input id="${qId}" type="text" maxlength="280" onkeydown="if(event.key==='Enter'){event.preventDefault();var s=document.getElementById('${submitId}');if(s&&!s.disabled)s.click();}" placeholder="${esc(idPrefix === "ai" ? t("உங்கள் கேள்வியை இங்கே எழுதுங்கள்", "Type your question here") : t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
         <button type="button" id="${submitId}" class="btn-action" style="min-height: 44px; background: #0f766e; color: #fff; border: none; border-radius: 10px; padding: 0.5rem 1.05rem; font-weight: 750; cursor: pointer;" onclick="${onSubmitJs}">
           ${sendLabel}
         </button>
