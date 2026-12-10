@@ -1491,12 +1491,13 @@ export function renderM5GuidancePage(
       }
       .comparison-table:not(.shortlist-table) tr.offering-grouped {
         display: grid !important;
-        grid-template-columns: auto 1fr auto;
+        grid-template-columns: minmax(0, 1fr) auto;
         grid-template-areas:
-          "prog prog prog"
-          "min delta action";
+          "prog prog"
+          "min action"
+          "delta delta";
         align-items: center;
-        gap: 0.35rem 0.65rem;
+        gap: 0.4rem 0.65rem;
         width: 100%;
         background: #ffffff !important;
         border: none !important;
@@ -1517,15 +1518,18 @@ export function renderM5GuidancePage(
         border: none !important;
         background: transparent !important;
         width: auto !important;
+        min-width: 0;
       }
       .comparison-table:not(.shortlist-table) tr.offering-grouped td:nth-child(1) {
         grid-area: prog;
       }
       .comparison-table:not(.shortlist-table) tr.offering-grouped td:nth-child(2) {
         grid-area: min;
-        display: inline-flex !important;
+        display: flex !important;
+        flex-wrap: wrap;
         align-items: baseline;
-        gap: 4px;
+        gap: 4px 6px;
+        min-width: 0;
       }
       .comparison-table:not(.shortlist-table) tr.offering-grouped td:nth-child(2)::before {
         content: "கட்-ஆஃப்: ";
@@ -1542,20 +1546,34 @@ export function renderM5GuidancePage(
         font-size: 0.94rem;
         font-weight: 800;
         display: inline;
+        white-space: nowrap;
+      }
+      .comparison-table:not(.shortlist-table) tr.offering-grouped td:nth-child(2) .multiyear-trend-pill {
+        flex-basis: 100%;
       }
       .comparison-table:not(.shortlist-table) tr.offering-grouped td:nth-child(2) .cutoff-subtext {
         display: none;
       }
       .comparison-table:not(.shortlist-table) tr.offering-grouped td:nth-child(3) {
         grid-area: delta;
-        display: inline-flex !important;
+        display: flex !important;
         align-items: center;
         flex-wrap: wrap;
-        gap: 4px;
+        gap: 4px 8px;
+        width: 100% !important;
+        min-width: 0;
+        white-space: normal;
       }
       .comparison-table:not(.shortlist-table) tr.offering-grouped td:nth-child(3) .delta-badge {
         font-size: 0.78rem;
-        padding: 2px 7px;
+        padding: 3px 8px;
+        white-space: normal;
+        word-break: normal;
+        overflow-wrap: break-word;
+        line-height: 1.35;
+      }
+      .college-group-title .college-code {
+        display: none;
       }
       .comparison-table:not(.shortlist-table) tr.offering-grouped td:nth-child(3) .neutral-badge {
         font-size: 0.72rem;
@@ -2921,46 +2939,51 @@ function renderComparisonTab(
           </form>
         </div>
 
-        <form method="POST" action="/m5-guidance" class="m5-quick-refine-form" style="margin: 0;">
-          <input type="hidden" name="tab" value="comparison">
-          <input type="hidden" name="lang" value="${lang}">
-          <input type="hidden" name="shortlist" value="${esc(rawShortlist)}">
-          <input type="hidden" name="searched" value="1">
-          <input type="hidden" name="round" value="${round}">
-          ${roundExplicit ? `<input type="hidden" name="round_explicit" value="1">` : ""}
-          <input type="hidden" name="year" value="${year}">
-          <input type="hidden" name="q" value="${esc(query)}">
-          <input type="hidden" name="district" value="${esc(districtFilter)}">
-          <input type="hidden" name="college" value="${esc(collegeFilter)}">
-          <input type="hidden" name="branch" value="${esc(branchFilter)}">
-          ${studentCutoff !== null ? `<input type="hidden" name="cutoff" value="${studentCutoff}">` : ""}
-          ${communitySelected ? `<input type="hidden" name="community" value="${community}">` : ""}
-          <input type="hidden" name="community_selected" value="${communitySelected ? "1" : "0"}">
-          <input type="hidden" name="quota" value="${quota}">
-          <div class="m5-refine-fields">
-            <div class="refine-field">
-              <label for="m5-toolbar-type">${t("கல்லூரி வகை (DOTE):", "College Category (DOTE):")}</label>
-              <select id="m5-toolbar-type" name="type" onchange="this.form.submit()">
-                <option value="all" ${typeFilter === "all" ? "selected" : ""}>${t("அனைத்து வகைகள் (All)", "All Categories")}</option>
-                <option value="GOVERNMENT" ${typeFilter === "GOVERNMENT" ? "selected" : ""}>${t("அரசு (Government)", "Government")}</option>
-                <option value="AIDED" ${typeFilter === "AIDED" ? "selected" : ""}>${t("அரசு உதவிபெறும் (Govt Aided)", "Govt Aided")}</option>
-                <option value="ANNA_UNIV_DEPT" ${typeFilter === "ANNA_UNIV_DEPT" ? "selected" : ""}>${t("அண்ணா பல்கலை வளாகம்", "Anna Univ Dept")}</option>
-                <option value="ANNAMALAI" ${typeFilter === "ANNAMALAI" ? "selected" : ""}>${t("அண்ணாமலைப் பல்கலை", "Annamalai Univ")}</option>
-                <option value="CONSTITUENT" ${typeFilter === "CONSTITUENT" ? "selected" : ""}>${t("உறுப்புக் கல்லூரி (Constituent)", "Constituent")}</option>
-                <option value="SFC" ${typeFilter === "SFC" ? "selected" : ""}>${t("சுயநிதி தன்னாட்சி (SFC)", "Autonomous SFC")}</option>
-              </select>
+        <details class="m5-edit-filters-details" style="margin-top: 0.5rem;">
+          <summary style="cursor: pointer; font-size: 0.84rem; font-weight: 700; color: #0f766e; min-height: 40px; display: inline-flex; align-items: center; gap: 6px;">
+            ⚙️ ${t("வடிகட்டி &amp; வரிசை (Edit Filters)", "Edit Filters &amp; Sort")}
+          </summary>
+          <form method="POST" action="/m5-guidance" class="m5-quick-refine-form" style="margin: 0.45rem 0 0;">
+            <input type="hidden" name="tab" value="comparison">
+            <input type="hidden" name="lang" value="${lang}">
+            <input type="hidden" name="shortlist" value="${esc(rawShortlist)}">
+            <input type="hidden" name="searched" value="1">
+            <input type="hidden" name="round" value="${round}">
+            ${roundExplicit ? `<input type="hidden" name="round_explicit" value="1">` : ""}
+            <input type="hidden" name="year" value="${year}">
+            <input type="hidden" name="q" value="${esc(query)}">
+            <input type="hidden" name="district" value="${esc(districtFilter)}">
+            <input type="hidden" name="college" value="${esc(collegeFilter)}">
+            <input type="hidden" name="branch" value="${esc(branchFilter)}">
+            ${studentCutoff !== null ? `<input type="hidden" name="cutoff" value="${studentCutoff}">` : ""}
+            ${communitySelected ? `<input type="hidden" name="community" value="${community}">` : ""}
+            <input type="hidden" name="community_selected" value="${communitySelected ? "1" : "0"}">
+            <input type="hidden" name="quota" value="${quota}">
+            <div class="m5-refine-fields">
+              <div class="refine-field">
+                <label for="m5-toolbar-type">${t("கல்லூரி வகை (DOTE):", "College Category (DOTE):")}</label>
+                <select id="m5-toolbar-type" name="type" onchange="this.form.submit()">
+                  <option value="all" ${typeFilter === "all" ? "selected" : ""}>${t("அனைத்து வகைகள் (All)", "All Categories")}</option>
+                  <option value="GOVERNMENT" ${typeFilter === "GOVERNMENT" ? "selected" : ""}>${t("அரசு (Government)", "Government")}</option>
+                  <option value="AIDED" ${typeFilter === "AIDED" ? "selected" : ""}>${t("அரசு உதவிபெறும் (Govt Aided)", "Govt Aided")}</option>
+                  <option value="ANNA_UNIV_DEPT" ${typeFilter === "ANNA_UNIV_DEPT" ? "selected" : ""}>${t("அண்ணா பல்கலை வளாகம்", "Anna Univ Dept")}</option>
+                  <option value="ANNAMALAI" ${typeFilter === "ANNAMALAI" ? "selected" : ""}>${t("அண்ணாமலைப் பல்கலை", "Annamalai Univ")}</option>
+                  <option value="CONSTITUENT" ${typeFilter === "CONSTITUENT" ? "selected" : ""}>${t("உறுப்புக் கல்லூரி (Constituent)", "Constituent")}</option>
+                  <option value="SFC" ${typeFilter === "SFC" ? "selected" : ""}>${t("சுயநிதி தன்னாட்சி (SFC)", "Autonomous SFC")}</option>
+                </select>
+              </div>
+              <div class="refine-field">
+                <label for="m5-toolbar-sort">${t("வரிசைப்படுத்து:", "Sort By:")}</label>
+                <select id="m5-toolbar-sort" name="sort" onchange="this.form.submit()">
+                  <option value="cutoff_desc" ${sortOption === "cutoff_desc" ? "selected" : ""}>${t("கட்-ஆஃப்: அதிகம் → குறைவு (High to Low)", "Cutoff: High to Low")}</option>
+                  <option value="cutoff_asc" ${sortOption === "cutoff_asc" ? "selected" : ""}>${t("கட்-ஆஃப்: குறைவு → அதிகம் (Low to High)", "Cutoff: Low to High")}</option>
+                  <option value="college_name" ${sortOption === "college_name" ? "selected" : ""}>${t("கல்லூரிப் பெயர் (A–Z)", "College Name (A-Z)")}</option>
+                  <option value="college_code" ${sortOption === "college_code" ? "selected" : ""}>${t("கல்லூரிக் குறியீடு", "College Code")}</option>
+                </select>
+              </div>
             </div>
-            <div class="refine-field">
-              <label for="m5-toolbar-sort">${t("வரிசைப்படுத்து:", "Sort By:")}</label>
-              <select id="m5-toolbar-sort" name="sort" onchange="this.form.submit()">
-                <option value="cutoff_desc" ${sortOption === "cutoff_desc" ? "selected" : ""}>${t("கட்-ஆஃப்: அதிகம் → குறைவு (High to Low)", "Cutoff: High to Low")}</option>
-                <option value="cutoff_asc" ${sortOption === "cutoff_asc" ? "selected" : ""}>${t("கட்-ஆஃப்: குறைவு → அதிகம் (Low to High)", "Cutoff: Low to High")}</option>
-                <option value="college_name" ${sortOption === "college_name" ? "selected" : ""}>${t("கல்லூரிப் பெயர் (A–Z)", "College Name (A-Z)")}</option>
-                <option value="college_code" ${sortOption === "college_code" ? "selected" : ""}>${t("கல்லூரிக் குறியீடு", "College Code")}</option>
-              </select>
-            </div>
-          </div>
-        </form>
+          </form>
+        </details>
       </div>
 
       ${
@@ -3883,26 +3906,26 @@ function renderShortlistTab(
         <p style="margin: 0 0 0.75rem; font-size: 0.86rem; color: #92400e; font-weight: 600;">
           ⚠️ ${t("திட்டமிடல் பணித்தாள் மட்டுமே: TNEA இணையதளத்தில் (tneaonline.org) பதிவு செய்யும் போது 4-இலக்கக் கல்லூரிக் குறியீட்டைச் சரிபார்க்கவும்.", "Planning worksheet only: verify the 4-digit College Code when entering choices on tneaonline.org.")}
         </p>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; justify-content: space-between;">
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-            <button type="button" class="btn-action btn-primary" onclick="window.print()" aria-label="${t("அச்சுப் படிவம் அல்லது PDF ஆகச் சேமி", "Print Worksheet or Save as PDF")}" title="${t("அச்சுப் படிவம் / PDF பதிவிறக்கு", "Print Worksheet / Save as PDF")}">
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <div>
+            <button type="button" class="btn-action btn-primary" style="width: 100%; justify-content: center;" onclick="window.print()" aria-label="${t("அச்சுப் படிவம் அல்லது PDF ஆகச் சேமி", "Print Worksheet or Save as PDF")}" title="${t("அச்சுப் படிவம் / PDF பதிவிறக்கு", "Print Worksheet / Save as PDF")}">
               ${t("🖨️ அச்சிடு / PDF ஆகச் சேமி", "🖨️ Print / Save PDF")}
             </button>
-            <button type="button" class="btn-action" style="border: 1.5px solid #0f766e; color: #0f766e; background: #f0fdfa;" aria-label="${t("விருப்பப் பட்டியலை உரை வடிவில் நகலெடு", "Copy choice list as plain text")}" title="${t("விருப்பப் பட்டியலை உரை வடிவில் நகலெடு", "Copy choice list as plain text")}" onclick="navigator.clipboard?.writeText(document.getElementById('export-text').value); alert('${t("உரை கிளிப்போர்டில் நகலெடுக்கப்பட்டது!", "Plain text copied to clipboard!")}')">
+          </div>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+            <span style="font-size: 0.8rem; color: #64748b; font-weight: 600; margin-right: 0.25rem;">${t("மற்ற வடிவங்கள்:", "Other exports:")}</span>
+            <button type="button" class="btn-action" style="border: 1px solid #cbd5e1; color: #0f766e; background: #f8fafc; font-size: 0.84rem;" aria-label="${t("விருப்பப் பட்டியலை உரை வடிவில் நகலெடு", "Copy choice list as plain text")}" title="${t("விருப்பப் பட்டியலை உரை வடிவில் நகலெடு", "Copy choice list as plain text")}" onclick="navigator.clipboard?.writeText(document.getElementById('export-text').value); alert('${t("உரை கிளிப்போர்டில் நகலெடுக்கப்பட்டது!", "Plain text copied to clipboard!")}')">
               ${t("📋 நகலெடு (Text)", "📋 Copy Plain Text")}
             </button>
-            <button type="button" class="btn-action" style="border: 1.5px solid #0f766e; color: #0f766e; background: #fff;" aria-label="${t("விருப்பப் பட்டியலை CSV வடிவில் நகலெடு", "Copy choice list as CSV")}" title="${t("விருப்பப் பட்டியலை CSV வடிவில் நகலெடு", "Copy choice list as CSV")}" onclick="navigator.clipboard?.writeText(document.getElementById('export-csv').value); alert('${t("CSV கிளிப்போர்டில் நகலெடுக்கப்பட்டது!", "CSV copied to clipboard!")}')">
+            <button type="button" class="btn-action" style="border: 1px solid #cbd5e1; color: #0f766e; background: #f8fafc; font-size: 0.84rem;" aria-label="${t("விருப்பப் பட்டியலை CSV வடிவில் நகலெடு", "Copy choice list as CSV")}" title="${t("விருப்பப் பட்டியலை CSV வடிவில் நகலெடு", "Copy choice list as CSV")}" onclick="navigator.clipboard?.writeText(document.getElementById('export-csv').value); alert('${t("CSV கிளிப்போர்டில் நகலெடுக்கப்பட்டது!", "CSV copied to clipboard!")}')">
               ${t("📊 CSV நகலெடு", "📊 Copy CSV")}
             </button>
           </div>
-          <a class="btn-action" aria-label="${t("விருப்பப் பட்டியலை முழுமையாக அழி", "Clear entire shortlist")}" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=" style="color: #b91c1c; border: 1px solid #fecaca; background: #fef2f2;">
-            ${t("பட்டியலை அழி", "Clear Shortlist")}
-          </a>
         </div>
 
         <details class="export-details" style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid #f1f5f9;">
-          <summary style="font-size: 0.92rem; font-weight: 700; color: #0f766e; cursor: pointer; min-height: 44px; display: flex; align-items: center;">
-            ${t("📋 உரை மற்றும் CSV வடிவங்களைப் பார்க்க", "📋 View Plain Text &amp; CSV Export")}
+          <summary style="font-size: 0.88rem; font-weight: 650; color: #475569; cursor: pointer; min-height: 44px; display: flex; align-items: center;">
+            ${t("உரை &amp; CSV முன்னோட்டத்தைக் காண்க", "Preview Plain Text &amp; CSV")}
           </summary>
           <div style="display: flex; flex-direction: column; gap: 0.85rem; margin-top: 0.65rem;">
             <div>
@@ -3919,6 +3942,11 @@ function renderShortlistTab(
             </div>
           </div>
         </details>
+        <div style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid #fee2e2; display: flex; justify-content: flex-end;">
+          <a class="btn-action" aria-label="${t("விருப்பப் பட்டியலை முழுமையாக அழி", "Clear entire shortlist")}" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=" onclick="return confirm('${t("உங்கள் விருப்பப் பட்டியலை முழுமையாக அழிக்கவா?", "Clear your entire shortlist?")}')" style="color: #b91c1c; border: 1px solid #fecaca; background: #fef2f2; font-size: 0.84rem;">
+            ${t("பட்டியலை அழி", "Clear Shortlist")}
+          </a>
+        </div>
       </div>
 
       <details class="screen-only" style="margin-top: 1rem; background: #FAF6EE; border: 1px solid #E7E2D8; border-radius: 10px; padding: 0.75rem 1.1rem;">
@@ -3978,6 +4006,32 @@ function renderCounsellingTab(
       `
         )
         .join("")}
+
+      <details class="fee-guidance-card" open style="background: #fff; padding: 1rem 1.25rem; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 0.9rem;">
+        <summary style="color: #0f766e; font-weight: 700; font-size: 1.05rem; cursor: pointer; padding: 0.2rem 0;">
+          ${t("கட்டணம் &amp; செலவுச் சரிபார்ப்புப் பட்டியல் (அதிகாரப்பூர்வ வழிகாட்டி)", "Fee &amp; Expense Verification Checklist (Official Guidance)")}
+        </summary>
+        <div style="margin-top: 0.65rem; font-size: 0.92rem; color: #334155; line-height: 1.6;">
+          <p style="margin: 0 0 0.6rem;">
+            ${t(
+              "TNEA ஒதுக்கீட்டுத் தரவில் கல்லூரி வாரியான கட்டணத் தொகைகள் இல்லை; கல்லூரி வகையை மட்டும் வைத்து கட்டணத்தை ஊகிக்கக் கூடாது. சேர்க்கைக்கு முன் கீழ்க்கண்ட செலவுகளைக் கல்லூரியின் அதிகாரப்பூர்வ அறிவிப்பில் தனித்தனியாகச் சரிபார்க்கவும்:",
+              "Verified college-specific fee figures are not stored in the TNEA allotment dataset, and fees should not be inferred from institution category alone. Verify each expense separately in official college disclosures:"
+            )}
+          </p>
+          <ul style="margin: 0 0 0.6rem; padding-left: 1.25rem;">
+            <li><strong>${t("கல்விக் கட்டணம் (Tuition / Academic Fees):", "Tuition &amp; Academic Fees:")}</strong> ${t("படிப்பு, அரசு/உதவி பெறும்/சுயநிதிப் பிரிவு (SS உட்பட) மற்றும் DOTE/கல்லூரி கட்டண அட்டவணைப்படி மாறுபடும்.", "Varies by programme, aided vs. self-supporting (SS) / self-financing seat, and official DOTE/college fee schedules.")}</li>
+            <li><strong>${t("விடுதி &amp; உணவுக் கட்டணம் (Hostel &amp; Mess):", "Hostel &amp; Mess Fees:")}</strong> ${t("கல்விக் கட்டணத்திலிருந்து தனிப்பட்டது; அறை வகை மற்றும் உணவகக் கட்டணத்தைக் கல்லூரி விடுதி அலுவலகத்தில் சரிபார்க்கவும்.", "Separate from tuition; confirm room and mess charges directly with the college hostel office.")}</li>
+            <li><strong>${t("போக்குவரத்துக் கட்டணம் (Transport / Bus):", "Transport / Bus Fees:")}</strong> ${t("தினசரிப் பயணத்திற்குப் பேருந்து வழித்தடக் கட்டணத்தைத் தனியாக விசாரிக்கவும்.", "If commuting daily, check route-specific college transport fees separately.")}</li>
+            <li><strong>${t("பிற செலவுகள் (Other Expenses):", "Other Possible Expenses:")}</strong> ${t("சேர்க்கை, ஆய்வகம், தேர்வு, காப்புத் தொகை (Caution Deposit) மற்றும் புத்தகக் கட்டணங்களைச் சரிபார்க்கவும்.", "Check admission, lab, examination, refundable caution deposit, and book charges.")}</li>
+          </ul>
+          <p style="margin: 0; font-size: 0.85rem; color: #475569;">
+            ${t(
+              "7.5% அரசுப் பள்ளி ஒதுக்கீடு, முதல் பட்டதாரி (First Graduate) மற்றும் PMSS சலுகை விவரங்களுக்கு tneaonline.org மற்றும் சம்பந்தப்பட்ட கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தைச் சரிபார்க்கவும்.",
+              "Check tneaonline.org and the specific college's official website for 7.5% Govt School quota, First Graduate, and PMSS concession verification."
+            )}
+          </p>
+        </div>
+      </details>
 
       <div class="counselling-bottom-actions screen-only" style="margin-top: 1.5rem; padding: 1.25rem; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
         <a class="btn-action btn-primary" href="?tab=shortlist&amp;lang=${lang}&amp;shortlist=${esc(rawShortlist)}">
