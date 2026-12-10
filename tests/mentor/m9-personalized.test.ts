@@ -46,8 +46,54 @@ test("M9 session expiry, bounded retention and provider quota/failure fallback",
     const result = await explainWithMentorAsync({ m9Mode: true, sessionId: message, question: "I enjoy design", language: "en" }, { env, sessionStore: store, explanationProvider: { name: "gemini", async explain() { throw new Error(message); } } });
     assert.equal(result.responseStatus, "FALLBACK");
     assert.ok(result.reply);
+    assert.ok(!result.reply.includes("No college or branch record is selected"), "M9 fallback must be preference-aware");
+    assert.match(result.reply, /design/);
     assert.equal(result.conversationState?.turnCount, 1);
   }
+});
+
+test("M9-02R GeminiStagingMentorProvider retries transient 503/TimeoutError up to 2 times and skips 404", async () => {
+  let calls503 = 0;
+  const retry503 = new GeminiStagingMentorProvider({
+    apiKey: "test-key",
+    fetchImpl: (async () => {
+      calls503 += 1;
+      if (calls503 < 3) return new Response(JSON.stringify({ error: { message: "high demand" } }), { status: 503 });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "We can explore engineering branches step by step." }] } }] }), { status: 200 });
+    }) as typeof fetch,
+  });
+  const okAfter503 = await retry503.explainWithContract({
+    intent: "GENERAL_GUIDANCE",
+    language: "en",
+    student_question: "I prefer hands-on learning",
+    student_preferences: { strengths: "hands-on learning" },
+    selected_offerings: [],
+  } as LlmContextPayload);
+  assert.equal(calls503, 3);
+  assert.match(okAfter503.reply, /explore engineering branches/);
+
+  let callsTimeout = 0;
+  const retryTimeout = new GeminiStagingMentorProvider({
+    apiKey: "test-key",
+    fetchImpl: (async () => {
+      callsTimeout += 1;
+      if (callsTimeout === 1) {
+        const err = new Error("timed out");
+        err.name = "TimeoutError";
+        throw err;
+      }
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Design and engineering work well together." }] } }] }), { status: 200 });
+    }) as typeof fetch,
+  });
+  const okAfterTimeout = await retryTimeout.explainWithContract({
+    intent: "GENERAL_GUIDANCE",
+    language: "en",
+    student_question: "I enjoy design",
+    student_preferences: { interests: "design" },
+    selected_offerings: [],
+  } as LlmContextPayload);
+  assert.equal(callsTimeout, 2);
+  assert.match(okAfterTimeout.reply, /Design and engineering/);
 });
 
 test("M9 live synthetic Tamil and English journeys", { skip: process.env.M9_LIVE_QA !== "1" }, async () => {

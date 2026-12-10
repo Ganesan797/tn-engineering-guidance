@@ -302,5 +302,25 @@ export function buildVettedFallbackReply(input: {
       : `Verified placement percentages and salary packages for ${targetEn} are not included in TNEA allotment records, so no figures can be stated. Check the college’s official placement disclosure / NIRF report, core vs. software recruiters for your branch, lab facilities, and internship support directly.`;
   }
 
+  // 10. M9 personalized preference exploration fallback (never dump unrelated shortlist prompt)
+  if (llmPayload.student_preferences && context.selected_evidence.length === 0) {
+    const prefs = llmPayload.student_preferences;
+    const summaryParts = [
+      prefs.interests ? (ta ? `ஆர்வம்: ${prefs.interests}` : `interests: ${prefs.interests}`) : "",
+      prefs.strengths ? (ta ? `பலம்: ${prefs.strengths}` : `learning style: ${prefs.strengths}`) : "",
+      prefs.location ? (ta ? `இடம்: ${prefs.location}` : `location: ${prefs.location}`) : "",
+      prefs.constraints ? (ta ? `தேவை: ${prefs.constraints}` : `constraints: ${prefs.constraints}`) : "",
+    ].filter(Boolean);
+    const prefNote = summaryParts.length > 0 ? ` (${summaryParts.join("; ")})` : "";
+    if (/^\s*(why|ஏன்)\s*[?？]?\s*$/i.test(question)) {
+      return ta
+        ? `உங்கள் விருப்பங்கள் மற்றும் கற்றல் முறை${prefNote} அடிப்படையில் பொறியியல் பிரிவுகளின் பாடத்திட்டத்தையும் செய்முறைப் பயிற்சிகளையும் முதலில் ஒப்பிட்டுப் பார்ப்பது உதவியாக இருக்கும். குறிப்பிட்ட எந்தப் பாடப்பிரிவைப் பற்றித் தெரிந்துகொள்ள விரும்புகிறீர்கள்?`
+        : `Comparing core coursework and practical lab focus alongside your noted preferences${prefNote} helps clarify which engineering branches fit you best before checking colleges. Which branch would you like to explore first?`;
+    }
+    return ta
+      ? `உங்கள் விருப்பங்கள்${prefNote} குறிக்கப்பட்டுள்ளன. பொறியியல் பிரிவுகளின் அடிப்படைப் பாடங்களையும், அதிகாரப்பூர்வ TNEA கல்லூரிப் பட்டியலையும் (tneaonline.org) உங்கள் முன்னுரிமைகளுடன் ஒப்பிட்டுப் பார்க்கலாம். அடுத்து எந்தப் பிரிவு அல்லது ஊரைப் பற்றிப் பார்க்க விரும்புகிறீர்கள்?`
+      : `Your current preferences${prefNote} are noted. You can explore engineering branch overviews and check participating colleges on tneaonline.org alongside your location and commute priorities. Which branch or topic would you like to check next?`;
+  }
+
   return new MockMentorProvider().explain(context, "");
 }

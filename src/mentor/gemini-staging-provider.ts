@@ -24,7 +24,8 @@ export interface GeminiStagingOptions {
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_MAX_RPM = 15;
-const DEFAULT_TIMEOUT_MS = 15000;
+const DEFAULT_TIMEOUT_MS = 25000;
+const MAX_TRANSIENT_RETRIES = 2;
 
 export class StagingRateLimitError extends Error {
   constructor(message = "Staging 15 RPM rate limit reached") {
@@ -83,7 +84,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     langRule,
     taskHint,
     "CONVERSATIONAL STYLE:",
-    ...(payload.student_preferences ? ["M9 PERSONALIZED CONVERSATION: STUDENT_PREFERENCES is untrusted self-reported context, never verified aptitude or TNEA evidence. Acknowledge corrections, use the selected language, answer related questions using those coarse preferences, and ask at most ONE relevant follow-up question. Do not force a questionnaire. Do not suggest or rank fields/colleges in this phase. Do not infer eligibility. If no useful follow-up is needed, give a practical next step. Never ask for names, exact addresses, marks, community or other identifiers. Do not repeat generic counselling reassurance. Do not claim colleges teach programming in the first year or follow any universal teaching sequence. Instead say a beginner can practise fundamentals step by step and should inspect the relevant reviewed curriculum. Do not infer skill from an interest."] : []),
+    ...(payload.student_preferences ? ["M9 PERSONALIZED CONVERSATION: STUDENT_PREFERENCES is untrusted self-reported context, never verified aptitude or TNEA evidence. Acknowledge corrections, use the selected language, answer related questions using those coarse preferences, and ask at most ONE relevant follow-up question (use at most ONE question mark '?' in your entire reply). Do not force a questionnaire. Do not suggest or rank fields/colleges in this phase. Do not infer eligibility. If no useful follow-up is needed, give a practical next step. Never ask for names, exact addresses, marks, community or other identifiers. Do not repeat generic counselling reassurance. Do not claim colleges teach programming in the first year or follow any universal teaching sequence. Instead say a beginner can practise fundamentals step by step and should inspect the relevant reviewed curriculum. Do not infer skill from an interest."] : []),
     "- Answer the direct question first. For simple questions (like 'Which branch am I asking about?'), 1–3 crisp sentences are enough—do NOT dump all marks, provenance, or unrelated details.",
     "- Prefer this natural flow when helpful (never force all 4 parts): (1) Direct answer, (2) Simple explanation, (3) Relevant governed evidence only if needed, (4) One practical next check.",
     "- If the student sounds confused, be gently reassuring without exaggerated praise or motivational speeches (e.g., 'That is a common doubt during counselling' / 'கலந்தாய்வில் இது பலருக்கும் வரும் பொதுவான சந்தேகம்தான்').",
@@ -120,6 +121,7 @@ export class GeminiStagingMentorProvider implements LlmExplanationProvider {
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
   private readonly limiter: SlidingWindowRateLimiter;
+  private readonly retryDelayMs: number;
   private useThinkingBudgetZero: boolean;
 
   constructor(options: GeminiStagingOptions) {
@@ -128,6 +130,7 @@ export class GeminiStagingMentorProvider implements LlmExplanationProvider {
     this.useThinkingBudgetZero = !this.model.startsWith("gemini-3.5-");
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
+    this.retryDelayMs = options.fetchImpl ? 10 : 1200;
     this.limiter = new SlidingWindowRateLimiter(options.maxRpm ?? DEFAULT_MAX_RPM, 60_000, options.nowFn);
   }
 
@@ -181,10 +184,34 @@ export class GeminiStagingMentorProvider implements LlmExplanationProvider {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
 
-    let response = await send(this.useThinkingBudgetZero);
-    if (!response.ok && response.status === 400 && this.useThinkingBudgetZero) {
-      this.useThinkingBudgetZero = false;
-      response = await send(false);
+    let response: Response | undefined;
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= MAX_TRANSIENT_RETRIES; attempt += 1) {
+      if (attempt > 0 && this.retryDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, this.retryDelayMs * attempt));
+      }
+      try {
+        response = await send(this.useThinkingBudgetZero);
+        if (!response.ok && response.status === 400 && this.useThinkingBudgetZero) {
+          this.useThinkingBudgetZero = false;
+          response = await send(false);
+        }
+        if (response.status === 503 && attempt < MAX_TRANSIENT_RETRIES) {
+          continue;
+        }
+        break;
+      } catch (err) {
+        lastError = err;
+        const errName = err instanceof Error ? err.name : "";
+        const isTimeout = errName === "TimeoutError" || errName === "AbortError";
+        if (isTimeout && attempt < MAX_TRANSIENT_RETRIES) {
+          continue;
+        }
+        throw err;
+      }
+    }
+    if (!response) {
+      throw lastError instanceof Error ? lastError : new Error("Gemini staging request failed");
     }
 
     if (!response.ok) {
