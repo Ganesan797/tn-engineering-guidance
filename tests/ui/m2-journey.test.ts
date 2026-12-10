@@ -602,3 +602,15 @@ test("statutory tie-breaker order, verified cohort college codes, nuanced B.E./B
   assert.match(routeTa, /அரசாணை எண் 167/);
   assert.match(routeTa, /முதன்மைக் கல்வி அலுவலர் \(CEO\)/);
 });
+
+test("guidance completion /colleges link avoids hardcoded 121/300 directory limits in EN and TA", () => {
+  const rt = runtime();
+  const prepEn = renderM2Journey("prepare", pack, reviewed, awarenessReviewed, rt, EMPTY_JOURNEY, undefined, {}, "en");
+  const prepTa = renderM2Journey("prepare", pack, reviewed, awarenessReviewed, rt, EMPTY_JOURNEY, undefined, {}, "ta");
+
+  assert.match(prepEn, /href="\/colleges\?lang=en"[^>]*>[\s\S]*?<strong>Explore Colleges<\/strong>/);
+  assert.doesNotMatch(prepEn, /Browse 121 Colleges|300-College Directory|2026 project listing/i);
+
+  assert.match(prepTa, /href="\/colleges\?lang=ta"[^>]*>[\s\S]*?<strong>கல்லூரிகளை ஆராயுங்கள்<\/strong>/);
+  assert.doesNotMatch(prepTa, /121|300/);
+});
