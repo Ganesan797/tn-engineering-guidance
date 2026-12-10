@@ -656,3 +656,45 @@ test("T09A Server-side Owner QA access control blocks unauthenticated /api/mento
     srv.kill();
   }
 });
+
+test("Fee, Hostel, TFC, Concession, and Placement fallbacks never dump unrelated cutoff marks (U1-U6)", async () => {
+  const failingProvider: MentorExplanationProvider = {
+    name: "gemini",
+    async explain() {
+      throw new Error("Simulated Gemini 503");
+    },
+  };
+
+  const cases: Array<{ q: string; lang: "en" | "ta"; mustInclude: RegExp }> = [
+    { q: "Fee details", lang: "en", mustInclude: /Tuition.*Hostel.*Transport|official/is },
+    { q: "கட்டணம் எவ்வளவு?", lang: "ta", mustInclude: /கல்விக் கட்டணம்.*விடுதி|அதிகாரப்பூர்வ/s },
+    { q: "Hostel fee and bus fee?", lang: "en", mustInclude: /tuition only|official/i },
+    { q: "Do I need to pay fee at TFC for Accept and Upward?", lang: "en", mustInclude: /Accept & Upward/i },
+    { q: "7.5% fee waiver and PMSS eligibility?", lang: "en", mustInclude: /14 of 2021|G\.O\. 221/i },
+    { q: "What is the placement percentage?", lang: "en", mustInclude: /placement|official/i },
+  ];
+
+  for (const tc of cases) {
+    const res = await explainWithMentorAsync(
+      {
+        sessionId: `fee-fb-${tc.lang}-${tc.q.slice(0, 8)}`,
+        language: tc.lang,
+        question: tc.q,
+        contextIds: ["2706~AU"],
+        year: 2026,
+        round: "ROUND_1",
+        community: "OC",
+        quota: "GENERAL_ACADEMIC",
+      },
+      { env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" }, explanationProvider: failingProvider }
+    );
+    assert.ok(
+      res.responseStatus === "FALLBACK" ||
+        res.responseStatus === "OFFICIAL_ESCALATION" ||
+        res.responseStatus === "CANONICAL",
+      `${tc.q}: ${res.responseStatus}`
+    );
+    assert.match(res.reply, tc.mustInclude, `Reply mismatch for "${tc.q}"`);
+    assert.doesNotMatch(res.reply, /Lowest observed provisional allotment mark|குறைந்தபட்ச தற்காலிக ஒதுக்கீட்டு மதிப்பெண்/i);
+  }
+});

@@ -251,5 +251,56 @@ export function buildVettedFallbackReply(input: {
     return buildMultiYearMarkFallback(llmPayload.selected_offerings[0], language);
   }
 
+  // 8. Fee, concession, TFC payment, hostel, and transport use cases (U1-U6)
+  const isFeeQuery =
+    /\b(fees?|tuition|hostel|mess|bus|transport|tfc|concession|waiver|scholarship|pmss|tfw|first\s*graduate|upward)\b|கட்டணம்|விடுதி|ஹாஸ்டல்|பஸ்|போக்குவரத்து|சலுகை|உதவித்தொகை|முதல்\s*பட்டதாரி/i.test(
+      question
+    );
+  if (isFeeQuery) {
+    const active = context.selected_evidence[0];
+    const activeContextTa = active
+      ? `தற்போது தேர்ந்தெடுத்துள்ள ${active.collegeName} (${active.collegeCode})`
+      : "குறிப்பிட்ட கல்லூரி";
+    const activeContextEn = active
+      ? `your selected college ${active.collegeName} (${active.collegeCode})`
+      : "a specific college";
+
+    // U4: TFC / Accept & Join / Accept & Upward fee payment & exemptions (Brochure p. 14)
+    if (/\b(tfc|accept\s*(?:and|&)?\s*upward|accept\s*(?:and|&)?\s*join|reporting)\b|டிஎஃப்சி|ஏற்று/i.test(question)) {
+      return ta
+        ? "TNEA 2026 தகவல் கையேடு (பக். 14) விதிப்படி: (1) 'Accept & Join' தேர்வு செய்தால் 5 நாட்களுக்குள் கல்லூரியில் சேர்க்கைக் கட்டணம் செலுத்திச் சேர வேண்டும்; (2) 'Accept & Upward' தேர்வு செய்தால் அருகிலுள்ள TFC-ல் உரிய கட்டணத்தைச் செலுத்தி அசல் சான்றிதழ்களைச் சமர்ப்பித்து இடத்தைத் தக்கவைக்க வேண்டும்; (3) 7.5% அரசுப் பள்ளி ஒதுக்கீடு மற்றும் முதல் பட்டதாரி / PMSS சான்றிதழ்களைப் பதிவேற்றிய தகுதியுள்ள மாணவர்களுக்கு உரிய கட்டண விலக்கு உண்டு. விவரங்களை tneaonline.org-ல் சரிபார்க்கவும்."
+        : "Per the TNEA 2026 Information Brochure (p. 14): (1) 'Accept & Join' candidates report to the allotted college within 5 days with applicable fees; (2) 'Accept & Upward' candidates report to the nearest TFC, pay applicable tuition fees, and submit original certificates to hold the seat; (3) 7.5% Govt School quota students and candidates who uploaded valid First Graduate / PMSS certificates are exempted from paying applicable fees at reporting. Verify details on tneaonline.org.";
+    }
+
+    // U2: Fee waivers & scholarships (7.5%, First Graduate, AICTE TFW, PMSS)
+    if (/\b(7\.5|waiver|concession|scholarship|pmss|tfw|first\s*graduate)\b|சலுகை|உதவித்தொகை|முதல்\s*பட்டதாரி/i.test(question)) {
+      return ta
+        ? "TNEA 2026 அதிகாரப்பூர்வக் கட்டணச் சலுகைகள் (Brochure pp. 11–12): (1) 7.5% அரசுப் பள்ளி ஒதுக்கீடு (G.O. 221): 6–12 அரசுப் பள்ளி மாணவர்களுக்கு கல்விக் கட்டணம், விடுதி மற்றும் வளர்ச்சிக் கட்டணம் அரசால் ஏற்கப்படும் (HM + CEO சான்றிதழ் சரிபார்ப்புக்கு உட்பட்டது; இது தானாக சீட் உறுதி செய்யாது); (2) முதல் பட்டதாரி (G.O. 85): அரசு/உதவி பெறும்/சுயநிதி கல்லூரிகளில் கல்விக் கட்டணச் சலுகை மட்டும் (விடுதி தனி); (3) AICTE TFW: சுயநிதி / (SS) பிரிவுகளில் குடும்ப வருமானம் ₹8 லட்சத்திற்குக் கீழ் உள்ளவர்களுக்கு 5% இடங்கள் வரை கல்விக் கட்டணம் மட்டும் விலக்கு; (4) PMSS: தகுதியுடைய SC/SCA/ST மாணவர்களுக்கு வருமானம் ₹2.5 லட்சத்திற்குக் கீழ். இறுதித் தகுதியை tneaonline.org-ல் சரிபார்க்கவும்."
+        : "Official TNEA 2026 fee support (Brochure pp. 11–12): (1) 7.5% Govt School quota (G.O. 221) covers tuition, hostel, and development fees for Classes 6–12 TN Govt school students subject to HM/CEO bonafide verification (eligibility does not guarantee a seat); (2) First Graduate (G.O. 85) covers tuition concession only (hostel/bus remain separate); (3) AICTE TFW covers tuition only for up to 5% intake in Self-Financing / (SS) Aided courses with parental income < Rs. 8.0 lakhs; (4) PMSS supports eligible SC/SCA/ST students with income < Rs. 2,50,000. Verify exact terms on tneaonline.org.";
+    }
+
+    // U5: Hostel, Mess & Transport / Bus
+    if (/\b(hostel|mess|bus|transport)\b|விடுதி|ஹாஸ்டல்|பஸ்|போக்குவரத்து/i.test(question)) {
+      return ta
+        ? `${activeContextTa}-க்கான சரியான விடுதி (Hostel), உணவு மற்றும் பேருந்துக் கட்டணத் தொகைகள் TNEA ஒதுக்கீட்டுத் தரவில் இல்லை; எனவே தொகையை ஊகிக்க முடியாது. முக்கியக் குறிப்பு: முதல் பட்டதாரி மற்றும் AICTE TFW சலுகைகள் கல்விக் கட்டணத்திற்கு மட்டுமே பொருந்தும் — விடுதி மற்றும் பேருந்துக் கட்டணங்களைத் தனியாகத் திட்டமிட வேண்டும் (7.5% அரசுப் பள்ளி ஒதுக்கீட்டில் மட்டும் தகுதியுள்ளவர்களுக்கு விடுதிக் கட்டணம் ஏற்கப்படும்). விருப்ப வரிசையை இறுதி செய்யும் முன் கல்லூரியின் அதிகாரப்பூர்வ அறிவிப்பில் சரிபார்க்கவும்.`
+        : `Exact hostel, mess, and transport fees for ${activeContextEn} are not included in TNEA allotment records, so no rupee figure can be stated. Note that First Graduate and AICTE TFW cover tuition only — hostel and bus expenses must be budgeted separately (only the 7.5% Govt School quota covers hostel fees for eligible allotted students). Verify exact charges in the college’s official disclosure before locking choices.`;
+    }
+
+    // U1 / U3 / U6: General fee details & cost-bucket checklist
+    return ta
+      ? `${activeContextTa}-க்கான சரியான ரூபாய் கட்டண விவரம் TNEA ஒதுக்கீட்டுத் தரவில் இல்லை; கல்லூரி வகையை மட்டும் வைத்து கட்டணத்தை ஊகிக்க முடியாது. திட்டமிடும் முன் 4 செலவுகளைத் தனித்தனியாகச் சரிபார்க்கவும்: (1) கல்விக் கட்டணம் (அரசு / உதவி பெறும் / சுயநிதி / (SS) / 5-ஆண்டு Sandwich பயிற்சிக் கட்டணம்), (2) விடுதி & உணவுக் கட்டணம், (3) பேருந்து/போக்குவரத்து, (4) ஆய்வகம், தேர்வு மற்றும் காப்புத் தொகை. தகுதியுடையவர்களுக்கு 7.5% (G.O. 221), முதல் பட்டதாரி (G.O. 85), AICTE TFW (< ₹8 லட்சம்), PMSS (< ₹2.5 லட்சம்) சலுகைகள் உள்ளன. துல்லியத் தொகையை dte.tn.gov.in/fee-fixation-committee, tneaonline.org மற்றும் கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் சரிபார்க்கவும்.`
+      : `Verified college-specific rupee fees for ${activeContextEn} are not stored in TNEA allotment records, and fees should not be inferred from institution category alone. Before locking choices, check 4 separate costs: (1) Tuition (varies by Government, Aided, Self-Financing, (SS), and 5-year Sandwich training charges), (2) Hostel & Mess, (3) Transport/Bus, and (4) Lab, exam, and caution deposits. Eligible students may check 7.5% Govt School (G.O. 221), First Graduate (G.O. 85), AICTE TFW (< Rs. 8.0L), and PMSS (< Rs. 2.5L) rules in the TNEA 2026 Brochure, and verify exact amounts via dte.tn.gov.in/fee-fixation-committee, tneaonline.org, and the college’s official notice.`;
+  }
+
+  // 9. Placement / salary / package question (never dump unrelated cutoff data)
+  if (/\b(placement|placements|salary|package|recruiters|job)\b|வேலைவாய்ப்பு|பிளேஸ்மென்ட்|சம்பளம்/i.test(question)) {
+    const active = context.selected_evidence[0];
+    const targetTa = active ? `${active.collegeName} (${active.collegeCode})` : "குறிப்பிட்ட கல்லூரி";
+    const targetEn = active ? `${active.collegeName} (${active.collegeCode})` : "a specific college";
+    return ta
+      ? `${targetTa}-க்கான சரிபார்க்கப்பட்ட வேலைவாய்ப்பு சதவீதம் (Placement %) அல்லது சம்பளத் தொகுப்பு விவரங்கள் TNEA ஒதுக்கீட்டுத் தரவில் இல்லை; எனவே எந்த எண்ணிக்கையையும் ஊகிக்க முடியாது. கல்லூரியின் அதிகாரப்பூர்வ வேலைவாய்ப்பு அறிக்கை / NIRF தரவு, உங்கள் துறைக்கான நிறுவனங்கள் (Core vs. IT), ஆய்வக வசதிகள் மற்றும் பயிற்சி (Internship) வாய்ப்புகளை நேரடியாகச் சரிபார்க்கவும்.`
+      : `Verified placement percentages and salary packages for ${targetEn} are not included in TNEA allotment records, so no figures can be stated. Check the college’s official placement disclosure / NIRF report, core vs. software recruiters for your branch, lab facilities, and internship support directly.`;
+  }
+
   return new MockMentorProvider().explain(context, "");
 }

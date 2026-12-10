@@ -30,6 +30,10 @@ test("Task 2.2 Canonical FAQ Registry: routes recurring questions at $0 API cost
       { q: "What are First Graduate certificate rules?", lang: "en", mustInclude: "First Graduate Certificate" },
       { q: "TNEA counsellingக்கு தேவையான ஆவணங்கள் என்ன?", lang: "ta", mustInclude: "10-ஆம் வகுப்பு" },
       { q: "What are the required documents for TNEA counselling?", lang: "en", mustInclude: "Transfer Certificate" },
+      { q: "AICTE TFW மற்றும் PMSS திட்டம் என்ன?", lang: "ta", mustInclude: "₹8 லட்சத்திற்குக் கீழ்" },
+      { q: "How do AICTE TFW and PMSS work?", lang: "en", mustInclude: "Rs. 8.0 lakhs" },
+      { q: "TFC-ல Accept & Upward கட்டணம் கட்டணுமா?", lang: "ta", mustInclude: "Accept & Upward" },
+      { q: "Do I pay fees at TFC for Accept and Upward?", lang: "en", mustInclude: "TFC" },
     ];
 
     for (const tc of faqCases) {

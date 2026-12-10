@@ -6,6 +6,8 @@ export type CanonicalFaqId =
   | "SEVEN_POINT_FIVE_SCOPE"
   | "CSE_IT_AIDS_DIFFERENCE"
   | "FIRST_GRADUATE"
+  | "AICTE_TFW_AND_PMSS"
+  | "TFC_FEE_REPORTING"
   | "REQUIRED_DOCUMENTS"
   | "INSTITUTION_TYPES";
 
@@ -87,8 +89,31 @@ const FAQ_RULES: readonly FaqRule[] = [
     ],
     getAnswer: (lang) =>
       lang === "ta"
-        ? "முதல் பட்டதாரி (First Graduate) சலுகை பெற, உங்கள் குடும்பத்தில் இதற்கு முன் யாரும் பட்டப்படிப்பு முடிக்கவில்லை என்பதற்கான அதிகாரப்பூர்வ முதல் பட்டதாரி சான்றிதழை (வருவாய்த் துறை / வட்டாட்சியர் வழங்கியது) TNEA ஆவணச் சரிபார்ப்பின் போது சமர்ப்பிக்க வேண்டும். சரியான கட்டணச் சலுகை விதிகளை tneaonline.org மற்றும் DOTE அறிவிப்பில் சரிபார்க்கவும்."
-        : "To claim First Graduate tuition concession in TNEA, you must submit an official First Graduate Certificate issued by the competent Revenue Authority (Tahsildar) during TNEA certificate verification confirming no prior graduate in the family. Verify exact eligibility and concession terms on tneaonline.org / official DOTE notifications.",
+        ? "முதல் பட்டதாரி (First Graduate — G.O. 85) சலுகை பெற, குடும்பத்தில் இதற்கு முன் யாரும் பட்டப்படிப்பு முடிக்கவில்லை என்பதற்கான டிஜிட்டல் கையொப்பமிட்ட e-Certificate (Headquarters Deputy Tahsildar வழங்கியது) மற்றும் கூட்டு உறுதிமொழி சமர்ப்பிக்க வேண்டும் (சகோதரர்/சகோதரி ஏற்கனவே பெற்றிருந்தால் பொருந்தாது). இது அரசு/உதவி பெறும்/சுயநிதி கல்லூரிகளில் கல்விக் கட்டணத்திற்கு மட்டுமே பொருந்தும் — விடுதி மற்றும் போக்குவரத்துக் கட்டணங்கள் தனி. விதிகளை tneaonline.org (2026 Brochure பக். 11–12)-ல் சரிபார்க்கவும்."
+        : "Under the First Graduate Tuition Fee Concession (G.O. Ms. No. 85, TNEA 2026 Brochure p. 11), you must submit an official First Graduate Certificate (digitally signed e-Certificate from the HQ Deputy Tahsildar) plus a joint declaration confirming no prior graduate in the family (not eligible if a sibling already availed it). It covers tuition fee concession only across Govt/Aided/Self-Financing colleges — hostel and transport fees remain separate. Verify exact terms on tneaonline.org.",
+  },
+  {
+    id: "AICTE_TFW_AND_PMSS",
+    patterns: [
+      /\b(?:aicte\s*tfw|tuition\s+fee\s+waiver|pmss|post\s*matric\s*scholarship)\b/i,
+      /(போஸ்ட்\s*மெட்ரிக்|pmss|tfw\s*திட்டம்)/i,
+    ],
+    getAnswer: (lang) =>
+      lang === "ta"
+        ? "TNEA 2026 தகவல் கையேடு (பக். 11–12): (1) AICTE TFW திட்டம் சுயநிதி மற்றும் உதவி பெறும் கல்லூரிகளின் (SS) பிரிவுகளில் (அதிகபட்சம் 5% இடங்கள்) குடும்ப ஆண்டு வருமானம் ₹8 லட்சத்திற்குக் கீழ் உள்ள மாணவர்களுக்குக் கல்விக் கட்டணத்திற்கு மட்டும் பொருந்தும் (விடுதி/பிற கட்டணங்கள் தனி; சேர்ந்த பிறகு கல்லூரி/துறை மாற்ற அனுமதி இல்லை). (2) Post Matric Scholarship (PMSS) தகுதியுடைய SC/SCA/ST மற்றும் மதம் மாறிய கிறிஸ்தவ மாணவர்களுக்கு குடும்ப வருமானம் ₹2,50,000-க்குக் கீழ் உள்ளபோது பொருந்தும். அதிகாரப்பூர்வ விதிகளை tneaonline.org-ல் சரிபார்க்கவும்."
+        : "Per the TNEA 2026 Brochure (pp. 11–12): (1) AICTE Tuition Fee Waiver (TFW) applies in Self-Financing colleges and (SS) Aided courses (up to 5% intake) for parental income < Rs. 8.0 lakhs and covers tuition fee only (other fees payable; no college/course change allowed). (2) Post Matric Scholarship (PMSS) supports eligible SC/SCA/ST and converted Christian students with parental income < Rs. 2,50,000. Verify exact eligibility on tneaonline.org.",
+  },
+  {
+    id: "TFC_FEE_REPORTING",
+    patterns: [
+      /\b(?:tfc|accept\s*(?:and|&)?\s*upward|accept\s*(?:and|&)?\s*join)\b.*(?:fee|fees|pay|payment|exempt)/i,
+      /\b(?:fee|fees|pay|payment|exempt)\b.*\b(?:tfc|accept\s*(?:and|&)?\s*upward|accept\s*(?:and|&)?\s*join)\b/i,
+      /(?:tfc|டிஎஃப்சி).*(?:கட்டணம்|பணம்|செலுத்த)|(?:கட்டணம்|பணம்|செலுத்த).*(?:tfc|டிஎஃப்சி)/i,
+    ],
+    getAnswer: (lang) =>
+      lang === "ta"
+        ? "TNEA 2026 தகவல் கையேடு (பக். 14): 'Accept & Join' தேர்வு செய்தவர்கள் 5 நாட்களுக்குள் கல்லூரியில் சேர்ந்து கட்டணம் செலுத்த வேண்டும்; 'Accept & Upward' தேர்வு செய்தவர்கள் அருகிலுள்ள TFC-ல் உரிய கட்டணத்தைச் செலுத்தி அசல் சான்றிதழ்களைச் சமர்ப்பித்து இடத்தைத் தக்கவைக்க வேண்டும். 7.5% அரசுப் பள்ளி ஒதுக்கீடு மற்றும் முதல் பட்டதாரி / PMSS சான்றிதழ் பதிவேற்றியவர்களுக்கு உரிய கட்டண விலக்கு உண்டு (tneaonline.org)."
+        : "Per the TNEA 2026 Brochure (p. 14): 'Accept & Join' candidates report to the college within 5 days with applicable fees; 'Accept & Upward' candidates pay applicable tuition fees and submit original certificates at the nearest TFC to hold the seat. Candidates allotted under the 7.5% quota or who uploaded valid First Graduate / PMSS certificates are exempted from paying applicable fees at reporting (tneaonline.org).",
   },
   {
     id: "REQUIRED_DOCUMENTS",
