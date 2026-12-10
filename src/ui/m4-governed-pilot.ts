@@ -1,6 +1,7 @@
 import { buildGovernedPilotView, GOVERNED_PILOT, type PilotInput } from "../m4/governed-pilot.ts";
 import { APPROVED_FAMILY_MAPPINGS, buildReleasedFamilies, type ReviewedFamilyMapping } from "../m4/family-mapping.ts";
 import { APPROVED_BRANCH_COPY, DELIVERY_VARIANT_HELD_CODES, KNOWN_OWNER_APPROVED_CODES, isReleasedBranchCopy, type ReviewedBranchCopy } from "../m4/branch-copy.ts";
+import { getBatch2AGeneralReference, type Batch2AGeneralReference } from "../m4/batch2a-references.ts";
 
 export type DeliveryVariantKind = "SS" | "TAMIL" | "SANDWICH_SS";
 
@@ -492,6 +493,7 @@ export function renderGovernedPilot(params: URLSearchParams, input: PilotInput =
   const released=associatedReleased.length ? associatedReleased : directlyApproved;
   const p=released.length===1 ? released[0] : null;
   const variantReuse = !p ? getApprovedParentReuseForHeldVariant(branch, usesApprovedDirectory) : null;
+  const batch2ARef = !p && !variantReuse ? getBatch2AGeneralReference(branch, usesApprovedDirectory) : null;
   const collegeCount=new Set(rows.map(i=>i.college)).size;
   const formatApprovedCopy = (copyObj: NonNullable<typeof p>) =>
    `<p>${t("இது பொதுவான கல்வி விளக்கம்; தேர்ந்தெடுத்த கல்லூரியின் பாடத்திட்டத்தை உறுதிப்படுத்தாது.","This general educational explanation does not establish any selected college’s curriculum.")}</p>` +
@@ -514,10 +516,17 @@ export function renderGovernedPilot(params: URLSearchParams, input: PilotInput =
     .join("");
    return `<div class="card variant-general-reuse" style="background:#FAF6EE;border-color:#E7E2D8;margin:0.85rem 0 0;"><h4 style="margin:0 0 0.45rem;color:#0f2c59;">${t(`பொதுவான துறைக் கற்றல் அறிமுகம் (மதிப்பாய்வு செய்யப்பட்ட ${esc(reuse.parent)} குறிப்பு)`,`General field reference (from reviewed ${esc(reuse.parent)} branch overview)`)}</h4><p class="supporting" style="margin:0 0 0.65rem;color:#92400e;"><strong>${t("பிரிவு-குறிப்பிட்ட விவரங்கள் மதிப்பாய்வில் உள்ளன:","Variant-specific conditions remain under review:")}</strong> ${t(holdNoteTa, holdNoteEn)}</p>${reusedParagraphs}<details class="source-note"><summary>${t("மூலப் பிரிவுப் பாடத்திட்ட ஆதாரம் & வரம்பு","Parent branch educational source & scope")}</summary><p class="supporting">${esc(reuse.parentCopy.evidence.scope)} · ${esc(reuse.parentCopy.evidence.locator)}</p><p><a href="${esc(reuse.parentCopy.evidence.url)}">${t("பாடத்திட்ட ஆதாரம்","Educational source")}</a></p></details><p style="margin:0.65rem 0 0;"><a class="text-link" href="${esc(query({view:"branch",branch:reuse.parent}))}">${t(`முழு ${esc(reuse.parent)} பிரிவுப் பக்கத்தைப் பார்க்க →`,`Open reviewed ${esc(reuse.parent)} branch page →`)}</a></p></div>`;
   };
+  const renderBatch2AReferenceCard = (ref: Batch2AGeneralReference) => {
+   const paragraphs = ref.copy[lang]
+    .split("\n")
+    .map((line) => `<p>${esc(line).replaceAll("\u2028", "</p><p>")}</p>`)
+    .join("");
+   return `<div class="card batch2a-general-reference" style="background:#FAF6EE;border-color:#E7E2D8;margin:0.85rem 0 0;"><h4 style="margin:0 0 0.45rem;color:#0f2c59;">${t("பொதுவான துறைக் கற்றல் அறிமுகம் (Anna University R2025 குறிப்பு)","General field learning reference (Anna University R2025 reference)")}</h4><p class="supporting" style="margin:0 0 0.65rem;color:#92400e;"><strong>${t("கல்வி வரம்பு & நிலை:","Educational scope & status:")}</strong> ${esc(ref.scopeCaveat[lang])}</p>${paragraphs}<details class="source-note"><summary>${t("பாடத்திட்ட ஆதாரம் & வரம்பு","Educational source & scope")}</summary><p class="supporting">${esc(ref.evidence.scope)} · ${esc(ref.evidence.locator)}</p><p><a href="${esc(ref.evidence.url)}">${t("பாடத்திட்ட ஆதாரம்","Educational source")}</a></p></details></div>`;
+  };
   const branchExplanationBody = p
    ? formatApprovedCopy(p)
    : `<p>${t("இந்தப் பாடப்பிரிவின் கல்வி விளக்கம் இன்னும் மதிப்பாய்வில் உள்ளது. பெயரை வைத்து மட்டும் என்ன படிப்பீர்கள் என்று முடிவு செய்ய வேண்டாம்.","The educational explanation for this programme is still under review. Its name alone does not explain what you would study.")}</p>` +
-     (variantReuse ? renderVariantReuseCard(variantReuse) : "");
+     (variantReuse ? renderVariantReuseCard(variantReuse) : batch2ARef ? renderBatch2AReferenceCard(batch2ARef) : "");
   body=exemplar ? `<nav class="back-nav">${textLink({view:"branches"},t("படிப்புப் பெயர்களுக்குத் திரும்பு","Back to programme names"))}</nav><p class="eyebrow">${t("2026 மூலப் பட்டியலில் உள்ள பெயர் மற்றும் குறியீடு","Name and code in the 2026 source listing")}</p><h1>${esc(exemplar.programmeName)} (${esc(branch)})</h1><section class="card explanation"><h2>${t("இந்தப் படிப்பைப் புரிந்துகொள்ள","Understanding this programme")}</h2>${branchExplanationBody}</section><section class="next-step"><h2>${t("இப்போது என்ன பார்க்கலாம்?","What can I explore now?")}</h2><p>${t("2026 பட்டியலில் இந்தப் படிப்பு எந்தக் கல்லூரிகளில் இடம்பெற்றது என்பதைப் பார்க்கலாம். தற்போதைய கிடைப்பையோ சேர்க்கையையோ இது உறுதிப்படுத்தாது.","You can see which colleges listed this programme in 2026. This does not confirm current availability or admission.")}</p>${primary({view:"colleges",branch},t(`${collegeCount} கல்லூரிகளைப் பார்`,`See ${collegeCount} listed colleges`))}</section>${evidence(exemplar,rows)}` : blank+link({view:"branches"},t("படிப்புப் பெயர்களுக்குத் திரும்பு","Back to programme names"),false);
  } else if(page==="colleges") {
   const selection=validPicks.length>=2 && validPicks.length<=3?link({view:"compare"},t("தேர்வுகளை ஒப்பிடு","Compare selected")):"";
