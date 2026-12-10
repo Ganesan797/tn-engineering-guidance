@@ -7,6 +7,8 @@ import {
 } from "./types.ts";
 
 export interface ServerSessionRecord {
+  readonly maxTurns?: number;
+  readonly preferences?: TemporaryConversationState["preferences"];
   readonly sessionId: string;
   readonly topicId: MentorTopicId;
   readonly turnCount: number;
@@ -60,6 +62,7 @@ export class MentorSessionStore {
   }
 
   public restoreState(input: {
+    m9Mode?: boolean;
     sessionId?: string;
     nextTopicId: MentorTopicId;
     currentWorkspaceRevision: string;
@@ -103,7 +106,7 @@ export class MentorSessionStore {
       existing.topicId !== input.nextTopicId &&
       input.nextTopicId !== "GENERAL_ENGINEERING_AWARENESS";
     const workspaceChanged = existing.workspaceRevision !== input.currentWorkspaceRevision;
-    if (topicChanged || workspaceChanged) {
+    if (!input.m9Mode && (topicChanged || workspaceChanged)) {
       this.sessions.delete(input.sessionId);
       return {
         topicId: input.nextTopicId,
@@ -118,11 +121,13 @@ export class MentorSessionStore {
     }
 
     return {
+      maxTurns: input.m9Mode ? 8 : MAX_CONVERSATION_TURNS,
+      preferences: existing.preferences,
       topicId: existing.topicId,
       turnCount: existing.turnCount,
       recentTurns: existing.recentTurns,
       clarificationState:
-        existing.turnCount >= MAX_CONVERSATION_TURNS ? "TURN_LIMIT_REACHED" : "NONE",
+        existing.turnCount >= (input.m9Mode ? 8 : MAX_CONVERSATION_TURNS) ? "TURN_LIMIT_REACHED" : "NONE",
       compactSummary:
         existing.recentTurns[existing.recentTurns.length - 1]?.text.slice(0, 140) ?? null,
       workspaceRevision: existing.workspaceRevision,
@@ -139,6 +144,8 @@ export class MentorSessionStore {
     if (!sessionId) return;
     this.prune(now);
     this.sessions.set(sessionId, {
+      maxTurns: state.maxTurns,
+      preferences: state.preferences,
       sessionId,
       topicId: state.topicId,
       turnCount: state.turnCount,
@@ -151,6 +158,12 @@ export class MentorSessionStore {
   public clearSession(sessionId: string): void {
     this.sessions.delete(sessionId);
   }
+
+  public m9Snapshot(sessionId: string, now = Date.now()) {
+    this.prune(now);
+    const rec = this.sessions.get(sessionId);
+    return rec ? { turnCount: rec.turnCount, preferences: rec.preferences ?? {} } : null;
+  }
 }
 
 export const defaultMentorSessionStore = new MentorSessionStore();
@@ -161,23 +174,24 @@ export function recordServerTurn(
   mentorText: string,
   status: MentorResponseStatus
 ): TemporaryConversationState {
-  const nextTurnCount = Math.min(MAX_CONVERSATION_TURNS, state.turnCount + 1);
+  const limit = state.maxTurns ?? MAX_CONVERSATION_TURNS;
+  const nextTurnCount = Math.min(limit, state.turnCount + 1);
   const nextTurns: ConversationTurnRecord[] = [
     ...state.recentTurns,
-    { role: "student" as const, text: studentText, status },
-    { role: "mentor" as const, text: mentorText, status },
-  ].slice(-MAX_CONVERSATION_TURNS * 2);
+    { role: "student" as const, text: state.maxTurns === 8 ? (/why|ஏன்/i.test(studentText) ? "why?" : /simpl|எளிமை/i.test(studentText) ? "simpler" : "general followup") : studentText, status },
+    { role: "mentor" as const, text: state.maxTurns === 8 ? "" : mentorText, status },
+  ].slice(-limit * 2);
 
   return {
     ...state,
     turnCount: nextTurnCount,
     recentTurns: nextTurns,
     clarificationState:
-      nextTurnCount >= MAX_CONVERSATION_TURNS
+      nextTurnCount >= limit
         ? "TURN_LIMIT_REACHED"
         : status === "CLARIFICATION_REQUIRED"
         ? "AWAITING_SELECTION"
         : "NONE",
-    compactSummary: mentorText.slice(0, 140),
+    compactSummary: state.maxTurns === 8 ? null : mentorText.slice(0, 140),
   };
 }

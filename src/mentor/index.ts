@@ -2,6 +2,7 @@ import {
   buildLlmContextPayload,
   resolveBoundedContext,
 } from "./context-resolver.ts";
+import { updateM9Preferences } from "./m9-preferences.ts";
 import { buildVettedFallbackReply } from "./fallback-replies.ts";
 import {
   buildMentorWorkspaceContext,
@@ -332,12 +333,13 @@ function resolveAuthoritativeContext(
   // Server-authoritative session state: ignores client-supplied turnCount/history/revision
   // When sessionId is present, server store is strictly authoritative (cannot reset by omission).
   // When sessionId is omitted, use explicit reset/none without trusting forged turnCount.
-  const temporaryConversation = request.sessionId
+  let temporaryConversation = request.sessionId
     ? sessionStore.restoreState({
         sessionId: request.sessionId,
         nextTopicId,
         currentWorkspaceRevision: governedWorkspace.workspaceRevision,
         resetRequested: request.resetTopic,
+        m9Mode: request.m9Mode,
       })
     : sessionStore.restoreState({
         sessionId: undefined,
@@ -346,7 +348,10 @@ function resolveAuthoritativeContext(
         resetRequested: request.resetTopic,
       });
 
-  const explicitPreferences = sanitizeExplicitPreferences(request.explicitPreferences);
+  const explicitPreferences = request.m9Mode
+    ? updateM9Preferences(temporaryConversation.preferences ?? {}, minimizedQuestion, request.explicitPreferences)
+    : sanitizeExplicitPreferences(request.explicitPreferences);
+  if (request.m9Mode) temporaryConversation = { ...temporaryConversation, maxTurns: 8, preferences: explicitPreferences };
   const separated: SeparatedMentorContext = {
     governedWorkspace,
     temporaryConversation,
@@ -387,11 +392,13 @@ function handleNonExplanationOrLimit(
   const { governedWorkspace, temporaryConversation } = separated;
 
   if (
-    routed.route === "AI_EXPLANATION_MOCK" &&
-    temporaryConversation.turnCount >= MAX_CONVERSATION_TURNS &&
+    (routed.route === "AI_EXPLANATION_MOCK" || request.m9Mode) &&
+    temporaryConversation.turnCount >= (temporaryConversation.maxTurns ?? MAX_CONVERSATION_TURNS) &&
     !request.resetTopic
   ) {
-    const limitReply =
+    const limitReply = request.m9Mode
+      ? (language === "ta" ? "இந்த உரையாடலின் 8 கேள்விகள் முடிந்தன. புதிய உரையாடலைத் தொடங்கவும்." : "This conversation reached its 8-turn limit. Start a new conversation to continue.")
+      :
       language === "ta"
         ? "இந்தத் தலைப்பிற்கான 3 கேள்வி-பதில் வரம்பு முடிந்தது. சுருக்கமாக: மேலே உள்ள ஆளுகை செய்யப்பட்ட தரவு மட்டுமே அதிகாரப்பூர்வமானது. தொடர 'புதிய கேள்வி தொடங்கவும்' என்பதைக் கிளிக் செய்யவும்."
         : "This topic reached the 3-turn limit. Summary: only the governed data above is authoritative. Click 'Start a new topic' or use the deterministic tools below.";
@@ -925,6 +932,7 @@ export async function explainWithMentorAsync(
     retrievedKnowledge,
     untrustedContinuity
   );
+  if (request.m9Mode) Object.assign(llmPayload, { student_preferences: separated.explicitPreferences });
 
   const vettedFallbackReply = (): string =>
     buildVettedFallbackReply({
@@ -953,6 +961,8 @@ export async function explainWithMentorAsync(
 
     try {
       reply = validateLlmReply(result.reply, llmPayload);
+      if (request.m9Mode && (reply.match(/[?？]/g) ?? []).length > 1) throw new UnsafeModelOutputError("Multiple follow-up questions", "OTHER_VALIDATOR_ERROR");
+      if (request.m9Mode && reply.split(/[.!?]/).some(sentence => /first.year|year.one|முதல(?:ாம்)?\s*(வருட|ஆண்ட)/i.test(sentence) && /teach|taught|கற்றுக்கொ|கற்பி/i.test(sentence) && !/\bnot\b|cannot|முடியாது|இல்லை/i.test(sentence))) throw new UnsafeModelOutputError("Unsupported teaching sequence", "OTHER_VALIDATOR_ERROR");
     } catch (valErr) {
       validationResult = "FALLBACK";
       responseStatus = "FALLBACK";

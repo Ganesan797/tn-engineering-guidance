@@ -40,8 +40,8 @@ export function buildMentorGroundingPacket(
       : {}),
     retrievalStatus: retrieval.retrievalStatus ?? "NOT_INVOKED",
     turnState: {
-      turnNumber: Math.min(MAX_CONVERSATION_TURNS, temporaryConversation.turnCount + 1),
-      maxTurns: MAX_CONVERSATION_TURNS,
+      turnNumber: Math.min(temporaryConversation.maxTurns ?? MAX_CONVERSATION_TURNS, temporaryConversation.turnCount + 1),
+      maxTurns: temporaryConversation.maxTurns ?? MAX_CONVERSATION_TURNS,
     },
   };
 }

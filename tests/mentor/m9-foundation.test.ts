@@ -68,6 +68,16 @@ test("M9-01 owner gate, Tamil/English panel, query-token rejection, and normal M
     assert.equal(body.status, "ok");
     assert.ok(body.reply.length > 0);
     assert.equal((await post(endpoint, { Cookie: m9Cookie })).status, 200);
+    const personalized = await fetch(`${base}${endpoint}`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: m9Cookie }, body: JSON.stringify({ ...question, question: "I enjoy mathematics and design", language: "en" }) });
+    const sessionCookie = (personalized.headers.get("set-cookie") ?? "").match(/mentor_sid=[^;]+/)?.[0] ?? "";
+    const cookies = `${m9Cookie}; ${sessionCookie}`;
+    const state = await fetch(`${base}${endpoint}`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookies }, body: JSON.stringify({ m9Mode: true, m9StateOnly: true }) });
+    const snapshot = await state.json() as { session: { preferences: { interests: string }; turnCount: number } };
+    assert.match(snapshot.session.preferences.interests, /mathematics/);
+    assert.equal(snapshot.session.turnCount, 1);
+    await fetch(`${base}${endpoint}`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookies }, body: JSON.stringify({ m9Mode: true, resetTopic: true }) });
+    const cleared = await fetch(`${base}${endpoint}`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookies }, body: JSON.stringify({ m9Mode: true, m9StateOnly: true }) });
+    assert.equal((await cleared.json() as { session: unknown }).session, null);
 
     const normal = await fetch(`${base}/m5-guidance?tab=shortlist&lang=ta`);
     assert.equal(normal.status, 200);

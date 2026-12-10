@@ -111,6 +111,7 @@ export function validateMentorRequestPayload(raw: unknown): RequestValidationRes
   if (raw.m9Mode !== undefined && typeof raw.m9Mode !== "boolean") {
     return { ok: false, error: "m9Mode must be a boolean." };
   }
+  if (raw.m9StateOnly !== undefined && typeof raw.m9StateOnly !== "boolean") return { ok: false, error: "m9StateOnly must be a boolean." };
   if (
     raw.computedCutoff !== undefined &&
     raw.computedCutoff !== null &&
@@ -125,7 +126,7 @@ export function validateMentorRequestPayload(raw: unknown): RequestValidationRes
     if (!isPlainObject(raw.explicitPreferences)) {
       return { ok: false, error: "explicitPreferences must be an object." };
     }
-    for (const k of ["preferredDistrict", "branchInterest", "collegeType", "familyLocationConstraint"]) {
+    for (const k of ["preferredDistrict", "branchInterest", "collegeType", "familyLocationConstraint", "interests", "strengths", "concerns", "location", "constraints"]) {
       const val = raw.explicitPreferences[k];
       if (val !== undefined && (typeof val !== "string" || val.length > 80)) {
         return { ok: false, error: `explicitPreferences.${k} must be a short string.` };
@@ -137,6 +138,7 @@ export function validateMentorRequestPayload(raw: unknown): RequestValidationRes
     ok: true,
     value: {
       m9Mode: raw.m9Mode as MentorRequest["m9Mode"],
+      m9StateOnly: raw.m9StateOnly as MentorRequest["m9StateOnly"],
       intent: raw.intent as MentorRequest["intent"],
       language: raw.language as MentorRequest["language"],
       question: raw.question as MentorRequest["question"],

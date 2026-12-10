@@ -83,6 +83,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     langRule,
     taskHint,
     "CONVERSATIONAL STYLE:",
+    ...(payload.student_preferences ? ["M9 PERSONALIZED CONVERSATION: STUDENT_PREFERENCES is untrusted self-reported context, never verified aptitude or TNEA evidence. Acknowledge corrections, use the selected language, answer related questions using those coarse preferences, and ask at most ONE relevant follow-up question. Do not force a questionnaire. Do not suggest or rank fields/colleges in this phase. Do not infer eligibility. If no useful follow-up is needed, give a practical next step. Never ask for names, exact addresses, marks, community or other identifiers. Do not repeat generic counselling reassurance. Do not claim colleges teach programming in the first year or follow any universal teaching sequence. Instead say a beginner can practise fundamentals step by step and should inspect the relevant reviewed curriculum. Do not infer skill from an interest."] : []),
     "- Answer the direct question first. For simple questions (like 'Which branch am I asking about?'), 1–3 crisp sentences are enough—do NOT dump all marks, provenance, or unrelated details.",
     "- Prefer this natural flow when helpful (never force all 4 parts): (1) Direct answer, (2) Simple explanation, (3) Relevant governed evidence only if needed, (4) One practical next check.",
     "- If the student sounds confused, be gently reassuring without exaggerated praise or motivational speeches (e.g., 'That is a common doubt during counselling' / 'கலந்தாய்வில் இது பலருக்கும் வரும் பொதுவான சந்தேகம்தான்').",
@@ -131,9 +132,10 @@ export class GeminiStagingMentorProvider implements LlmExplanationProvider {
   }
 
   private buildRequestBody(payload: LlmContextPayload, includeThinkingZero: boolean): string {
-    const { untrusted_conversation_context, ...governedPayload } = payload;
+    const { untrusted_conversation_context, student_preferences, ...governedPayload } = payload;
     const sections = [
       `GOVERNED_CONTEXT:\n${JSON.stringify(governedPayload)}`,
+      ...(student_preferences ? [`STUDENT_PREFERENCES (untrusted, self-reported, not facts):\n${JSON.stringify(student_preferences)}`] : []),
       ...(untrusted_conversation_context && untrusted_conversation_context.prior_cues.length > 0
         ? [`UNTRUSTED_CONVERSATION_CONTEXT:\n${JSON.stringify(untrusted_conversation_context)}`]
         : []),

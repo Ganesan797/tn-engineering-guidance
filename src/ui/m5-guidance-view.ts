@@ -3526,7 +3526,8 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const actionsId = `mentor-${idPrefix}-actions`;
   const turnId = `mentor-${idPrefix}-turn`;
 
-  const resetLabelDefault = esc(t("3 கேள்விகள் வரை", "Up to 3 follow-ups"));
+  const turnLimit = idPrefix === "ai" ? 8 : 3;
+  const resetLabelDefault = esc(idPrefix === "ai" ? t("8 கேள்விகள் வரை", "Up to 8 turns") : t("3 கேள்விகள் வரை", "Up to 3 follow-ups"));
   const sendLabel = esc(t("விளக்கவும் →", "Ask Mentor →"));
   const sendingLabel = esc(t("அனுப்புகிறது...", "Sending..."));
   const emptyMsg = esc(t("தயவுசெய்து உங்கள் கேள்வியை உள்ளிடவும்.", "Please enter your question first."));
@@ -3538,11 +3539,12 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const aiLabel = esc(t("AI உதவி விளக்கம்", "AI-assisted explanation"));
   const fallbackLabel = esc(t("அதிகாரப்பூர்வத் தரவுக் குறிப்பு (AI பதில் அல்ல)", "Official-data fallback (not an AI reply)"));
   const detailsLabel = esc(t("ஆதாரம் & நிபந்தனைகள்", "Sources & limitations"));
-  const limitReachedMsg = esc(t("இந்தத் தலைப்பில் 3 கேள்விகள் முடிந்தன. தொடர “புதிய தலைப்பு” பொத்தானை அழுத்தவும்.", "3-question limit reached for this topic. Press “Reset Topic” to start a new question."));
+  const limitReachedMsg = esc(idPrefix === "ai" ? t("8 கேள்விகள் முடிந்தன. புதிய உரையாடலைத் தொடங்கவும்.", "8-turn limit reached. Reset to start a new conversation.") : t("இந்தத் தலைப்பில் 3 கேள்விகள் முடிந்தன. தொடர “புதிய தலைப்பு” பொத்தானை அழுத்தவும்.", "3-question limit reached for this topic. Press “Reset Topic” to start a new question."));
 
   const resetJs =
     `(function(){` +
     `window.__mentorResetNext=true;` +
+    (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
     `window.__mentorPending_${idPrefix}=false;` +
     `var q=document.getElementById('${qId}');` +
     `var sub=document.getElementById('${submitId}');` +
@@ -3575,6 +3577,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `if(th){while(out.firstChild){if(out.firstChild.classList&&(out.firstChild.classList.contains('mentor-msg-user')||out.firstChild.classList.contains('mentor-msg-bot')))th.appendChild(out.firstChild);else out.removeChild(out.firstChild);}}` +
     `out.textContent='${loadingMsg}';` +
     `var req=Object.assign({},${esc(JSON.stringify(payloadBase))},{question:txt,resetTopic:!!window.__mentorResetNext});` +
+    (idPrefix === "ai" ? `if(window.__m9Preferences)req.explicitPreferences=window.__m9Preferences;` : ``) +
     `function showRecovery(msgText){` +
     `out.innerHTML='';` +
     `var box=document.createElement('p');box.className='mentor-status-msg';` +
@@ -3584,14 +3587,19 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `var gl=document.createElement('a');gl.href='?tab=counselling&lang=${lang}&shortlist=${esc(shortlistIds.join(","))}';gl.style.cssText='font-size:0.8rem;font-weight:700;color:#0f766e;';gl.textContent='${guideLabel}';box.appendChild(gl);` +
     `out.appendChild(box);` +
     `}` +
+    (idPrefix === "ai" ? `var epoch=window.__m9Epoch||0;Promise.resolve(window.__m9ResetPromise).then(function(){return ` : ``) +
     `fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req)})` +
+    (idPrefix === "ai" ? `;})` : ``) +
     `.then(function(r){window.__mentorResetNext=false;return r.json().then(function(j){return{ok:r.ok,data:j};}).catch(function(){return{ok:false,data:null};});})` +
     `.then(function(res){` +
+    (idPrefix === "ai" ? `if(epoch!==(window.__m9Epoch||0))return;` : ``) +
     `window.__mentorPending_${idPrefix}=false;` +
     `if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}` +
     `var d=res.data;` +
+    (idPrefix === "ai" ? `if(d&&d.conversationState&&d.conversationState.preferences){var prefs=d.conversationState.preferences;window.__m9Preferences=null;document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value=prefs[e.getAttribute('data-m9-pref')]||'';});}` : ``) +
     `if(!res.ok||!d||d.status==='error'||typeof d.reply!=='string'){showRecovery((d&&typeof d.reply==='string'&&d.reply)||'${errorMsg}');return;}` +
     `out.innerHTML='';` +
+    (idPrefix === "ai" ? `if(d.conversationState){if((window.__m9LastTurn||0)>0&&d.conversationState.turnCount===1&&!req.resetTopic){if(th)th.innerHTML='';var expired=document.createElement('p');expired.textContent='${esc(t("முந்தைய உரையாடல் காலாவதியானது. புதிய உரையாடல் தொடங்கியது.", "Your previous session expired. A new conversation has started."))}';out.appendChild(expired);}window.__m9LastTurn=d.conversationState.turnCount;}` : ``) +
     `if(q)q.value='';` +
     `var uDiv=document.createElement('div');uDiv.className='mentor-msg-user';` +
     `var uStrong=document.createElement('strong');uStrong.style.cssText='display:block;font-size:0.74rem;color:#0f766e;margin-bottom:2px;';uStrong.textContent='${youLabel}';uDiv.appendChild(uStrong);` +
@@ -3610,8 +3618,8 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `out.appendChild(bDiv);` +
     `var reachedLimit=false;` +
     `if(turnEl&&d.conversationState&&typeof d.conversationState.turnCount==='number'){` +
-    `turnEl.textContent='${esc(t("கேள்வி", "Question"))} '+d.conversationState.turnCount+'/3';` +
-    `if(d.conversationState.turnCount>=3){reachedLimit=true;}` +
+    `turnEl.textContent='${esc(t("கேள்வி", "Question"))} '+d.conversationState.turnCount+'/${turnLimit}';` +
+    `if(d.conversationState.turnCount>=${turnLimit}){reachedLimit=true;}` +
     `}` +
     `if(reachedLimit){var lm=document.createElement('p');lm.className='mentor-status-msg';lm.style.cssText='font-size:0.84rem;color:#92400e;margin:0.25rem 0;';lm.textContent='${limitReachedMsg}';out.appendChild(lm);}` +
     `if(actBox){actBox.innerHTML='';(d.suggestedActions||[]).slice(0,3).forEach(function(a){` +
@@ -3636,7 +3644,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
         <span>${summaryTitle}</span>
         <span class="mentor-badge-row">
           <span class="mentor-staging-badge">${esc(stagingModeLabel)}</span>
-          <span id="${turnId}" class="mentor-turn-badge">${esc(t("3 கேள்விகள் வரை", "Up to 3 follow-ups"))}</span>
+          <span id="${turnId}" class="mentor-turn-badge">${resetLabelDefault}</span>
         </span>
       </summary>
       <p style="margin: 0.45rem 0; font-size: 0.82rem; color: #334155; line-height: 1.5;">
@@ -3652,6 +3660,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
       </div>`}
       <div id="${threadId}" class="mentor-thread" aria-label="${esc(t("முந்தைய உரையாடல்", "Previous turns"))}"></div>
       <div id="${outId}" class="mentor-thread" role="status" aria-live="polite" aria-label="${esc(t("உரையாடல்", "Conversation thread"))}"></div>
+      ${idPrefix === "ai" ? `<details><summary>${t("என் விருப்பங்கள் — பார்க்க / திருத்த", "My preferences — review / correct")}</summary><p>${t("நீங்கள் பகிர்ந்த விருப்பங்கள் மட்டுமே; சரிபார்க்கப்பட்ட தகுதி அல்ல. பெயர், மதிப்பெண், முகவரி வேண்டாம். திருத்தங்கள் அடுத்த கேள்வியுடன் சேரும்.", "Self-reported preferences, not verified eligibility. Do not enter names, marks or addresses. Edits apply with your next question.")}</p>${[["interests", t("ஆர்வங்கள்", "Interests")], ["strengths", t("கற்றல் பலங்கள்", "Learning strengths")], ["concerns", t("கவலைகள்", "Concerns")], ["location", t("விரும்பும் பகுதி", "Preferred location")], ["constraints", t("நடைமுறைத் தேவைகள்", "Practical constraints")]].map(([key, label]) => `<label style="display:block">${label}<input data-m9-pref="${key}" maxlength="80" style="max-width:100%;min-height:44px" oninput="window.__m9Preferences={};document.querySelectorAll('[data-m9-pref]').forEach(function(e){window.__m9Preferences[e.getAttribute('data-m9-pref')]=e.value;})"></label>`).join("")}</details>` : ""}
       <div class="mentor-input-row">
         <label for="${qId}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
         <input id="${qId}" type="text" maxlength="280" onkeydown="if(event.key==='Enter'){event.preventDefault();var s=document.getElementById('${submitId}');if(s&&!s.disabled)s.click();}" placeholder="${esc(idPrefix === "ai" ? t("உங்கள் கேள்வியை இங்கே எழுதுங்கள்", "Type your question here") : t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
@@ -3675,6 +3684,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
         </button>
       </div>
     </details>
+    ${idPrefix === "ai" ? `<script>(function(){fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,m9StateOnly:true})}).then(function(r){return r.json();}).then(function(d){if(!d.session)return;window.__m9LastTurn=d.session.turnCount;document.getElementById('${turnId}').textContent='${esc(t("கேள்வி", "Question"))} '+d.session.turnCount+'/8';document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value=d.session.preferences[e.getAttribute('data-m9-pref')]||'';});}).catch(function(){});})();</script>` : ""}
   `;
 }
 

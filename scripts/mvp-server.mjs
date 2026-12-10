@@ -431,8 +431,21 @@ const server = createServer(async (request, response) => {
 
     const sanitizedRequest = {
       ...validation.value,
-      sessionId: serverSessionId,
+      sessionId: validation.value.m9Mode ? `m9_${serverSessionId}` : serverSessionId,
     };
+    if (validation.value.m9Mode && validation.value.m9StateOnly) {
+      const { defaultMentorSessionStore } = await import("../src/mentor/index.ts");
+      response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      response.end(JSON.stringify({ status: "ok", session: defaultMentorSessionStore.m9Snapshot(sanitizedRequest.sessionId) }));
+      return;
+    }
+    if (validation.value.m9Mode && validation.value.resetTopic && !validation.value.question) {
+      const { defaultMentorSessionStore } = await import("../src/mentor/index.ts");
+      defaultMentorSessionStore.clearSession(sanitizedRequest.sessionId);
+      response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      response.end(JSON.stringify({ status: "ok", reply: "", reset: true }));
+      return;
+    }
 
     let result;
     try {

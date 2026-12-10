@@ -86,6 +86,7 @@ export interface BoundedExplanationContext {
 
 export interface MentorRequest {
   readonly m9Mode?: boolean;
+  readonly m9StateOnly?: boolean;
   readonly sessionId?: string;
   readonly intent?: MentorIntent;
   readonly language?: SupportedLanguage;
@@ -231,6 +232,8 @@ export interface ConversationTurnRecord {
 }
 
 export interface TemporaryConversationState {
+  readonly maxTurns?: number;
+  readonly preferences?: StudentPreferenceContext;
   readonly topicId: MentorTopicId;
   readonly turnCount: number;
   readonly recentTurns: readonly ConversationTurnRecord[];
@@ -242,6 +245,11 @@ export interface TemporaryConversationState {
 }
 
 export interface StudentPreferenceContext {
+  readonly interests?: string;
+  readonly strengths?: string;
+  readonly concerns?: string;
+  readonly location?: string;
+  readonly constraints?: string;
   readonly preferredDistrict?: string;
   readonly branchInterest?: string;
   readonly collegeType?: string;
@@ -449,6 +457,7 @@ export interface UntrustedConversationContext {
 }
 
 export interface LlmContextPayload {
+  readonly student_preferences?: StudentPreferenceContext;
   readonly intent: MentorIntent;
   readonly language: SupportedLanguage;
   readonly student_question: string;
