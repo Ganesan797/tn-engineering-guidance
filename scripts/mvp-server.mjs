@@ -260,16 +260,18 @@ const server = createServer(async (request, response) => {
       send(response, 404, "<!doctype html><title>Not found</title>"); return;
     }
     if (request.method === "GET") {
+      const authLang = url.searchParams.get("lang") === "en" ? "en" : "ta";
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" });
-      response.end('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner AI Guidance</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>Owner AI Guidance access</h1><form method="post" action="/internal/m9-auth"><label for="owner-token">Owner access key</label><input id="owner-token" name="owner_token" type="password" required autocomplete="off" style="display:block;width:100%;min-height:44px;margin:.7rem 0"><button type="submit" style="min-height:44px">Continue</button></form></main></html>');
+      response.end(`<!doctype html><html lang="${authLang}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner AI Guidance</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>Owner AI Guidance access</h1><form method="post" action="/internal/m9-auth"><input type="hidden" name="lang" value="${authLang}"><label for="owner-token">Owner access key</label><input id="owner-token" name="owner_token" type="password" required autocomplete="off" style="display:block;width:100%;min-height:44px;margin:.7rem 0"><button type="submit" style="min-height:44px">Continue</button></form></main></html>`);
       return;
     }
     if (request.method === "POST") {
       const values = new URLSearchParams(await readBoundedBody(request, 1024));
       const supplied = values.get("owner_token") ?? "";
       if (!supplied || !constantTimeEqual(supplied, process.env.MENTOR_OWNER_QA_SECRET.trim())) { send(response, 403, "<!doctype html><title>Access denied</title>"); return; }
+      const redirectLang = values.get("lang") === "en" ? "en" : "ta";
       const secure = process.env.NODE_ENV === "production" || request.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
-      response.writeHead(303, { Location: "/m5-guidance?tab=ai&lang=ta", "Cache-Control": "no-store", "Set-Cookie": `m9_owner_auth=${encodeURIComponent(supplied)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=1800${secure}`, "X-Robots-Tag": "noindex, nofollow" });
+      response.writeHead(303, { Location: `/m5-guidance?tab=ai&lang=${redirectLang}`, "Cache-Control": "no-store", "Set-Cookie": `m9_owner_auth=${encodeURIComponent(supplied)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=1800${secure}`, "X-Robots-Tag": "noindex, nofollow" });
       response.end();
       return;
     }
@@ -511,7 +513,7 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (request.method === "GET" && url.pathname === "/colleges" && publicDirectory) {
-    send(response, 200, renderGovernedPilot(url.searchParams, undefined, publicDirectory, undefined, "/colleges"));
+    send(response, 200, renderGovernedPilot(url.searchParams, undefined, publicDirectory, undefined, "/colleges", { fromAi: url.searchParams.get("from") === "ai", m9Enabled: checkM9OwnerAccess(request, url) }));
     return;
   }
   if (request.method === "GET" && url.pathname === "/internal/m4-pilot" && ownerDirectory) { send(response, 200, renderGovernedPilot(url.searchParams, undefined, ownerDirectory, undefined, "/internal/m4-pilot")); return; }

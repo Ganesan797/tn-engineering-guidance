@@ -116,10 +116,10 @@ export const SITE_SHELL_CSS = `
 
 export function renderSiteHeader(
   language: "ta" | "en",
-  current: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff",
+  current: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff" | "ai",
   languageControl: string,
   context?: "owner" | "synthetic",
-  stepOverride?: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff" | "comparison" | "counselling",
+  stepOverride?: "home" | "journey" | "study" | "colleges" | "review" | "planner" | "cutoff" | "comparison" | "counselling" | "ai",
   shortlistQuery?: string,
 ): string {
   const en = language === "en";
@@ -129,25 +129,26 @@ export function renderSiteHeader(
     : `/m5-guidance?lang=${language}`;
   const nav: readonly [string, string, typeof current][] = [
     [en ? "Home" : "முகப்பு", en ? "/?lang=en" : "/", "home"],
-    [en ? "Guidance" : "வழிகாட்டி", `/journey?step=awareness&lang=${language}`, "journey"],
-    [en ? "Study" : "படிப்புகள்", `/journey?step=study&lang=${language}`, "study"],
+    [en ? "Learn" : "கற்றுக்கொள்", `/journey?step=awareness&lang=${language}`, "journey"],
     [en ? "Colleges" : "கல்லூரிகள்", `/colleges?lang=${language}`, "colleges"],
     [en ? "Choice Planner" : "விருப்பப் பட்டியல்", plannerHref, "planner"],
   ];
+  const activeNavKey = current === "study" ? "journey" : current;
   const label = en ? "Main navigation" : "முதன்மை வழிசெலுத்தல்";
   const contextLabel = context === "owner" ? (en ? "Internal owner preview" : "உள்நிலை உரிமையாளர் ஆய்வு")
     : context === "synthetic" ? (en ? "Synthetic review example" : "செயற்கை ஆய்வு எடுத்துக்காட்டு") : "";
 
   const effectiveStep = stepOverride ?? current;
   const stepMeta: Record<string, { label: string; pct: string; width: string }> = {
-    home: { label: en ? "Admissions Flow: Stage 1 / 4 • TNEA Guide" : "சேர்க்கைப் பாதை: நிலை 1 / 4 · வழிகாட்டி", pct: "25%", width: "25%" },
-    journey: { label: en ? "Admissions Flow: Stage 1 / 4 • TNEA Guide" : "சேர்க்கைப் பாதை: நிலை 1 / 4 · வழிகாட்டி", pct: "25%", width: "25%" },
-    study: { label: en ? "Admissions Flow: Stage 1 / 4 • TNEA Guide" : "சேர்க்கைப் பாதை: நிலை 1 / 4 · வழிகாட்டி", pct: "25%", width: "25%" },
-    colleges: { label: en ? "Admissions Flow: Stage 2 / 4 • Colleges Directory" : "சேர்க்கைப் பாதை: நிலை 2 / 4 · கல்லூரிகள் பட்டியல்", pct: "50%", width: "50%" },
-    cutoff: { label: en ? "Admissions Flow: Stage 3 / 4 • Cutoff Calculator" : "சேர்க்கைப் பாதை: நிலை 3 / 4 · கட்-ஆஃப் கணக்கீடு", pct: "75%", width: "75%" },
-    planner: { label: en ? "Choice-list workspace" : "விருப்பப் பட்டியல் பணியிடம்", pct: en ? "Workspace" : "பணியிடம்", width: "100%" },
-    comparison: { label: en ? "Compare using my cutoff" : "கட்-ஆஃப் ஒப்பீடு", pct: en ? "Compare" : "ஒப்பீடு", width: "75%" },
+    home: { label: en ? "TNEA Guide" : "வழிகாட்டி", pct: en ? "Home" : "முகப்பு", width: "20%" },
+    journey: { label: en ? "Learn • Engineering & TNEA" : "கற்றுக்கொள் · பொறியியல் & TNEA", pct: en ? "Learn" : "கற்றுக்கொள்", width: "35%" },
+    study: { label: en ? "Learn • Engineering & TNEA" : "கற்றுக்கொள் · பொறியியல் & TNEA", pct: en ? "Learn" : "கற்றுக்கொள்", width: "35%" },
+    colleges: { label: en ? "Colleges Directory" : "கல்லூரிகள் பட்டியல்", pct: en ? "Colleges" : "கல்லூரிகள்", width: "55%" },
+    cutoff: { label: en ? "Cutoff Calculator" : "கட்-ஆஃப் கணக்கீடு", pct: en ? "Cutoff" : "கட்-ஆஃப்", width: "70%" },
+    planner: { label: en ? "Choice-list workspace" : "விருப்பப் பட்டியல் பணியிடம்", pct: en ? "Shortlist" : "பட்டியல்", width: "100%" },
+    comparison: { label: en ? "Compare using my cutoff" : "கட்-ஆஃப் ஒப்பீடு", pct: en ? "Compare" : "ஒப்பீடு", width: "80%" },
     counselling: { label: en ? "Counselling guide" : "கலந்தாய்வு வழிகாட்டி", pct: en ? "Guide" : "வழிகாட்டி", width: "100%" },
+    ai: { label: en ? "AI Guidance" : "AI வழிகாட்டல்", pct: "AI", width: "40%" },
     review: { label: en ? "Review Mode" : "ஆய்வுப் பகுதி", pct: en ? "Review" : "ஆய்வு", width: "100%" },
   };
   const currentMeta = stepMeta[effectiveStep] ?? stepMeta.home;
@@ -156,7 +157,7 @@ export function renderSiteHeader(
 
   const wayfindingBar = `<div class="wayfinding-bar" id="wayfinding-bar"${current === "home" ? ' style="display:none"' : ""}><div class="wayfinding-inner"><span class="wayfinding-step-label"><span class="wayfinding-dot"></span>${currentMeta.label}</span><span class="wayfinding-pct">${currentMeta.pct}</span></div><div class="wayfinding-track"><div class="wayfinding-fill" style="width:${currentMeta.width}"></div></div></div>`;
 
-  return `<header class="site-header"><div class="site-header-inner"><div class="site-brand-container"><a class="site-brand" href="${en ? "/?lang=en" : "/"}">${LOGO_CONCEPT_2_SVG}<div class="site-brand-text"><span class="site-brand-title">${en ? "TN Engineering Guidance" : "தமிழ்நாடு பொறியியல் வழிகாட்டி"}</span><span class="site-brand-sub">${en ? "Free • No Ads • No Tracking" : "இலவசம் • விளம்பரமில்லை • தரவு சேமிப்பில்லை"}</span></div></a>${trustBadge}</div><nav class="site-nav" aria-label="${label}">${nav.map(([text, href, key]) => `<a href="${href}"${key === current ? ' aria-current="page"' : ""}>${text}</a>`).join("")}</nav><div class="site-language" aria-label="${en ? "Language" : "மொழி"}">${languageControl}</div>${contextLabel ? `<div class="site-context">${contextLabel}</div>` : ""}</div>${wayfindingBar}</header>`;
+  return `<header class="site-header"><div class="site-header-inner"><div class="site-brand-container"><a class="site-brand" href="${en ? "/?lang=en" : "/"}">${LOGO_CONCEPT_2_SVG}<div class="site-brand-text"><span class="site-brand-title">${en ? "TN Engineering Guidance" : "தமிழ்நாடு பொறியியல் வழிகாட்டி"}</span><span class="site-brand-sub">${en ? "Free • No Ads • No Tracking" : "இலவசம் • விளம்பரமில்லை • தரவு சேமிப்பில்லை"}</span></div></a>${trustBadge}</div><nav class="site-nav" aria-label="${label}">${nav.map(([text, href, key]) => `<a href="${href}"${key === activeNavKey ? ' aria-current="page"' : ""}>${text}</a>`).join("")}</nav><div class="site-language" aria-label="${en ? "Language" : "மொழி"}">${languageControl}</div>${contextLabel ? `<div class="site-context">${contextLabel}</div>` : ""}</div>${wayfindingBar}</header>`;
 }
 
 export function renderIndependenceFooter(
@@ -172,7 +173,7 @@ export function renderIndependenceFooter(
 
 export function renderSiteBottomNav(
   language: "ta" | "en",
-  activeTab: "guide" | "colleges" | "cutoff" | "shortlist" | "home",
+  activeTab: "guide" | "colleges" | "cutoff" | "shortlist" | "home" | "none",
   shortlistCount?: number,
   shortlistQuery?: string,
 ): string {
@@ -191,7 +192,7 @@ export function renderSiteBottomNav(
     },
     {
       id: "colleges",
-      label: en ? "Colleges" : "தேடல்",
+      label: en ? "Colleges" : "கல்லூரிகள்",
       href: `/colleges?lang=${language}`,
       icon: `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>`,
       isActive: activeTab === "colleges",

@@ -68,7 +68,8 @@ export function discoverM9Fields(
   const ta = language === "ta";
   const interests = new Set((preferences.interests ?? "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean));
   const direct = explicitlyAskedCode(question);
-  const unknownCode = question.match(/(?:branch|programme|படிப்பு|பாடப்பிரிவு)\s+([A-Z]{2})\b/i)?.[1].toUpperCase();
+  const unknownMatch = question.match(/(?:branch|programme|படிப்பு|பாடப்பிரிவு)\s+([A-Z]{2})\b/);
+  const unknownCode = unknownMatch?.[1] ?? null;
   const locationReminder = preferences.location || preferences.constraints
     ? ta
       ? "கல்லூரிகளைப் பார்க்கும்போது இடம், பயணம், செலவு ஆகியவற்றைத் தனியாகச் சரிபார்க்கவும்; இந்தத் துறைக் குறிப்பு அருகிலுள்ள கல்லூரியில் அந்தப் படிப்பு இருப்பதை உறுதிப்படுத்தாது."

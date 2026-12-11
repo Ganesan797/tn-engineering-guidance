@@ -4,6 +4,7 @@ import { APPROVED_BRANCH_COPY, isReleasedBranchCopy } from "../../src/m4/branch-
 import { discoverM9Fields } from "../../src/mentor/m9-discovery.ts";
 import { updateM9Preferences } from "../../src/mentor/m9-preferences.ts";
 import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
+import { renderGovernedPilot } from "../../src/ui/m4-governed-pilot.ts";
 
 const released = new Map(APPROVED_BRANCH_COPY.filter(isReleasedBranchCopy).map(profile => [profile.id, profile]));
 
@@ -67,6 +68,19 @@ test("owner AI panel contains governed discovery region and safe navigation; nor
   assert.match(ai, /order is not a ranking or admission prediction/);
   const normal = renderM5GuidancePage(new URLSearchParams("tab=shortlist&lang=en"));
   assert.doesNotMatch(normal, /mentor-ai-discovery/);
+
+  // M9-UX-02 & UX-03: dedicated AI framing, no wrongly highlighted shortlist bottom tab, and owner-only return path
+  assert.doesNotMatch(ai, /gov-header-details/);
+  assert.match(ai, /AI help — may be wrong/);
+  assert.match(ai, /I(&#39;|')m not sure what I like/);
+  assert.match(ai, /&from=ai&lang=en/);
+  assert.doesNotMatch(ai, /<a href="\/m5-guidance\?tab=shortlist&lang=en" class="nav-tab-item active"/);
+
+  const collegesReturnOwner = renderGovernedPilot(new URLSearchParams("view=branch&branch=EC&from=ai&lang=en"), undefined, undefined, undefined, "/colleges", { fromAi: true, m9Enabled: true });
+  assert.match(collegesReturnOwner, /Back to AI Guidance/);
+  const collegesReturnPublic = renderGovernedPilot(new URLSearchParams("view=branch&branch=EC&from=ai&lang=en"), undefined, undefined, undefined, "/colleges", { fromAi: true, m9Enabled: false });
+  assert.doesNotMatch(collegesReturnPublic, /Back to AI Guidance/);
+  assert.notEqual(discoverM9Fields({}, "I enjoy designing and building things, but I don't know which engineering branch to explore.", "en").status, "HELD");
   } finally {
     if (old === undefined) delete process.env.MENTOR_QA_ENABLED;
     else process.env.MENTOR_QA_ENABLED = old;
