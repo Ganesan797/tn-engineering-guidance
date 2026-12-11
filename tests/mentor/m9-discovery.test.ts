@@ -29,6 +29,9 @@ test("five synthetic discovery journeys use only released branch copy and equal-
   assert.equal(changed.interests, "biology");
   assert.ok(corrected.cards.some(card => card.code === "BT"));
   assert.ok(!corrected.cards.some(card => card.code === "ME"), "superseded interest is not retained in cards");
+  const tamilCorrected = updateM9Preferences(design, "இப்போது உயிரியல் பிடிக்கும்; வடிவமைப்புக்கு பதிலாக");
+  assert.equal(tamilCorrected.interests, "biology");
+  assert.ok(!discoverM9Fields(tamilCorrected, "", "ta").cards.some(card => card.code === "ME"));
 
   const asked = discoverM9Fields(tamil, "What about biotechnology?", "en");
   assert.equal(asked.cards[0].code, "BT");

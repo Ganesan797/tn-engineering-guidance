@@ -13,7 +13,16 @@ export function updateM9Preferences(prior: StudentPreferenceContext, question: s
   const result: Record<string, string> = {};
   for (const [field, choices] of Object.entries(concepts)) {
     const input = edited ? String(edited[field as keyof StudentPreferenceContext] ?? "") : question;
-    const labels = choices.filter(([label, re]) => (re.test(input) || input.includes(label)) && !(field === "interests" && label === "computing" && /new to coding|no coding|coding தெரியாது|நிரலாக்கம் தெரியாது/i.test(input))).map(([label]) => label);
+    // In a correction, the discarded preference must not be read as a fresh interest.
+    const interestInput = field === "interests" && !edited
+      ? (() => {
+          const tamilAfter = input.match(/[^,;]+?க்கு\s+பதிலாக\s+(.+)/i)?.[1];
+          if (tamilAfter) return tamilAfter;
+          if (/பதிலாக/i.test(input) && /[;,]/.test(input)) return input.split(/[;,]/)[0];
+          return input.split(/\binstead of\b/i)[0];
+        })()
+      : input;
+    const labels = choices.filter(([label, re]) => (re.test(interestInput) || interestInput.includes(label)) && !(field === "interests" && label === "computing" && /new to coding|no coding|coding தெரியாது|நிரலாக்கம் தெரியாது/i.test(interestInput))).map(([label]) => label);
     const replace = edited || /instead|actually|correction|rather|பதிலாக|திருத்த/i.test(input);
     if (edited || labels.length) result[field] = !replace && field === "interests" ? [...new Set([...(prior.interests ?? "").split(", ").filter(Boolean), ...labels])].join(", ") : labels.join(", ");
     else if (prior[field as keyof StudentPreferenceContext]) result[field] = String(prior[field as keyof StudentPreferenceContext]);
