@@ -44,6 +44,25 @@ test("home offers a distinct starting choice and three intents without duplicati
   }
 });
 
+test("M9-UX-01: homepage renders simplified hero, prominent owner-restricted AI entry, and unclipped search", () => {
+  const taHtml = renderStudentEntryPage({ route: "home", language: "ta" }, pack);
+  assert.ok(taHtml.includes("சரியான வழிகாட்டுதல், சரியான தேர்ந்தெடுப்பு"));
+  assert.ok(taHtml.includes("TNEA விண்ணப்பம் முதல் கலந்தாய்வு வரை உங்களுக்கான எளிய வழிகாட்டல்."));
+  assert.ok(taHtml.includes("AI வழிகாட்டலைத் தொடங்கு"));
+  assert.ok(taHtml.includes("உங்கள் ஆர்வம், விருப்பம், சூழ்நிலைக்கு ஏற்ப வழிகாட்டல்"));
+  assert.ok(taHtml.includes('href="/internal/m9-auth"'));
+  assert.ok(taHtml.includes("உரிமையாளர் மட்டும்"));
+  assert.ok(taHtml.includes('action="/ask"'));
+  assert.ok(!taHtml.includes("home-hero-kicker"));
+
+  const enHtml = renderStudentEntryPage({ route: "home", language: "en" }, pack);
+  assert.ok(enHtml.includes("Right guidance, right choice"));
+  assert.ok(enHtml.includes("Start AI Guidance"));
+  assert.ok(enHtml.includes("Explore engineering options based on your interests and preferences."));
+  assert.ok(enHtml.includes('href="/internal/m9-auth"'));
+  assert.ok(enHtml.includes("Owner only"));
+});
+
 test("first-time entry opens the same guided journey in each language", () => {
   const tamil = renderStudentEntryPage({ route: "home", language: "ta" }, pack);
   const english = renderStudentEntryPage({ route: "home", language: "en" }, pack);

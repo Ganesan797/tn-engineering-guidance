@@ -251,7 +251,14 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/internal/m9-auth") {
     if (url.searchParams.has("qa_token")) { send(response, 403, "<!doctype html><title>Access denied</title>"); return; }
     const available = process.env.M9_OWNER_ENABLED === "1" && process.env.MENTOR_QA_ENABLED === "1" && Boolean((process.env.MENTOR_OWNER_QA_SECRET ?? "").trim());
-    if (!available) { send(response, 404, "<!doctype html><title>Not found</title>"); return; }
+    if (!available) {
+      if (request.method === "GET") {
+        response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" });
+        response.end('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Guidance — Restricted Pilot</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>AI Guidance (Restricted Pilot)</h1><p>AI Guidance is currently restricted to owner testing and is not enabled on this session.</p><p><a href="/">Back to Home</a></p></main></html>');
+        return;
+      }
+      send(response, 404, "<!doctype html><title>Not found</title>"); return;
+    }
     if (request.method === "GET") {
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" });
       response.end('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner AI Guidance</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>Owner AI Guidance access</h1><form method="post" action="/internal/m9-auth"><label for="owner-token">Owner access key</label><input id="owner-token" name="owner_token" type="password" required autocomplete="off" style="display:block;width:100%;min-height:44px;margin:.7rem 0"><button type="submit" style="min-height:44px">Continue</button></form></main></html>');

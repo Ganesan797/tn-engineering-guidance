@@ -79,9 +79,16 @@ export function renderStudentEntryPage(
 .home-hero-top{display:flex;align-items:center;gap:22px;margin-bottom:22px}
 .home-hero-portrait{width:108px;height:108px;border-radius:22px;object-fit:cover;object-position:center 45%;flex-shrink:0;box-shadow:0 8px 22px rgba(15,44,89,0.12);border:3px solid #FFFFFF;display:block}
 .home-hero-copy{text-align:left;min-width:0}
-.home-hero-kicker{font-size:0.82rem;font-weight:700;color:#0F766E;margin:0 0 6px;line-height:1.4}
 .home-title{font-size:2.05rem;font-weight:800;color:#0F2C59;line-height:1.25;margin:0 0 8px;letter-spacing:-0.02em;word-break:break-word}
 .home-sub{font-size:1rem;color:#475569;line-height:1.55;margin:0;max-width:56ch}
+.home-ai-card{display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(135deg,#0F766E 0%,#115E59 100%);color:#FFFFFF;border-radius:20px;padding:18px 20px;margin:0 0 16px;text-decoration:none;box-shadow:0 10px 24px rgba(15,118,110,0.18);transition:transform 0.15s ease,box-shadow 0.15s ease}
+.home-ai-card:hover{transform:translateY(-1px);box-shadow:0 12px 28px rgba(15,118,110,0.24)}
+.home-ai-card:focus-visible{outline:3px solid #0F2C59;outline-offset:3px}
+.home-ai-body{min-width:0;flex:1}
+.home-ai-badge{display:inline-block;padding:3px 10px;border-radius:9999px;background:rgba(255,255,255,0.18);color:#F0FDFA;font-size:0.74rem;font-weight:700;margin-bottom:6px;line-height:1.3}
+.home-ai-title{display:block;font-size:1.18rem;font-weight:800;color:#FFFFFF;line-height:1.3;margin:0 0 4px}
+.home-ai-sub{display:block;font-size:0.9rem;color:#CCFBF1;line-height:1.45;margin:0}
+.home-ai-cta{flex-shrink:0;min-height:44px;padding:0 16px;border-radius:9999px;background:#FFFFFF;color:#0F766E;font-weight:800;font-size:0.9rem;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 .home-ask-wrap{background:#FFFFFF;border:1.5px solid #CFE3DF;border-radius:20px;padding:12px 16px;box-shadow:0 10px 28px rgba(15,118,110,0.08)}
 .home-ask-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .home-ask-row{display:flex;align-items:center;gap:10px}
@@ -117,13 +124,16 @@ export function renderStudentEntryPage(
   .home-hero-band{padding:16px 14px 18px}
   .home-hero-top{gap:12px;margin-bottom:14px;align-items:flex-start}
   .home-hero-portrait{width:76px;height:76px;border-radius:18px}
-  .home-hero-kicker{font-size:0.76rem;margin-bottom:4px}
   .home-title{font-size:1.3rem;margin-bottom:4px}
   .home-sub{font-size:0.85rem;line-height:1.45}
   .home-ask-wrap{padding:10px 12px;border-radius:16px}
-  .home-ask-row{flex-wrap:wrap;gap:8px}
-  .home-ask-input{flex:1 1 140px;font-size:0.9rem;padding:6px 4px}
-  .home-ask-btn{min-height:44px;padding:0 16px;font-size:0.88rem}
+  .home-ai-card{flex-direction:column;align-items:stretch;gap:12px;padding:16px;border-radius:16px;margin-bottom:14px}
+  .home-ai-title{font-size:1.08rem}
+  .home-ai-sub{font-size:0.84rem}
+  .home-ai-cta{width:100%}
+  .home-ask-row{flex-direction:column;align-items:stretch;gap:8px}
+  .home-ask-input{flex:1 1 auto;width:100%;font-size:0.95rem;padding:8px 6px;box-sizing:border-box}
+  .home-ask-btn{min-height:44px;width:100%;padding:0 16px;font-size:0.9rem}
   .home-ask-chips{padding:8px 2px 2px;gap:6px}
   .home-ask-chip{font-size:0.78rem;padding:4px 11px;min-height:36px}
   .home-ask-chip:nth-child(n+3){display:none}
@@ -260,20 +270,28 @@ export function renderStudentEntryPage(
           <div class="home-hero-top">
             ${heroImg}
             <div class="home-hero-copy">
-              <p class="home-hero-kicker">${ta ? "இலவசம் · பதிவு தேவையில்லாத சுயாதீன TNEA வழிகாட்டி" : "Free · Independent TNEA Guide · No Login"}</p>
-              <h1 id="home-hero-title" class="home-title">${ta ? "சரியான வழிகாட்டுதல், சரியான நேரத்தில்" : "Right guidance, at the right time"}</h1>
-              <p class="home-sub">${ta ? "12-ஆம் வகுப்புக்குப் பிறகு பொறியியல் படிப்புகள், கட்-ஆஃப், 7.5% அரசுப் பள்ளி ஒதுக்கீடு மற்றும் கலந்தாய்வு — அனைத்தும் எளிய தமிழில்." : "Engineering branches, 200-mark cutoff, 7.5% Govt School quota and counselling — explained simply."}</p>
+              <h1 id="home-hero-title" class="home-title">${ta ? "சரியான வழிகாட்டுதல், சரியான தேர்ந்தெடுப்பு" : "Right guidance, right choice"}</h1>
+              <p class="home-sub">${ta ? "TNEA விண்ணப்பம் முதல் கலந்தாய்வு வரை உங்களுக்கான எளிய வழிகாட்டல்." : "Simple step-by-step guidance from TNEA application to counselling."}</p>
             </div>
           </div>
+
+          <a class="home-ai-card" href="/internal/m9-auth">
+            <div class="home-ai-body">
+              <span class="home-ai-badge">${ta ? "கட்டுப்படுத்தப்பட்ட சோதனை · உரிமையாளர் மட்டும்" : "Restricted pilot testing · Owner only"}</span>
+              <strong class="home-ai-title">${ta ? "AI வழிகாட்டலைத் தொடங்கு" : "Start AI Guidance"}</strong>
+              <span class="home-ai-sub">${ta ? "உங்கள் ஆர்வம், விருப்பம், சூழ்நிலைக்கு ஏற்ப வழிகாட்டல்" : "Explore engineering options based on your interests and preferences."}</span>
+            </div>
+            <span class="home-ai-cta">${ta ? "தொடங்குங்கள் →" : "Start →"}</span>
+          </a>
 
           <div class="home-ask-wrap" role="search" aria-label="${ta ? "TNEA கேள்வித் தேடல்" : "TNEA question search"}">
             <form method="GET" action="/ask" style="margin:0;">
               <input type="hidden" name="lang" value="${language}">
               <label id="home-ask-label" for="home-ask-input" class="home-ask-label">
-                ${ta ? "TNEA பற்றி என்ன தெரிந்துகொள்ள விரும்புகிறீர்கள்?" : "What would you like to know about TNEA?"}
+                ${ta ? "TNEA சந்தேகத்தைக் கேளுங்கள்" : "Ask a TNEA question"}
               </label>
               <div class="home-ask-row">
-                <input id="home-ask-input" class="home-ask-input" type="search" name="q" placeholder="${ta ? "TNEA பற்றி என்ன தெரிந்துகொள்ள விரும்புகிறீர்கள்?" : "What would you like to know about TNEA?"}" aria-labelledby="home-ask-label" />
+                <input id="home-ask-input" class="home-ask-input" type="search" name="q" placeholder="${ta ? "TNEA சந்தேகத்தைக் கேளுங்கள்" : "Ask a TNEA question"}" aria-labelledby="home-ask-label" />
                 <button type="submit" class="home-ask-btn">
                   ${ta ? "தேடுங்கள் →" : "Ask →"}
                 </button>

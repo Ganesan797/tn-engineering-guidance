@@ -60,11 +60,11 @@ export const SITE_SHELL_CSS = `
   .site-brand:hover{color:#ffffff}
   .site-logo-icon{display:none}
   .site-brand-text{min-width:0;overflow:hidden;display:flex;flex-direction:column}
-  .site-brand-title{font-size:0.88rem;font-weight:800;color:#ffffff;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .site-brand-sub{display:block;font-size:0.64rem;color:#ccfbf1;font-weight:500;line-height:1.2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .site-brand-title{font-size:0.9rem;font-weight:800;color:#ffffff;line-height:1.25;white-space:normal;overflow:visible}
+  .site-brand-sub{display:none}
   .civic-trust-badge{display:none}
   .site-language{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;background:rgba(0,0,0,0.25);padding:2px;border-radius:9999px;border:1px solid rgba(255,255,255,0.25)}
-  .site-language a,.site-language button,.site-language span{min-height:44px;padding:6px 12px;font-size:0.8rem;background:transparent;color:#e6fffa;border:none;border-radius:9999px;font-weight:600;text-decoration:none;box-sizing:border-box}
+  .site-language a,.site-language button,.site-language span{min-height:44px;padding:6px 10px;font-size:0.78rem;background:transparent;color:#e6fffa;border:none;border-radius:9999px;font-weight:600;text-decoration:none;box-sizing:border-box}
   .site-language [aria-current]{background:#ffffff !important;color:#0f766e !important;font-weight:800;border:none;box-shadow:0 1px 3px rgba(0,0,0,0.15)}
   .site-language [aria-current] *{color:#0f766e !important}
   .site-nav{display:none !important}
