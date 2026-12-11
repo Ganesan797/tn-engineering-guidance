@@ -3741,7 +3741,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
           var title=document.createElement('h3');title.textContent=card.name+' ('+card.code+')';article.appendChild(title);
           var reasonP=document.createElement('p');reasonP.textContent=card.reason;article.appendChild(reasonP);
           var more=document.createElement('details');more.className='m9-card-more';
-          var sum=document.createElement('summary');sum.textContent='${esc(t("பாட விவரம் & ஒப்பீட்டுக் குறிப்பு", "Course subjects & comparison note"))}';more.appendChild(sum);
+          var sum=document.createElement('summary');sum.textContent='${esc(t("பாட விவரம் மற்றும் ஒப்பீட்டுக் குறிப்பு", "Course subjects and comparison note"))}';more.appendChild(sum);
           [card.learning,card.investigate].forEach(function(value){var p=document.createElement('p');p.textContent=value;more.appendChild(p);});
           article.appendChild(more);
           var links=document.createElement('div');links.className='m9-discovery-links';
