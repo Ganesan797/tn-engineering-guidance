@@ -51,16 +51,23 @@ test("M9-UX-01: homepage renders simplified hero, prominent owner-restricted AI 
   assert.ok(taHtml.includes("AI வழிகாட்டலைத் தொடங்கு"));
   assert.ok(taHtml.includes("உங்கள் ஆர்வம், விருப்பம், சூழ்நிலைக்கு ஏற்ப வழிகாட்டல்"));
   assert.ok(taHtml.includes('href="/internal/m9-auth"'));
-  assert.ok(taHtml.includes("உரிமையாளர் மட்டும்"));
+  assert.ok(taHtml.includes("உரிமையாளர் சோதனை"));
+  assert.ok(taHtml.includes("home-ai-icon"));
+  assert.ok(taHtml.includes("prefers-reduced-motion:reduce"));
   assert.ok(taHtml.includes('action="/ask"'));
   assert.ok(!taHtml.includes("home-hero-kicker"));
+  assert.ok(
+    taHtml.indexOf('class="home-ai-card"') < taHtml.indexOf('class="home-paths-section"') &&
+    taHtml.indexOf('class="home-paths-section"') < taHtml.indexOf('class="home-search-section"'),
+    "Hierarchy must be Hero -> AI Guidance -> Step 1/2 Guidance -> Search"
+  );
 
   const enHtml = renderStudentEntryPage({ route: "home", language: "en" }, pack);
   assert.ok(enHtml.includes("Right guidance, right choice"));
   assert.ok(enHtml.includes("Start AI Guidance"));
   assert.ok(enHtml.includes("Explore engineering options based on your interests and preferences."));
   assert.ok(enHtml.includes('href="/internal/m9-auth"'));
-  assert.ok(enHtml.includes("Owner only"));
+  assert.ok(enHtml.includes("Owner preview"));
 });
 
 test("first-time entry opens the same guided journey in each language", () => {

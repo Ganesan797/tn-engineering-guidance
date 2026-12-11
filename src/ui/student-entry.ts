@@ -81,14 +81,21 @@ export function renderStudentEntryPage(
 .home-hero-copy{text-align:left;min-width:0}
 .home-title{font-size:2.05rem;font-weight:800;color:#0F2C59;line-height:1.25;margin:0 0 8px;letter-spacing:-0.02em;word-break:break-word}
 .home-sub{font-size:1rem;color:#475569;line-height:1.55;margin:0;max-width:56ch}
-.home-ai-card{display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(135deg,#0F766E 0%,#115E59 100%);color:#FFFFFF;border-radius:20px;padding:18px 20px;margin:0 0 16px;text-decoration:none;box-shadow:0 10px 24px rgba(15,118,110,0.18);transition:transform 0.15s ease,box-shadow 0.15s ease}
-.home-ai-card:hover{transform:translateY(-1px);box-shadow:0 12px 28px rgba(15,118,110,0.24)}
+.home-ai-card{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(135deg,#0F766E 0%,#115E59 55%,#0D4F4B 100%);color:#FFFFFF;border:1px solid rgba(204,251,241,0.28);border-radius:20px;padding:20px 22px;margin:0;text-decoration:none;box-shadow:0 12px 28px rgba(15,118,110,0.22);transition:transform 0.18s ease,box-shadow 0.18s ease}
+.home-ai-card::before{content:"";position:absolute;top:-45%;right:-10%;width:240px;height:240px;background:radial-gradient(circle,rgba(153,246,228,0.22) 0%,rgba(153,246,228,0) 70%);pointer-events:none}
+.home-ai-card::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,0.12) 50%,transparent 70%);transform:translateX(-120%);transition:transform 0.7s ease;pointer-events:none}
+.home-ai-card:hover::after,.home-ai-card:focus-visible::after{transform:translateX(120%)}
+.home-ai-card:hover{transform:translateY(-1px);box-shadow:0 14px 32px rgba(15,118,110,0.28)}
 .home-ai-card:focus-visible{outline:3px solid #0F2C59;outline-offset:3px}
-.home-ai-body{min-width:0;flex:1}
-.home-ai-badge{display:inline-block;padding:3px 10px;border-radius:9999px;background:rgba(255,255,255,0.18);color:#F0FDFA;font-size:0.74rem;font-weight:700;margin-bottom:6px;line-height:1.3}
-.home-ai-title{display:block;font-size:1.18rem;font-weight:800;color:#FFFFFF;line-height:1.3;margin:0 0 4px}
-.home-ai-sub{display:block;font-size:0.9rem;color:#CCFBF1;line-height:1.45;margin:0}
-.home-ai-cta{flex-shrink:0;min-height:44px;padding:0 16px;border-radius:9999px;background:#FFFFFF;color:#0F766E;font-weight:800;font-size:0.9rem;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.home-ai-head{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+.home-ai-icon{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.16);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:#CCFBF1}
+.home-ai-body{position:relative;z-index:1;min-width:0;flex:1}
+.home-ai-badge{display:inline-block;padding:3px 10px;border-radius:9999px;background:rgba(255,255,255,0.16);color:#F0FDFA;font-size:0.74rem;font-weight:700;line-height:1.3}
+.home-ai-title{display:block;font-size:1.22rem;font-weight:800;color:#FFFFFF;line-height:1.3;margin:0 0 4px}
+.home-ai-sub{display:block;font-size:0.92rem;color:#CCFBF1;line-height:1.45;margin:0}
+.home-ai-cta{position:relative;z-index:1;flex-shrink:0;min-height:44px;padding:0 18px;border-radius:9999px;background:#FFFFFF;color:#0F766E;font-weight:800;font-size:0.92rem;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;box-shadow:0 2px 8px rgba(15,23,42,0.12)}
+@media(prefers-reduced-motion:reduce){.home-ai-card,.home-ai-card::after{transition:none}.home-ai-card:hover{transform:none}.home-ai-card:hover::after,.home-ai-card:focus-visible::after{transform:none}}
+.home-search-section{max-width:920px;margin:0 auto;padding:6px 24px 14px}
 .home-ask-wrap{background:#FFFFFF;border:1.5px solid #CFE3DF;border-radius:20px;padding:12px 16px;box-shadow:0 10px 28px rgba(15,118,110,0.08)}
 .home-ask-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .home-ask-row{display:flex;align-items:center;gap:10px}
@@ -127,7 +134,8 @@ export function renderStudentEntryPage(
   .home-title{font-size:1.3rem;margin-bottom:4px}
   .home-sub{font-size:0.85rem;line-height:1.45}
   .home-ask-wrap{padding:10px 12px;border-radius:16px}
-  .home-ai-card{flex-direction:column;align-items:stretch;gap:12px;padding:16px;border-radius:16px;margin-bottom:14px}
+  .home-search-section{padding:4px 14px 12px}
+  .home-ai-card{flex-direction:column;align-items:stretch;gap:12px;padding:16px;border-radius:16px;margin-bottom:0}
   .home-ai-title{font-size:1.08rem}
   .home-ai-sub{font-size:0.84rem}
   .home-ai-cta{width:100%}
@@ -265,7 +273,9 @@ export function renderStudentEntryPage(
             "How to order choices?",
           ];
 
-      const heroWithAskSection = `<section class="home-hero-band" aria-labelledby="home-hero-title">
+      const sparkleIcon = `<span class="home-ai-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2ZM19 16L20.1 18.9L23 20L20.1 21.1L19 24L17.9 21.1L15 20L17.9 18.9L19 16Z"/></svg></span>`;
+
+      const heroWithAiSection = `<section class="home-hero-band" aria-labelledby="home-hero-title">
         <div class="home-hero-inner">
           <div class="home-hero-top">
             ${heroImg}
@@ -277,40 +287,15 @@ export function renderStudentEntryPage(
 
           <a class="home-ai-card" href="/internal/m9-auth">
             <div class="home-ai-body">
-              <span class="home-ai-badge">${ta ? "கட்டுப்படுத்தப்பட்ட சோதனை · உரிமையாளர் மட்டும்" : "Restricted pilot testing · Owner only"}</span>
+              <div class="home-ai-head">
+                ${sparkleIcon}
+                <span class="home-ai-badge">${ta ? "உரிமையாளர் சோதனை · முன்னோட்டம்" : "Owner preview · Restricted testing"}</span>
+              </div>
               <strong class="home-ai-title">${ta ? "AI வழிகாட்டலைத் தொடங்கு" : "Start AI Guidance"}</strong>
               <span class="home-ai-sub">${ta ? "உங்கள் ஆர்வம், விருப்பம், சூழ்நிலைக்கு ஏற்ப வழிகாட்டல்" : "Explore engineering options based on your interests and preferences."}</span>
             </div>
             <span class="home-ai-cta">${ta ? "தொடங்குங்கள் →" : "Start →"}</span>
           </a>
-
-          <div class="home-ask-wrap" role="search" aria-label="${ta ? "TNEA கேள்வித் தேடல்" : "TNEA question search"}">
-            <form method="GET" action="/ask" style="margin:0;">
-              <input type="hidden" name="lang" value="${language}">
-              <label id="home-ask-label" for="home-ask-input" class="home-ask-label">
-                ${ta ? "TNEA சந்தேகத்தைக் கேளுங்கள்" : "Ask a TNEA question"}
-              </label>
-              <div class="home-ask-row">
-                <input id="home-ask-input" class="home-ask-input" type="search" name="q" placeholder="${ta ? "TNEA சந்தேகத்தைக் கேளுங்கள்" : "Ask a TNEA question"}" aria-labelledby="home-ask-label" />
-                <button type="submit" class="home-ask-btn">
-                  ${ta ? "தேடுங்கள் →" : "Ask →"}
-                </button>
-              </div>
-            </form>
-            <div class="home-ask-chips" aria-label="${ta ? "பரிந்துரைக்கப்பட்ட கேள்விகள்" : "Suggested starting questions"}">
-              ${askChips
-                .map(
-                  (chip) =>
-                    `<a class="home-ask-chip" href="/ask?lang=${language}&amp;q=${encodeURIComponent(chip)}">${escape(chip)}</a>`
-                )
-                .join("")}
-            </div>
-          </div>
-
-          <p class="home-start-hint">
-            ${ta ? "எங்கே தொடங்குவது என்று தெரியவில்லையா?" : "Not sure where to begin?"}
-            <a href="/journey${ta ? "" : "?lang=en"}">${ta ? "எளிய வழிகாட்டலைத் தொடங்குங்கள் →" : "Start guidance →"}</a>
-          </p>
         </div>
       </section>`;
 
@@ -336,6 +321,31 @@ export function renderStudentEntryPage(
         </div>
       </section>`;
 
+      const searchSection = `<section class="home-search-section" aria-label="${ta ? "TNEA கேள்வித் தேடல்" : "TNEA question search"}">
+        <div class="home-ask-wrap" role="search" aria-label="${ta ? "TNEA கேள்வித் தேடல்" : "TNEA question search"}">
+          <form method="GET" action="/ask" style="margin:0;">
+            <input type="hidden" name="lang" value="${language}">
+            <label id="home-ask-label" for="home-ask-input" class="home-ask-label">
+              ${ta ? "TNEA சந்தேகத்தைக் கேளுங்கள்" : "Ask a TNEA question"}
+            </label>
+            <div class="home-ask-row">
+              <input id="home-ask-input" class="home-ask-input" type="search" name="q" placeholder="${ta ? "TNEA சந்தேகத்தைக் கேளுங்கள்" : "Ask a TNEA question"}" aria-labelledby="home-ask-label" />
+              <button type="submit" class="home-ask-btn">
+                ${ta ? "தேடுங்கள் →" : "Ask →"}
+              </button>
+            </div>
+          </form>
+          <div class="home-ask-chips" aria-label="${ta ? "பரிந்துரைக்கப்பட்ட கேள்விகள்" : "Suggested starting questions"}">
+            ${askChips
+              .map(
+                (chip) =>
+                  `<a class="home-ask-chip" href="/ask?lang=${language}&amp;q=${encodeURIComponent(chip)}">${escape(chip)}</a>`
+              )
+              .join("")}
+          </div>
+        </div>
+      </section>`;
+
       const quietLinks = `<nav class="home-quiet-links" aria-label="${ta ? "கூடுதல் வழிகாட்டிகள்" : "More TNEA Guides"}">
         <span>${ta ? "கூடுதல் வழிகாட்டிகள்:" : "More guides:"}</span>
         <a href="${entryHref("counselling", language)}">${ta ? "கலந்தாய்வு விதிகள் &amp; 7.5% ஒதுக்கீடு" : "Counselling Rules &amp; 7.5% Quota"}</a>
@@ -343,7 +353,7 @@ export function renderStudentEntryPage(
         <a href="/colleges?lang=${language}">${ta ? "கல்லூரிகள் பட்டியல்" : "Colleges Directory"}</a>
       </nav>`;
 
-      return shell(`${heroWithAskSection}${pathsSection}${quietLinks}${ownerEntry}`, "guide", "home");
+      return shell(`${heroWithAiSection}${pathsSection}${searchSection}${quietLinks}${ownerEntry}`, "guide", "home");
     }
     const directions = `<nav aria-label="${message("entry.next")}"><h2>${message("entry.next")}</h2><ul>${route !== "beginner" ? `<li>${link("beginner", "entry.beginner")}</li>` : ""}${route !== "personal" ? `<li>${link("personal", "entry.personal")}</li>` : ""}<li>${link("home", "entry.return")}</li></ul></nav>`;
     if (route === "beginner") {
