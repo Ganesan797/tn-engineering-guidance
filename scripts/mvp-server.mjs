@@ -249,7 +249,8 @@ const server = createServer(async (request, response) => {
   language = url.searchParams.get("lang") === "en" ? "en" : "ta";
   const entry = entryStateFromUrl(url);
   if (url.pathname === "/internal/m9-auth") {
-    if (url.searchParams.has("qa_token")) { send(response, 403, "<!doctype html><title>Access denied</title>"); return; }
+    const authLang = url.searchParams.get("lang") === "en" ? "en" : "ta";
+    if (url.searchParams.has("qa_token")) { send(response, 403, '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Access denied</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>Access denied</h1><p>Query tokens are not accepted. Use the <a href="/internal/m9-auth">owner sign-in form</a>.</p></main></html>'); return; }
     const available = process.env.M9_OWNER_ENABLED === "1" && process.env.MENTOR_QA_ENABLED === "1" && Boolean((process.env.MENTOR_OWNER_QA_SECRET ?? "").trim());
     if (!available) {
       if (request.method === "GET") {
@@ -257,19 +258,21 @@ const server = createServer(async (request, response) => {
         response.end('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Guidance — Restricted Pilot</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>AI Guidance (Restricted Pilot)</h1><p>AI Guidance is currently restricted to owner testing and is not enabled on this session.</p><p><a href="/">Back to Home</a></p></main></html>');
         return;
       }
-      send(response, 404, "<!doctype html><title>Not found</title>"); return;
+      send(response, 404, '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not found</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>Not found</h1></main></html>'); return;
     }
     if (request.method === "GET") {
-      const authLang = url.searchParams.get("lang") === "en" ? "en" : "ta";
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" });
-      response.end(`<!doctype html><html lang="${authLang}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner AI Guidance</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>Owner AI Guidance access</h1><form method="post" action="/internal/m9-auth"><input type="hidden" name="lang" value="${authLang}"><label for="owner-token">Owner access key</label><input id="owner-token" name="owner_token" type="password" required autocomplete="off" style="display:block;width:100%;min-height:44px;margin:.7rem 0"><button type="submit" style="min-height:44px">Continue</button></form></main></html>`);
+      response.end(`<!doctype html><html lang="${authLang}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner AI Guidance</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>Owner AI Guidance access</h1><form method="post" action="/internal/m9-auth"><input type="hidden" name="lang" value="${authLang}"><label for="owner-token">Owner access key</label><input id="owner-token" name="owner_token" type="password" required autocomplete="off" style="display:block;width:100%;min-height:44px;margin:.7rem 0"><button type="submit" style="min-height:44px;padding:0 16px">Continue</button></form></main></html>`);
       return;
     }
     if (request.method === "POST") {
       const values = new URLSearchParams(await readBoundedBody(request, 1024));
-      const supplied = values.get("owner_token") ?? "";
-      if (!supplied || !constantTimeEqual(supplied, process.env.MENTOR_OWNER_QA_SECRET.trim())) { send(response, 403, "<!doctype html><title>Access denied</title>"); return; }
+      const supplied = (values.get("owner_token") ?? "").trim();
       const redirectLang = values.get("lang") === "en" ? "en" : "ta";
+      if (!supplied || !constantTimeEqual(supplied, process.env.MENTOR_OWNER_QA_SECRET.trim())) {
+        send(response, 403, `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Access denied</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>Access denied</h1><p>Invalid owner access key. Please check for typos and try again.</p><p><a href="/internal/m9-auth?lang=${redirectLang}" style="display:inline-block;min-height:44px;line-height:44px">Try again</a></p></main></html>`);
+        return;
+      }
       const secure = process.env.NODE_ENV === "production" || request.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
       response.writeHead(303, { Location: `/m5-guidance?tab=ai&lang=${redirectLang}`, "Cache-Control": "no-store", "Set-Cookie": `m9_owner_auth=${encodeURIComponent(supplied)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=1800${secure}`, "X-Robots-Tag": "noindex, nofollow" });
       response.end();

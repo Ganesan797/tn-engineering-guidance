@@ -40,7 +40,10 @@ test("M9-01 owner gate, Tamil/English panel, query-token rejection, and normal M
     assert.equal((await fetch(`${base}/m5-guidance?tab=ai`, { headers: { Cookie: oldCookie } })).status, 403);
 
     assert.equal((await fetch(`${base}/internal/m9-auth`)).status, 200);
-    const login = await fetch(`${base}/internal/m9-auth`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ owner_token: secret }), redirect: "manual" });
+    const badLogin = await fetch(`${base}/internal/m9-auth`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ owner_token: "wrong-key" }), redirect: "manual" });
+    assert.equal(badLogin.status, 403);
+    assert.match(await badLogin.text(), /Invalid owner access key/);
+    const login = await fetch(`${base}/internal/m9-auth`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ owner_token: ` ${secret} ` }), redirect: "manual" });
     assert.equal(login.status, 303);
     assert.equal(login.headers.get("location"), "/m5-guidance?tab=ai&lang=ta");
     const m9Cookie = (login.headers.get("set-cookie") ?? "").match(/m9_owner_auth=[^;]+/)?.[0] ?? "";
