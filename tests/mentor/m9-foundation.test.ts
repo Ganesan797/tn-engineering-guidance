@@ -131,13 +131,17 @@ test("M9-01 owner chat is usable at 360px, 390px and 1440px in Chrome", async (t
         await send("Runtime.enable", {}, sessionId);
         await send("Page.navigate", { url: `${base}/m5-guidance?tab=ai&lang=ta` }, sessionId);
         await send("Runtime.evaluate", { expression: "(async()=>{for(let i=0;i<50;i++){if(document.getElementById('mentor-ai-q'))return true;await new Promise(r=>setTimeout(r,100));}return false})()", awaitPromise: true, returnByValue: true }, sessionId);
+        const discovery = await send("Runtime.evaluate", { expression: "(async()=>{document.getElementById('mentor-ai-q').value='எனக்கு மின்னணு சுற்றுகள் பிடிக்கும்';document.getElementById('mentor-ai-submit').click();for(let i=0;i<100;i++){if(document.querySelectorAll('.m9-discovery-card').length>=2)return [...document.querySelectorAll('.m9-discovery-card h3')].map(x=>x.textContent);await new Promise(r=>setTimeout(r,100));}return []})()", awaitPromise: true, returnByValue: true }, sessionId);
+        assert.ok(discovery.result?.value?.length >= 2, "Governed field cards should appear after the synthetic Tamil interest");
         for (const width of [360, 390, 1440]) {
           await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 768 }, sessionId);
-          const result = await send("Runtime.evaluate", { expression: "(()=>{const q=document.getElementById('mentor-ai-q'),b=document.getElementById('mentor-ai-submit');return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,input:q?.getBoundingClientRect().width,button:b?.getBoundingClientRect().width,open:document.querySelector('.m9-chat')?.open}})()", returnByValue: true }, sessionId);
+          const result = await send("Runtime.evaluate", { expression: "(()=>{const q=document.getElementById('mentor-ai-q'),b=document.getElementById('mentor-ai-submit'),cards=[...document.querySelectorAll('.m9-discovery-card')];return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,input:q?.getBoundingClientRect().width,button:b?.getBoundingClientRect().width,open:document.querySelector('.m9-chat')?.open,cardOverflow:cards.some(c=>c.scrollWidth>c.clientWidth+1),links:cards.every(c=>c.querySelectorAll('a').length===3)}})()", returnByValue: true }, sessionId);
           const value = result.result?.value;
           assert.ok(value?.open, `M9 chat closed at ${width}px`);
           assert.ok(value.overflow <= 1, `Horizontal overflow at ${width}px: ${value.overflow}`);
           assert.ok(value.input >= 100 && value.button >= 44, `Chat controls inaccessible at ${width}px`);
+          assert.equal(value.cardOverflow, false, `Discovery card overflow at ${width}px`);
+          assert.equal(value.links, true, `Discovery navigation missing at ${width}px`);
         }
       } finally { ws.close(); }
     } finally { chrome.kill(); }

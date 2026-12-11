@@ -34,6 +34,7 @@ const { parsePresentationSources } = await import("../src/student-semantics/prov
 const { renderM2Journey } = await import("../src/ui/m2-journey.ts");
 const { loadQuestionCollection, renderQuestionCollection } = await import("../src/ui/explore-questions.ts");
 const { explainWithMentorAsync, MAX_MENTOR_BODY_BYTES, validateMentorRequestPayload } = await import("../src/mentor/index.ts");
+const { discoverM9Fields } = await import("../src/mentor/m9-discovery.ts");
 
 const root = new URL("../", import.meta.url);
 const pkgJson = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
@@ -435,8 +436,13 @@ const server = createServer(async (request, response) => {
     };
     if (validation.value.m9Mode && validation.value.m9StateOnly) {
       const { defaultMentorSessionStore } = await import("../src/mentor/index.ts");
+      const session = defaultMentorSessionStore.m9Snapshot(sanitizedRequest.sessionId);
       response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      response.end(JSON.stringify({ status: "ok", session: defaultMentorSessionStore.m9Snapshot(sanitizedRequest.sessionId) }));
+      response.end(JSON.stringify({
+        status: "ok",
+        session,
+        discovery: session ? discoverM9Fields(session.preferences, "", sanitizedRequest.language ?? "ta") : null,
+      }));
       return;
     }
     if (validation.value.m9Mode && validation.value.resetTopic && !validation.value.question) {
@@ -482,7 +488,12 @@ const server = createServer(async (request, response) => {
       "Set-Cookie": `mentor_sid=${serverSessionId}; HttpOnly; SameSite=Lax; Path=/api/mentor`,
       "X-Robots-Tag": "noindex, nofollow",
     });
-    response.end(JSON.stringify(result));
+    response.end(JSON.stringify({
+      ...result,
+      ...(validation.value.m9Mode && result.status === "ok" && result.conversationState
+        ? { discovery: discoverM9Fields(result.conversationState.preferences ?? {}, sanitizedRequest.question ?? "", result.language) }
+        : {}),
+    }));
     return;
   }
   // Local, opt-in owner review only; no request parameter supplies approvals.

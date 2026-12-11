@@ -1816,11 +1816,18 @@ export function renderM5GuidancePage(
         ? `.m9-guidance-mode { width: 100%; max-width: 850px; margin: 0 auto; }
     .m9-chat { background: #FAF6EE; }
     .m9-chat .mentor-thread { max-height: min(55vh, 540px); overflow-y: auto; }
+    .m9-discovery-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0.75rem; margin-top:0.75rem; }
+    .m9-discovery-card { min-width:0; padding:0.85rem; border:1px solid #cbd5e1; border-radius:10px; background:#fff; overflow-wrap:anywhere; }
+    .m9-discovery-card h3 { margin:0 0 0.4rem; font-size:1rem; }
+    .m9-discovery-card p { margin:0.4rem 0; }
+    .m9-discovery-links { display:flex; flex-wrap:wrap; gap:0.4rem; }
+    .m9-discovery-links a { display:inline-flex; align-items:center; min-height:44px; padding:0.35rem 0.55rem; border:1px solid #0f766e; border-radius:7px; color:#0f766e; background:#fff; }
     @media (max-width: 600px) {
       .m9-guidance-mode { max-width: 100%; }
       .m9-chat { padding: 0.75rem !important; }
       .m9-chat .mentor-input-row input, .m9-chat .mentor-input-row button { flex: 1 1 100%; width: 100%; }
       .m9-chat .mentor-thread { max-height: 50vh; }
+      .m9-discovery-grid { grid-template-columns:minmax(0,1fr); }
     }
     .mentor-explain-details {
       box-sizing: border-box;
@@ -3525,6 +3532,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const outId = `mentor-${idPrefix}-out`;
   const actionsId = `mentor-${idPrefix}-actions`;
   const turnId = `mentor-${idPrefix}-turn`;
+  const discoveryId = `mentor-${idPrefix}-discovery`;
 
   const turnLimit = idPrefix === "ai" ? 8 : 3;
   const resetLabelDefault = esc(idPrefix === "ai" ? t("8 கேள்விகள் வரை", "Up to 8 turns") : t("3 கேள்விகள் வரை", "Up to 3 follow-ups"));
@@ -3544,7 +3552,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const resetJs =
     `(function(){` +
     `window.__mentorResetNext=true;` +
-    (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
+    (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;if(window.__renderM9Discovery)window.__renderM9Discovery(null);document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
     `window.__mentorPending_${idPrefix}=false;` +
     `var q=document.getElementById('${qId}');` +
     `var sub=document.getElementById('${submitId}');` +
@@ -3616,6 +3624,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `if(d.officialEscalation&&d.officialEscalation.explanation){var ep=document.createElement('p');ep.textContent=d.officialEscalation.explanation;det.appendChild(ep);}` +
     `bDiv.appendChild(det);}` +
     `out.appendChild(bDiv);` +
+    (idPrefix === "ai" ? `if(window.__renderM9Discovery)window.__renderM9Discovery(d.discovery||null);` : ``) +
     `var reachedLimit=false;` +
     `if(turnEl&&d.conversationState&&typeof d.conversationState.turnCount==='number'){` +
     `turnEl.textContent='${esc(t("கேள்வி", "Question"))} '+d.conversationState.turnCount+'/${turnLimit}';` +
@@ -3660,6 +3669,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
       </div>`}
       <div id="${threadId}" class="mentor-thread" aria-label="${esc(t("முந்தைய உரையாடல்", "Previous turns"))}"></div>
       <div id="${outId}" class="mentor-thread" role="status" aria-live="polite" aria-label="${esc(t("உரையாடல்", "Conversation thread"))}"></div>
+      ${idPrefix === "ai" ? `<section id="${discoveryId}" class="m9-discovery" aria-live="polite" aria-label="${esc(t("ஆராயக்கூடிய பொறியியல் துறைகள்", "Engineering fields to explore"))}"></section>` : ""}
       ${idPrefix === "ai" ? `<details><summary>${t("என் விருப்பங்கள் — பார்க்க / திருத்த", "My preferences — review / correct")}</summary><p>${t("நீங்கள் பகிர்ந்த விருப்பங்கள் மட்டுமே; சரிபார்க்கப்பட்ட தகுதி அல்ல. பெயர், மதிப்பெண், முகவரி வேண்டாம். திருத்தங்கள் அடுத்த கேள்வியுடன் சேரும்.", "Self-reported preferences, not verified eligibility. Do not enter names, marks or addresses. Edits apply with your next question.")}</p>${[["interests", t("ஆர்வங்கள்", "Interests")], ["strengths", t("கற்றல் பலங்கள்", "Learning strengths")], ["concerns", t("கவலைகள்", "Concerns")], ["location", t("விரும்பும் பகுதி", "Preferred location")], ["constraints", t("நடைமுறைத் தேவைகள்", "Practical constraints")]].map(([key, label]) => `<label style="display:block">${label}<input data-m9-pref="${key}" maxlength="80" style="max-width:100%;min-height:44px" oninput="window.__m9Preferences={};document.querySelectorAll('[data-m9-pref]').forEach(function(e){window.__m9Preferences[e.getAttribute('data-m9-pref')]=e.value;})"></label>`).join("")}</details>` : ""}
       <div class="mentor-input-row">
         <label for="${qId}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
@@ -3684,7 +3694,34 @@ function renderMentorPanel(input: MentorPanelInput): string {
         </button>
       </div>
     </details>
-    ${idPrefix === "ai" ? `<script>(function(){fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,m9StateOnly:true})}).then(function(r){return r.json();}).then(function(d){if(!d.session)return;window.__m9LastTurn=d.session.turnCount;document.getElementById('${turnId}').textContent='${esc(t("கேள்வி", "Question"))} '+d.session.turnCount+'/8';document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value=d.session.preferences[e.getAttribute('data-m9-pref')]||'';});}).catch(function(){});})();</script>` : ""}
+    ${idPrefix === "ai" ? `<script>(function(){
+      window.__renderM9Discovery=function(discovery){
+        var root=document.getElementById('${discoveryId}');if(!root)return;root.replaceChildren();if(!discovery)return;
+        var note=document.createElement('p');note.textContent=discovery.status==='HELD'
+          ? '${esc(t("இந்தப் படிப்புக்கு வெளியிடப்பட்ட விளக்கம் இல்லை. சரியான 2026 படிப்புப் பெயர்களைப் பார்க்கவும்.", "A released explanation is unavailable for this programme. Browse exact 2026 programme names."))}'
+          : discovery.status==='NEED_INTEREST'
+          ? '${esc(t("உங்களுக்கு ஆர்வமான பாடம் அல்லது செயலைச் சொல்லுங்கள். பிறகு 2–4 துறைகளை ஆராயலாம்.", "Tell me a subject or activity you enjoy, then explore 2–4 fields."))}'
+          : '${esc(t("ஆராய்வதற்கான துறைகள்; இவற்றின் வரிசை தரவரிசை அல்ல. சேர்க்கை வாய்ப்பைக் கணிக்கவில்லை.", "Fields to explore; their order is not a ranking or admission prediction."))}';
+        root.appendChild(note);
+        if(discovery.status!=='READY'){var all=document.createElement('a');all.href='/colleges?view=branches&lang=${lang}';all.textContent='${esc(t("எல்லாப் படிப்புகளையும் பார்", "Browse all programmes"))}';root.appendChild(all);return;}
+        var grid=document.createElement('div');grid.className='m9-discovery-grid';
+        (discovery.cards||[]).slice(0,4).forEach(function(card){
+          if(!/^[A-Z]{2}$/.test(card.code))return;
+          var article=document.createElement('article');article.className='m9-discovery-card';
+          var title=document.createElement('h3');title.textContent=card.name+' ('+card.code+')';article.appendChild(title);
+          [card.reason,card.learning,card.investigate].forEach(function(value){var p=document.createElement('p');p.textContent=value;article.appendChild(p);});
+          var links=document.createElement('div');links.className='m9-discovery-links';
+          [['/colleges?view=branch&branch='+card.code+'&lang=${lang}','${esc(t("படிப்பை அறிக", "Understand field"))}'],
+           ['/colleges?view=colleges&branch='+card.code+'&lang=${lang}','${esc(t("கல்லூரிகளைப் பார்", "Explore colleges"))}'],
+           ['/m5-guidance?tab=comparison&lang=${lang}','${esc(t("வரலாற்று ஒப்பீடு", "Historical comparison"))}']
+          ].forEach(function(pair){var a=document.createElement('a');a.href=pair[0];a.textContent=pair[1];links.appendChild(a);});
+          article.appendChild(links);grid.appendChild(article);
+        });
+        root.appendChild(grid);
+        if(discovery.locationReminder){var loc=document.createElement('p');loc.textContent=discovery.locationReminder;root.appendChild(loc);}
+      };
+      fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,m9StateOnly:true,language:'${lang}'})}).then(function(r){return r.json();}).then(function(d){if(!d.session)return;window.__m9LastTurn=d.session.turnCount;document.getElementById('${turnId}').textContent='${esc(t("கேள்வி", "Question"))} '+d.session.turnCount+'/8';document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value=d.session.preferences[e.getAttribute('data-m9-pref')]||'';});window.__renderM9Discovery(d.discovery||null);}).catch(function(){});
+    })();</script>` : ""}
   `;
 }
 
