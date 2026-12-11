@@ -75,6 +75,7 @@ test("owner AI panel contains governed discovery region and safe navigation; nor
   assert.match(ai, /I(&#39;|')m not sure what I like/);
   assert.match(ai, /&from=ai&lang=en/);
   assert.doesNotMatch(ai, /<a href="\/m5-guidance\?tab=shortlist&lang=en" class="nav-tab-item active"/);
+  assert.ok(ai.indexOf('id="mentor-ai-q"') < ai.indexOf('id="mentor-ai-discovery"'), "Composer must stay above discovery cards");
 
   const collegesReturnOwner = renderGovernedPilot(new URLSearchParams("view=branch&branch=EC&from=ai&lang=en"), undefined, undefined, undefined, "/colleges", { fromAi: true, m9Enabled: true });
   assert.match(collegesReturnOwner, /Back to AI Guidance/);

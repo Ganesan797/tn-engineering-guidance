@@ -50,6 +50,13 @@ test("M9 session expiry, bounded retention and provider quota/failure fallback",
     assert.match(result.reply, /design/);
     assert.equal(result.conversationState?.turnCount, 1);
   }
+  const taGovtFallback = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "ta-govt-fallback", question: "எனக்கு கணினி பிடிக்கும். அரசு கல்லூரி படிக்க விருப்பம்.", language: "ta" },
+    { env, sessionStore: store, explanationProvider: { name: "gemini", async explain() { throw new Error("Gemini staging HTTP 503"); } } }
+  );
+  assert.equal(taGovtFallback.responseStatus, "FALLBACK");
+  assert.doesNotMatch(taGovtFallback.reply, /\bcomputing\b|\bgovernment colleges\b/);
+  assert.match(taGovtFallback.reply, /அரசு/);
 });
 
 test("M9-02R GeminiStagingMentorProvider retries transient 503/TimeoutError up to 2 times and skips 404", async () => {

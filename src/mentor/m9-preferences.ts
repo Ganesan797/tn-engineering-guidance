@@ -6,7 +6,7 @@ const concepts = {
   strengths: [["problem solving", /problem.solv|சிக்கல்.*தீர/i], ["hands-on learning", /hands.on|practical learning|செய்முறை/i], ["reading", /reading|படிப்பது|வாசி/i]],
   concerns: [["beginner in coding", /new to coding|no coding|coding beginner|coding தெரியாது|நிரலாக்கம் தெரியாது/i], ["uncertain interests", /not sure|confused|தெரியவில்லை|குழப்ப/i]],
   location: [["Chennai", /chennai|சென்னை/i], ["Coimbatore", /coimbatore|கோவை/i], ["Madurai", /madurai|மதுரை/i], ["Tiruchirappalli", /trichy|tiruch|திருச்சி/i]],
-  constraints: [["commute from home", /commut|near home|travel|வீட்டிலிருந்து|பயண/i], ["budget to check", /budget|afford|செலவு|கட்டணம்/i], ["family responsibilities", /family respons|குடும்பப் பொறுப்பு/i]],
+  constraints: [["commute from home", /commut|near home|travel|வீட்டிலிருந்து|பயண/i], ["budget to check", /budget|afford|செலவு|கட்டணம்/i], ["family responsibilities", /family respons|குடும்பப் பொறுப்பு/i], ["government colleges", /govt\s*college|government\s*college|அரசு\s*கல்லூரி/i]],
 } as const;
 
 export function updateM9Preferences(prior: StudentPreferenceContext, question: string, edited?: StudentPreferenceContext): StudentPreferenceContext {

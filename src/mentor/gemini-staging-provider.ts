@@ -65,7 +65,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
   const hasHistoricalMarks = payload.selected_offerings.some((o) => Object.keys(o.observed_marks).length > 0);
   const langRule =
     language === "ta"
-      ? "Write in natural, warm, conversational Tamil (using 'நீங்கள்') that a Tamil-medium Class 12 student and parent can easily follow. Common technical/TNEA terms like branch, counselling, cutoff, college, choice filling, placement, CSE, ECE, AI&DS may stay in natural usage or brackets. Never mix English words mid-word (avoid 'முன்னர்observed'), never output Hindi/Devanagari, and avoid stiff bureaucratic translation."
+      ? "Write in natural, warm, conversational Tamil (using 'நீங்கள்') that a Tamil-medium Class 12 student and parent can easily follow. Always use 'பிரிவுகள்/துறைகள்' (never 'கிளைகள்'). Common technical/TNEA terms like branch, counselling, cutoff, college, choice filling, placement, CSE, ECE, AI&DS may stay in natural usage or brackets. Never mix English words mid-word (avoid 'முன்னர்observed'), never output Hindi/Devanagari, and avoid stiff bureaucratic translation."
       : "Write in clear, warm, conversational English suitable for a first-generation Class 12 student and parent.";
 
   const taskHint =

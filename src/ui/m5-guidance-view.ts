@@ -1818,18 +1818,23 @@ export function renderM5GuidancePage(
       resolveMentorConfig().enabled
         ? `.m9-guidance-mode { width: 100%; max-width: 850px; margin: 0 auto; }
     .m9-chat { background: #FAF6EE; }
-    .m9-chat .mentor-thread { max-height: min(55vh, 540px); overflow-y: auto; }
-    .m9-discovery-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0.75rem; margin-top:0.75rem; }
-    .m9-discovery-card { min-width:0; padding:0.85rem; border:1px solid #cbd5e1; border-radius:10px; background:#fff; overflow-wrap:anywhere; }
-    .m9-discovery-card h3 { margin:0 0 0.4rem; font-size:1rem; }
-    .m9-discovery-card p { margin:0.4rem 0; }
+    .m9-chat .mentor-thread { max-height: none; overflow-y: visible; }
+    .m9-discovery { margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid #d5e5e2; }
+    .m9-discovery-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0.65rem; margin-top:0.55rem; }
+    .m9-discovery-card { min-width:0; padding:0.75rem 0.85rem; border:1px solid #cbd5e1; border-radius:12px; background:#fff; overflow-wrap:anywhere; }
+    .m9-discovery-card h3 { margin:0 0 0.25rem; font-size:0.96rem; color:#0f2c59; }
+    .m9-discovery-card p { margin:0.25rem 0 0.45rem; font-size:0.84rem; color:#334155; line-height:1.45; }
+    .m9-card-more { margin:0.25rem 0 0.5rem; font-size:0.82rem; color:#475569; }
+    .m9-card-more summary { cursor:pointer; font-weight:650; color:#0f766e; min-height:36px; display:inline-flex; align-items:center; }
     .m9-discovery-links { display:flex; flex-wrap:wrap; gap:0.4rem; }
-    .m9-discovery-links a { display:inline-flex; align-items:center; min-height:44px; padding:0.35rem 0.55rem; border:1px solid #0f766e; border-radius:7px; color:#0f766e; background:#fff; }
+    .m9-discovery-links a, .m9-nav-pill { display:inline-flex; align-items:center; min-height:44px; padding:0.35rem 0.7rem; border:1px solid #0f766e; border-radius:8px; color:#0f766e; background:#fff; text-decoration:none; font-size:0.84rem; font-weight:650; }
+    .m9-discovery-links a:hover, .m9-nav-pill:hover { background:#f0fdfa; }
+    .m9-return-link-row { margin: 0.85rem 0 0; }
     @media (max-width: 600px) {
       .m9-guidance-mode { max-width: 100%; }
       .m9-chat { padding: 0.75rem !important; }
       .m9-chat .mentor-input-row input, .m9-chat .mentor-input-row button { flex: 1 1 100%; width: 100%; }
-      .m9-chat .mentor-thread { max-height: 50vh; }
+      .m9-chat .mentor-thread { max-height: none; }
       .m9-discovery-grid { grid-template-columns:minmax(0,1fr); }
     }
     .mentor-explain-details {
@@ -1995,7 +2000,7 @@ export function renderM5GuidancePage(
   ${renderSiteHeader(lang, activeTab === "ai" && m9Enabled ? "ai" : "planner", langControl, undefined, headerStep, rawShortlist)}
   <main class="m5-container" data-working-shortlist="${esc(rawShortlist)}">
     ${fromAi && activeTab !== "ai" ? `<p style="margin: 0 0 0.75rem;"><a class="btn-action" href="?tab=ai&amp;lang=${lang}" style="min-height: 44px; display: inline-flex; align-items: center; border: 1.5px solid #0f766e; color: #0f766e; background: #f0fdfa; text-decoration: none;">← ${t("AI வழிகாட்டலுக்குத் திரும்ப", "Back to AI Guidance")}</a></p>` : ""}
-    <header class="m5-header-card" ${hasSearched && activeTab === "comparison" ? 'style="display: none;"' : ""}>
+    <header class="m5-header-card" ${(hasSearched && activeTab === "comparison") || (activeTab === "ai" && m9Enabled) ? 'style="display: none;"' : ""}>
       <h1>${esc(pageHeading)}</h1>
       <p style="font-size: 0.95rem; color: #334155; margin: 0.25rem 0 0.5rem; line-height: 1.5; font-weight: 500;">
         ${pageSubtitle}
@@ -2073,7 +2078,7 @@ export function renderM5GuidancePage(
 
     ${
       activeTab === "ai" && m9Enabled
-        ? `<section class="m9-guidance-mode" aria-label="${t("AI வழிகாட்டல் உரையாடல்", "AI Guidance conversation")}">${renderMentorPanel({idPrefix: "ai", lang, intent: "GENERAL_GUIDANCE", activePage: "guidance", contextIds: [], shortlistIds: [], year: 2026, round: "ALL", community: "OC", quota: "GENERAL_ACADEMIC", hasHeldOrNoData: false, contextSummaryLabel: t("பொதுவான கேள்வி", "General question")})}<p><a href="?tab=comparison&amp;lang=${lang}">${t("வழக்கமான வழிகாட்டலுக்குத் திரும்பு", "Return to regular guidance")}</a></p></section>`
+        ? `<section class="m9-guidance-mode" aria-label="${t("AI வழிகாட்டல் உரையாடல்", "AI Guidance conversation")}">${renderMentorPanel({idPrefix: "ai", lang, intent: "GENERAL_GUIDANCE", activePage: "guidance", contextIds: [], shortlistIds: [], year: 2026, round: "ALL", community: "OC", quota: "GENERAL_ACADEMIC", hasHeldOrNoData: false, contextSummaryLabel: t("பொதுவான கேள்வி", "General question")})}<p class="m9-return-link-row"><a class="m9-nav-pill" href="?tab=comparison&amp;lang=${lang}">← ${t("வழக்கமான வழிகாட்டலுக்குத் திரும்பு", "Return to regular guidance")}</a></p></section>`
         : activeTab === "counselling"
         ? renderCounsellingTab(guidance, lang, rawShortlist)
         : activeTab === "shortlist"
@@ -3572,7 +3577,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const resetJs =
     `(function(){` +
     `window.__mentorResetNext=true;` +
-    (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;if(window.__renderM9Discovery)window.__renderM9Discovery(null);document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
+    (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;if(window.__renderM9Discovery)window.__renderM9Discovery(null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp)qp.style.display='flex';document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
     `window.__mentorPending_${idPrefix}=false;` +
     `var q=document.getElementById('${qId}');` +
     `var sub=document.getElementById('${submitId}');` +
@@ -3644,7 +3649,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `if(d.officialEscalation&&d.officialEscalation.explanation){var ep=document.createElement('p');ep.textContent=d.officialEscalation.explanation;det.appendChild(ep);}` +
     `bDiv.appendChild(det);}` +
     `out.appendChild(bDiv);` +
-    (idPrefix === "ai" ? `if(window.__renderM9Discovery)window.__renderM9Discovery(d.discovery||null);` : ``) +
+    (idPrefix === "ai" ? `if(window.__renderM9Discovery)window.__renderM9Discovery(d.discovery||null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp&&d.conversationState&&d.conversationState.turnCount>=1)qp.style.display='none';` : ``) +
     `var reachedLimit=false;` +
     `if(turnEl&&d.conversationState&&typeof d.conversationState.turnCount==='number'){` +
     `turnEl.textContent='${esc(t("கேள்வி", "Question"))} '+d.conversationState.turnCount+'/${turnLimit}';` +
@@ -3694,17 +3699,15 @@ function renderMentorPanel(input: MentorPanelInput): string {
       </div>`}
       <div id="${threadId}" class="mentor-thread" aria-label="${esc(t("முந்தைய உரையாடல்", "Previous turns"))}"></div>
       <div id="${outId}" class="mentor-thread" role="status" aria-live="polite" aria-label="${esc(t("உரையாடல்", "Conversation thread"))}"></div>
-      ${idPrefix === "ai" ? `<section id="${discoveryId}" class="m9-discovery" aria-live="polite" aria-label="${esc(t("ஆராயக்கூடிய பொறியியல் துறைகள்", "Engineering fields to explore"))}"></section>` : ""}
-      ${idPrefix === "ai" ? `<details><summary>${t("என் விருப்பங்கள் — பார்க்க / திருத்த", "My preferences — review / correct")}</summary><p>${t("நீங்கள் பகிர்ந்த விருப்பங்கள் மட்டுமே; சரிபார்க்கப்பட்ட தகுதி அல்ல. பெயர், மதிப்பெண், முகவரி வேண்டாம். திருத்தங்கள் அடுத்த கேள்வியுடன் சேரும்.", "Self-reported preferences, not verified eligibility. Do not enter names, marks or addresses. Edits apply with your next question.")}</p>${[["interests", t("ஆர்வங்கள்", "Interests")], ["strengths", t("கற்றல் பலங்கள்", "Learning strengths")], ["concerns", t("கவலைகள்", "Concerns")], ["location", t("விரும்பும் பகுதி", "Preferred location")], ["constraints", t("நடைமுறைத் தேவைகள்", "Practical constraints")]].map(([key, label]) => `<label style="display:block">${label}<input data-m9-pref="${key}" maxlength="80" style="max-width:100%;min-height:44px" oninput="window.__m9Preferences={};document.querySelectorAll('[data-m9-pref]').forEach(function(e){window.__m9Preferences[e.getAttribute('data-m9-pref')]=e.value;})"></label>`).join("")}</details>` : ""}
       <div class="mentor-input-row">
         <label for="${qId}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
-        <input id="${qId}" type="text" maxlength="280" onkeydown="if(event.key==='Enter'){event.preventDefault();var s=document.getElementById('${submitId}');if(s&&!s.disabled)s.click();}" placeholder="${esc(idPrefix === "ai" ? t("உங்கள் கேள்வியை இங்கே எழுதுங்கள்", "Type your question here") : t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
+        <input id="${qId}" type="text" maxlength="280" onkeydown="if(event.key==='Enter'){event.preventDefault();var s=document.getElementById('${submitId}');if(s&&!s.disabled)s.click();}" placeholder="${esc(idPrefix === "ai" ? t("கேள்வி கேளுங்கள்...", "Ask your question...") : t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
         <button type="button" id="${submitId}" class="btn-action" style="min-height: 44px; background: #0f766e; color: #fff; border: none; border-radius: 10px; padding: 0.5rem 1.05rem; font-weight: 750; cursor: pointer;" onclick="${onSubmitJs}">
           ${sendLabel}
         </button>
       </div>
       <div id="${actionsId}" class="mentor-actions-bar" style="margin-top: 0.5rem;"></div>
-      <div class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.55rem;">
+      <div id="mentor-${idPrefix}-quick" class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.55rem;">
         ${quickPrompts
           .map(
             (promptText) =>
@@ -3718,6 +3721,8 @@ function renderMentorPanel(input: MentorPanelInput): string {
           ${t("புதிய தலைப்பு", "Reset Topic")}
         </button>
       </div>
+      ${idPrefix === "ai" ? `<section id="${discoveryId}" class="m9-discovery" aria-live="polite" aria-label="${esc(t("ஆராயக்கூடிய பொறியியல் துறைகள்", "Engineering fields to explore"))}"></section>` : ""}
+      ${idPrefix === "ai" ? `<details style="margin-top:0.65rem"><summary style="cursor:pointer;font-size:0.86rem;font-weight:650;color:#334155;min-height:40px;display:inline-flex;align-items:center">${t("என் விருப்பங்கள் — பார்க்க / திருத்த", "My preferences — review / correct")}</summary><p style="font-size:0.8rem;color:#475569;margin:0.35rem 0">${t("நீங்கள் பகிர்ந்த விருப்பங்கள் மட்டுமே; சரிபார்க்கப்பட்ட தகுதி அல்ல. பெயர், மதிப்பெண், முகவரி வேண்டாம். திருத்தங்கள் அடுத்த கேள்வியுடன் சேரும்.", "Self-reported preferences, not verified eligibility. Do not enter names, marks or addresses. Edits apply with your next question.")}</p>${[["interests", t("ஆர்வங்கள்", "Interests")], ["strengths", t("கற்றல் பலங்கள்", "Learning strengths")], ["concerns", t("கவலைகள்", "Concerns")], ["location", t("விரும்பும் பகுதி", "Preferred location")], ["constraints", t("நடைமுறைத் தேவைகள்", "Practical constraints")]].map(([key, label]) => `<label style="display:block;font-size:0.84rem;margin:0.35rem 0">${label}<input data-m9-pref="${key}" maxlength="80" style="display:block;width:100%;max-width:100%;min-height:44px;margin-top:0.2rem" oninput="window.__m9Preferences={};document.querySelectorAll('[data-m9-pref]').forEach(function(e){window.__m9Preferences[e.getAttribute('data-m9-pref')]=e.value;})"></label>`).join("")}</details>` : ""}
     </details>
     ${idPrefix === "ai" ? `<script>(function(){
       window.__renderM9Discovery=function(discovery){
@@ -3734,7 +3739,11 @@ function renderMentorPanel(input: MentorPanelInput): string {
           if(!/^[A-Z]{2}$/.test(card.code))return;
           var article=document.createElement('article');article.className='m9-discovery-card';
           var title=document.createElement('h3');title.textContent=card.name+' ('+card.code+')';article.appendChild(title);
-          [card.reason,card.learning,card.investigate].forEach(function(value){var p=document.createElement('p');p.textContent=value;article.appendChild(p);});
+          var reasonP=document.createElement('p');reasonP.textContent=card.reason;article.appendChild(reasonP);
+          var more=document.createElement('details');more.className='m9-card-more';
+          var sum=document.createElement('summary');sum.textContent='${esc(t("பாட விவரம் & ஒப்பீட்டுக் குறிப்பு", "Course subjects & comparison note"))}';more.appendChild(sum);
+          [card.learning,card.investigate].forEach(function(value){var p=document.createElement('p');p.textContent=value;more.appendChild(p);});
+          article.appendChild(more);
           var links=document.createElement('div');links.className='m9-discovery-links';
           [['/colleges?view=branch&branch='+card.code+'&from=ai&lang=${lang}','${esc(t("படிப்பை அறிக", "Understand field"))}'],
            ['/colleges?view=colleges&branch='+card.code+'&from=ai&lang=${lang}','${esc(t("கல்லூரிகளைப் பார்", "Explore colleges"))}'],
@@ -3743,10 +3752,10 @@ function renderMentorPanel(input: MentorPanelInput): string {
           article.appendChild(links);grid.appendChild(article);
         });
         root.appendChild(grid);
-        var sl=document.createElement('p');sl.style.margin='0.6rem 0 0';var sla=document.createElement('a');sla.href='/m5-guidance?tab=shortlist&from=ai&lang=${lang}';sla.textContent='${esc(t("என் விருப்பப் பட்டியலைப் பார் →", "Open My Shortlist →"))}';sl.appendChild(sla);root.appendChild(sl);
-        if(discovery.locationReminder){var loc=document.createElement('p');loc.textContent=discovery.locationReminder;root.appendChild(loc);}
+        var sl=document.createElement('p');sl.style.margin='0.65rem 0 0';var sla=document.createElement('a');sla.className='m9-nav-pill';sla.href='/m5-guidance?tab=shortlist&from=ai&lang=${lang}';sla.textContent='${esc(t("என் விருப்பப் பட்டியலைப் பார் →", "Open My Shortlist →"))}';sl.appendChild(sla);root.appendChild(sl);
+        if(discovery.locationReminder){var loc=document.createElement('p');loc.style.cssText='font-size:0.82rem;color:#475569;margin:0.55rem 0 0;';loc.textContent=discovery.locationReminder;root.appendChild(loc);}
       };
-      fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,m9StateOnly:true,language:'${lang}'})}).then(function(r){return r.json();}).then(function(d){if(!d.session)return;window.__m9LastTurn=d.session.turnCount;document.getElementById('${turnId}').textContent='${esc(t("கேள்வி", "Question"))} '+d.session.turnCount+'/8';document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value=d.session.preferences[e.getAttribute('data-m9-pref')]||'';});window.__renderM9Discovery(d.discovery||null);}).catch(function(){});
+      fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,m9StateOnly:true,language:'${lang}'})}).then(function(r){return r.json();}).then(function(d){if(!d.session)return;window.__m9LastTurn=d.session.turnCount;document.getElementById('${turnId}').textContent='${esc(t("கேள்வி", "Question"))} '+d.session.turnCount+'/8';var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp&&d.session.turnCount>=1)qp.style.display='none';document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value=d.session.preferences[e.getAttribute('data-m9-pref')]||'';});window.__renderM9Discovery(d.discovery||null);}).catch(function(){});
     })();</script>` : ""}
   `;
 }

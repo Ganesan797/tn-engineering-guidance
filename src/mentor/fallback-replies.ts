@@ -305,13 +305,51 @@ export function buildVettedFallbackReply(input: {
   // 10. M9 personalized preference exploration fallback (never dump unrelated shortlist prompt)
   if (llmPayload.student_preferences && context.selected_evidence.length === 0) {
     const prefs = llmPayload.student_preferences;
+    const taLabels: Record<string, string> = {
+      mathematics: "கணிதம்",
+      physics: "இயற்பியல்",
+      computing: "கணினி / நிரலாக்கம்",
+      design: "வடிவமைப்பு",
+      machines: "இயந்திரங்கள்",
+      electronics: "மின்னணுவியல்",
+      chemistry: "வேதியியல்",
+      biology: "உயிரியல்",
+      "building and repair": "உருவாக்கம் / பழுதுபார்ப்பு",
+      "problem solving": "சிக்கல் தீர்வு",
+      "hands-on learning": "செய்முறைக் கற்றல்",
+      reading: "வாசிப்பு",
+      "beginner in coding": "நிரலாக்க ஆரம்பநிலை",
+      "uncertain interests": "ஆர்வம் தெளிவுபடுத்தல்",
+      Chennai: "சென்னை",
+      Coimbatore: "கோவை",
+      Madurai: "மதுரை",
+      Tiruchirappalli: "திருச்சி",
+      "commute from home": "வீட்டிலிருந்து பயணம்",
+      "budget to check": "கட்டண வரம்பு",
+      "family responsibilities": "குடும்பப் பொறுப்பு",
+      "government colleges": "அரசுக் கல்லூரிகள்",
+    };
+    const localizeVal = (raw: string | undefined): string =>
+      (raw ?? "")
+        .split(",")
+        .map((part) => {
+          const clean = part.trim();
+          return ta ? taLabels[clean] ?? clean : clean;
+        })
+        .filter(Boolean)
+        .join(", ");
     const summaryParts = [
-      prefs.interests ? (ta ? `ஆர்வம்: ${prefs.interests}` : `interests: ${prefs.interests}`) : "",
-      prefs.strengths ? (ta ? `பலம்: ${prefs.strengths}` : `learning style: ${prefs.strengths}`) : "",
-      prefs.location ? (ta ? `இடம்: ${prefs.location}` : `location: ${prefs.location}`) : "",
-      prefs.constraints ? (ta ? `தேவை: ${prefs.constraints}` : `constraints: ${prefs.constraints}`) : "",
+      prefs.interests ? (ta ? `ஆர்வம்: ${localizeVal(prefs.interests)}` : `interests: ${prefs.interests}`) : "",
+      prefs.strengths ? (ta ? `பலம்: ${localizeVal(prefs.strengths)}` : `learning style: ${prefs.strengths}`) : "",
+      prefs.location ? (ta ? `இடம்: ${localizeVal(prefs.location)}` : `location: ${prefs.location}`) : "",
+      prefs.constraints ? (ta ? `தேவை: ${localizeVal(prefs.constraints)}` : `constraints: ${prefs.constraints}`) : "",
     ].filter(Boolean);
     const prefNote = summaryParts.length > 0 ? ` (${summaryParts.join("; ")})` : "";
+    if (/govt\s*college|government\s*college|அரசு\s*கல்லூரி/i.test(question) || (prefs.constraints ?? "").includes("government colleges")) {
+      return ta
+        ? `உங்கள் விருப்பங்கள்${prefNote} குறிக்கப்பட்டுள்ளன. அரசுப் பொறியியல் கல்லூரிகளைப் பார்க்க, 'கல்லூரிகள்' பக்கத்தில் College Type-ஐ அரசு (Government) என வடிகட்டி பாடப்பிரிவுகளையும் கடந்த ஆண்டுத் தரவையும் ஒப்பிட்டுப் பார்க்கலாம். எந்தப் பிரிவு அல்லது மாவட்டத்தைப் பார்க்க விரும்புகிறீர்கள்?`
+        : `Your preferences${prefNote} are noted. To explore Government engineering colleges, use the Government college-type filter on the Colleges directory and review branches and historical observations before deciding. Which branch or district would you like to check next?`;
+    }
     if (/^\s*(why|ஏன்)\s*[?？]?\s*$/i.test(question)) {
       return ta
         ? `உங்கள் விருப்பங்கள் மற்றும் கற்றல் முறை${prefNote} அடிப்படையில் பொறியியல் பிரிவுகளின் பாடத்திட்டத்தையும் செய்முறைப் பயிற்சிகளையும் முதலில் ஒப்பிட்டுப் பார்ப்பது உதவியாக இருக்கும். குறிப்பிட்ட எந்தப் பாடப்பிரிவைப் பற்றித் தெரிந்துகொள்ள விரும்புகிறீர்கள்?`
