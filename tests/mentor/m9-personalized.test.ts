@@ -1,6 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { explainWithMentorAsync, MentorSessionStore, GeminiStagingMentorProvider, type MentorExplanationProvider, type LlmContextPayload } from "../../src/mentor/index.ts";
+import {
+  explainWithMentorAsync,
+  MentorSessionStore,
+  GeminiStagingMentorProvider,
+  validateLlmReply,
+  validateMentorSiteActions,
+  UnsafeModelOutputError,
+  type MentorExplanationProvider,
+  type LlmContextPayload,
+} from "../../src/mentor/index.ts";
+import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
 
 const env = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
 const questions = ["I enjoy mathematics and physics", "I prefer hands-on learning", "I am new to coding", "Explain that more simply", "Why?", "I prefer Chennai and commute from home", "I enjoy design instead", "What should I check next?"];
@@ -126,4 +136,131 @@ test("M9 live synthetic Tamil and English journeys", { skip: process.env.M9_LIVE
   }
   console.log(JSON.stringify({ LIVE_GEMINI_QA: failures.length ? "FAIL" : "PASS", model: "gemini-3.5-flash-lite", metrics, failures }));
   assert.equal(failures.length, 0, "Live failures reported in sanitized metrics");
+});
+
+test("M9 general college-type exploration passes validator while specific ungrounded college claims fail closed", () => {
+  const m9OpenPayload: LlmContextPayload = {
+    intent: "GENERAL_GUIDANCE",
+    language: "ta",
+    student_question: "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்",
+    student_preferences: { interests: "mathematics, machines", location: "Chennai, Coimbatore", constraints: "government colleges" },
+    selected_offerings: [],
+    shortlist_order_immutable: [],
+    truth_boundary: "Open exploration without specific college offerings.",
+  };
+  assert.ok(
+    validateLlmReply(
+      "சென்னை மற்றும் கோவையில் உள்ள அரசுப் பொறியியல் கல்லூரிகளை TNEA கலந்தாய்வு வழியாக நீங்கள் ஆராயலாம்.",
+      m9OpenPayload
+    ).length > 0
+  );
+  assert.throws(
+    () => validateLlmReply("CEG ஒரு தனியார் கல்லூரி (private college) ஆகும்.", m9OpenPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
+  );
+});
+
+test("M9 supports zero-knowledge -> branch -> location/type -> cutoff handoff without LLM leak, plus reversed order", async () => {
+  const store = new MentorSessionStore();
+  let providerCalls = 0;
+  const provider: MentorExplanationProvider = {
+    name: "gemini",
+    async explain({ payload }) {
+      providerCalls += 1;
+      if (payload.student_question.includes("அரசு")) {
+        return {
+          reply: "சென்னை மற்றும் கோவை அரசுப் பொறியியல் கல்லூரிகளைப் பிரிவு வாரியாகக் 'கல்லூரிகள்' பகுதியில் பார்க்கலாம். எந்தப் பிரிவை முதலில் பார்க்க விரும்புகிறீர்கள்?",
+        };
+      }
+      return {
+        reply: "உங்கள் ஆர்வத்தின் அடிப்படையில் இயந்திரப் பொறியியல் போன்ற துறைகளை ஆராயலாம். செய்முறை கற்றல் உங்களுக்குப் பிடிக்குமா?",
+      };
+    },
+  };
+
+  // Turn 1-3: interest discovery -> Mechanical
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "handoff-ta", intent: "GENERAL_GUIDANCE", question: "எனக்கு பொறியியல் பற்றி தெரியாது", language: "ta" },
+    { env, sessionStore: store, explanationProvider: provider }
+  );
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "handoff-ta", intent: "GENERAL_GUIDANCE", question: "கணிதம், இயந்திரங்கள் பிடிக்கும்", language: "ta" },
+    { env, sessionStore: store, explanationProvider: provider }
+  );
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "handoff-ta", intent: "GENERAL_GUIDANCE", question: "இயந்திரப் பொறியியல் பற்றி சொல்லுங்கள்", language: "ta" },
+    { env, sessionStore: store, explanationProvider: provider }
+  );
+
+  // Turn 4: location + government colleges -> Gemini passes INSTITUTIONAL_STATUS & emits /colleges filter actions
+  const turn4 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "handoff-ta", intent: "GENERAL_GUIDANCE", question: "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்", language: "ta" },
+    { env, sessionStore: store, explanationProvider: provider }
+  );
+  assert.equal(providerCalls, 4);
+  assert.equal(turn4.responseStatus, "AI_ASSISTED_MOCK");
+  const t4Filters = (turn4.suggestedActions ?? []).filter((a) => a.actionKind === "REQUEST_FILTER_VIEW");
+  assert.equal(t4Filters.length, 2);
+  assert.equal(t4Filters[0].payload.district, "Chennai");
+  assert.equal(t4Filters[0].payload.type, "GOVERNMENT");
+  assert.equal(t4Filters[0].payload.branch, "ME");
+  assert.equal(t4Filters[1].payload.district, "Coimbatore");
+
+  // Turn 5: "198 BC" -> deterministic short-circuit (0 Gemini calls), privacy-safe, 1-tap POST comparison actions
+  const turn5 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "handoff-ta", intent: "GENERAL_GUIDANCE", question: "198 BC", language: "ta" },
+    { env, sessionStore: store, explanationProvider: provider }
+  );
+  assert.equal(providerCalls, 4, "Cutoff/community turn must never invoke Gemini");
+  assert.equal(turn5.responseStatus, "DETERMINISTIC");
+  assert.equal(turn5.route, "DETERMINISTIC");
+  assert.equal(turn5.conversationState?.turnCount, 5);
+  const snap = store.m9Snapshot("handoff-ta");
+  assert.ok(!JSON.stringify(snap).includes("198"), "Raw cutoff must not be stored in session snapshot");
+  assert.ok(!JSON.stringify(snap).includes('"BC"'), "Community must not be stored in session snapshot");
+  const t5Actions = (turn5.suggestedActions ?? []).filter((a) => a.actionKind === "REQUEST_FILTER_VIEW");
+  assert.equal(t5Actions.length, 3);
+  assert.equal(t5Actions[0].payload.mode, "POST_COMPARISON");
+  assert.equal(t5Actions[0].payload.cutoff, "198");
+  assert.equal(t5Actions[0].payload.community, "BC");
+  assert.equal(t5Actions[0].payload.district, "Chennai");
+  assert.equal(t5Actions[0].payload.branch, "ME");
+  assert.equal(t5Actions[1].payload.district, "Coimbatore");
+
+  // Reversed order on fresh session: student asks marks + community + city + branch + govt in Turn 1
+  const reversed = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "handoff-rev", intent: "GENERAL_GUIDANCE", question: "198 BC Chennai CS government", language: "en" },
+    { env, sessionStore: store, explanationProvider: provider }
+  );
+  assert.equal(providerCalls, 4, "Direct cutoff/filter query in Turn 1 also skips LLM");
+  assert.equal(reversed.responseStatus, "DETERMINISTIC");
+  const revActions = reversed.suggestedActions ?? [];
+  assert.equal(revActions[0].payload.mode, "POST_COMPARISON");
+  assert.equal(revActions[0].payload.cutoff, "198");
+  assert.equal(revActions[0].payload.community, "BC");
+  assert.equal(revActions[0].payload.district, "Chennai");
+  assert.equal(revActions[0].payload.branch, "CS");
+  assert.equal(revActions[0].payload.type, "GOVERNMENT");
+  assert.equal(revActions[1].payload.mode, "COLLEGES_GET");
+});
+
+test("M9 action validator rejects forged cutoff/community/mode filters and M9 UI includes handoff handlers", () => {
+  const rejected = validateMentorSiteActions([
+    { actionKind: "REQUEST_FILTER_VIEW", canonicalIds: {}, payload: { mode: "POST_COMPARISON", cutoff: "999", community: "BC" }, displayLabel: "Bad cutoff", requiresConfirmation: true, validationResult: "VALID" },
+    { actionKind: "REQUEST_FILTER_VIEW", canonicalIds: {}, payload: { mode: "POST_COMPARISON", cutoff: "198", community: "INVALID" }, displayLabel: "Bad comm", requiresConfirmation: true, validationResult: "VALID" },
+    { actionKind: "REQUEST_FILTER_VIEW", canonicalIds: {}, payload: { mode: "EVIL_REDIRECT", district: "Chennai" }, displayLabel: "Bad mode", requiresConfirmation: true, validationResult: "VALID" },
+  ]);
+  assert.equal(rejected.length, 0);
+
+  const prevEnabled = process.env.MENTOR_QA_ENABLED;
+  process.env.MENTOR_QA_ENABLED = "1";
+  try {
+    const aiHtml = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "ta" }), { m9OwnerAccess: true });
+    assert.match(aiHtml, /POST_COMPARISON/);
+    assert.match(aiHtml, /\/m5-guidance\?lang=ta&from=ai/);
+    assert.match(aiHtml, /\/colleges\?/);
+  } finally {
+    if (prevEnabled === undefined) delete process.env.MENTOR_QA_ENABLED;
+    else process.env.MENTOR_QA_ENABLED = prevEnabled;
+  }
 });

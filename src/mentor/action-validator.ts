@@ -29,7 +29,8 @@ const ALLOWED_GUIDE_SLUGS = new Set([
   "cutoff-meaning",
 ]);
 
-const ALLOWED_FILTER_KEYS = new Set(["district", "branch", "type", "year"]);
+const ALLOWED_FILTER_KEYS = new Set(["district", "branch", "type", "year", "mode", "cutoff", "community"]);
+const VALID_COMMUNITIES = new Set(["OC", "BC", "BCM", "MBC", "SC", "SCA", "ST"]);
 
 function normalizeCollegeCode(code?: string): string | null {
   if (!code || !/^\d{1,4}$/.test(code.trim())) return null;
@@ -77,6 +78,14 @@ function isValidFilterPayload(payload: Readonly<Record<string, string | boolean 
       if (!Number.isInteger(yr) || !HISTORICAL_OBSERVATIONS.getAvailableYears().includes(yr)) {
         return false;
       }
+    } else if (key === "mode") {
+      if (trimmed !== "POST_COMPARISON" && trimmed !== "COLLEGES_GET") return false;
+    } else if (key === "cutoff") {
+      if (!/^\d{2,3}(?:\.\d{1,2})?$/.test(trimmed)) return false;
+      const val = Number(trimmed);
+      if (!Number.isFinite(val) || val < 70 || val > 200) return false;
+    } else if (key === "community") {
+      if (!VALID_COMMUNITIES.has(trimmed)) return false;
     }
   }
   return true;
@@ -163,10 +172,15 @@ export function validateMentorSiteActions(
 export function buildSafeMentorActions(
   workspace: MentorWorkspaceContext,
   language: SupportedLanguage,
-  options: { includeOfficialGuidance?: boolean; includeReset?: boolean; includeShortlist?: boolean } = {}
+  options: {
+    includeOfficialGuidance?: boolean;
+    includeReset?: boolean;
+    includeShortlist?: boolean;
+    extraActions?: readonly MentorSiteAction[];
+  } = {}
 ): MentorSiteAction[] {
   const ta = language === "ta";
-  const proposed: MentorSiteAction[] = [];
+  const proposed: MentorSiteAction[] = [...(options.extraActions ?? [])];
 
   if (options.includeReset) {
     proposed.push({

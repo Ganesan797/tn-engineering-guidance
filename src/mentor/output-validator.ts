@@ -421,26 +421,35 @@ export function validateLlmReply(
           .filter((t): t is string => Boolean(t));
 
         if (groundedTypes.length === 0) {
-          throw new UnsafeModelOutputError(
-            "Generated text contained institution-type claim without governed institutionType grounding",
-            "INSTITUTIONAL_STATUS"
+          const namesSpecificCollegeAlias = Object.values(COHORT_300_METADATA).some((meta) =>
+            meta.aliases.some((alias) => {
+              if (alias.length < 3) return false;
+              const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+              return new RegExp(`\\b${escaped}\\b`, "i").test(clause);
+            })
           );
-        }
+          if (!(payload?.student_preferences && offerings.length === 0 && !namesSpecificCollegeAlias)) {
+            throw new UnsafeModelOutputError(
+              "Generated text contained institution-type claim without governed institutionType grounding",
+              "INSTITUTIONAL_STATUS"
+            );
+          }
+        } else {
+          const isCompatible = (t: string): boolean => {
+            if (claimsPrivate) return t === "SFC";
+            if (claimsAided) return t === "AIDED";
+            if (claimsConstituent) return t === "CONSTITUENT" || t === "GOVERNMENT";
+            if (claimsUniv) return t === "UNIVERSITY" || t === "GOVERNMENT" || t === "CONSTITUENT";
+            if (claimsGovt) return t === "GOVERNMENT" || t === "UNIVERSITY" || t === "CONSTITUENT";
+            return false;
+          };
 
-        const isCompatible = (t: string): boolean => {
-          if (claimsPrivate) return t === "SFC";
-          if (claimsAided) return t === "AIDED";
-          if (claimsConstituent) return t === "CONSTITUENT" || t === "GOVERNMENT";
-          if (claimsUniv) return t === "UNIVERSITY" || t === "GOVERNMENT" || t === "CONSTITUENT";
-          if (claimsGovt) return t === "GOVERNMENT" || t === "UNIVERSITY" || t === "CONSTITUENT";
-          return false;
-        };
-
-        if (!groundedTypes.some(isCompatible)) {
-          throw new UnsafeModelOutputError(
-            `Contradictory institution-type claim for grounded type(s): ${groundedTypes.join(",")}`,
-            "INSTITUTIONAL_STATUS"
-          );
+          if (!groundedTypes.some(isCompatible)) {
+            throw new UnsafeModelOutputError(
+              `Contradictory institution-type claim for grounded type(s): ${groundedTypes.join(",")}`,
+              "INSTITUTIONAL_STATUS"
+            );
+          }
         }
       }
     }

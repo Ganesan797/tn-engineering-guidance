@@ -3657,13 +3657,34 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `}` +
     `if(reachedLimit){var lm=document.createElement('p');lm.className='mentor-status-msg';lm.style.cssText='font-size:0.84rem;color:#92400e;margin:0.25rem 0;';lm.textContent='${limitReachedMsg}';out.appendChild(lm);}` +
     `if(actBox){actBox.innerHTML='';(d.suggestedActions||[]).slice(0,3).forEach(function(a){` +
+    `var isPrimaryFilter=a.actionKind==='REQUEST_FILTER_VIEW'&&a.payload&&a.payload.mode==='POST_COMPARISON';` +
     `var b=document.createElement('button');b.type='button';b.className='mentor-action-btn';` +
-    `b.style.cssText='font-size:0.78rem;padding:0.3rem 0.65rem;min-height:36px;border-radius:8px;border:1px solid #0f766e;background:#fff;color:#0f766e;cursor:pointer;margin-right:6px;margin-top:4px;';` +
+    `b.style.cssText=isPrimaryFilter?'font-size:0.82rem;font-weight:700;padding:0.42rem 0.85rem;min-height:40px;border-radius:10px;border:1px solid #0f766e;background:#0f766e;color:#fff;cursor:pointer;margin-right:6px;margin-top:6px;':'font-size:0.78rem;padding:0.35rem 0.7rem;min-height:38px;border-radius:8px;border:1px solid #0f766e;background:#fff;color:#0f766e;cursor:pointer;margin-right:6px;margin-top:6px;';` +
     `b.textContent=a.displayLabel||a.actionKind;` +
     `b.onclick=function(){` +
     `if(a.actionKind==='RESET_TOPIC'){${resetJs}}` +
     `else if(a.actionKind==='SHOW_OFFICIAL_GUIDANCE'&&a.payload&&a.payload.url==='https://www.tneaonline.org/'){window.open('https://www.tneaonline.org/','_blank','noopener');}` +
     `else if(a.actionKind==='OPEN_SHORTLIST'){window.location.href='?tab=shortlist&lang=${lang}&shortlist=${esc(shortlistIds.join(","))}';}` +
+    `else if(a.actionKind==='VIEW_OTHER_COLLEGES_FOR_BRANCH'&&a.canonicalIds&&a.canonicalIds.branchId){var bu=new URLSearchParams({view:'colleges',lang:'${lang}',from:'ai',branch:String(a.canonicalIds.branchId)});window.location.href='/colleges?'+bu.toString();}` +
+    `else if(a.actionKind==='REQUEST_FILTER_VIEW'&&a.payload){` +
+    `if(a.payload.mode==='POST_COMPARISON'){` +
+    `var f=document.createElement('form');f.method='POST';f.action='/m5-guidance?lang=${lang}&from=ai';f.style.display='none';` +
+    `var fields={tab:'comparison',searched:'1'};` +
+    (shortlistIds.length > 0 ? `fields.shortlist='${esc(shortlistIds.join(","))}';` : ``) +
+    `if(a.payload.cutoff)fields.cutoff=String(a.payload.cutoff);` +
+    `if(a.payload.community){fields.community_selected='1';fields.community=String(a.payload.community);}` +
+    `if(a.payload.branch)fields.branch=String(a.payload.branch);` +
+    `if(a.payload.district)fields.district=String(a.payload.district);` +
+    `if(a.payload.type)fields.type=String(a.payload.type);` +
+    `if(a.payload.year)fields.year=String(a.payload.year);` +
+    `Object.keys(fields).forEach(function(k){var inp=document.createElement('input');inp.type='hidden';inp.name=k;inp.value=fields[k];f.appendChild(inp);});` +
+    `document.body.appendChild(f);f.submit();` +
+    `}else{` +
+    `var cu=new URLSearchParams({view:'colleges',lang:'${lang}',from:'ai'});` +
+    `['branch','district','type','year'].forEach(function(k){if(a.payload[k])cu.set(k,String(a.payload[k]));});` +
+    `window.location.href='/colleges?'+cu.toString();` +
+    `}` +
+    `}` +
     `};actBox.appendChild(b);});}` +
     `}).catch(function(){` +
     `window.__mentorPending_${idPrefix}=false;` +

@@ -3,6 +3,7 @@ import {
   resolveBoundedContext,
 } from "./context-resolver.ts";
 import { updateM9Preferences } from "./m9-preferences.ts";
+import { buildM9CutoffHandoffReply, detectM9Stage3Handoff, proposeM9HandoffActions } from "./m9-handoff.ts";
 import { buildVettedFallbackReply } from "./fallback-replies.ts";
 import {
   buildMentorWorkspaceContext,
@@ -63,6 +64,7 @@ export * from "./request-schema.ts";
 export * from "./runtime.ts";
 export * from "./practical-facts.ts";
 export * from "./knowledge-retriever.ts";
+export * from "./m9-handoff.ts";
 
 export interface MentorOperationalEvent {
   readonly mentor_route: MentorResponse["route"];
@@ -472,6 +474,9 @@ function handleNonExplanationOrLimit(
         includeOfficialGuidance:
           responseStatus === "OFFICIAL_ESCALATION" || responseStatus === "INSUFFICIENT_EVIDENCE",
         includeReset: temporaryConversation.turnCount >= 1,
+        ...(request.m9Mode && routed.route === "DETERMINISTIC"
+          ? { extraActions: proposeM9HandoffActions(detectM9Stage3Handoff(minimizedQuestion, separated.explicitPreferences), language) }
+          : {}),
       }),
       officialEscalation,
       conversationState: nextConv,
@@ -732,6 +737,69 @@ export async function explainWithMentorAsync(
       fallback_source: null,
       validator_category: null,
       provider_status: "BYPASS_MOCK",
+      latency_ms: Date.now() - started,
+    });
+    return res;
+  }
+
+  const m9Handoff = request.m9Mode
+    ? detectM9Stage3Handoff(minimizedQuestion, separated.explicitPreferences)
+    : null;
+  const extraM9Actions = m9Handoff ? proposeM9HandoffActions(m9Handoff, language) : [];
+
+  if (
+    request.m9Mode &&
+    m9Handoff?.isCutoffOrCommunityQuery &&
+    context.selected_evidence.length === 0
+  ) {
+    const handoffPacket = buildMentorGroundingPacket(separated, context, {
+      retrievalStatus: "NOT_INVOKED",
+    });
+    const handoffReply = buildM9CutoffHandoffReply(m9Handoff, language);
+    const nextConv = recordServerTurn(
+      temporaryConversation,
+      "[cutoff-comparison-handoff]",
+      "",
+      "DETERMINISTIC"
+    );
+    sessionStore.saveTurn(request.sessionId, nextConv);
+    const res: MentorResponse = {
+      status: "ok",
+      responseStatus: "DETERMINISTIC",
+      mentorMode: providerMode,
+      providerMode,
+      explanationSource: "NONE",
+      provider: "none",
+      route: "DETERMINISTIC",
+      contextOutcome: context.context_outcome,
+      language,
+      disclosure,
+      provenance,
+      reply: handoffReply,
+      contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeShortlist: governedWorkspace.shortlistIdsInOrder.length > 0,
+        includeReset: temporaryConversation.turnCount >= 1,
+        extraActions: extraM9Actions,
+      }),
+      officialEscalation: null,
+      conversationState: nextConv,
+      groundingPacket: handoffPacket,
+      fallbackSource: null,
+      validatorError: null,
+    };
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: providerMode,
+      provider: res.provider,
+      response_status: "DETERMINISTIC",
+      validation_result: "BYPASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "NONE",
       latency_ms: Date.now() - started,
     });
     return res;
@@ -1009,6 +1077,7 @@ export async function explainWithMentorAsync(
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
         includeShortlist: governedWorkspace.shortlistIdsInOrder.length > 0,
         includeReset: temporaryConversation.turnCount >= 1,
+        extraActions: extraM9Actions,
       }),
       officialEscalation: null,
       conversationState: nextConv,
@@ -1089,6 +1158,7 @@ export async function explainWithMentorAsync(
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
         includeOfficialGuidance: true,
         includeReset: temporaryConversation.turnCount >= 1,
+        extraActions: extraM9Actions,
       }),
       officialEscalation: {
         reason: "PROVIDER_FAILURE",
