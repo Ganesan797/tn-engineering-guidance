@@ -81,6 +81,8 @@ export function renderStudentEntryPage(
 .home-hero-copy{text-align:left;min-width:0}
 .home-title{font-size:2.05rem;font-weight:800;color:#0F2C59;line-height:1.25;margin:0 0 8px;letter-spacing:-0.02em;word-break:break-word}
 .home-sub{font-size:1rem;color:#475569;line-height:1.55;margin:0;max-width:56ch}
+.home-ai-secondary{max-width:920px;margin:0 auto;padding:6px 24px 14px;box-sizing:border-box}
+.home-ai-secondary-label{margin:0 0 10px;font-size:0.9rem;font-weight:750;color:#475569}
 .home-ai-card{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(135deg,#0F766E 0%,#115E59 55%,#0D4F4B 100%);color:#FFFFFF;border:1px solid rgba(204,251,241,0.28);border-radius:20px;padding:20px 22px;margin:0;text-decoration:none;box-shadow:0 12px 28px rgba(15,118,110,0.22);transition:transform 0.18s ease,box-shadow 0.18s ease}
 .home-ai-card::before{content:"";position:absolute;top:-45%;right:-10%;width:240px;height:240px;background:radial-gradient(circle,rgba(153,246,228,0.22) 0%,rgba(153,246,228,0) 70%);pointer-events:none}
 .home-ai-card::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,0.12) 50%,transparent 70%);transform:translateX(-120%);transition:transform 0.7s ease;pointer-events:none}
@@ -135,6 +137,7 @@ export function renderStudentEntryPage(
   .home-sub{font-size:0.85rem;line-height:1.45}
   .home-ask-wrap{padding:10px 12px;border-radius:16px}
   .home-search-section{padding:4px 14px 12px}
+  .home-ai-secondary{padding:6px 14px 12px}
   .home-ai-card{flex-direction:column;align-items:stretch;gap:12px;padding:16px;border-radius:16px;margin-bottom:0}
   .home-ai-title{font-size:1.08rem}
   .home-ai-sub{font-size:0.84rem}
