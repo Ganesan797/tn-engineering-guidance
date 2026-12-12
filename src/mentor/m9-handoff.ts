@@ -70,7 +70,8 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
   { code: "AD", taLabel: "AD (AI & DS)", enLabel: "AI & DS", pattern: /\b(?:AI\s*&?\s*DS|AIDS|Artificial\s+Intelligence)\b|செயற்கை\s*நுண்ணறிவு/i },
   { code: "EC", taLabel: "EC (ECE)", enLabel: "ECE", pattern: /\b(?:ECE|Electronics\s+and\s+Communication)\b|\bEC\b|எலக்ட்ரானிக்ஸ்/i },
   { code: "EE", taLabel: "EE (EEE)", enLabel: "EEE", pattern: /\b(?:EEE|Electrical\s+and\s+Electronics)\b|\bEE\b/i },
-  { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\b(?:mech|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்|இயந்திரப்\s*பொறியியல்/i },
+  { code: "IC", taLabel: "IC (கருவியியல் மற்றும் கட்டுப்பாட்டுப் பொறியியல்)", enLabel: "Instrumentation and Control", pattern: /\b(?:instrumentation(?:\s+and\s+control)?|control\s+and\s+instrumentation)\b|கருவியியல்/i },
+  { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\b(?:mech|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்|இயந்திரப்\s*பொறியியல(?:்|ில்|ுக்கு|ை|்?பற்றி)?/i },
   { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\bME\b/ },
   { code: "CE", taLabel: "CE (கட்டுமானப் பொறியியல்)", enLabel: "Civil (CE)", pattern: /\bcivil(?:\s+engineering)?\b|சிவில்|கட்டுமானப்\s*பொறியியல்/i },
   { code: "CE", taLabel: "CE (கட்டுமானப் பொறியியல்)", enLabel: "Civil (CE)", pattern: /\bCE\b/ },
@@ -535,7 +536,7 @@ const INTEREST_TO_BRANCHES: Record<string, readonly string[]> = {
   mathematics: ["CS", "EC", "ME"],
   physics: ["EC", "EE", "ME"],
   computing: ["CS", "AD"],
-  electronics: ["EC", "EE", "BM"],
+  electronics: ["EC", "EE", "IC"],
   machines: ["ME", "AU"],
   design: ["CE", "ME", "AU"],
   chemistry: ["CH", "FD", "BT"],
@@ -552,9 +553,18 @@ export function buildM9DirectoryGrounding(input: {
   branchOverviews: M9ApprovedBranchOverview[];
 } {
   const { signal, question, preferences, language } = input;
+  const normalizedQuestion = question.toLocaleLowerCase();
+  const explicitlyNamedColleges = Object.entries(COHORT_300_METADATA)
+    .filter(([, meta]) => meta.aliases.some((alias) => {
+      const normalizedAlias = alias.trim().toLocaleLowerCase();
+      const escapedAlias = normalizedAlias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return normalizedAlias.length > 1 && new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapedAlias}(?=$|[^\\p{L}\\p{N}])`, "u").test(normalizedQuestion);
+    }))
+    .map(([code]) => code);
   const asksColleges =
     signal.districts.length > 0 ||
     signal.type !== null ||
+    explicitlyNamedColleges.length > 0 ||
     /\b(?:colleges?|which\s+colleges?|where\s+can\s+i\s+study|institute|campus)\b|கல்லூரி/i.test(question);
 
   const directoryMatches: M9DirectoryCollegeSummary[] = [];
@@ -568,6 +578,7 @@ export function buildM9DirectoryGrounding(input: {
 
     const candidates: M9DirectoryCollegeSummary[] = [];
     for (const [collegeCode, meta] of Object.entries(COHORT_300_METADATA)) {
+      if (explicitlyNamedColleges.length > 0 && !explicitlyNamedColleges.includes(collegeCode)) continue;
       if (signal.districts.length > 0) {
         const distMatch = signal.districts.some(
           (d) => d.toLowerCase() === meta.district.trim().toLowerCase()
@@ -643,7 +654,10 @@ export function buildM9DirectoryGrounding(input: {
     branchOverviews.push({
       code: profile.id,
       title: lines[0] ?? formatBranchLabel(profile.id, language),
-      overview: lines.slice(0, 3).join(" "),
+      // Pass the complete approved five-part profile (field, learning,
+      // applications, limits and next exploration) so M9 can explain before
+      // offering a college handoff. New copy remains subject to M4 approval.
+      overview: lines.join("\n\n"),
       source: profile.evidence.scope,
     });
   }
@@ -688,8 +702,8 @@ export function proposeM9FollowUps(input: {
 
   if (signal.branch === "ME") {
     return ta
-      ? ["ME மற்றும் AU வித்தியாசம் என்ன?", "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்"]
-      : ["What is the difference between ME and AU?", "Government colleges in Chennai and Coimbatore"];
+      ? ["ME-யில் என்ன கற்பார்கள், அதன் பயன்பாடு என்ன?", "ME மற்றும் AU பாடங்களில் என்ன வித்தியாசம்?"]
+      : ["What do students learn in ME and where is it applied?", "How do ME and AU courses differ?"];
   }
   if (signal.branch === "CS" || signal.branch === "AD") {
     return ta
@@ -698,8 +712,8 @@ export function proposeM9FollowUps(input: {
   }
   if (signal.branch === "EC" || signal.branch === "EE") {
     return ta
-      ? ["ECE மற்றும் EEE வித்தியாசம் என்ன?", "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்"]
-      : ["What is the difference between ECE and EEE?", "Government colleges in Chennai and Coimbatore"];
+      ? ["ECE, EEE, கருவியியல் துறைகள் எப்படி வேறுபடுகின்றன?", "இந்தப் பாடங்களுக்குப் பிறகு என்ன கற்றல் வழிகள் உள்ளன?"]
+      : ["How do ECE, EEE and Instrumentation differ?", "What further study areas connect to these subjects?"];
   }
   if (signal.branch) {
     return ta
@@ -714,6 +728,6 @@ export function proposeM9FollowUps(input: {
   }
 
   return ta
-    ? ["எனக்கு கணிதம் மற்றும் இயந்திரங்கள் பிடிக்கும்", "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்"]
-    : ["I enjoy mathematics and machines", "Government colleges in Chennai and Coimbatore"];
+    ? ["எனக்கு கணிதம் மற்றும் இயந்திரங்கள் பிடிக்கும்", "பொறியியல் படிப்புகளில் என்னென்ன கற்கலாம்?"]
+    : ["I enjoy mathematics and machines", "What can students learn in engineering?"];
 }

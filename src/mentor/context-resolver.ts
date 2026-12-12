@@ -264,7 +264,8 @@ export function detectRequestedBranchCodes(question: string): string[] {
     { code: "CS", pattern: /\b(?:cse|cs|computer\s+science)\b/i },
     { code: "EC", pattern: /\b(?:ece|ec|electronics\s+and\s+communication)\b/i },
     { code: "EE", pattern: /\b(?:eee|ee|electrical\s+and\s+electronics)\b/i },
-    { code: "ME", pattern: /\b(?:mech|me|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்/i },
+    { code: "IC", pattern: /\b(?:instrumentation(?:\s+and\s+control)?|control\s+and\s+instrumentation)\b|கருவியியல்/i },
+    { code: "ME", pattern: /\b(?:mech|me|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்|இயந்திரப்\s*பொறியியல(?:்|ில்|ுக்கு|ை|்?பற்றி)?/i },
     { code: "CE", pattern: /\b(?:civil|ce|civil\s+engineering)\b|சிவில்/i },
     { code: "IT", pattern: /\b(?:it|information\s+technology)\b/i },
     { code: "AD", pattern: /\b(?:ai\s*&?\s*ds|aids|artificial\s+intelligence\s+and\s+data\s+science)\b/i },
@@ -307,9 +308,10 @@ export function isCodingReadinessQuery(
 export function isBranchStudyQuery(question: string): boolean {
   const q = question.trim();
   if (!q || CUTOFF_MENTION_RE.test(q)) return false;
-  if (/என்ன\s*படிப்பேன்|என்ன\s*படிப்போம்|what\s+will\s+i\s+study|what\s+do\s+you\s+study|பத்தி\s*சொல்லுங்க/i.test(q)) {
+  if (/என்ன\s*படிப்ப(?:ார்கள்|ோம்|ேன்|ீர்கள்)|what\s+(?:will\s+i|do\s+(?:you|students))\s+study|பத்தி\s*சொல்லுங்க/i.test(q)) {
     return true;
   }
+  if (detectRequestedBranchCodes(q).length > 0 && /\b(?:course|curriculum|learn|learning|application|career|work|job|good\s+choice|suit|fit|field)\b|என்ன\s*கற்றல்|வேலை|தொழில்|பயன்பாடு|பாடத்திட்டம்|பொருத்தமா/i.test(q)) return true;
   return (
     detectRequestedBranchCodes(q).length >= 2 &&
     /\b(difference|compare|vs)\b|வித்தியாசம்/i.test(q)

@@ -11,6 +11,7 @@ import {
   type LlmContextPayload,
 } from "../../src/mentor/index.ts";
 import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
+import { buildM9DirectoryGrounding, detectM9Stage3Handoff, proposeM9FollowUps } from "../../src/mentor/m9-handoff.ts";
 
 const env = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
 const questions = ["I enjoy mathematics and physics", "I prefer hands-on learning", "I am new to coding", "Explain that more simply", "Why?", "I prefer Chennai and commute from home", "I enjoy design instead", "What should I check next?"];
@@ -362,6 +363,81 @@ test("M9 Task 4 & Task 5: 5-turn Student Funnel passes with adaptive follow-up c
   assert.notEqual(t2.suggestedFollowUps?.[0], t3.suggestedFollowUps?.[0]);
   assert.notEqual(t3.suggestedFollowUps?.[0], t4.suggestedFollowUps?.[0]);
   assert.match(t5.suggestedFollowUps?.[0] ?? "", /7\.5%|முதல் பட்டதாரி/);
+});
+
+test("M9 explore-first career depth: five synthetic questions ground branch learning before optional directory handoff", async () => {
+  const noKnowledge = "I do not know where to begin with engineering";
+  const noviceSignal = detectM9Stage3Handoff(noKnowledge);
+  assert.deepEqual(proposeM9FollowUps({ signal: noviceSignal, question: noKnowledge, language: "en", turnCount: 1 }), [
+    "I enjoy mathematics and machines", "What can students learn in engineering?",
+  ]);
+
+  const electronicsQuestion = "Explain ECE vs EEE vs Instrumentation and Control";
+  const electronicsSignal = detectM9Stage3Handoff(electronicsQuestion);
+  const electronics = buildM9DirectoryGrounding({ signal: electronicsSignal, question: electronicsQuestion, language: "en" });
+  assert.deepEqual(electronics.branchOverviews.map((item) => item.code), ["EC", "EE", "IC"]);
+  for (const item of electronics.branchOverviews) {
+    assert.match(item.overview, /curriculum|cited/i);
+    assert.match(item.overview, /Explore|Inspect|Use the cited curriculum/i);
+  }
+  assert.deepEqual(proposeM9FollowUps({ signal: electronicsSignal, question: electronicsQuestion, language: "en", turnCount: 2 }), [
+    "How do ECE, EEE and Instrumentation differ?", "What further study areas connect to these subjects?",
+  ]);
+  const electronicsTamil = buildM9DirectoryGrounding({
+    signal: detectM9Stage3Handoff("ECE, EEE, கருவியியல் துறைகளின் வித்தியாசம் என்ன?"),
+    question: "ECE, EEE, கருவியியல் துறைகளின் வித்தியாசம் என்ன?",
+    language: "ta",
+  });
+  assert.deepEqual(electronicsTamil.branchOverviews.map((item) => item.code), ["EC", "EE", "IC"]);
+  assert.ok(electronicsTamil.branchOverviews[2]?.overview.includes("உணரிகள்"));
+
+  const mechanicalQuestion = "What do Mechanical Engineering students study and what career paths can I explore?";
+  const mechanicalSignal = detectM9Stage3Handoff(mechanicalQuestion);
+  const mechanical = buildM9DirectoryGrounding({ signal: mechanicalSignal, question: mechanicalQuestion, language: "en" });
+  assert.equal(mechanical.branchOverviews[0]?.code, "ME");
+  assert.match(mechanical.branchOverviews[0]?.overview ?? "", /Thermodynamics|heat transfer|machine design/i);
+
+  const fitQuestion = "Is Mechanical Engineering at GCT a good choice?";
+  const fitSignal = detectM9Stage3Handoff(fitQuestion);
+  const fit = buildM9DirectoryGrounding({ signal: fitSignal, question: fitQuestion, language: "en" });
+  assert.equal(fit.branchOverviews[0]?.code, "ME");
+  assert.deepEqual(fit.directoryMatches.map((item) => item.college_code), ["2005"]);
+  assert.deepEqual(fit.directoryMatches[0]?.matching_branches, ["ME"]);
+
+  const cutoffQuestion = "My cutoff is 198, show colleges";
+  const cutoffSignal = detectM9Stage3Handoff(cutoffQuestion);
+  assert.equal(cutoffSignal.isCutoffOrCommunityQuery, true);
+  const cutoffAndCollege = buildM9DirectoryGrounding({ signal: cutoffSignal, question: cutoffQuestion, language: "en" });
+  assert.ok(cutoffAndCollege.directoryMatches.length > 0, "Direct comparison intent can still receive governed directory grounding");
+  assert.equal(electronicsSignal.cutoff, null, "Educational branch comparison must not synthesize cutoff input");
+
+  const failedProvider: MentorExplanationProvider = { name: "gemini", async explain() { throw new Error("synthetic provider unavailable"); } };
+  const fallback = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "career-depth-me", question: mechanicalQuestion, language: "en" },
+    { env, sessionStore: new MentorSessionStore(), explanationProvider: failedProvider },
+  );
+  assert.equal(fallback.responseStatus, "FALLBACK");
+  assert.match(fallback.reply, /heat transfer|Thermodynamics/i);
+  assert.match(fallback.reply, /further.study|work areas|job/i);
+  assert.doesNotMatch(fallback.reply, /safe choice|admission chance|best college|guaranteed/i);
+
+  const mechanicalTamilQuestion = "இயந்திரப் பொறியியலில் என்ன படிப்பார்கள், அடுத்து என்ன ஆராயலாம்?";
+  const mechanicalTamilFallback = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "career-depth-me-ta", question: mechanicalTamilQuestion, language: "ta" },
+    { env, sessionStore: new MentorSessionStore(), explanationProvider: failedProvider },
+  );
+  assert.equal(mechanicalTamilFallback.responseStatus, "FALLBACK");
+  assert.match(mechanicalTamilFallback.reply, /வெப்பப் பரிமாற்றம்|இயந்திர வடிவமைப்பு/);
+  assert.match(mechanicalTamilFallback.reply, /மேற்படிப்பு|திசைகளை மேலும் ஆராயலாம்/);
+
+  const fitFallback = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "career-depth-gct", question: fitQuestion, language: "en" },
+    { env, sessionStore: new MentorSessionStore(), explanationProvider: failedProvider },
+  );
+  assert.equal(fitFallback.responseStatus, "FALLBACK");
+  assert.match(fitFallback.reply, /Government College of Technology.*2005/);
+  assert.match(fitFallback.reply, /exact.*syllabus|project subjects/i);
+  assert.doesNotMatch(fitFallback.reply, /best|top|ranked|admission chance|guaranteed/i);
 });
 
 test("M9 student-prompt hardening: MPC subject marks, hostel safety, prediction handoff, 7.5%+FG, Tanglish kovai, and lateral entry", async () => {

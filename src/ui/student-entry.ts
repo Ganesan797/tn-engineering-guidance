@@ -275,7 +275,7 @@ export function renderStudentEntryPage(
 
       const sparkleIcon = `<span class="home-ai-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2ZM19 16L20.1 18.9L23 20L20.1 21.1L19 24L17.9 21.1L15 20L17.9 18.9L19 16Z"/></svg></span>`;
 
-      const heroWithAiSection = `<section class="home-hero-band" aria-labelledby="home-hero-title">
+      const heroSection = `<section class="home-hero-band" aria-labelledby="home-hero-title">
         <div class="home-hero-inner">
           <div class="home-hero-top">
             ${heroImg}
@@ -285,17 +285,6 @@ export function renderStudentEntryPage(
             </div>
           </div>
 
-          <a class="home-ai-card" href="/internal/m9-auth">
-            <div class="home-ai-body">
-              <div class="home-ai-head">
-                ${sparkleIcon}
-                <span class="home-ai-badge">${ta ? "உரிமையாளர் சோதனை · முன்னோட்டம்" : "Owner preview · Restricted testing"}</span>
-              </div>
-              <strong class="home-ai-title">${ta ? "AI வழிகாட்டலைத் தொடங்கு" : "Start AI Guidance"}</strong>
-              <span class="home-ai-sub">${ta ? "உங்கள் ஆர்வம், விருப்பம், சூழ்நிலைக்கு ஏற்ப வழிகாட்டல்" : "Explore engineering options based on your interests and preferences."}</span>
-            </div>
-            <span class="home-ai-cta">${ta ? "தொடங்குங்கள் →" : "Start →"}</span>
-          </a>
         </div>
       </section>`;
 
@@ -319,6 +308,21 @@ export function renderStudentEntryPage(
             <span class="home-path-cta">${ta ? "கட்-ஆஃப் கணக்கிடுங்கள் →" : "Check cutoff &amp; colleges →"}</span>
           </a>
         </div>
+      </section>`;
+
+      const aiQuestionSection = `<section class="home-ai-secondary" aria-label="${ta ? "கூடுதல் கேள்வி உதவி" : "Optional question help"}">
+        <p class="home-ai-secondary-label">${ta ? "ஒரு கேள்வி இருக்கிறதா?" : "Have a question?"}</p>
+        <a class="home-ai-card" href="/internal/m9-auth">
+          <div class="home-ai-body">
+            <div class="home-ai-head">
+              ${sparkleIcon}
+              <span class="home-ai-badge">${ta ? "உரிமையாளர் சோதனை · முன்னோட்டம்" : "Owner preview · Restricted testing"}</span>
+            </div>
+            <strong class="home-ai-title">${ta ? "AI வழிகாட்டல்" : "AI Guidance"}</strong>
+            <span class="home-ai-sub">${ta ? "விருப்பமாக ஒரு கேள்வியைக் கேட்டு ஆராயுங்கள்" : "Optionally ask a question and explore further."}</span>
+          </div>
+          <span class="home-ai-cta">${ta ? "கேளுங்கள் →" : "Ask →"}</span>
+        </a>
       </section>`;
 
       const searchSection = `<section class="home-search-section" aria-label="${ta ? "TNEA கேள்வித் தேடல்" : "TNEA question search"}">
@@ -353,7 +357,7 @@ export function renderStudentEntryPage(
         <a href="/colleges?lang=${language}">${ta ? "கல்லூரிகள் பட்டியல்" : "Colleges Directory"}</a>
       </nav>`;
 
-      return shell(`${heroWithAiSection}${pathsSection}${searchSection}${quietLinks}${ownerEntry}`, "guide", "home");
+      return shell(`${heroSection}${pathsSection}${aiQuestionSection}${searchSection}${quietLinks}${ownerEntry}`, "guide", "home");
     }
     const directions = `<nav aria-label="${message("entry.next")}"><h2>${message("entry.next")}</h2><ul>${route !== "beginner" ? `<li>${link("beginner", "entry.beginner")}</li>` : ""}${route !== "personal" ? `<li>${link("personal", "entry.personal")}</li>` : ""}<li>${link("home", "entry.return")}</li></ul></nav>`;
     if (route === "beginner") {
