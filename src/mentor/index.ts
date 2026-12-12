@@ -1,5 +1,6 @@
 import {
   buildLlmContextPayload,
+  detectRequestedBranchCodes,
   resolveBoundedContext,
 } from "./context-resolver.ts";
 import { updateM9Preferences } from "./m9-preferences.ts";
@@ -356,8 +357,20 @@ function resolveAuthoritativeContext(
         resetRequested: request.resetTopic,
       });
 
+  const isBranchCorrection = /\b(?:actually|instead of|rather than|correction)\b|பதிலாக|திருத்த/i.test(minimizedQuestion);
+  const currentBranchText = /பதிலாக/i.test(minimizedQuestion)
+    ? minimizedQuestion.split(/பதிலாக/i).at(-1) ?? minimizedQuestion
+    : minimizedQuestion.split(/\binstead of\b|\brather than\b/i)[0];
+  const explicitBranchCodes = request.m9Mode ? detectRequestedBranchCodes(isBranchCorrection ? currentBranchText : minimizedQuestion).slice(0, 3) : [];
   const explicitPreferences = request.m9Mode
-    ? updateM9Preferences(temporaryConversation.preferences ?? {}, minimizedQuestion, request.explicitPreferences)
+    ? {
+        ...updateM9Preferences(temporaryConversation.preferences ?? {}, minimizedQuestion, request.explicitPreferences),
+        ...(explicitBranchCodes.length > 0
+          ? { branchInterest: explicitBranchCodes.join(",") }
+          : temporaryConversation.preferences?.branchInterest && !request.resetTopic && !isBranchCorrection
+            ? { branchInterest: temporaryConversation.preferences.branchInterest }
+            : {}),
+      }
     : sanitizeExplicitPreferences(request.explicitPreferences);
   if (request.m9Mode) temporaryConversation = { ...temporaryConversation, maxTurns: 8, preferences: explicitPreferences };
   const separated: SeparatedMentorContext = {

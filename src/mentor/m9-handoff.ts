@@ -214,6 +214,8 @@ function extractBranch(
       return rule.code;
     }
   }
+  const priorBranch = preferences?.branchInterest?.split(",")[0];
+  if (priorBranch && VALID_BRANCHES.has(priorBranch)) return priorBranch;
   const interests = new Set(
     (preferences?.interests ?? "")
       .split(",")
@@ -635,6 +637,10 @@ export function buildM9DirectoryGrounding(input: {
   if (signal.branch) branchCodesToInclude.add(signal.branch);
   for (const rule of BRANCH_RULES) {
     if (rule.pattern.test(question)) branchCodesToInclude.add(rule.code);
+  }
+  for (const code of preferences?.branchInterest?.split(",") ?? []) {
+    if (branchCodesToInclude.size >= 3) break;
+    if (RELEASED_BRANCH_MAP.has(code)) branchCodesToInclude.add(code);
   }
   if (branchCodesToInclude.size === 0 && preferences?.interests) {
     for (const part of preferences.interests.split(",")) {

@@ -311,7 +311,7 @@ export function isBranchStudyQuery(question: string): boolean {
   if (/என்ன\s*படிப்ப(?:ார்கள்|ோம்|ேன்|ீர்கள்)|what\s+(?:will\s+i|do\s+(?:you|students))\s+study|பத்தி\s*சொல்லுங்க/i.test(q)) {
     return true;
   }
-  if (detectRequestedBranchCodes(q).length > 0 && /\b(?:course|curriculum|learn|learning|application|career|work|job|good\s+choice|suit|fit|field)\b|என்ன\s*கற்றல்|வேலை|தொழில்|பயன்பாடு|பாடத்திட்டம்|பொருத்தமா/i.test(q)) return true;
+  if (detectRequestedBranchCodes(q).length > 0 && /\b(?:course|curriculum|learn|learning|application|career|work|job|good\s+(?:choice|option)|worth\s+(?:choosing|taking)|suit|fit|field)\b|என்ன\s*கற்றல்|வேலை|தொழில்|பயன்பாடு|பாடத்திட்டம்|பொருத்தமா|பொருந்துமா|பொருந்தாதா|நல்ல\s*தேர்வ|சரியான\s*தேர்வ/i.test(q)) return true;
   return (
     detectRequestedBranchCodes(q).length >= 2 &&
     /\b(difference|compare|vs)\b|வித்தியாசம்/i.test(q)

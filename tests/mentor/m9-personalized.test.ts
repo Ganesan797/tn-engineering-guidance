@@ -438,6 +438,49 @@ test("M9 explore-first career depth: five synthetic questions ground branch lear
   assert.match(fitFallback.reply, /Government College of Technology.*2005/);
   assert.match(fitFallback.reply, /exact.*syllabus|project subjects/i);
   assert.doesNotMatch(fitFallback.reply, /best|top|ranked|admission chance|guaranteed/i);
+
+  const fitFallbackTa = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "career-depth-gct-ta", question: "கோவை GCT-ல் Mechanical Engineering எடுப்பது நல்ல தேர்வா?", language: "ta" },
+    { env, sessionStore: new MentorSessionStore(), explanationProvider: failedProvider },
+  );
+  assert.equal(fitFallbackTa.responseStatus, "FALLBACK");
+  assert.match(fitFallbackTa.reply, /வெப்பப் பரிமாற்றம்|இயந்திர வடிவமைப்பு|இயந்திரவியல்/);
+  assert.match(fitFallbackTa.reply, /Government College of Technology.*2005/);
+  assert.doesNotMatch(fitFallbackTa.reply, /சிறந்தது|தான் நல்லது|உறுதியாக கிடைக்கும்/);
+});
+
+test("M9 retains a governed branch cue for a career follow-up and gives verification questions without college claims", async () => {
+  const store = new MentorSessionStore();
+  const unavailable: MentorExplanationProvider = { name: "gemini", async explain() { throw new Error("synthetic provider unavailable"); } };
+  const first = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "branch-cue", question: "What do students learn in Mechanical Engineering?", language: "en" },
+    { env, sessionStore: store, explanationProvider: unavailable },
+  );
+  assert.equal(first.conversationState?.preferences?.branchInterest, "ME");
+  const second = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "branch-cue", question: "What career and higher-study areas could follow?", language: "en" },
+    { env, sessionStore: store, explanationProvider: unavailable },
+  );
+  assert.equal(second.conversationState?.preferences?.branchInterest, "ME");
+  assert.match(second.reply, /mechanical design|thermal subjects/i);
+  assert.doesNotMatch(second.reply, /Government College of Technology|cutoff|placement guarantee/i);
+  const third = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "branch-cue", question: "What should I ask the college or current students?", language: "en" },
+    { env, sessionStore: store, explanationProvider: unavailable },
+  );
+  assert.match(third.reply, /exact.*syllabus|lab and project/i);
+  assert.match(third.reply, /unknown/i);
+  const corrected = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "branch-cue", question: "Actually I prefer design instead of Mechanical Engineering", language: "en" },
+    { env, sessionStore: store, explanationProvider: unavailable },
+  );
+  assert.equal(corrected.conversationState?.preferences?.branchInterest, undefined);
+  assert.match(corrected.conversationState?.preferences?.interests ?? "", /design/);
+  const reset = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "branch-cue", resetTopic: true, question: "I am new to engineering", language: "en" },
+    { env, sessionStore: store, explanationProvider: unavailable },
+  );
+  assert.equal(reset.conversationState?.preferences?.branchInterest, undefined);
 });
 
 test("M9 student-prompt hardening: MPC subject marks, hostel safety, prediction handoff, 7.5%+FG, Tanglish kovai, and lateral entry", async () => {
