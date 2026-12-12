@@ -91,8 +91,7 @@ function parseRawSubjectMarks(question: string): {
   const hasPhysics = /\bphysics\b|இயற்பியல்/i.test(question);
   const hasChem = /\bchemistry\b|வேதியியல்/i.test(question);
   const subjectCount = Number(hasMaths) + Number(hasPhysics) + Number(hasChem);
-  const hasExplicitCutoffWord = /\b(?:cutoff|cut-off)\b|கட்-?ஆஃப்/i.test(question);
-  if (subjectCount < 2 || hasExplicitCutoffWord) {
+  if (subjectCount < 2) {
     return { isRawSubjectMarksQuery: false, subjectMarks: null };
   }
   const grab = (re: RegExp): number | null => {
@@ -115,6 +114,10 @@ function parseRawSubjectMarks(question: string): {
       isRawSubjectMarksQuery: true,
       subjectMarks: { maths, physics, chemistry, computedCutoff },
     };
+  }
+  const hasExplicitCutoffValue = /(?:cutoff|cut-off|கட்-?ஆஃப்)[^0-9]{0,12}(?:200(?:\.\d+)?|1\d{2}(?:\.\d+)?|[789]\d(?:\.\d+)?)/i.test(question);
+  if (hasExplicitCutoffValue) {
+    return { isRawSubjectMarksQuery: false, subjectMarks: null };
   }
   return { isRawSubjectMarksQuery: true, subjectMarks: null };
 }

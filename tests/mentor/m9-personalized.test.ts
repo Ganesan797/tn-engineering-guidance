@@ -375,7 +375,7 @@ test("M9 student-prompt hardening: MPC subject marks, hostel safety, prediction 
     },
   };
 
-  // B3: Raw MPC scores compute canonical 178 cutoff without misreading 92 or Chemistry->CH
+  // B3: Raw MPC scores compute canonical 178 cutoff without misreading 92 or Chemistry->CH (even with explicit "cutoff")
   const rawMpc = await explainWithMentorAsync(
     { m9Mode: true, sessionId: "hard-b3", intent: "GENERAL_GUIDANCE", question: "Maths 92 Physics 84 Chemistry 88 enna college?", language: "ta" },
     { env, sessionStore: store, explanationProvider: spyProvider }
@@ -385,6 +385,25 @@ test("M9 student-prompt hardening: MPC subject marks, hostel safety, prediction 
   assert.match(rawMpc.reply, /178/);
   assert.equal(rawMpc.suggestedActions?.[0]?.payload.cutoff, "178");
   assert.equal(rawMpc.suggestedActions?.[0]?.payload.branch, undefined);
+
+  const rawMpcExplicitCutoffEn = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "hard-b3-en", intent: "GENERAL_GUIDANCE", question: "Maths 92 Physics 84 Chemistry 88, what is my cutoff?", language: "en" },
+    { env, sessionStore: store, explanationProvider: spyProvider }
+  );
+  assert.equal(llmCalls, 0);
+  assert.equal(rawMpcExplicitCutoffEn.responseStatus, "DETERMINISTIC");
+  assert.match(rawMpcExplicitCutoffEn.reply, /178/);
+  assert.equal(rawMpcExplicitCutoffEn.suggestedActions?.[0]?.payload.cutoff, "178");
+  assert.equal(rawMpcExplicitCutoffEn.suggestedActions?.[0]?.payload.branch, undefined);
+
+  const rawMpcPartialWithCutoffWord = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "hard-b3-partial", intent: "GENERAL_GUIDANCE", question: "Maths 92 Physics 84, what is my cutoff?", language: "en" },
+    { env, sessionStore: store, explanationProvider: spyProvider }
+  );
+  assert.equal(llmCalls, 0);
+  assert.equal(rawMpcPartialWithCutoffWord.responseStatus, "DETERMINISTIC");
+  assert.equal(rawMpcPartialWithCutoffWord.suggestedActions?.[0]?.payload.cutoff, undefined);
+  assert.match(rawMpcPartialWithCutoffWord.reply, /Maths \+ \(Physics ÷ 2\) \+ \(Chemistry ÷ 2\)/);
 
   // D2: Hostel safety ("safe ah hostel irukka?") must NOT be blocked as admission prediction
   const hostelSafe = await explainWithMentorAsync(
