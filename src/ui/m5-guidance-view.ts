@@ -3577,7 +3577,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const resetJs =
     `(function(){` +
     `window.__mentorResetNext=true;` +
-    (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;if(window.__renderM9Discovery)window.__renderM9Discovery(null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp)qp.style.display='flex';document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
+    (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;if(window.__renderM9Discovery)window.__renderM9Discovery(null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp){if(typeof window.__m9QuickInit==='string')qp.innerHTML=window.__m9QuickInit;qp.style.display='flex';}document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
     `window.__mentorPending_${idPrefix}=false;` +
     `var q=document.getElementById('${qId}');` +
     `var sub=document.getElementById('${submitId}');` +
@@ -3649,7 +3649,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `if(d.officialEscalation&&d.officialEscalation.explanation){var ep=document.createElement('p');ep.textContent=d.officialEscalation.explanation;det.appendChild(ep);}` +
     `bDiv.appendChild(det);}` +
     `out.appendChild(bDiv);` +
-    (idPrefix === "ai" ? `if(window.__renderM9Discovery)window.__renderM9Discovery(d.discovery||null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp&&d.conversationState&&d.conversationState.turnCount>=1)qp.style.display='none';` : ``) +
+    (idPrefix === "ai" ? `if(window.__renderM9Discovery)window.__renderM9Discovery(d.discovery||null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp){if(typeof window.__m9QuickInit!=='string')window.__m9QuickInit=qp.innerHTML;var fups=(d.suggestedFollowUps||[]).slice(0,2);var tc=d.conversationState&&typeof d.conversationState.turnCount==='number'?d.conversationState.turnCount:0;if(tc>=8||fups.length===0){qp.style.display='none';}else{qp.innerHTML='';fups.forEach(function(pt){var pb=document.createElement('button');pb.type='button';pb.className='mentor-quick-pill';pb.style.cssText='font-size:0.78rem;padding:0.3rem 0.65rem;min-height:36px;border-radius:999px;border:1px solid #99e2da;background:#ffffff;color:#0f766e;cursor:pointer;text-align:left;';pb.textContent='💡 '+pt;pb.setAttribute('data-prompt',pt);pb.onclick=function(){var qi=document.getElementById('${qId}');var si=document.getElementById('${submitId}');if(qi){qi.value=pt;}if(si&&!si.disabled){si.click();}};qp.appendChild(pb);});qp.style.display='flex';}}` : ``) +
     `var reachedLimit=false;` +
     `if(turnEl&&d.conversationState&&typeof d.conversationState.turnCount==='number'){` +
     `turnEl.textContent='${esc(t("கேள்வி", "Question"))} '+d.conversationState.turnCount+'/${turnLimit}';` +

@@ -1,8 +1,14 @@
+import { APPROVED_BRANCH_COPY, isReleasedBranchCopy } from "../m4/branch-copy.ts";
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import type { CommunityCategory } from "../m5/types.ts";
-import type { MentorSiteAction, StudentPreferenceContext } from "./types.ts";
+import type {
+  M9ApprovedBranchOverview,
+  M9DirectoryCollegeSummary,
+  MentorSiteAction,
+  StudentPreferenceContext,
+} from "./types.ts";
 
 export interface M9Stage3HandoffSignal {
   readonly cutoff: string | null;
@@ -374,4 +380,208 @@ export function proposeM9HandoffActions(
   }
 
   return proposed;
+}
+
+const RELEASED_BRANCH_MAP = new Map(
+  APPROVED_BRANCH_COPY.filter(isReleasedBranchCopy).map((profile) => [profile.id.toUpperCase(), profile])
+);
+
+const OFFERINGS_BY_COLLEGE = (() => {
+  const byCollege = new Map<string, Set<string>>();
+  for (const off of HISTORICAL_OBSERVATIONS.getAllGovernedOfferings()) {
+    let set = byCollege.get(off.collegeCode);
+    if (!set) {
+      set = new Set<string>();
+      byCollege.set(off.collegeCode, set);
+    }
+    set.add(off.programmeCode.toUpperCase());
+  }
+  return byCollege;
+})();
+
+const INTEREST_TO_BRANCHES: Record<string, readonly string[]> = {
+  mathematics: ["CS", "EC", "ME"],
+  physics: ["EC", "EE", "ME"],
+  computing: ["CS", "AD"],
+  electronics: ["EC", "EE", "BM"],
+  machines: ["ME", "AU"],
+  design: ["CE", "ME", "AU"],
+  chemistry: ["CH", "FD", "BT"],
+  biology: ["BM", "BT", "FD"],
+};
+
+export function buildM9DirectoryGrounding(input: {
+  signal: M9Stage3HandoffSignal;
+  question: string;
+  preferences?: StudentPreferenceContext;
+  language: SupportedLanguage;
+}): {
+  directoryMatches: M9DirectoryCollegeSummary[];
+  branchOverviews: M9ApprovedBranchOverview[];
+} {
+  const { signal, question, preferences, language } = input;
+  const asksColleges =
+    signal.districts.length > 0 ||
+    signal.type !== null ||
+    /\b(?:colleges?|which\s+colleges?|where\s+can\s+i\s+study|institute|campus)\b|கல்லூரி/i.test(question);
+
+  const directoryMatches: M9DirectoryCollegeSummary[] = [];
+  if (asksColleges) {
+    const allowedTypes =
+      signal.type === "GOVERNMENT"
+        ? new Set(["GOVERNMENT", "UNIVERSITY", "CONSTITUENT"])
+        : signal.type
+          ? new Set([signal.type])
+          : null;
+
+    const candidates: M9DirectoryCollegeSummary[] = [];
+    for (const [collegeCode, meta] of Object.entries(COHORT_300_METADATA)) {
+      if (signal.districts.length > 0) {
+        const distMatch = signal.districts.some(
+          (d) => d.toLowerCase() === meta.district.trim().toLowerCase()
+        );
+        if (!distMatch) continue;
+      }
+      const metaType = meta.type.toUpperCase();
+      if (allowedTypes && !allowedTypes.has(metaType)) continue;
+
+      const offered = OFFERINGS_BY_COLLEGE.get(collegeCode);
+      if (!offered || offered.size === 0) continue;
+      if (signal.branch && !offered.has(signal.branch)) continue;
+
+      candidates.push({
+        college_code: meta.code,
+        college_name: meta.name,
+        district: meta.district,
+        institution_type: metaType,
+        matching_branches: signal.branch ? [signal.branch] : [...offered].slice(0, 5),
+      });
+    }
+
+    candidates.sort((a, b) => {
+      const tierA = signal.type === "GOVERNMENT" && a.institution_type === "GOVERNMENT" ? 0 : 1;
+      const tierB = signal.type === "GOVERNMENT" && b.institution_type === "GOVERNMENT" ? 0 : 1;
+      if (tierA !== tierB) return tierA - tierB;
+      return parseInt(a.college_code, 10) - parseInt(b.college_code, 10);
+    });
+
+    if (signal.districts.length >= 2) {
+      const perDistrict = new Map<string, M9DirectoryCollegeSummary[]>();
+      for (const item of candidates) {
+        const key = item.district.trim().toLowerCase();
+        const arr = perDistrict.get(key) ?? [];
+        arr.push(item);
+        perDistrict.set(key, arr);
+      }
+      const picked = new Set<string>();
+      for (let roundIdx = 0; roundIdx < 3 && directoryMatches.length < 6; roundIdx += 1) {
+        for (const dist of signal.districts) {
+          const item = (perDistrict.get(dist.toLowerCase()) ?? [])[roundIdx];
+          if (item && !picked.has(item.college_code) && directoryMatches.length < 6) {
+            picked.add(item.college_code);
+            directoryMatches.push(item);
+          }
+        }
+      }
+    } else {
+      directoryMatches.push(...candidates.slice(0, 6));
+    }
+  }
+
+  const branchCodesToInclude = new Set<string>();
+  if (signal.branch) branchCodesToInclude.add(signal.branch);
+  for (const rule of BRANCH_RULES) {
+    if (rule.pattern.test(question)) branchCodesToInclude.add(rule.code);
+  }
+  if (branchCodesToInclude.size === 0 && preferences?.interests) {
+    for (const part of preferences.interests.split(",")) {
+      const key = part.trim().toLowerCase();
+      for (const code of INTEREST_TO_BRANCHES[key] ?? []) {
+        if (branchCodesToInclude.size < 3) branchCodesToInclude.add(code);
+      }
+    }
+  }
+
+  const branchOverviews: M9ApprovedBranchOverview[] = [];
+  for (const code of [...branchCodesToInclude].slice(0, 3)) {
+    const profile = RELEASED_BRANCH_MAP.get(code.toUpperCase());
+    if (!profile) continue;
+    const rawCopy = language === "ta" ? profile.copy.ta : profile.copy.en;
+    const lines = rawCopy.split("\n").map((l) => l.trim()).filter(Boolean);
+    branchOverviews.push({
+      code: profile.id,
+      title: lines[0] ?? formatBranchLabel(profile.id, language),
+      overview: lines.slice(0, 3).join(" "),
+      source: profile.evidence.scope,
+    });
+  }
+
+  return { directoryMatches, branchOverviews };
+}
+
+export function proposeM9FollowUps(input: {
+  signal: M9Stage3HandoffSignal;
+  question: string;
+  preferences?: StudentPreferenceContext;
+  language: SupportedLanguage;
+  turnCount: number;
+}): string[] {
+  const { signal, preferences, language, turnCount } = input;
+  if (turnCount >= 8) return [];
+  const ta = language === "ta";
+
+  if (signal.isCutoffOrCommunityQuery) {
+    return ta
+      ? [
+          "7.5% மற்றும் முதல் பட்டதாரி கட்டணச் சலுகைகள் என்ன?",
+          "விருப்பப் பட்டியல் (Choice Order) எப்படி வரிசைப்படுத்துவது?",
+        ]
+      : [
+          "What are 7.5% & First Graduate fee waivers?",
+          "How should I organize my shortlist order?",
+        ];
+  }
+
+  if (signal.districts.length > 0 || signal.type) {
+    return ta
+      ? [
+          "என் கட்-ஆஃப் மதிப்பெண்ணை எப்படி ஒப்பிடுவது?",
+          "கட்டணச் சலுகைகள் (7.5% / முதல் பட்டதாரி) என்ன?",
+        ]
+      : [
+          "How do I compare colleges with my cutoff?",
+          "What fee waivers (7.5% / First Graduate) exist?",
+        ];
+  }
+
+  if (signal.branch === "ME") {
+    return ta
+      ? ["ME மற்றும் AU வித்தியாசம் என்ன?", "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்"]
+      : ["What is the difference between ME and AU?", "Government colleges in Chennai and Coimbatore"];
+  }
+  if (signal.branch === "CS" || signal.branch === "AD") {
+    return ta
+      ? ["CSE மற்றும் AI & DS வித்தியாசம் என்ன?", "நிரலாக்கம் தெரியாமல் படிக்கலாமா?"]
+      : ["What is the difference between CSE and AI & DS?", "Can I study CSE without prior coding?"];
+  }
+  if (signal.branch === "EC" || signal.branch === "EE") {
+    return ta
+      ? ["ECE மற்றும் EEE வித்தியாசம் என்ன?", "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்"]
+      : ["What is the difference between ECE and EEE?", "Government colleges in Chennai and Coimbatore"];
+  }
+  if (signal.branch) {
+    return ta
+      ? [`${signal.branch} படிப்பிற்கு அரசுக் கல்லூரிகள் உள்ளனவா?`, "கட்டணச் சலுகைகள் என்ன?"]
+      : [`Are there Government colleges offering ${signal.branch}?`, "What fee concessions are available?"];
+  }
+
+  if ((preferences?.interests ?? "").includes("mathematics")) {
+    return ta
+      ? ["CS மற்றும் EC வித்தியாசம் என்ன?", "இயந்திரப் பொறியியல் (ME) பற்றி சொல்லுங்கள்"]
+      : ["What is the difference between CS and EC?", "Tell me about Mechanical Engineering"];
+  }
+
+  return ta
+    ? ["எனக்கு கணிதம் மற்றும் இயந்திரங்கள் பிடிக்கும்", "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்"]
+    : ["I enjoy mathematics and machines", "Government colleges in Chennai and Coimbatore"];
 }

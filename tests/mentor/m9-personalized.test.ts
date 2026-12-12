@@ -259,8 +259,93 @@ test("M9 action validator rejects forged cutoff/community/mode filters and M9 UI
     assert.match(aiHtml, /POST_COMPARISON/);
     assert.match(aiHtml, /\/m5-guidance\?lang=ta&from=ai/);
     assert.match(aiHtml, /\/colleges\?/);
+    assert.match(aiHtml, /suggestedFollowUps/);
+    assert.match(aiHtml, /__m9QuickInit/);
   } finally {
     if (prevEnabled === undefined) delete process.env.MENTOR_QA_ENABLED;
     else process.env.MENTOR_QA_ENABLED = prevEnabled;
   }
+});
+
+test("M9 Task 3: directory_matches grounds verified colleges & released branch overviews while blocking unlisted entities and marks", async () => {
+  const store = new MentorSessionStore();
+  let capturedPayload: LlmContextPayload | null = null;
+  const provider: MentorExplanationProvider = {
+    name: "gemini",
+    async explain({ payload }) {
+      capturedPayload = payload;
+      return {
+        reply: "சென்னையில் CEG (1) மற்றும் கோவையில் GCT (2005) ஆகிய பல்கலைக்கழக மற்றும் அரசுக் கல்லூரிகளில் Mechanical Engineering (ME) உள்ளது.",
+      };
+    },
+  };
+
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t3-ground", intent: "GENERAL_GUIDANCE", question: "எனக்கு இயந்திரங்கள் பிடிக்கும்", language: "ta" },
+    { env, sessionStore: store, explanationProvider: provider }
+  );
+  const res = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t3-ground", intent: "GENERAL_GUIDANCE", question: "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்", language: "ta" },
+    { env, sessionStore: store, explanationProvider: provider }
+  );
+
+  assert.equal(res.responseStatus, "AI_ASSISTED_MOCK");
+  const payload = capturedPayload!;
+  assert.ok(payload.directory_matches && payload.directory_matches.length > 0, "Expected verified directory_matches in payload");
+  assert.ok(!JSON.stringify(payload.directory_matches).includes("observed_marks"), "No marks allowed inside directory_matches");
+  assert.ok(payload.directory_matches.some((d) => d.college_code === "1" || d.college_code === "2005"));
+  assert.ok(payload.branch_overviews?.some((b) => b.code === "ME"));
+
+  assert.throws(
+    () => validateLlmReply("கோவையில் PSG Tech (2006) சிறந்த தேர்வாக இருக்கும்.", payload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "ENTITY_FIDELITY"
+  );
+  assert.throws(
+    () => validateLlmReply("GCT (2005) கடந்த ஆண்டு 195.5 மதிப்பெண் இருந்தது.", payload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "NUMERICAL_FIDELITY"
+  );
+});
+
+test("M9 Task 4 & Task 5: 5-turn Student Funnel passes with adaptive follow-up chips and non-repetitive directory-grounded fallbacks", async () => {
+  const store = new MentorSessionStore();
+  const failingProvider: MentorExplanationProvider = {
+    name: "gemini",
+    async explain() {
+      throw new Error("Gemini staging HTTP 503");
+    },
+  };
+
+  const t1 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "funnel-ta", intent: "GENERAL_GUIDANCE", question: "எது பிடிக்கும்னு தெரியல", language: "ta" },
+    { env, sessionStore: store, explanationProvider: failingProvider }
+  );
+  const t2 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "funnel-ta", intent: "GENERAL_GUIDANCE", question: "கணிதம் பிடிக்கும்", language: "ta" },
+    { env, sessionStore: store, explanationProvider: failingProvider }
+  );
+  const t3 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "funnel-ta", intent: "GENERAL_GUIDANCE", question: "இயந்திரப் பொறியியல் பற்றி சொல்லுங்கள்", language: "ta" },
+    { env, sessionStore: store, explanationProvider: failingProvider }
+  );
+  const t4 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "funnel-ta", intent: "GENERAL_GUIDANCE", question: "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்", language: "ta" },
+    { env, sessionStore: store, explanationProvider: failingProvider }
+  );
+  const t5 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "funnel-ta", intent: "GENERAL_GUIDANCE", question: "198 BC", language: "ta" },
+    { env, sessionStore: store, explanationProvider: failingProvider }
+  );
+
+  assert.notEqual(t1.reply, t2.reply, "Consecutive fallbacks must vary instead of repeating verbatim");
+  assert.notEqual(t3.reply, t4.reply, "Branch overview fallback and directory fallback must differ");
+  assert.notEqual(t4.reply, t5.reply, "198 BC handoff must differ from Turn 4 college fallback");
+  assert.match(t4.reply, /2005|\(1\)/);
+  assert.equal(t5.responseStatus, "DETERMINISTIC");
+
+  for (const turn of [t1, t2, t3, t4, t5]) {
+    assert.equal(turn.suggestedFollowUps?.length, 2, "Each turn (<8) must provide 2 contextual follow-up chips");
+  }
+  assert.notEqual(t2.suggestedFollowUps?.[0], t3.suggestedFollowUps?.[0]);
+  assert.notEqual(t3.suggestedFollowUps?.[0], t4.suggestedFollowUps?.[0]);
+  assert.match(t5.suggestedFollowUps?.[0] ?? "", /7\.5%|முதல் பட்டதாரி/);
 });

@@ -394,8 +394,12 @@ export function validateLlmReply(
       }
 
       // Governed institution-type fidelity (GOVERNMENT, UNIVERSITY, CONSTITUENT, AIDED, SFC)
+      const typeGroundedRecords = [
+        ...(payload?.selected_offerings ?? []),
+        ...(payload?.directory_matches ?? []),
+      ];
       let typeCheckClause = clause;
-      for (const off of payload?.selected_offerings ?? []) {
+      for (const off of typeGroundedRecords) {
         const normName = off.college_name.replace(/\s+/g, " ").trim();
         typeCheckClause = typeCheckClause.split(normName).join(" ");
       }
@@ -406,12 +410,17 @@ export function validateLlmReply(
       const claimsPrivate = INSTITUTION_TYPE_PRIVATE_RE.test(typeCheckClause);
 
       if (claimsGovt || claimsUniv || claimsConstituent || claimsAided || claimsPrivate) {
-        const offerings = payload?.selected_offerings ?? [];
+        const offerings = typeGroundedRecords;
         const matched = offerings.filter((off) => {
           const norm = String(parseInt(off.college_code, 10));
           const shortName = off.college_name.split(",")[0].split("(")[0].trim().toLowerCase();
+          const meta = COHORT_300_METADATA[norm] ?? COHORT_300_METADATA[off.college_code];
+          const aliasHit = (meta?.aliases ?? []).some(
+            (a) => a.length >= 3 && new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(clause)
+          );
           return (
             new RegExp(`\\(${norm}\\)`).test(clause) ||
+            aliasHit ||
             (shortName.length >= 6 && clause.toLowerCase().includes(shortName))
           );
         });
@@ -431,6 +440,24 @@ export function validateLlmReply(
           if (!(payload?.student_preferences && offerings.length === 0 && !namesSpecificCollegeAlias)) {
             throw new UnsafeModelOutputError(
               "Generated text contained institution-type claim without governed institutionType grounding",
+              "INSTITUTIONAL_STATUS"
+            );
+          }
+        } else if (
+          matched.length === 0 &&
+          payload?.student_preferences &&
+          (payload?.selected_offerings?.length ?? 0) === 0
+        ) {
+          // Open M9 mention of public college categories (e.g. "அரசுக் கல்லூரிகள்" alongside directory_matches)
+          const matchesPublicPool =
+            (claimsGovt || claimsUniv || claimsConstituent) &&
+            groundedTypes.some((t) => t === "GOVERNMENT" || t === "UNIVERSITY" || t === "CONSTITUENT");
+          const matchesOther =
+            (claimsPrivate && groundedTypes.includes("SFC")) ||
+            (claimsAided && groundedTypes.includes("AIDED"));
+          if (!matchesPublicPool && !matchesOther) {
+            throw new UnsafeModelOutputError(
+              `Contradictory institution-type claim for grounded type(s): ${groundedTypes.join(",")}`,
               "INSTITUTIONAL_STATUS"
             );
           }
@@ -488,6 +515,17 @@ export function validateLlmReply(
         if (mark !== null && Number.isFinite(mark)) {
           allowedMarks.push(mark);
         }
+      }
+    }
+
+    for (const dir of payload.directory_matches ?? []) {
+      const normalized = String(parseInt(dir.college_code, 10));
+      allowedCodes.add(dir.college_code);
+      allowedCodes.add(normalized);
+      allowedCodes.add(normalized.padStart(4, "0"));
+      allowedNormalizedCodes.add(normalized);
+      for (const br of dir.matching_branches) {
+        allowedBranchCodes.add(br.toUpperCase());
       }
     }
 
@@ -730,6 +768,27 @@ export function validateLlmReply(
                 );
               }
             }
+          }
+        }
+      }
+    } else if ((payload.directory_matches?.length ?? 0) > 0) {
+      const qLower = cleaned.toLowerCase();
+      const allowedDirAliases = new Set<string>();
+      for (const dir of payload.directory_matches ?? []) {
+        const norm = String(parseInt(dir.college_code, 10));
+        const meta = COHORT_300_METADATA[norm] ?? COHORT_300_METADATA[dir.college_code];
+        if (meta) {
+          for (const a of meta.aliases) allowedDirAliases.add(a.toUpperCase());
+        }
+      }
+      for (const meta of Object.values(COHORT_300_METADATA)) {
+        if (allowedNormalizedCodes.has(String(parseInt(meta.code, 10)))) continue;
+        for (const alias of meta.aliases) {
+          if (alias.length < 3) continue;
+          if (allowedDirAliases.has(alias.toUpperCase())) continue;
+          const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          if (new RegExp(`\\b${escaped}\\b`, "i").test(qLower)) {
+            throw new UnsafeModelOutputError(`Entity mismatch: ungrounded college name/alias ${alias}`, "ENTITY_FIDELITY");
           }
         }
       }

@@ -334,6 +334,7 @@ export interface MentorResponse {
   readonly contextCount: number;
   readonly provenanceRecords?: readonly MentorProvenanceRecord[];
   readonly suggestedActions?: readonly MentorSiteAction[];
+  readonly suggestedFollowUps?: readonly string[];
   readonly officialEscalation?: OfficialEscalation | null;
   readonly conversationState?: TemporaryConversationState;
   readonly groundingPacket?: MentorGroundingPacket;
@@ -456,6 +457,21 @@ export interface UntrustedConversationContext {
   readonly prior_cues: readonly ContinuityTurnCue[];
 }
 
+export interface M9DirectoryCollegeSummary {
+  readonly college_code: string;
+  readonly college_name: string;
+  readonly district: string;
+  readonly institution_type: string;
+  readonly matching_branches: readonly string[];
+}
+
+export interface M9ApprovedBranchOverview {
+  readonly code: string;
+  readonly title: string;
+  readonly overview: string;
+  readonly source: string;
+}
+
 export interface LlmContextPayload {
   readonly student_preferences?: StudentPreferenceContext;
   readonly intent: MentorIntent;
@@ -465,6 +481,8 @@ export interface LlmContextPayload {
   readonly shortlist_order_immutable: readonly string[];
   readonly practical_facts?: readonly GovernedPracticalFact[];
   readonly retrieved_knowledge?: readonly GovernedRetrievalGroundingItem[];
+  readonly directory_matches?: readonly M9DirectoryCollegeSummary[];
+  readonly branch_overviews?: readonly M9ApprovedBranchOverview[];
   readonly untrusted_conversation_context?: UntrustedConversationContext;
   readonly truth_boundary: string;
 }

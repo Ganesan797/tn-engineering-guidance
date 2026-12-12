@@ -3,7 +3,13 @@ import {
   resolveBoundedContext,
 } from "./context-resolver.ts";
 import { updateM9Preferences } from "./m9-preferences.ts";
-import { buildM9CutoffHandoffReply, detectM9Stage3Handoff, proposeM9HandoffActions } from "./m9-handoff.ts";
+import {
+  buildM9CutoffHandoffReply,
+  buildM9DirectoryGrounding,
+  detectM9Stage3Handoff,
+  proposeM9FollowUps,
+  proposeM9HandoffActions,
+} from "./m9-handoff.ts";
 import { buildVettedFallbackReply } from "./fallback-replies.ts";
 import {
   buildMentorWorkspaceContext,
@@ -783,6 +789,13 @@ export async function explainWithMentorAsync(
         includeReset: temporaryConversation.turnCount >= 1,
         extraActions: extraM9Actions,
       }),
+      suggestedFollowUps: proposeM9FollowUps({
+        signal: m9Handoff,
+        question: minimizedQuestion,
+        preferences: separated.explicitPreferences,
+        language,
+        turnCount: nextConv.turnCount,
+      }),
       officialEscalation: null,
       conversationState: nextConv,
       groundingPacket: handoffPacket,
@@ -1000,7 +1013,23 @@ export async function explainWithMentorAsync(
     retrievedKnowledge,
     untrustedContinuity
   );
-  if (request.m9Mode) Object.assign(llmPayload, { student_preferences: separated.explicitPreferences });
+  if (request.m9Mode) {
+    Object.assign(llmPayload, { student_preferences: separated.explicitPreferences });
+    if (context.selected_evidence.length === 0 && m9Handoff) {
+      const grounding = buildM9DirectoryGrounding({
+        signal: m9Handoff,
+        question: minimizedQuestion,
+        preferences: separated.explicitPreferences,
+        language,
+      });
+      if (grounding.directoryMatches.length > 0) {
+        Object.assign(llmPayload, { directory_matches: grounding.directoryMatches });
+      }
+      if (grounding.branchOverviews.length > 0) {
+        Object.assign(llmPayload, { branch_overviews: grounding.branchOverviews });
+      }
+    }
+  }
 
   const vettedFallbackReply = (): string =>
     buildVettedFallbackReply({
@@ -1079,6 +1108,17 @@ export async function explainWithMentorAsync(
         includeReset: temporaryConversation.turnCount >= 1,
         extraActions: extraM9Actions,
       }),
+      ...(request.m9Mode && m9Handoff
+        ? {
+            suggestedFollowUps: proposeM9FollowUps({
+              signal: m9Handoff,
+              question: minimizedQuestion,
+              preferences: separated.explicitPreferences,
+              language,
+              turnCount: nextConv.turnCount,
+            }),
+          }
+        : {}),
       officialEscalation: null,
       conversationState: nextConv,
       groundingPacket,
@@ -1160,6 +1200,17 @@ export async function explainWithMentorAsync(
         includeReset: temporaryConversation.turnCount >= 1,
         extraActions: extraM9Actions,
       }),
+      ...(request.m9Mode && m9Handoff
+        ? {
+            suggestedFollowUps: proposeM9FollowUps({
+              signal: m9Handoff,
+              question: minimizedQuestion,
+              preferences: separated.explicitPreferences,
+              language,
+              turnCount: nextConv.turnCount,
+            }),
+          }
+        : {}),
       officialEscalation: {
         reason: "PROVIDER_FAILURE",
         officialSourceType: "TNEA_PORTAL",

@@ -324,6 +324,9 @@ export function buildVettedFallbackReply(input: {
       Coimbatore: "கோவை",
       Madurai: "மதுரை",
       Tiruchirappalli: "திருச்சி",
+      Salem: "சேலம்",
+      Erode: "ஈரோடு",
+      Vellore: "வேலூர்",
       "commute from home": "வீட்டிலிருந்து பயணம்",
       "budget to check": "கட்டண வரம்பு",
       "family responsibilities": "குடும்பப் பொறுப்பு",
@@ -345,15 +348,46 @@ export function buildVettedFallbackReply(input: {
       prefs.constraints ? (ta ? `தேவை: ${localizeVal(prefs.constraints)}` : `constraints: ${prefs.constraints}`) : "",
     ].filter(Boolean);
     const prefNote = summaryParts.length > 0 ? ` (${summaryParts.join("; ")})` : "";
-    if (/govt\s*college|government\s*college|அரசு\s*கல்லூரி/i.test(question) || (prefs.constraints ?? "").includes("government colleges")) {
+    const dirMatches = llmPayload.directory_matches ?? [];
+    if (/govt\.?\s*college|government\s*college|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?கல்லூரி/i.test(question) || (prefs.constraints ?? "").includes("government colleges")) {
+      const sampleText =
+        dirMatches.length > 0
+          ? dirMatches
+              .slice(0, 3)
+              .map((d) => `${d.college_name} (${d.college_code})`)
+              .join(", ")
+          : "";
       return ta
-        ? `உங்கள் விருப்பங்கள்${prefNote} குறிக்கப்பட்டுள்ளன. அரசுப் பொறியியல் கல்லூரிகளைப் பார்க்க, 'கல்லூரிகள்' பக்கத்தில் College Type-ஐ அரசு (Government) என வடிகட்டி பாடப்பிரிவுகளையும் கடந்த ஆண்டுத் தரவையும் ஒப்பிட்டுப் பார்க்கலாம். எந்தப் பிரிவு அல்லது மாவட்டத்தைப் பார்க்க விரும்புகிறீர்கள்?`
-        : `Your preferences${prefNote} are noted. To explore Government engineering colleges, use the Government college-type filter on the Colleges directory and review branches and historical observations before deciding. Which branch or district would you like to check next?`;
+        ? sampleText
+          ? `உங்கள் விருப்பங்கள்${prefNote} குறிக்கப்பட்டுள்ளன. அரசு மற்றும் பல்கலைக்கழகப் பொறியியல் கல்லூரிகளில் பட்டியலில் உள்ள சில எடுத்துக்காட்டுகள்: ${sampleText}. கீழே உள்ள பொத்தான் வழியாக முழுப் பட்டியலையும் ஒப்பீட்டையும் பார்க்கலாம்.`
+          : `உங்கள் விருப்பங்கள்${prefNote} குறிக்கப்பட்டுள்ளன. அரசுப் பொறியியல் கல்லூரிகளைப் பார்க்க, கீழே உள்ள 'கல்லூரிகளைப் பார்' பொத்தான் அல்லது கல்லூரிகள் பக்கத்தில் அரசு வகை வடிகட்டியைப் பயன்படுத்தலாம். அடுத்து எந்தப் பிரிவு அல்லது மாவட்டத்தைப் பார்க்க விரும்புகிறீர்கள்?`
+        : sampleText
+          ? `Your preferences${prefNote} are noted. Matching public/government colleges in the verified directory include: ${sampleText}. Use the filter button below to inspect branches and historical observations.`
+          : `Your preferences${prefNote} are noted. Use the Government filter button below or on the Colleges directory to review branches and historical observations. Which branch or district would you like to check next?`;
+    }
+    if (dirMatches.length > 0) {
+      const sampleText = dirMatches
+        .slice(0, 3)
+        .map((d) => `${d.college_name} (${d.college_code})`)
+        .join(", ");
+      return ta
+        ? `உங்கள் விருப்பங்கள்${prefNote} குறிக்கப்பட்டுள்ளன. ஆளுகை செய்யப்பட்ட பட்டியலில் பொருந்தும் கல்லூரிகள்: ${sampleText}. கீழே உள்ள பொத்தானைத் தட்டி விவரங்களைப் பார்க்கலாம்.`
+        : `Your preferences${prefNote} are noted. Matching colleges in the verified directory include: ${sampleText}. Use the button below to browse details.`;
     }
     if (/^\s*(why|ஏன்)\s*[?？]?\s*$/i.test(question)) {
       return ta
         ? `உங்கள் விருப்பங்கள் மற்றும் கற்றல் முறை${prefNote} அடிப்படையில் பொறியியல் பிரிவுகளின் பாடத்திட்டத்தையும் செய்முறைப் பயிற்சிகளையும் முதலில் ஒப்பிட்டுப் பார்ப்பது உதவியாக இருக்கும். குறிப்பிட்ட எந்தப் பாடப்பிரிவைப் பற்றித் தெரிந்துகொள்ள விரும்புகிறீர்கள்?`
         : `Comparing core coursework and practical lab focus alongside your noted preferences${prefNote} helps clarify which engineering branches fit you best before checking colleges. Which branch would you like to explore first?`;
+    }
+    const overviews = llmPayload.branch_overviews ?? [];
+    if (overviews.length > 0 && requestedBranches.length > 0) {
+      return overviews[0].overview;
+    }
+    const turnCount = untrustedContinuity?.active_turn_count ?? 0;
+    if (turnCount % 2 === 1) {
+      return ta
+        ? `உங்கள் விருப்பங்கள்${prefNote} கவனத்தில் உள்ளன. இப்போது கட்டணம், பயணத் தூரம் மற்றும் உங்கள் கட்-ஆஃப் மதிப்பெண்ணிற்கான முந்தைய ஆண்டு ஒதுக்கீட்டுத் தரவை ஒப்பீட்டுப் பக்கத்தில் சரிபார்க்கலாம். எந்தக் கல்லூரி வகையைப் பார்க்க விரும்புகிறீர்கள்?`
+        : `Noted${prefNote}. As a next check, you can review commute distance, fee concessions, and historical allotment observations in the comparison tool. Would you like to filter by district or college type next?`;
     }
     return ta
       ? `உங்கள் விருப்பங்கள்${prefNote} குறிக்கப்பட்டுள்ளன. பொறியியல் பிரிவுகளின் அடிப்படைப் பாடங்களையும், அதிகாரப்பூர்வ TNEA கல்லூரிப் பட்டியலையும் (tneaonline.org) உங்கள் முன்னுரிமைகளுடன் ஒப்பிட்டுப் பார்க்கலாம். அடுத்து எந்தப் பிரிவு அல்லது ஊரைப் பற்றிப் பார்க்க விரும்புகிறீர்கள்?`
