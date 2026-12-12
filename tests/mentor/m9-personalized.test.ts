@@ -202,9 +202,10 @@ test("M9 supports zero-knowledge -> branch -> location/type -> cutoff handoff wi
   const t4Filters = (turn4.suggestedActions ?? []).filter((a) => a.actionKind === "REQUEST_FILTER_VIEW");
   assert.equal(t4Filters.length, 2);
   assert.equal(t4Filters[0].payload.district, "Chennai");
-  assert.equal(t4Filters[0].payload.type, "GOVERNMENT");
+  assert.equal(t4Filters[0].payload.type, "UNIVERSITY");
   assert.equal(t4Filters[0].payload.branch, "ME");
   assert.equal(t4Filters[1].payload.district, "Coimbatore");
+  assert.equal(t4Filters[1].payload.type, "GOVERNMENT");
 
   // Turn 5: "198 BC" -> deterministic short-circuit (0 Gemini calls), privacy-safe, 1-tap POST comparison actions
   const turn5 = await explainWithMentorAsync(
@@ -240,8 +241,21 @@ test("M9 supports zero-knowledge -> branch -> location/type -> cutoff handoff wi
   assert.equal(revActions[0].payload.community, "BC");
   assert.equal(revActions[0].payload.district, "Chennai");
   assert.equal(revActions[0].payload.branch, "CS");
-  assert.equal(revActions[0].payload.type, "GOVERNMENT");
+  assert.equal(revActions[0].payload.type, "UNIVERSITY");
   assert.equal(revActions[1].payload.mode, "COLLEGES_GET");
+
+  const canonicalTurn = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "handoff-rev", intent: "GENERAL_GUIDANCE", question: "7.5% மற்றும் முதல் பட்டதாரி கட்டணச் சலுகைகள் என்ன?", language: "ta" },
+    { env, sessionStore: store, explanationProvider: provider }
+  );
+  assert.equal(canonicalTurn.responseStatus, "CANONICAL");
+  assert.equal(canonicalTurn.suggestedFollowUps?.length, 2, "Canonical M9 turn must keep 2 follow-up pills");
+
+  const compHtml = renderM5GuidancePage(
+    new URLSearchParams({ tab: "comparison", searched: "1", lang: "ta", district: "Chennai", type: "UNIVERSITY", branch: "ME" }),
+    { studentCutoff: 198, community: "BC", communitySelected: true, round: "ROUND_1", year: 2026 }
+  );
+  assert.match(compHtml, /College of Engineering Guindy|CEG/);
 });
 
 test("M9 action validator rejects forged cutoff/community/mode filters and M9 UI includes handoff handlers", () => {

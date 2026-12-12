@@ -1999,7 +1999,7 @@ export function renderM5GuidancePage(
 <body>
   ${renderSiteHeader(lang, activeTab === "ai" && m9Enabled ? "ai" : "planner", langControl, undefined, headerStep, rawShortlist)}
   <main class="m5-container" data-working-shortlist="${esc(rawShortlist)}">
-    ${fromAi && activeTab !== "ai" ? `<p style="margin: 0 0 0.75rem;"><a class="btn-action" href="?tab=ai&amp;lang=${lang}" style="min-height: 44px; display: inline-flex; align-items: center; border: 1.5px solid #0f766e; color: #0f766e; background: #f0fdfa; text-decoration: none;">← ${t("AI வழிகாட்டலுக்குத் திரும்ப", "Back to AI Guidance")}</a></p>` : ""}
+    ${fromAi && activeTab !== "ai" ? `<p style="margin: 0 0 0.75rem;"><a class="btn-action" href="?tab=ai&amp;lang=${lang}" style="min-height: 44px; display: inline-flex; align-items: center; border: 1.5px solid #0f766e; color: #0f766e; background: #f0fdfa; text-decoration: none;">← ${t("AI வழிகாட்டலுக்குத் திரும்பு", "Back to AI Guidance")}</a></p>` : ""}
     <header class="m5-header-card" ${(hasSearched && activeTab === "comparison") || (activeTab === "ai" && m9Enabled) ? 'style="display: none;"' : ""}>
       <h1>${esc(pageHeading)}</h1>
       <p style="font-size: 0.95rem; color: #334155; margin: 0.25rem 0 0.5rem; line-height: 1.5; font-weight: 500;">

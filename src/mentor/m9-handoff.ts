@@ -14,7 +14,7 @@ export interface M9Stage3HandoffSignal {
   readonly cutoff: string | null;
   readonly community: CommunityCategory | null;
   readonly districts: readonly string[];
-  readonly type: "GOVERNMENT" | "AIDED" | "SFC" | "UNIVERSITY" | null;
+  readonly type: "GOVERNMENT" | "AIDED" | "SFC" | "UNIVERSITY" | "CONSTITUENT" | null;
   readonly branch: string | null;
   readonly isCutoffOrCommunityQuery: boolean;
   readonly isCollegeFilterQuery: boolean;
@@ -214,13 +214,39 @@ function formatTypeLabel(type: NonNullable<M9Stage3HandoffSignal["type"]>, langu
   return "Self-Financing colleges";
 }
 
+function resolveEffectiveTypeForDistrict(
+  district: string | undefined,
+  requestedType: M9Stage3HandoffSignal["type"],
+  branch: string | null
+): M9Stage3HandoffSignal["type"] {
+  if (!requestedType || !district || requestedType !== "GOVERNMENT") return requestedType;
+  const matchingDistrict = Object.entries(COHORT_300_METADATA).filter(
+    ([, meta]) => meta.district.trim().toLowerCase() === district.trim().toLowerCase()
+  );
+  const offersBranch = (code: string): boolean => {
+    if (!branch) return true;
+    const set = OFFERINGS_BY_COLLEGE.get(code);
+    return Boolean(set && set.has(branch));
+  };
+  if (matchingDistrict.some(([code, meta]) => meta.type.toUpperCase() === "GOVERNMENT" && offersBranch(code))) {
+    return "GOVERNMENT";
+  }
+  if (matchingDistrict.some(([code, meta]) => meta.type.toUpperCase() === "UNIVERSITY" && offersBranch(code))) {
+    return "UNIVERSITY";
+  }
+  if (matchingDistrict.some(([code, meta]) => meta.type.toUpperCase() === "CONSTITUENT" && offersBranch(code))) {
+    return "CONSTITUENT";
+  }
+  return null;
+}
+
 export function buildM9CutoffHandoffReply(
   signal: M9Stage3HandoffSignal,
   language: SupportedLanguage
 ): string {
   const ta = language === "ta";
   const parts: string[] = [];
-  if (signal.branch) parts.push(ta ? `துறை: ${formatBranchLabel(signal.branch, ta ? "ta" : "en")}` : `Branch: ${formatBranchLabel(signal.branch, "en")}`);
+  if (signal.branch) parts.push(ta ? `துறை: ${formatBranchLabel(signal.branch, "ta")}` : `Branch: ${formatBranchLabel(signal.branch, "en")}`);
   if (signal.districts.length > 0) {
     const label = signal.districts.map((d) => formatDistrictLabel(d, language)).join(", ");
     parts.push(ta ? `மாவட்டம்: ${label}` : `District: ${label}`);
@@ -230,21 +256,21 @@ export function buildM9CutoffHandoffReply(
   const scopeLine =
     parts.length > 0
       ? ta
-        ? `நீங்கள் குறிப்பிட்ட விருப்பங்கள் (${parts.join(" · ")}) தயார்நிலையில் உள்ளன.`
-        : `Your current filters (${parts.join(" · ")}) are ready.`
+        ? `நீங்கள் கேட்ட ${parts.join(" · ")} விவரங்களுடன்`
+        : `for ${parts.join(" · ")}`
       : ta
-        ? "கடந்த ஆண்டுத் தரவுடன் ஒப்பிட்டுப் பார்க்கலாம்."
-        : "You can compare your marks against historical allotment observations.";
+        ? "உங்கள் கட்-ஆஃப் விவரங்களுடன்"
+        : "with your marks";
 
   if (ta) {
     return (
-      `உங்கள் கட்-ஆஃப் மற்றும் சமூகப் பிரிவு விவரங்கள் AI-க்கு அனுப்பப்படாது; அவை நேரடியாக ஒப்பீட்டுக் கருவியில் மட்டுமே பயன்படும். ${scopeLine}\n\n` +
-      `கீழே உள்ள பொத்தானை அழுத்தி 2024–2026 முந்தைய ஒதுக்கீட்டு குறைந்தபட்ச மதிப்பெண்களையும் கல்லூரிகளையும் உடனே ஒப்பிட்டுப் பாருங்கள். இது சேர்க்கை உத்தரவாதமோ இறுதி கட்-ஆஃப் மதிப்பெண்ணோ அல்ல; உங்கள் விருப்பப் பட்டியலை நீங்களே வரிசைப்படுத்தலாம்.`
+      `சூப்பர்! ${scopeLine} 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவை உடனே ஒப்பிட்டுப் பார்க்கலாம்.\n\n` +
+      `உங்கள் மதிப்பெண்ணும் பிரிவும் AI-க்கு அனுப்பப்படாமல் நேராக நம் பாதுகாப்பான ஒப்பீட்டுக் கருவியில் மட்டுமே பயன்படும். கீழே உள்ள பொத்தானைத் தட்டி கடந்த ஆண்டு குறைந்தபட்ச மதிப்பெண்களையும் கல்லூரிகளையும் பாருங்கள் — இறுதி விருப்ப வரிசை உங்கள் கையில்தான் உள்ளது.`
     );
   }
   return (
-    `Your cutoff and community stay private in your browser tools and are never sent to AI. ${scopeLine}\n\n` +
-    `Tap a button below to open the deterministic cutoff comparison view with 2024–2026 provisional allotment observations and matching colleges. Historical observations are not official closing cutoffs or admission guarantees, and final choice order always belongs to you.`
+    `Great — let’s compare 2024–2026 provisional allotment observations ${scopeLine}.\n\n` +
+    `Your marks and community stay private in your browser and load straight into our deterministic comparison tool below (never sent to AI), so you can review past observations calmly and decide your own shortlist order.`
   );
 }
 
@@ -271,14 +297,17 @@ export function proposeM9HandoffActions(
           ? `${signal.community} — `
           : "";
 
-    const buildPostPayload = (district?: string) => ({
-      mode: "POST_COMPARISON",
-      ...(signal.cutoff ? { cutoff: signal.cutoff } : {}),
-      ...(signal.community ? { community: signal.community } : {}),
-      ...(district ? { district } : {}),
-      ...(signal.type ? { type: signal.type } : {}),
-      ...(signal.branch ? { branch: signal.branch } : {}),
-    });
+    const buildPostPayload = (district?: string) => {
+      const effectiveType = resolveEffectiveTypeForDistrict(district, signal.type, signal.branch);
+      return {
+        mode: "POST_COMPARISON",
+        ...(signal.cutoff ? { cutoff: signal.cutoff } : {}),
+        ...(signal.community ? { community: signal.community } : {}),
+        ...(district ? { district } : {}),
+        ...(effectiveType ? { type: effectiveType } : {}),
+        ...(signal.branch ? { branch: signal.branch } : {}),
+      };
+    };
 
     if (signal.districts.length >= 2) {
       for (const dist of signal.districts.slice(0, 2)) {
@@ -338,20 +367,21 @@ export function proposeM9HandoffActions(
     if (signal.districts.length >= 2) {
       for (const dist of signal.districts.slice(0, 2)) {
         const distLabel = formatDistrictLabel(dist, language);
-        const govtTagTa = signal.type === "GOVERNMENT" ? " அரசு" : "";
-        const govtTagEn = signal.type === "GOVERNMENT" ? " Govt" : "";
+        const effType = resolveEffectiveTypeForDistrict(dist, signal.type, signal.branch);
+        const typeTagTa = effType === "GOVERNMENT" ? " அரசு" : effType === "UNIVERSITY" ? " பல்கலை." : "";
+        const typeTagEn = effType === "GOVERNMENT" ? " Govt" : effType === "UNIVERSITY" ? " Univ" : "";
         proposed.push({
           actionKind: "REQUEST_FILTER_VIEW",
           canonicalIds: {},
           payload: {
             mode: "COLLEGES_GET",
             district: dist,
-            ...(signal.type ? { type: signal.type } : {}),
+            ...(effType ? { type: effType } : {}),
             ...(signal.branch ? { branch: signal.branch } : {}),
           },
           displayLabel: ta
-            ? `${distLabel}${govtTagTa} கல்லூரிகளைப் பார் →`
-            : `Browse ${distLabel}${govtTagEn} colleges →`,
+            ? `${distLabel}${typeTagTa} கல்லூரிகளைப் பார் →`
+            : `Browse ${distLabel}${typeTagEn} colleges →`,
           requiresConfirmation: true,
           validationResult: "VALID",
         });
@@ -359,15 +389,16 @@ export function proposeM9HandoffActions(
     } else {
       const onlyDist = signal.districts[0];
       const distLabel = onlyDist ? formatDistrictLabel(onlyDist, language) : "";
-      const typeTagTa = signal.type === "GOVERNMENT" ? " அரசு" : "";
-      const typeTagEn = signal.type === "GOVERNMENT" ? " Govt" : "";
+      const effType = resolveEffectiveTypeForDistrict(onlyDist, signal.type, signal.branch);
+      const typeTagTa = effType === "GOVERNMENT" ? " அரசு" : effType === "UNIVERSITY" ? " பல்கலை." : "";
+      const typeTagEn = effType === "GOVERNMENT" ? " Govt" : effType === "UNIVERSITY" ? " Univ" : "";
       proposed.push({
         actionKind: "REQUEST_FILTER_VIEW",
         canonicalIds: {},
         payload: {
           mode: "COLLEGES_GET",
           ...(onlyDist ? { district: onlyDist } : {}),
-          ...(signal.type ? { type: signal.type } : {}),
+          ...(effType ? { type: effType } : {}),
           ...(signal.branch ? { branch: signal.branch } : {}),
         },
         displayLabel: ta

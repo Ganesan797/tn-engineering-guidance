@@ -463,6 +463,9 @@ function handleNonExplanationOrLimit(
       responseStatus
     );
     sessionStore.saveTurn(request.sessionId, nextConv);
+    const m9HandoffEarly = request.m9Mode
+      ? detectM9Stage3Handoff(minimizedQuestion, separated.explicitPreferences)
+      : null;
     const res: MentorResponse = {
       status,
       responseStatus,
@@ -480,10 +483,21 @@ function handleNonExplanationOrLimit(
         includeOfficialGuidance:
           responseStatus === "OFFICIAL_ESCALATION" || responseStatus === "INSUFFICIENT_EVIDENCE",
         includeReset: temporaryConversation.turnCount >= 1,
-        ...(request.m9Mode && routed.route === "DETERMINISTIC"
-          ? { extraActions: proposeM9HandoffActions(detectM9Stage3Handoff(minimizedQuestion, separated.explicitPreferences), language) }
+        ...(request.m9Mode && routed.route === "DETERMINISTIC" && m9HandoffEarly
+          ? { extraActions: proposeM9HandoffActions(m9HandoffEarly, language) }
           : {}),
       }),
+      ...(request.m9Mode && m9HandoffEarly
+        ? {
+            suggestedFollowUps: proposeM9FollowUps({
+              signal: m9HandoffEarly,
+              question: minimizedQuestion,
+              preferences: separated.explicitPreferences,
+              language,
+              turnCount: nextConv.turnCount,
+            }),
+          }
+        : {}),
       officialEscalation,
       conversationState: nextConv,
     };
