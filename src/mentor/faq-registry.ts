@@ -28,6 +28,7 @@ const FAQ_RULES: readonly FaqRule[] = [
     patterns: [
       /\bupward\s+movement\b/i,
       /(மேல்நோக்கிய\s*நகர்வு|அப்வேர்ட்)/i,
+      /\baccept\s*(?:and|&)?\s*upward\b/i,
     ],
     getAnswer: (lang) => {
       const sec = getCounsellingGuidance(lang).sections.find(
@@ -118,13 +119,13 @@ const FAQ_RULES: readonly FaqRule[] = [
   {
     id: "REQUIRED_DOCUMENTS",
     patterns: [
-      /\b(?:required\s+documents?|documents?\s+(?:needed|required|checklist)|certificate\s+verification)\b/i,
-      /(தேவையான\s*(?:ஆவணங்கள்|சான்றிதழ்கள்)|ஆவணச்\s*சரிபார்ப்பு|சான்றிதழ்கள்\s*என்ன)/i,
+      /\b(?:required\s+documents?|documents?\s+(?:needed|required|checklist)|certificate\s+verification|original\s+certificates?|tfc\s*(?:centres?|centers?))\b/i,
+      /(தேவையான\s*(?:ஆவணங்கள்|சான்றிதழ்கள்)|ஆவணச்\s*சரிபார்ப்பு|சான்றிதழ்கள்\s*என்ன|அசல்\s*சான்றிதழ்)/i,
     ],
     getAnswer: (lang) =>
       lang === "ta"
-        ? "TNEA கலந்தாய்வு மற்றும் ஆவணச் சரிபார்ப்புக்குப் பொதுவாகத் தேவைப்படும் ஆவணங்கள்: (1) 10-ஆம் வகுப்பு மற்றும் 12-ஆம் வகுப்பு மதிப்பெண் பட்டியல்கள், (2) மாற்றுச் சான்றிதழ் (TC), (3) சாதிச் சான்றிதழ் (பொருந்தினால்), (4) இருப்பிடச் சான்றிதழ் (Nativity — பொருந்தினால்), (5) 7.5% அரசுப் பள்ளி சான்றிதழ் / முதல் பட்டதாரி சான்றிதழ் (பொருந்தினால்), (6) TNEA விண்ணப்பம் மற்றும் ஒதுக்கீட்டு ஆணை. இறுதிப் பட்டியலை tneaonline.org-ல் கட்டாயம் சரிபார்க்கவும்."
-        : "Common documents required for TNEA counselling and verification include: (1) Class 10 & Class 12 mark sheets, (2) Transfer Certificate (TC), (3) Community Certificate (if applicable), (4) Nativity Certificate (if applicable), (5) 7.5% Govt School bonafide / First Graduate Certificate (if applicable), and (6) TNEA application & allotment order. Always verify the latest official checklist on tneaonline.org.",
+        ? "TNEA கலந்தாய்வு மற்றும் ஆவணச் சரிபார்ப்புக்குப் பொதுவாகத் தேவைப்படும் ஆவணங்கள்: (1) 10-ஆம் வகுப்பு மற்றும் 12-ஆம் வகுப்பு மதிப்பெண் பட்டியல்கள், (2) மாற்றுச் சான்றிதழ் (TC), (3) சாதிச் சான்றிதழ் (பொருந்தினால்), (4) இருப்பிடச் சான்றிதழ் (Nativity — பொருந்தினால்), (5) 7.5% அரசுப் பள்ளி சான்றிதழ் / முதல் பட்டதாரி சான்றிதழ் (பொருந்தினால்), (6) TNEA விண்ணப்பம் மற்றும் ஒதுக்கீட்டு ஆணை. Accept & Upward அல்லது நேரில் சரிபார்ப்பு தேவைப்படும்போது, தமிழக அரசு அமைத்துள்ள TFC (TNEA Facilitation Centre) மையங்களில் அசல் சான்றிதழ்களைச் சமர்ப்பித்துச் சரிபார்க்கலாம்; அருகிலுள்ள TFC மையத்தையும் இறுதிப் பட்டியலையும் tneaonline.org-ல் சரிபார்க்கவும்."
+        : "Common documents required for TNEA counselling and verification include: (1) Class 10 & Class 12 mark sheets, (2) Transfer Certificate (TC), (3) Community Certificate (if applicable), (4) Nativity Certificate (if applicable), (5) 7.5% Govt School bonafide / First Graduate Certificate (if applicable), and (6) TNEA application & allotment order. When in-person verification or Accept & Upward reporting is required, original certificates are verified at designated TFC (TNEA Facilitation Centre) centres; check your nearest TFC and official checklist on tneaonline.org.",
   },
   {
     id: "INSTITUTION_TYPES",
@@ -139,13 +140,32 @@ const FAQ_RULES: readonly FaqRule[] = [
   },
 ];
 
+const CONCESSION_IDS = new Set<CanonicalFaqId>([
+  "SEVEN_POINT_FIVE_SCOPE",
+  "FIRST_GRADUATE",
+  "AICTE_TFW_AND_PMSS",
+]);
+
 export function matchCanonicalFaq(question: string, lang: SupportedLanguage): CanonicalFaqMatch | null {
   const normalized = question.trim();
   if (!normalized) return null;
-  for (const rule of FAQ_RULES) {
-    if (rule.patterns.some((re) => re.test(normalized))) {
-      return { id: rule.id, answer: rule.getAnswer(lang) };
+  const matched = FAQ_RULES.filter((rule) => {
+    if (
+      rule.id === "UPWARD_MOVEMENT" &&
+      !/\bupward\s+movement\b|மேல்நோக்கிய|அப்வேர்ட்/i.test(normalized) &&
+      /\b(?:fee|fees|pay|payment|tfc)\b|கட்டணம்|டிஎஃப்சி/i.test(normalized)
+    ) {
+      return false;
     }
+    return rule.patterns.some((re) => re.test(normalized));
+  });
+  if (matched.length === 0) return null;
+  const concessionMatches = matched.filter((r) => CONCESSION_IDS.has(r.id));
+  if (concessionMatches.length >= 2) {
+    return {
+      id: concessionMatches[0].id,
+      answer: concessionMatches.map((r) => r.getAnswer(lang)).join("\n\n"),
+    };
   }
-  return null;
+  return { id: matched[0].id, answer: matched[0].getAnswer(lang) };
 }

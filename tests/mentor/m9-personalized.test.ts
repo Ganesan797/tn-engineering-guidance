@@ -363,3 +363,112 @@ test("M9 Task 4 & Task 5: 5-turn Student Funnel passes with adaptive follow-up c
   assert.notEqual(t3.suggestedFollowUps?.[0], t4.suggestedFollowUps?.[0]);
   assert.match(t5.suggestedFollowUps?.[0] ?? "", /7\.5%|முதல் பட்டதாரி/);
 });
+
+test("M9 student-prompt hardening: MPC subject marks, hostel safety, prediction handoff, 7.5%+FG, Tanglish kovai, and lateral entry", async () => {
+  const store = new MentorSessionStore();
+  let llmCalls = 0;
+  const spyProvider: MentorExplanationProvider = {
+    name: "gemini",
+    async explain() {
+      llmCalls += 1;
+      return { reply: "General mentor explanation." };
+    },
+  };
+
+  // B3: Raw MPC scores compute canonical 178 cutoff without misreading 92 or Chemistry->CH
+  const rawMpc = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "hard-b3", intent: "GENERAL_GUIDANCE", question: "Maths 92 Physics 84 Chemistry 88 enna college?", language: "ta" },
+    { env, sessionStore: store, explanationProvider: spyProvider }
+  );
+  assert.equal(llmCalls, 0);
+  assert.equal(rawMpc.responseStatus, "DETERMINISTIC");
+  assert.match(rawMpc.reply, /178/);
+  assert.equal(rawMpc.suggestedActions?.[0]?.payload.cutoff, "178");
+  assert.equal(rawMpc.suggestedActions?.[0]?.payload.branch, undefined);
+
+  // D2: Hostel safety ("safe ah hostel irukka?") must NOT be blocked as admission prediction
+  const hostelSafe = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "hard-d2", intent: "GENERAL_GUIDANCE", question: "Girl student ku safe ah hostel irukka? Hostel fees எவ்வளவு?", language: "ta" },
+    { env, sessionStore: store, explanationProvider: spyProvider }
+  );
+  assert.notEqual(hostelSafe.responseStatus, "BLOCKED");
+  assert.equal(hostelSafe.responseStatus, "OFFICIAL_ESCALATION");
+  assert.match(hostelSafe.reply, /விடுதி|hostel/i);
+
+  // C1: Prediction + cutoff ("184 BC ku CEG kedaikuma?") refuses prediction AND gives 184 BC Chennai comparison button
+  const predCutoff = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "hard-c1", intent: "GENERAL_GUIDANCE", question: "184 BC ku CEG kedaikuma?", language: "ta" },
+    { env, sessionStore: store, explanationProvider: spyProvider }
+  );
+  assert.equal(predCutoff.responseStatus, "BLOCKED");
+  assert.equal(predCutoff.suggestedActions?.[0]?.payload.mode, "POST_COMPARISON");
+  assert.equal(predCutoff.suggestedActions?.[0]?.payload.cutoff, "184");
+  assert.equal(predCutoff.suggestedActions?.[0]?.payload.community, "BC");
+  assert.equal(predCutoff.suggestedActions?.[0]?.payload.district, "Chennai");
+
+  // B4: Combined "180 bc 7.5% quota" keeps canonical 7.5% explanation AND attaches 180 BC GOVT_SCHOOL_7_5 comparison action
+  const b4 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "hard-b4", intent: "GENERAL_GUIDANCE", question: "180 bc 7.5% quota", language: "ta" },
+    { env, sessionStore: store, explanationProvider: spyProvider }
+  );
+  assert.equal(b4.responseStatus, "CANONICAL");
+  assert.equal(b4.suggestedActions?.[0]?.payload.cutoff, "180");
+  assert.equal(b4.suggestedActions?.[0]?.payload.community, "BC");
+  assert.equal(b4.suggestedActions?.[0]?.payload.quota, "GOVT_SCHOOL_7_5");
+
+  // D1: Combined 7.5% + First Graduate answers both policies cleanly
+  const d1 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "hard-d1", intent: "GENERAL_GUIDANCE", question: "7.5% மற்றும் முதல் பட்டதாரி கட்டணச் சலுகைகள் என்ன?", language: "ta" },
+    { env, sessionStore: store, explanationProvider: spyProvider }
+  );
+  assert.equal(d1.responseStatus, "CANONICAL");
+  assert.match(d1.reply, /7\.5%/);
+  assert.match(d1.reply, /முதல் பட்டதாரி/);
+
+  // E1, E2, F3: Tanglish Accept & Upward, TFC certificates, Diploma Lateral Entry route deterministically ($0 LLM)
+  const e1 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "hard-e1", intent: "GENERAL_GUIDANCE", question: "Accept and upward kudutha ippo kidaicha seat poiduma?", language: "ta" },
+    { env, sessionStore: store, explanationProvider: spyProvider }
+  );
+  const e2 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "hard-e2", intent: "GENERAL_GUIDANCE", question: "Original certificate enga kudukanum? TFC centre na enna?", language: "ta" },
+    { env, sessionStore: store, explanationProvider: spyProvider }
+  );
+  const f3 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "hard-f3", intent: "GENERAL_GUIDANCE", question: "Diploma mudichen lateral entry TNEA la irukka?", language: "ta" },
+    { env, sessionStore: store, explanationProvider: spyProvider }
+  );
+  assert.equal(llmCalls, 0);
+  assert.equal(e1.responseStatus, "CANONICAL");
+  assert.equal(e2.responseStatus, "CANONICAL");
+  assert.match(e2.reply, /TFC/);
+  assert.equal(f3.responseStatus, "DETERMINISTIC");
+  assert.match(f3.reply, /Lateral Entry/i);
+
+  // F1: Tanglish "kovai govt clg mech" resolves Coimbatore + GOVERNMENT + ME
+  const f1 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "hard-f1", intent: "GENERAL_GUIDANCE", question: "kovai govt clg mech", language: "ta" },
+    { env, sessionStore: store, explanationProvider: spyProvider }
+  );
+  assert.equal(llmCalls, 1);
+  assert.equal(f1.suggestedActions?.[0]?.payload.district, "Coimbatore");
+  assert.equal(f1.suggestedActions?.[0]?.payload.type, "GOVERNMENT");
+  assert.equal(f1.suggestedActions?.[0]?.payload.branch, "ME");
+
+  // UI renders quota POST field and action validator rejects bad quota
+  assert.equal(
+    validateMentorSiteActions([
+      { actionKind: "REQUEST_FILTER_VIEW", canonicalIds: {}, payload: { mode: "POST_COMPARISON", cutoff: "180", quota: "FAKE_QUOTA" }, displayLabel: "Bad", requiresConfirmation: true, validationResult: "VALID" },
+    ]).length,
+    0
+  );
+  const prevEnabled = process.env.MENTOR_QA_ENABLED;
+  process.env.MENTOR_QA_ENABLED = "1";
+  try {
+    const html = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "ta" }), { m9OwnerAccess: true });
+    assert.match(html, /fields\.quota=String\(a\.payload\.quota\)/);
+  } finally {
+    if (prevEnabled === undefined) delete process.env.MENTOR_QA_ENABLED;
+    else process.env.MENTOR_QA_ENABLED = prevEnabled;
+  }
+});

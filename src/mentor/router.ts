@@ -327,6 +327,16 @@ export function routeMentorRequest(
     };
   }
 
+  // 9b. Diploma / Lateral Entry scope boundary (separate from Class-12 TNEA)
+  if (/\b(?:diploma|lateral\s+entry)\b|டிப்ளமோ|லேட்டரல்\s*என்ட்ரி/i.test(question)) {
+    return {
+      route: "DETERMINISTIC",
+      canonicalAnswer: ta
+        ? "முக்கிய வேறுபாடு: வழக்கமான TNEA கலந்தாய்வு 12-ஆம் வகுப்பு (HSC / சமமான கல்வி) முடித்து முதல் ஆண்டு B.E./B.Tech சேருவதற்கானதாகும். டிப்ளமோ அல்லது B.Sc. முடித்து நேரடியாக இரண்டாம் ஆண்டில் (Lateral Entry) சேரும் மாணவர்களுக்கான கலந்தாய்வு தமிழ்நாடு DOTE வழியாகத் தனியாக நடைபெறும்; அதிகாரப்பூர்வ அறிவிப்புகள் மற்றும் விண்ணப்ப விவரங்களை tndte.gov.in மற்றும் tneaonline.org தளங்களில் சரிபார்க்கவும்."
+        : "Scope distinction: regular TNEA counselling is for Class 12 (HSC or equivalent) entry into Year 1 B.E./B.Tech. Direct Year 2 Lateral Entry for Diploma/B.Sc. holders runs as a separate Tamil Nadu DOTE admission process; verify official schedules and notices on tndte.gov.in and tneaonline.org.",
+    };
+  }
+
   // 10. Zero-context guard for shortlist/college comparison & empty selection
   // Allow general academic branch-vs-branch questions (e.g. "ECE vs EEE") even with 1 item selected.
   const isAcademicBranchComparison =

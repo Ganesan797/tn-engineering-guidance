@@ -29,8 +29,9 @@ const ALLOWED_GUIDE_SLUGS = new Set([
   "cutoff-meaning",
 ]);
 
-const ALLOWED_FILTER_KEYS = new Set(["district", "branch", "type", "year", "mode", "cutoff", "community"]);
+const ALLOWED_FILTER_KEYS = new Set(["district", "branch", "type", "year", "mode", "cutoff", "community", "quota"]);
 const VALID_COMMUNITIES = new Set(["OC", "BC", "BCM", "MBC", "SC", "SCA", "ST"]);
+const VALID_QUOTAS = new Set(["GENERAL_ACADEMIC", "GOVT_SCHOOL_7_5"]);
 
 function normalizeCollegeCode(code?: string): string | null {
   if (!code || !/^\d{1,4}$/.test(code.trim())) return null;
@@ -86,6 +87,8 @@ function isValidFilterPayload(payload: Readonly<Record<string, string | boolean 
       if (!Number.isFinite(val) || val < 70 || val > 200) return false;
     } else if (key === "community") {
       if (!VALID_COMMUNITIES.has(trimmed)) return false;
+    } else if (key === "quota") {
+      if (!VALID_QUOTAS.has(trimmed)) return false;
     }
   }
   return true;

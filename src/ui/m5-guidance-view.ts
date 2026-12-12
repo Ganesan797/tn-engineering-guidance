@@ -3673,6 +3673,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     (shortlistIds.length > 0 ? `fields.shortlist='${esc(shortlistIds.join(","))}';` : ``) +
     `if(a.payload.cutoff)fields.cutoff=String(a.payload.cutoff);` +
     `if(a.payload.community){fields.community_selected='1';fields.community=String(a.payload.community);}` +
+    `if(a.payload.quota)fields.quota=String(a.payload.quota);` +
     `if(a.payload.branch)fields.branch=String(a.payload.branch);` +
     `if(a.payload.district)fields.district=String(a.payload.district);` +
     `if(a.payload.type)fields.type=String(a.payload.type);` +

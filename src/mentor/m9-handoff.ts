@@ -10,9 +10,19 @@ import type {
   StudentPreferenceContext,
 } from "./types.ts";
 
+export interface M9SubjectMarks {
+  readonly maths: number;
+  readonly physics: number;
+  readonly chemistry: number;
+  readonly computedCutoff: string;
+}
+
 export interface M9Stage3HandoffSignal {
   readonly cutoff: string | null;
   readonly community: CommunityCategory | null;
+  readonly quota: "GOVT_SCHOOL_7_5" | null;
+  readonly subjectMarks: M9SubjectMarks | null;
+  readonly isRawSubjectMarksQuery: boolean;
   readonly districts: readonly string[];
   readonly type: "GOVERNMENT" | "AIDED" | "SFC" | "UNIVERSITY" | "CONSTITUENT" | null;
   readonly branch: string | null;
@@ -31,15 +41,15 @@ const VALID_BRANCHES = new Set(
 );
 
 const DISTRICT_PATTERNS: readonly { district: string; taLabel: string; pattern: RegExp }[] = [
-  { district: "Chennai", taLabel: "சென்னை", pattern: /\bchennai\b|சென்னை/i },
-  { district: "Coimbatore", taLabel: "கோவை", pattern: /\bcoimbatore\b|கோவை|கோயம்புத்தூர்/i },
+  { district: "Chennai", taLabel: "சென்னை", pattern: /\b(?:chennai|madras)\b|சென்னை/i },
+  { district: "Coimbatore", taLabel: "கோவை", pattern: /\b(?:coimbatore|kovai)\b|கோவை|கோயம்புத்தூர்/i },
   { district: "Madurai", taLabel: "மதுரை", pattern: /\bmadurai\b|மதுரை/i },
   { district: "Tiruchirappalli", taLabel: "திருச்சி", pattern: /\b(?:tiruchirappalli|trichy)\b|திருச்சி/i },
   { district: "Salem", taLabel: "சேலம்", pattern: /\bsalem\b|சேலம்/i },
   { district: "Erode", taLabel: "ஈரோடு", pattern: /\berode\b|ஈரோடு/i },
   { district: "Vellore", taLabel: "வேலூர்", pattern: /\bvellore\b|வேலூர்/i },
   { district: "Thanjavur", taLabel: "தஞ்சாவூர்", pattern: /\bthanjavur\b|தஞ்சாவூர்/i },
-  { district: "Tirunelveli", taLabel: "திருநெல்வேலி", pattern: /\btirunelveli\b|திருநெல்வேலி/i },
+  { district: "Tirunelveli", taLabel: "திருநெல்வேலி", pattern: /\b(?:tirunelveli|nellai)\b|திருநெல்வேலி/i },
   { district: "Kanchipuram", taLabel: "காஞ்சிபுரம்", pattern: /\bkanchipuram\b|காஞ்சிபுரம்/i },
   { district: "Chengalpattu", taLabel: "செங்கல்பட்டு", pattern: /\bchengalpattu\b|செங்கல்பட்டு/i },
   { district: "Dindigul", taLabel: "திண்டுக்கல்", pattern: /\bdindigul\b|திண்டுக்கல்/i },
@@ -72,6 +82,42 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
   { code: "BT", taLabel: "BT (உயிரித் தொழில்நுட்பம்)", enLabel: "Biotech (BT)", pattern: /\bbiotechnology\b|உயிரித்\s*தொழில்நுட்ப/i },
   { code: "FD", taLabel: "FD (உணவுத் தொழில்நுட்பம்)", enLabel: "Food Tech (FD)", pattern: /\bfood\s+technology\b|உணவுத்\s*தொழில்நுட்ப/i },
 ];
+
+function parseRawSubjectMarks(question: string): {
+  isRawSubjectMarksQuery: boolean;
+  subjectMarks: M9SubjectMarks | null;
+} {
+  const hasMaths = /\b(?:maths?|mathematics)\b|கணிதம்/i.test(question);
+  const hasPhysics = /\bphysics\b|இயற்பியல்/i.test(question);
+  const hasChem = /\bchemistry\b|வேதியியல்/i.test(question);
+  const subjectCount = Number(hasMaths) + Number(hasPhysics) + Number(hasChem);
+  const hasExplicitCutoffWord = /\b(?:cutoff|cut-off)\b|கட்-?ஆஃப்/i.test(question);
+  if (subjectCount < 2 || hasExplicitCutoffWord) {
+    return { isRawSubjectMarksQuery: false, subjectMarks: null };
+  }
+  const grab = (re: RegExp): number | null => {
+    const m = question.match(re);
+    if (!m) return null;
+    const val = Number(m[1]);
+    return Number.isFinite(val) && val >= 0 && val <= 100 ? val : null;
+  };
+  const maths = grab(/(?:\bmaths?\b|\bmathematics\b|கணிதம்)[^0-9]{0,12}(\d{1,3}(?:\.\d+)?)/i);
+  const physics = grab(/(?:\bphysics\b|இயற்பியல்)[^0-9]{0,12}(\d{1,3}(?:\.\d+)?)/i);
+  const chemistry = grab(/(?:\bchemistry\b|வேதியியல்)[^0-9]{0,12}(\d{1,3}(?:\.\d+)?)/i);
+  const numCount = Number(maths !== null) + Number(physics !== null) + Number(chemistry !== null);
+  if (numCount < 2) {
+    return { isRawSubjectMarksQuery: false, subjectMarks: null };
+  }
+  if (maths !== null && physics !== null && chemistry !== null) {
+    const raw = Math.round((maths + physics / 2 + chemistry / 2) * 100) / 100;
+    const computedCutoff = Number.isInteger(raw) ? String(raw) : raw.toFixed(2).replace(/\.?0+$/, "");
+    return {
+      isRawSubjectMarksQuery: true,
+      subjectMarks: { maths, physics, chemistry, computedCutoff },
+    };
+  }
+  return { isRawSubjectMarksQuery: true, subjectMarks: null };
+}
 
 function extractCutoff(question: string): string | null {
   const re = /(?:^|[\s,;(])((?:200(?:\.0{1,2})?|1\d{2}(?:\.\d{1,2})?|[789]\d(?:\.\d{1,2})?))(?![\d.])/g;
@@ -110,6 +156,20 @@ function extractDistricts(question: string, preferences?: StudentPreferenceConte
   }
   if (qDistricts.length > 0) return [...new Set(qDistricts)];
 
+  // Unambiguous single-campus college aliases (never infer ambiguous acronyms like "CIT")
+  if (/\bceg\b|கிண்டி\s*பொறியியல்/i.test(question) && VALID_DISTRICTS.has("Chennai")) {
+    return ["Chennai"];
+  }
+  if ((/\bgct\b/i.test(question) || /\bpsg\b/i.test(question)) && VALID_DISTRICTS.has("Coimbatore")) {
+    return ["Coimbatore"];
+  }
+  if (/\btce\b/i.test(question) && VALID_DISTRICTS.has("Madurai")) {
+    return ["Madurai"];
+  }
+  if (/\bmit\b/i.test(question) && VALID_DISTRICTS.has("Chengalpattu")) {
+    return ["Chengalpattu"];
+  }
+
   const prefLoc = preferences?.location ?? "";
   if (!prefLoc) return [];
   const pDistricts: string[] = [];
@@ -139,8 +199,13 @@ function extractInstitutionType(
   return null;
 }
 
-function extractBranch(question: string, preferences?: StudentPreferenceContext): string | null {
+function extractBranch(
+  question: string,
+  preferences?: StudentPreferenceContext,
+  suppressSubjectChemistry = false
+): string | null {
   for (const rule of BRANCH_RULES) {
+    if (suppressSubjectChemistry && rule.code === "CH") continue;
     if (rule.pattern.test(question) && VALID_BRANCHES.has(rule.code)) {
       return rule.code;
     }
@@ -154,22 +219,31 @@ function extractBranch(question: string, preferences?: StudentPreferenceContext)
   if (interests.has("machines") && !interests.has("computing") && VALID_BRANCHES.has("ME")) return "ME";
   if (interests.has("computing") && !interests.has("machines") && VALID_BRANCHES.has("CS")) return "CS";
   if (interests.has("electronics") && !interests.has("biology") && !interests.has("computing") && VALID_BRANCHES.has("EC")) return "EC";
-  if (interests.has("chemistry") && !interests.has("biology") && VALID_BRANCHES.has("CH")) return "CH";
+  if (!suppressSubjectChemistry && interests.has("chemistry") && !interests.has("biology") && !interests.has("physics") && VALID_BRANCHES.has("CH")) return "CH";
   if (interests.has("biology") && !interests.has("chemistry") && VALID_BRANCHES.has("BM")) return "BM";
   return null;
+}
+
+function extractQuota(question: string): M9Stage3HandoffSignal["quota"] {
+  return /(?:7\.5%|7\.5\s*percent|govt\.?\s*school\s*quota|அரசுப்?\s*பள்ளி\s*(?:ஒதுக்கீடு|7\.5))/i.test(question)
+    ? "GOVT_SCHOOL_7_5"
+    : null;
 }
 
 export function detectM9Stage3Handoff(
   question: string,
   preferences?: StudentPreferenceContext
 ): M9Stage3HandoffSignal {
-  const cutoff = extractCutoff(question);
+  const { isRawSubjectMarksQuery, subjectMarks } = parseRawSubjectMarks(question);
+  const cutoff = isRawSubjectMarksQuery ? (subjectMarks?.computedCutoff ?? null) : extractCutoff(question);
   const community = extractCommunity(question, cutoff !== null);
+  const quota = extractQuota(question);
   const districts = extractDistricts(question, preferences);
   const type = extractInstitutionType(question, preferences);
-  const branch = extractBranch(question, preferences);
+  const branch = extractBranch(question, preferences, isRawSubjectMarksQuery);
 
   const isCutoffOrCommunityQuery =
+    isRawSubjectMarksQuery ||
     cutoff !== null ||
     (community !== null &&
       (/\b(?:cutoff|cut-off|marks?|compare|eligible|list|colleges?)\b|கட்-?ஆஃப்|மதிப்பெண்|கல்லூரி|ஒப்பிடு/i.test(question) ||
@@ -177,12 +251,15 @@ export function detectM9Stage3Handoff(
 
   const isCollegeFilterQuery =
     (districts.length > 0 || type !== null) &&
-    (/\b(?:colleges?|list|show|browse|filter|find)\b|கல்லூரி|பட்டியல்|பார்க்க|காட்டு/i.test(question) ||
+    (/\b(?:colleges?|clg|list|show|browse|filter|find)\b|கல்லூரி|பட்டியல்|பார்க்க|காட்டு/i.test(question) ||
       question.trim().split(/\s+/).length <= 8);
 
   return {
     cutoff,
     community,
+    quota,
+    subjectMarks,
+    isRawSubjectMarksQuery,
     districts,
     type,
     branch,
@@ -245,6 +322,25 @@ export function buildM9CutoffHandoffReply(
   language: SupportedLanguage
 ): string {
   const ta = language === "ta";
+  if (signal.isRawSubjectMarksQuery) {
+    if (signal.subjectMarks) {
+      const { maths, physics, chemistry, computedCutoff } = signal.subjectMarks;
+      if (ta) {
+        return (
+          `உங்கள் 12-ஆம் வகுப்பு மதிப்பெண்கள் (கணிதம் ${maths}, இயற்பியல் ${physics}, வேதியியல் ${chemistry}) அடிப்படையில் TNEA கட்-ஆஃப் = ${maths} + (${physics} ÷ 2) + (${chemistry} ÷ 2) = ${computedCutoff} / 200.\n\n` +
+          `இந்த மதிப்பெண் AI-க்கு அனுப்பப்படாமல் கீழே உள்ள பொத்தான் வழியாக நேராக 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவுடன் ஒப்பிடப் பயன்படும் — இறுதி விருப்ப வரிசை உங்கள் கையில்தான் உள்ளது.`
+        );
+      }
+      return (
+        `Using your Class 12 marks (Maths ${maths}, Physics ${physics}, Chemistry ${chemistry}), the TNEA cutoff formula gives ${maths} + (${physics} ÷ 2) + (${chemistry} ÷ 2) = ${computedCutoff} / 200.\n\n` +
+        `Your marks stay out of AI and load straight into the deterministic 2024–2026 allotment comparison view below so you can explore past observations calmly.`
+      );
+    }
+    return ta
+      ? `கல்லூரி ஒப்பீட்டைப் பார்க்க முதலில் TNEA கட்-ஆஃப் (200-க்கு) கணக்கிட வேண்டும்: கணிதம் + (இயற்பியல் ÷ 2) + (வேதியியல் ÷ 2). மூன்று பாட மதிப்பெண்களையும் (எ.கா. Maths 92 Physics 84 Chemistry 88) அல்லது கணக்கிட்ட கட்-ஆஃப்பைக் கொடுத்தால் உடனே ஒப்பீட்டுக் கருவியைத் திறக்கலாம்.`
+      : `To open college cutoff comparison, we use the TNEA cutoff out of 200: Maths + (Physics ÷ 2) + (Chemistry ÷ 2). Share all three MPC scores or your calculated cutoff to open the comparison tool directly.`;
+  }
+
   const parts: string[] = [];
   if (signal.branch) parts.push(ta ? `துறை: ${formatBranchLabel(signal.branch, "ta")}` : `Branch: ${formatBranchLabel(signal.branch, "en")}`);
   if (signal.districts.length > 0) {
@@ -303,6 +399,7 @@ export function proposeM9HandoffActions(
         mode: "POST_COMPARISON",
         ...(signal.cutoff ? { cutoff: signal.cutoff } : {}),
         ...(signal.community ? { community: signal.community } : {}),
+        ...(signal.quota ? { quota: signal.quota } : {}),
         ...(district ? { district } : {}),
         ...(effectiveType ? { type: effectiveType } : {}),
         ...(signal.branch ? { branch: signal.branch } : {}),
@@ -345,13 +442,14 @@ export function proposeM9HandoffActions(
         validationResult: "VALID",
       });
       if (onlyDist || signal.type || signal.branch) {
+        const effectiveType = resolveEffectiveTypeForDistrict(onlyDist, signal.type, signal.branch);
         proposed.push({
           actionKind: "REQUEST_FILTER_VIEW",
           canonicalIds: {},
           payload: {
             mode: "COLLEGES_GET",
             ...(onlyDist ? { district: onlyDist } : {}),
-            ...(signal.type ? { type: signal.type } : {}),
+            ...(effectiveType ? { type: effectiveType } : {}),
             ...(signal.branch ? { branch: signal.branch } : {}),
           },
           displayLabel: ta ? "பொருந்தும் கல்லூரிகளைப் பார் →" : "Browse matching colleges →",

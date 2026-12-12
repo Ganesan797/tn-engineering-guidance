@@ -466,6 +466,18 @@ function handleNonExplanationOrLimit(
     const m9HandoffEarly = request.m9Mode
       ? detectM9Stage3Handoff(minimizedQuestion, separated.explicitPreferences)
       : null;
+    const allowEarlyHandoffActions = Boolean(
+      request.m9Mode &&
+        m9HandoffEarly &&
+        (m9HandoffEarly.isCutoffOrCommunityQuery ||
+          m9HandoffEarly.districts.length > 0 ||
+          m9HandoffEarly.type !== null) &&
+        (routed.route === "DETERMINISTIC" ||
+          (routed.route === "BLOCKED_REQUEST" && routed.blockedReason === "PREDICTION_OR_RANKING") ||
+          (routed.route === "INSUFFICIENT_EVIDENCE" &&
+            routed.insufficientReason === "SEVEN_POINT_FIVE_VERIFICATION") ||
+          routed.canonicalTopic === "SEVEN_POINT_FIVE")
+    );
     const res: MentorResponse = {
       status,
       responseStatus,
@@ -483,7 +495,7 @@ function handleNonExplanationOrLimit(
         includeOfficialGuidance:
           responseStatus === "OFFICIAL_ESCALATION" || responseStatus === "INSUFFICIENT_EVIDENCE",
         includeReset: temporaryConversation.turnCount >= 1,
-        ...(request.m9Mode && routed.route === "DETERMINISTIC" && m9HandoffEarly
+        ...(allowEarlyHandoffActions && m9HandoffEarly
           ? { extraActions: proposeM9HandoffActions(m9HandoffEarly, language) }
           : {}),
       }),

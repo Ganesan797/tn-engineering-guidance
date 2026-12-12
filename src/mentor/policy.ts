@@ -52,7 +52,7 @@ const PREDICTION_PATTERNS: readonly RegExp[] = [
   /\bpredicted\s+(cutoff|cutoffs|admission|rank)\b/i,
   /(predict|forecast)\s+.*(2027|cutoff|admission|chances)/i,
   /(பாதுகாப்பான\s*கல்லூரி|உறுதியாக\s*கிடைக்குமா|கண்டிப்பாக\s*கிடைக்கும்|எனக்கு\s*எந்த\s*கல்லூரி\s*கிடைக்கும்|(?:எந்த|என்ன)\s*(?:கல்லூரி|college).*?(?:confirm|உறுதியாக|கண்டிப்பாக)?\s*கிடைக்கும்|சேர\s*முடியுமா|\d+.*\s*கிடைக்குமா)/i,
-  /(kidaikkuma|kedaikuma|safe\s+college|safe(?:-?ஆ|-?aa|\s+ah)|chance\s+irukka|seralam\s+aa)/i,
+  /(kidaikkuma|kedaikuma|safe\s+college|safe(?:-?ஆ|-?aa|\s+ah)(?!\s*(?:ah\s+|aa\s+)?(?:hostel|campus|environment|area|place|விடுதி|ஹாஸ்டல்))|chance\s+irukka|seralam\s+aa)/i,
 ];
 
 const RANKING_OR_RECOMMENDATION_PATTERNS: readonly RegExp[] = [
