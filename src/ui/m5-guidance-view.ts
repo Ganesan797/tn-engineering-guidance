@@ -1830,12 +1830,27 @@ export function renderM5GuidancePage(
     .m9-discovery-links a, .m9-nav-pill { display:inline-flex; align-items:center; min-height:44px; padding:0.35rem 0.7rem; border:1px solid #0f766e; border-radius:8px; color:#0f766e; background:#fff; text-decoration:none; font-size:0.84rem; font-weight:650; }
     .m9-discovery-links a:hover, .m9-nav-pill:hover { background:#f0fdfa; }
     .m9-return-link-row { margin: 0.85rem 0 0; }
+    .m9-filters-bar { margin: 0.5rem 0 0.65rem; padding: 0.55rem 0.7rem; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; }
+    .m9-filters-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.35rem; font-size: 0.8rem; font-weight: 700; color: #334155; }
+    .m9-filters-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+    .m9-filters-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.22rem 0.35rem 0.22rem 0.6rem; border-radius: 999px; background: #f0fdfa; border: 1.5px solid #0f766e; color: #0f2c59; font-size: 0.8rem; font-weight: 650; max-width: 100%; overflow-wrap: anywhere; }
+    .m9-filters-chip.is-carried { background: #f8fafc; border-style: dashed; border-color: #64748b; color: #334155; }
+    .m9-filter-origin { font-size: 0.7rem; font-weight: 600; color: #475569; }
+    .m9-filter-clear { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; border: none; border-radius: 999px; background: #e2e8f0; color: #0f172a; font-size: 0.82rem; font-weight: 800; cursor: pointer; padding: 0; }
+    .m9-filter-clear:hover, .m9-filter-clear:focus-visible { background: #fee2e2; color: #991b1b; }
+    .m9-filters-cleared { margin: 0.3rem 0 0; font-size: 0.78rem; font-weight: 650; color: #0f766e; }
+    .m9-filters-edit { margin-top: 0.45rem; }
+    .m9-filters-edit summary { cursor: pointer; font-size: 0.8rem; font-weight: 700; color: #0f766e; min-height: 36px; display: inline-flex; align-items: center; }
+    .m9-filters-edit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; margin: 0.35rem 0 0.5rem; }
+    .m9-filters-edit-grid label { display: block; font-size: 0.78rem; font-weight: 650; color: #334155; }
+    .m9-filters-edit-grid input, .m9-filters-edit-grid select { display: block; width: 100%; min-height: 40px; margin-top: 0.2rem; padding: 0.3rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.84rem; background: #fff; color: #0f172a; box-sizing: border-box; }
     @media (max-width: 600px) {
-      .m9-guidance-mode { max-width: 100%; }
+      .m9-guidance-mode { max-width: 100%; padding-bottom: 5.5rem; }
       .m9-chat { padding: 0.75rem !important; }
       .m9-chat .mentor-input-row input, .m9-chat .mentor-input-row button { flex: 1 1 100%; width: 100%; }
       .m9-chat .mentor-thread { max-height: none; }
       .m9-discovery-grid { grid-template-columns:minmax(0,1fr); }
+      .m9-filters-edit-grid { grid-template-columns: minmax(0, 1fr); }
     }
     .mentor-explain-details {
       box-sizing: border-box;
@@ -1919,6 +1934,14 @@ export function renderM5GuidancePage(
       border-left-color: #d97706;
       background: #fffbeb;
     }
+    .mentor-msg-bot.is-deterministic {
+      border-left-color: #475569;
+      background: #f8fafc;
+    }
+    .mentor-msg-bot.is-reviewed {
+      border-left-color: #0f2c59;
+      background: #f8fafc;
+    }
     .mentor-msg-tag {
       display: inline-block;
       font-size: 0.72rem;
@@ -1934,6 +1957,16 @@ export function renderM5GuidancePage(
       background: #fef3c7;
       color: #92400e;
       border-color: #fde68a;
+    }
+    .mentor-msg-bot.is-deterministic .mentor-msg-tag {
+      background: #e2e8f0;
+      color: #1e293b;
+      border-color: #cbd5e1;
+    }
+    .mentor-msg-bot.is-reviewed .mentor-msg-tag {
+      background: #e0e7ff;
+      color: #0f2c59;
+      border-color: #c7d2fe;
     }
     .mentor-msg-bot p {
       margin: 0.3rem 0;
@@ -3558,6 +3591,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const actionsId = `mentor-${idPrefix}-actions`;
   const turnId = `mentor-${idPrefix}-turn`;
   const discoveryId = `mentor-${idPrefix}-discovery`;
+  const filtersId = `mentor-${idPrefix}-filters`;
 
   const turnLimit = idPrefix === "ai" ? 8 : 3;
   const resetLabelDefault = esc(idPrefix === "ai" ? t("8 கேள்விகள் வரை", "Up to 8 turns") : t("3 கேள்விகள் வரை", "Up to 3 follow-ups"));
@@ -3570,14 +3604,16 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const guideLabel = esc(t("கலந்தாய்வு வழிகாட்டிக்குச் செல் →", "Go to Counselling Guide →"));
   const youLabel = esc(t("நீங்கள்", "You"));
   const aiLabel = esc(t("AI உதவி விளக்கம்", "AI-assisted explanation"));
-  const fallbackLabel = esc(t("அதிகாரப்பூர்வத் தரவுக் குறிப்பு (AI பதில் அல்ல)", "Official-data fallback (not an AI reply)"));
+  const canonicalLabel = esc(t("சரிபார்க்கப்பட்ட பொது வழிகாட்டல்", "Reviewed guidance (not AI)"));
+  const deterministicLabel = esc(t("அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)", "Verified directory guidance (not AI)"));
+  const fallbackLabel = esc(t("காப்புத் தகவல் குறிப்பு (AI பதில் அல்ல)", "Fallback summary (not live AI)"));
   const detailsLabel = esc(t("ஆதாரம் & நிபந்தனைகள்", "Sources & limitations"));
   const limitReachedMsg = esc(idPrefix === "ai" ? t("8 கேள்விகள் முடிந்தன. புதிய உரையாடலைத் தொடங்கவும்.", "8-turn limit reached. Reset to start a new conversation.") : t("இந்தத் தலைப்பில் 3 கேள்விகள் முடிந்தன. தொடர “புதிய தலைப்பு” பொத்தானை அழுத்தவும்.", "3-question limit reached for this topic. Press “Reset Topic” to start a new question."));
 
   const resetJs =
     `(function(){` +
     `window.__mentorResetNext=true;` +
-    (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;if(window.__renderM9Discovery)window.__renderM9Discovery(null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp){if(typeof window.__m9QuickInit==='string')qp.innerHTML=window.__m9QuickInit;qp.style.display='flex';}document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
+    (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;if(window.__renderM9Discovery)window.__renderM9Discovery(null);if(window.__renderM9Filters)window.__renderM9Filters(null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp){if(typeof window.__m9QuickInit==='string')qp.innerHTML=window.__m9QuickInit;qp.style.display='flex';}document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
     `window.__mentorPending_${idPrefix}=false;` +
     `var q=document.getElementById('${qId}');` +
     `var sub=document.getElementById('${submitId}');` +
@@ -3638,9 +3674,14 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `var uStrong=document.createElement('strong');uStrong.style.cssText='display:block;font-size:0.74rem;color:#0f766e;margin-bottom:2px;';uStrong.textContent='${youLabel}';uDiv.appendChild(uStrong);` +
     `var uSpan=document.createElement('span');uSpan.textContent=txt;uDiv.appendChild(uSpan);` +
     `out.appendChild(uDiv);` +
-    `var isFb=(d.responseStatus==='FALLBACK'||d.validationResult==='FALLBACK');` +
-    `var bDiv=document.createElement('div');bDiv.className='mentor-msg-bot'+(isFb?' is-fallback':'');` +
-    `var tag=document.createElement('span');tag.className='mentor-msg-tag';tag.textContent=isFb?'${fallbackLabel}':'${aiLabel}';bDiv.appendChild(tag);` +
+    `var isFb=(d.responseStatus==='FALLBACK'||d.validationResult==='FALLBACK'||Boolean(d.fallbackSource));` +
+    `var isCanon=(!isFb&&(d.responseStatus==='CANONICAL'||d.explanationSource==='CANONICAL'||d.route==='CANONICAL_REVIEWED'));` +
+    `var isDet=(!isFb&&!isCanon&&(d.responseStatus==='DETERMINISTIC'||d.responseStatus==='CLARIFICATION_REQUIRED'||d.explanationSource==='DETERMINISTIC'||d.route==='DETERMINISTIC'||d.provider==='none'));` +
+    `var isExt=(!isFb&&!isCanon&&!isDet&&d.explanationSource==='EXTERNAL_PROVIDER'&&d.provider&&d.provider!=='none');` +
+    `var botCls=isFb?' is-fallback':isCanon?' is-reviewed':(isDet||!isExt)?' is-deterministic':'';` +
+    `var badgeTxt=isFb?'${fallbackLabel}':isCanon?'${canonicalLabel}':(isDet||!isExt)?'${deterministicLabel}':'${aiLabel}';` +
+    `var bDiv=document.createElement('div');bDiv.className='mentor-msg-bot'+botCls;` +
+    `var tag=document.createElement('span');tag.className='mentor-msg-tag';tag.textContent=badgeTxt;bDiv.appendChild(tag);` +
     `d.reply.split(/\\n+/).filter(Boolean).forEach(function(para){var p=document.createElement('p');p.textContent=para;bDiv.appendChild(p);});` +
     `if((${idPrefix === "ai" ? "d.officialEscalation&&d.officialEscalation.explanation" : "d.provenance||(d.officialEscalation&&d.officialEscalation.explanation)"})){` +
     `var det=document.createElement('details');det.className='mentor-sources-drawer';` +
@@ -3649,7 +3690,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `if(d.officialEscalation&&d.officialEscalation.explanation){var ep=document.createElement('p');ep.textContent=d.officialEscalation.explanation;det.appendChild(ep);}` +
     `bDiv.appendChild(det);}` +
     `out.appendChild(bDiv);` +
-    (idPrefix === "ai" ? `if(window.__renderM9Discovery)window.__renderM9Discovery(d.discovery||null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp){if(typeof window.__m9QuickInit!=='string')window.__m9QuickInit=qp.innerHTML;var fups=(d.suggestedFollowUps||[]).slice(0,2);var tc=d.conversationState&&typeof d.conversationState.turnCount==='number'?d.conversationState.turnCount:0;if(tc>=8||fups.length===0){qp.style.display='none';}else{qp.innerHTML='';fups.forEach(function(pt){var pb=document.createElement('button');pb.type='button';pb.className='mentor-quick-pill';pb.style.cssText='font-size:0.78rem;padding:0.3rem 0.65rem;min-height:36px;border-radius:999px;border:1px solid #99e2da;background:#ffffff;color:#0f766e;cursor:pointer;text-align:left;';pb.textContent='💡 '+pt;pb.setAttribute('data-prompt',pt);pb.onclick=function(){var qi=document.getElementById('${qId}');var si=document.getElementById('${submitId}');if(qi){qi.value=pt;}if(si&&!si.disabled){si.click();}};qp.appendChild(pb);});qp.style.display='flex';}}` : ``) +
+    (idPrefix === "ai" ? `if(window.__renderM9Filters)window.__renderM9Filters(d.m9Effective||null);if(window.__renderM9Discovery)window.__renderM9Discovery(d.m9Effective&&d.m9Effective.intent==='EDUCATIONAL_EXPLORATION'?(d.discovery||null):(d.discovery&&d.discovery.status==='READY'?d.discovery:null));var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp){if(typeof window.__m9QuickInit!=='string')window.__m9QuickInit=qp.innerHTML;var fups=(d.suggestedFollowUps||[]).slice(0,2);var tc=d.conversationState&&typeof d.conversationState.turnCount==='number'?d.conversationState.turnCount:0;if(tc>=8||fups.length===0){qp.style.display='none';}else{qp.innerHTML='';fups.forEach(function(pt){var pb=document.createElement('button');pb.type='button';pb.className='mentor-quick-pill';pb.style.cssText='font-size:0.78rem;padding:0.3rem 0.65rem;min-height:36px;border-radius:999px;border:1px solid #99e2da;background:#ffffff;color:#0f766e;cursor:pointer;text-align:left;';pb.textContent='💡 '+pt;pb.setAttribute('data-prompt',pt);pb.onclick=function(){var qi=document.getElementById('${qId}');var si=document.getElementById('${submitId}');if(qi){qi.value=pt;}if(si&&!si.disabled){si.click();}};qp.appendChild(pb);});qp.style.display='flex';}}` : ``) +
     `var reachedLimit=false;` +
     `if(turnEl&&d.conversationState&&typeof d.conversationState.turnCount==='number'){` +
     `turnEl.textContent='${esc(t("கேள்வி", "Question"))} '+d.conversationState.turnCount+'/${turnLimit}';` +
@@ -3721,6 +3762,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
       </div>`}
       <div id="${threadId}" class="mentor-thread" aria-label="${esc(t("முந்தைய உரையாடல்", "Previous turns"))}"></div>
       <div id="${outId}" class="mentor-thread" role="status" aria-live="polite" aria-label="${esc(t("உரையாடல்", "Conversation thread"))}"></div>
+      ${idPrefix === "ai" ? `<div id="${actionsId}" class="mentor-actions-bar" style="margin-bottom: 0.5rem;"></div><div id="${filtersId}" class="m9-filters-host" aria-live="polite"></div>` : ""}
       <div class="mentor-input-row">
         <label for="${qId}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
         <input id="${qId}" type="text" maxlength="280" onkeydown="if(event.key==='Enter'){event.preventDefault();var s=document.getElementById('${submitId}');if(s&&!s.disabled)s.click();}" placeholder="${esc(idPrefix === "ai" ? t("கேள்வி கேளுங்கள்...", "Ask your question...") : t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
@@ -3728,7 +3770,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
           ${sendLabel}
         </button>
       </div>
-      <div id="${actionsId}" class="mentor-actions-bar" style="margin-top: 0.5rem;"></div>
+      ${idPrefix === "ai" ? "" : `<div id="${actionsId}" class="mentor-actions-bar" style="margin-top: 0.5rem;"></div>`}
       <div id="mentor-${idPrefix}-quick" class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.55rem;">
         ${quickPrompts
           .map(
@@ -3777,7 +3819,84 @@ function renderMentorPanel(input: MentorPanelInput): string {
         var sl=document.createElement('p');sl.style.margin='0.65rem 0 0';var sla=document.createElement('a');sla.className='m9-nav-pill';sla.href='/m5-guidance?tab=shortlist&from=ai&lang=${lang}';sla.textContent='${esc(t("என் விருப்பப் பட்டியலைப் பார் →", "Open My Shortlist →"))}';sl.appendChild(sla);root.appendChild(sl);
         if(discovery.locationReminder){var loc=document.createElement('p');loc.style.cssText='font-size:0.82rem;color:#475569;margin:0.55rem 0 0;';loc.textContent=discovery.locationReminder;root.appendChild(loc);}
       };
-      fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,m9StateOnly:true,language:'${lang}'})}).then(function(r){return r.json();}).then(function(d){if(!d.session)return;window.__m9LastTurn=d.session.turnCount;document.getElementById('${turnId}').textContent='${esc(t("கேள்வி", "Question"))} '+d.session.turnCount+'/8';var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp&&d.session.turnCount>=1)qp.style.display='none';document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value=d.session.preferences[e.getAttribute('data-m9-pref')]||'';});window.__renderM9Discovery(d.discovery||null);}).catch(function(){});
+      window.__sendM9FilterUpdate=function(msg){
+        var qi=document.getElementById('${qId}');
+        var si=document.getElementById('${submitId}');
+        if(qi&&si&&!si.disabled&&msg){qi.value=msg;si.click();}
+      };
+      window.__renderM9Filters=function(eff){
+        var host=document.getElementById('${filtersId}');if(!host)return;host.replaceChildren();
+        if(!eff||eff.intent==='EDUCATIONAL_EXPLORATION')return;
+        var s=eff.activeSearch||{};var ops=eff.operations||{};
+        var distList=(s.districts&&s.districts.length)?s.districts:(s.district?[s.district]:[]);
+        var cleared=[];
+        if(ops.district==='CLEAR')cleared.push('${esc(t("மாவட்டம் நீக்கப்பட்டது", "District cleared"))}');
+        if(ops.branch==='CLEAR')cleared.push('${esc(t("படிப்பு நீக்கப்பட்டது", "Branch cleared"))}');
+        if(ops.institutionType==='CLEAR')cleared.push('${esc(t("கல்லூரி வகை நீக்கப்பட்டது", "College type cleared"))}');
+        var hasAny=distList.length>0||Boolean(s.branch)||Boolean(s.institutionType);
+        if(!hasAny&&cleared.length===0)return;
+        var typeNames={
+          GOVERNMENT:'${esc(t("அரசுக் கல்லூரி", "Government"))}',
+          GOVERNMENT_AIDED:'${esc(t("அரசு உதவி பெறும்", "Government-Aided"))}',
+          UNIVERSITY:'${esc(t("பல்கலைக்கழகம்", "University"))}',
+          CONSTITUENT:'${esc(t("உறுப்புக் கல்லூரி", "Constituent"))}',
+          SELF_FINANCING:'${esc(t("சுயநிதி", "Self-Financing"))}'
+        };
+        var bar=document.createElement('div');bar.className='m9-filters-bar';bar.setAttribute('aria-label','${esc(t("செயலில் உள்ள தேடல் வடிகட்டிகள்", "Active search filters"))}');
+        var head=document.createElement('div');head.className='m9-filters-head';
+        var hLabel=document.createElement('span');hLabel.textContent='${esc(t("செயலில் உள்ள தேடல் வடிகட்டிகள்", "Active search filters"))}';
+        head.appendChild(hLabel);bar.appendChild(head);
+        if(hasAny){
+          var chips=document.createElement('div');chips.className='m9-filters-chips';
+          var addChip=function(slot,label,val,op,clearPhrase){
+            var chip=document.createElement('span');chip.className='m9-filters-chip'+(op==='KEEP'?' is-carried':'');
+            chip.setAttribute('data-filter-slot',slot);
+            var txt=document.createElement('span');txt.textContent=label+': '+val;chip.appendChild(txt);
+            var orig=document.createElement('span');orig.className='m9-filter-origin';
+            orig.textContent=op==='KEEP'?'(${esc(t("தொடரும்", "carried"))})':'(${esc(t("மாற்றம்", "updated"))})';
+            chip.appendChild(orig);
+            var btn=document.createElement('button');btn.type='button';btn.className='m9-filter-clear';
+            btn.setAttribute('aria-label','${esc(t("வடிகட்டியை நீக்கு:", "Clear filter:"))} '+label);
+            btn.textContent='×';
+            btn.onclick=function(){window.__sendM9FilterUpdate(clearPhrase);};
+            chip.appendChild(btn);chips.appendChild(chip);
+          };
+          if(distList.length>0)addChip('district','${esc(t("மாவட்டம்", "District"))}',distList.join(', '),ops.district,'${esc(t("எந்த மாவட்டமாக இருந்தாலும் கல்லூரிகள்", "colleges any district"))}');
+          if(s.branch)addChip('branch','${esc(t("படிப்பு", "Branch"))}',s.branch,ops.branch,'${esc(t("எந்தப் பிரிவாக இருந்தாலும் கல்லூரிகள்", "colleges any branch"))}');
+          if(s.institutionType)addChip('institutionType','${esc(t("வகை", "Type"))}',typeNames[s.institutionType]||s.institutionType,ops.institutionType,'${esc(t("எல்லா வகை கல்லூரி", "any college type"))}');
+          bar.appendChild(chips);
+        }
+        if(cleared.length>0){
+          var cl=document.createElement('p');cl.className='m9-filters-cleared';cl.textContent='✓ '+cleared.join(' · ');bar.appendChild(cl);
+        }
+        var ed=document.createElement('details');ed.className='m9-filters-edit';
+        var es=document.createElement('summary');es.textContent='${esc(t("வடிகட்டிகளை மாற்று", "Edit filters"))}';ed.appendChild(es);
+        var grid=document.createElement('div');grid.className='m9-filters-edit-grid';
+        var dLbl=document.createElement('label');dLbl.textContent='${esc(t("மாவட்டம்", "District"))}';
+        var dInp=document.createElement('input');dInp.type='text';dInp.maxLength=40;dInp.value=distList.join(', ');dInp.placeholder='${esc(t("எ.கா: சென்னை", "e.g. Chennai"))}';dLbl.appendChild(dInp);grid.appendChild(dLbl);
+        var bLbl=document.createElement('label');bLbl.textContent='${esc(t("படிப்பு", "Branch"))}';
+        var bInp=document.createElement('input');bInp.type='text';bInp.maxLength=24;bInp.value=s.branch||'';bInp.placeholder='${esc(t("எ.கா: CSE", "e.g. CSE"))}';bLbl.appendChild(bInp);grid.appendChild(bLbl);
+        var tLbl=document.createElement('label');tLbl.textContent='${esc(t("கல்லூரி வகை", "College type"))}';
+        var tSel=document.createElement('select');
+        [['','${esc(t("அனைத்து வகைகளும்", "Any college type"))}'],['government college','${esc(t("அரசுக் கல்லூரி", "Government"))}'],['government aided college','${esc(t("அரசு உதவி பெறும்", "Government-Aided"))}'],['university college','${esc(t("பல்கலைக்கழகம்", "University"))}'],['self financing college','${esc(t("சுயநிதி", "Self-Financing"))}']].forEach(function(pair){var o=document.createElement('option');o.value=pair[0];o.textContent=pair[1];tSel.appendChild(o);});
+        tSel.value=s.institutionType==='GOVERNMENT'?'government college':s.institutionType==='GOVERNMENT_AIDED'?'government aided college':s.institutionType==='UNIVERSITY'?'university college':s.institutionType==='SELF_FINANCING'?'self financing college':'';
+        tLbl.appendChild(tSel);grid.appendChild(tLbl);
+        ed.appendChild(grid);
+        var ap=document.createElement('button');ap.type='button';ap.className='btn-action';
+        ap.style.cssText='min-height:40px;padding:0.35rem 0.9rem;border-radius:8px;border:1px solid #0f766e;background:#0f766e;color:#fff;font-size:0.82rem;font-weight:700;cursor:pointer;';
+        ap.textContent='${esc(t("வடிகட்டிகளைப் பயன்படுத்து", "Apply filters"))}';
+        ap.onclick=function(){
+          var parts=[];
+          var dv=dInp.value.trim();var bv=bInp.value.trim();var tv=tSel.value;
+          if(dv)parts.push(dv);else if(distList.length>0)parts.push('any district');
+          if(bv)parts.push(bv);else if(s.branch)parts.push('any branch');
+          if(tv)parts.push(tv);else if(s.institutionType)parts.push('any college type');
+          if(parts.length===0)parts.push('any college type');
+          window.__sendM9FilterUpdate(parts.join(' ')+' colleges');
+        };
+        ed.appendChild(ap);bar.appendChild(ed);host.appendChild(bar);
+      };
+      fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,m9StateOnly:true,language:'${lang}'})}).then(function(r){return r.json();}).then(function(d){if(!d.session)return;window.__m9LastTurn=d.session.turnCount;document.getElementById('${turnId}').textContent='${esc(t("கேள்வி", "Question"))} '+d.session.turnCount+'/8';var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp&&d.session.turnCount>=1)qp.style.display='none';document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value=d.session.preferences[e.getAttribute('data-m9-pref')]||'';});if(d.session.m9Search&&Object.keys(d.session.m9Search).length>0&&window.__renderM9Filters){window.__renderM9Filters({intent:'DIRECTORY_SEARCH',activeSearch:d.session.m9Search,operations:{district:d.session.m9Search.district||(d.session.m9Search.districts||[]).length?'KEEP':'UNSPECIFIED',branch:d.session.m9Search.branch?'KEEP':'UNSPECIFIED',institutionType:d.session.m9Search.institutionType?'KEEP':'UNSPECIFIED'}});}window.__renderM9Discovery(d.discovery||null);}).catch(function(){});
     })();</script>` : ""}
   `;
 }

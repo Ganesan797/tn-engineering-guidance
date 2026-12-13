@@ -206,7 +206,7 @@ test("M9 supports zero-knowledge -> branch -> location/type -> cutoff handoff wi
   const t4Filters = (turn4.suggestedActions ?? []).filter((a) => a.actionKind === "REQUEST_FILTER_VIEW");
   assert.equal(t4Filters.length, 2);
   assert.equal(t4Filters[0].payload.district, "Chennai");
-  assert.equal(t4Filters[0].payload.type, "UNIVERSITY");
+  assert.equal(t4Filters[0].payload.type, "GOVERNMENT");
   assert.equal(t4Filters[0].payload.branch, "ME");
   assert.equal(t4Filters[1].payload.district, "Coimbatore");
   assert.equal(t4Filters[1].payload.type, "GOVERNMENT");
@@ -245,8 +245,12 @@ test("M9 supports zero-knowledge -> branch -> location/type -> cutoff handoff wi
   assert.equal(revActions[0].payload.community, "BC");
   assert.equal(revActions[0].payload.district, "Chennai");
   assert.equal(revActions[0].payload.branch, "CS");
-  assert.equal(revActions[0].payload.type, "UNIVERSITY");
+  assert.equal(revActions[0].payload.type, "GOVERNMENT");
   assert.equal(revActions[1].payload.mode, "COLLEGES_GET");
+  assert.equal(revActions[1].payload.type, "GOVERNMENT");
+  assert.equal(revActions[2].payload.type, "UNIVERSITY");
+  assert.match(revActions[2].displayLabel, /Also check.*University/i);
+  assert.match(reversed.reply, /classified separately|Government filter is preserved/i);
 
   const canonicalTurn = await explainWithMentorAsync(
     { m9Mode: true, sessionId: "handoff-rev", intent: "GENERAL_GUIDANCE", question: "7.5% மற்றும் முதல் பட்டதாரி கட்டணச் சலுகைகள் என்ன?", language: "ta" },
@@ -737,4 +741,47 @@ test("M9 student-prompt hardening: MPC subject marks, hostel safety, prediction 
     if (prevEnabled === undefined) delete process.env.MENTOR_QA_ENABLED;
     else process.env.MENTOR_QA_ENABLED = prevEnabled;
   }
+});
+
+test("M9 CR-04: Chennai CSE government keeps GOVERNMENT filter parity and offers explicit University alternative (en + ta)", async () => {
+  const store = new MentorSessionStore();
+  const provider: MentorExplanationProvider = {
+    name: "gemini",
+    async explain(req) {
+      return {
+        reply: req.payload.language === "ta"
+          ? "சென்னையில் College of Engineering Guindy (CEG), Anna University, Chennai (1) ஒரு பல்கலைக்கழக வளாகக் கல்லூரி ஆகும்."
+          : "In Chennai, College of Engineering Guindy (CEG), Anna University, Chennai (1) is listed as a University campus/constituent college.",
+        model: "fake-gemini",
+      };
+    },
+  };
+
+  const en = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "parity-en", intent: "GENERAL_GUIDANCE", question: "Chennai CSE government colleges", language: "en" },
+    { env, sessionStore: store, explanationProvider: provider }
+  );
+  assert.equal(en.m9Effective?.activeSearch.district, "Chennai");
+  assert.equal(en.m9Effective?.activeSearch.branch, "CS");
+  assert.equal(en.m9Effective?.activeSearch.institutionType, "GOVERNMENT");
+  const enFilters = (en.suggestedActions ?? []).filter((a) => a.actionKind === "REQUEST_FILTER_VIEW");
+  assert.equal(enFilters[0]?.payload.type, "GOVERNMENT");
+  assert.equal(enFilters[0]?.payload.district, "Chennai");
+  assert.equal(enFilters[0]?.payload.branch, "CS");
+  assert.equal(enFilters[1]?.payload.type, "UNIVERSITY");
+  assert.match(enFilters[1]?.displayLabel ?? "", /Also check.*University/i);
+
+  const ta = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "parity-ta", intent: "GENERAL_GUIDANCE", question: "சென்னை CSE அரசு கல்லூரிகள்", language: "ta" },
+    { env, sessionStore: store, explanationProvider: provider }
+  );
+  assert.equal(ta.m9Effective?.activeSearch.district, "Chennai");
+  assert.equal(ta.m9Effective?.activeSearch.branch, "CS");
+  assert.equal(ta.m9Effective?.activeSearch.institutionType, "GOVERNMENT");
+  const taFilters = (ta.suggestedActions ?? []).filter((a) => a.actionKind === "REQUEST_FILTER_VIEW");
+  assert.equal(taFilters[0]?.payload.type, "GOVERNMENT");
+  assert.equal(taFilters[0]?.payload.district, "Chennai");
+  assert.equal(taFilters[0]?.payload.branch, "CS");
+  assert.equal(taFilters[1]?.payload.type, "UNIVERSITY");
+  assert.match(taFilters[1]?.displayLabel ?? "", /பல்கலைக்கழகக் கல்லூரிகளையும் பார்/);
 });

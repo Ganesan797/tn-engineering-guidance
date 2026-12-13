@@ -365,6 +365,7 @@ export interface MentorResponse {
   readonly groundingPacket?: MentorGroundingPacket;
   readonly fallbackSource?: MentorFallbackSource | null;
   readonly validatorError?: { readonly category: string; readonly detail: string } | null;
+  readonly m9Effective?: Pick<M9EffectiveRequest, "intent" | "activeSearch" | "operations" | "explicitCurrentFilters">;
 }
 
 export const MAX_MENTOR_ACTIONS_PER_RESPONSE = 3;
