@@ -480,7 +480,7 @@ function formatDistrictLabel(district: string, language: SupportedLanguage): str
   return language === "ta" ? DISTRICT_TA_MAP.get(district) ?? district : district;
 }
 
-function formatBranchLabel(branchCode: string, language: SupportedLanguage): string {
+export function formatM9BranchLabel(branchCode: string, language: SupportedLanguage): string {
   const hit = BRANCH_RULES.find((r) => r.code === branchCode);
   if (!hit) return branchCode;
   return language === "ta" ? hit.taLabel : hit.enLabel;
@@ -550,7 +550,7 @@ export function buildM9CutoffHandoffReply(
   }
 
   const parts: string[] = [];
-  if (signal.branch) parts.push(ta ? `துறை: ${formatBranchLabel(signal.branch, "ta")}` : `Branch: ${formatBranchLabel(signal.branch, "en")}`);
+  if (signal.branch) parts.push(ta ? `துறை: ${formatM9BranchLabel(signal.branch, "ta")}` : `Branch: ${formatM9BranchLabel(signal.branch, "en")}`);
   if (signal.districts.length > 0) {
     const label = signal.districts.map((d) => formatDistrictLabel(d, language)).join(", ");
     parts.push(ta ? `மாவட்டம்: ${label}` : `District: ${label}`);
@@ -572,7 +572,7 @@ export function buildM9CutoffHandoffReply(
   const mismatchNote = altType
     ? (() => {
         const distLabel = formatDistrictLabel(signal.districts[0], language);
-        const branchText = signal.branch ? formatBranchLabel(signal.branch, language) : "";
+        const branchText = signal.branch ? formatM9BranchLabel(signal.branch, language) : "";
         const altLabel = formatTypeLabel(altType, language);
         return ta
           ? `\n\nகுறிப்பு: ${distLabel} மாவட்டத்தில் ஆளுகை செய்யப்பட்ட அரசுக் கல்லூரி${branchText ? `களில் ${branchText}` : ""} பட்டியலில் இல்லை; ${altLabel} தனியாக வகைப்படுத்தப்பட்டுள்ளது. விரும்பினால் கீழே உள்ள தனி பொத்தான் வழியாகப் பார்க்கலாம்.`
@@ -925,7 +925,7 @@ export function buildM9DirectoryGrounding(input: {
     const lines = rawCopy.split("\n").map((l) => l.trim()).filter(Boolean);
     branchOverviews.push({
       code: profile.id,
-      title: lines[0] ?? formatBranchLabel(profile.id, language),
+      title: lines[0] ?? formatM9BranchLabel(profile.id, language),
       // Pass the complete approved five-part profile (field, learning,
       // applications, limits and next exploration) so M9 can explain before
       // offering a college handoff. New copy remains subject to M4 approval.

@@ -93,7 +93,8 @@ test("GQ: named lab and fee questions report evidence gaps without comparing col
   assert.equal(response.m9Effective?.intent, "COLLEGE_EVIDENCE");
   assert.equal(response.m9Effective?.activeSearch.branch, "ME");
   assert.deepEqual(response.suggestedActions?.filter((action) => action.actionKind === "OPEN_COLLEGE").map((action) => action.canonicalIds.collegeCode), ["1", "2005"]);
-  assert.match(response.reply, /don’t have verified college-specific lab, fee|don't have verified college-specific lab, fee/i);
+  assert.match(response.reply, /college-specific lab.*unverified/i);
+  assert.match(response.reply, /college-specific fee amounts are not verified|college-specific fees are unverified/i);
   assert.doesNotMatch(response.reply, /better college|higher quality|ranked/i);
 });
 

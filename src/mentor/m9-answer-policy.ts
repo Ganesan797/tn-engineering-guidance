@@ -25,7 +25,7 @@ export interface M9AnswerPolicyInput {
   readonly hasRetainedReviewedBranchContext?: boolean;
 }
 
-const COLLEGE_FACT_REQUEST = /\b(?:lab(?:orator(?:y|ies))?|facilit(?:y|ies)|equipment|fee(?:s)?|placement(?:s)?|internship(?:s)?|salary|hostel|accreditation|autonomous status|syllabus|curriculum|subjects?|course\s+content|what\s+(?:do|will)\s+(?:i|students?)\s+study)\b|ஆய்வகம்|கட்டணம்|வேலைவாய்ப்பு|பயிற்சி|விடுதி|பாடத்திட்டம்|பாடங்கள்/i;
+const COLLEGE_FACT_REQUEST = /\b(?:lab(?:orator(?:y|ies))?|facilit(?:y|ies)|equipment|fee(?:s)?|placement(?:s)?|internship(?:s)?|salary|hostel|accreditation|autonomous status|syllabus|curriculum|subjects?|course\s+content|what\s+(?:do|will)\s+(?:i|students?)\s+study|scholarships?|concessions?|waivers?|projects?|career|jobs?)\b|ஆய்வகம்|கட்டணம்|வேலைவாய்ப்பு|பயிற்சி|விடுதி|பாடத்திட்டம்|பாடங்கள்|உதவித்தொகை|சலுகை|திட்டப்பணி|தொழில்/i;
 const PERSONALIZED_REASONING = /\b(?:based on my|for me|my interests?|my strengths?|my concern|help me choose|which suits me|weigh|trade[- ]?off|compare for my|given my)\b|எனக்கு ஏற்ற|என் ஆர்வ|என் பலம்|என் கவலை|எதைத் தேர்வு/i;
 const EDUCATIONAL_QUESTION = /\b(?:what (?:is|do|will|can)|learn|study|subject|coursework|application|used in|difference|differ|compare|vs|career|job path|higher stud|practical|skill|explore)\b|என்ன|படிப்ப|பாடம்|வேறுபாடு|ஒப்பிடு|பயன்பாடு|தொழில்|மேற்படிப்பு|திறன்|செய்முறை/i;
 const OPEN_EXPLORATION = /\b(?:i (?:do not|don't) know what to ask|where (?:do|should) i start|not sure where to begin)\b|என்ன கேட்கணும்.*தெரியல|எங்கிருந்து தொடங்க/i;
@@ -42,7 +42,9 @@ export function selectM9AnswerPolicy(input: M9AnswerPolicyInput): M9AnswerPolicy
   if (input.hasNamedCollege && COLLEGE_FACT_REQUEST.test(q)) return "UNKNOWN_VERIFICATION_REQUIRED";
   if (input.hasUnresolvedInstitutionReference) return "UNKNOWN_VERIFICATION_REQUIRED";
   if (input.hasAmbiguousInstitutionReference && input.intent === "COLLEGE_EVIDENCE") return "CLARIFICATION";
-  if ((input.namedCollegeCount ?? (input.hasNamedCollege ? 1 : 0)) > 1 && COLLEGE_COMPARISON.test(q)) return "CLARIFICATION";
+  if ((input.namedCollegeCount ?? (input.hasNamedCollege ? 1 : 0)) > 1 && COLLEGE_COMPARISON.test(q)) {
+    return "UNKNOWN_VERIFICATION_REQUIRED";
+  }
   if (input.hasNamedCollege && input.requestedBranchCodes?.length && !input.hasExactGovernedProgrammeMatch) {
     return "UNKNOWN_VERIFICATION_REQUIRED";
   }

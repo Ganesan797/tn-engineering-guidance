@@ -16,6 +16,7 @@ import {
 } from "./m9-handoff.ts";
 import { buildVettedFallbackReply } from "./fallback-replies.ts";
 import { selectM9AnswerPolicy } from "./m9-answer-policy.ts";
+import { buildM9PracticalGuidance } from "./m9-practical-guidance.ts";
 import {
   buildMentorWorkspaceContext,
   classifyMentorTopic,
@@ -545,7 +546,26 @@ function handleNonExplanationOrLimit(
       : "ok";
     const responseStatus = mapRouteToStatus(routed);
     const officialEscalation = buildOfficialEscalation(routed, language);
-    const replyText = routed.canonicalAnswer ?? "";
+    const m9HandoffEarly = request.m9Mode
+      ? detectM9Stage3Handoff(minimizedQuestion, m9HandoffPreferences(separated), separated.effectiveRequest)
+      : null;
+    const m9EarlyGrounding = request.m9Mode && m9HandoffEarly && context.selected_evidence.length === 0
+      ? buildM9DirectoryGrounding({ signal: m9HandoffEarly, question: minimizedQuestion, language })
+      : null;
+    const m9EarlyPractical = request.m9Mode && m9HandoffEarly
+      ? buildM9PracticalGuidance({
+          question: String(request.question ?? minimizedQuestion),
+          language,
+          colleges: (m9EarlyGrounding?.directoryMatches ?? []).filter((college) =>
+            m9HandoffEarly.explicitCollegeCodes.includes(college.college_code)
+          ),
+          branchOverviews: m9EarlyGrounding?.branchOverviews ?? [],
+          hasUnresolvedCollegeReference: m9HandoffEarly.explicitCollegeCodes.length === 0 &&
+            /\b(?:college|institute|university|campus)\b|கல்லூரி|பல்கலைக்கழக/i.test(minimizedQuestion),
+          asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|career|jobs?|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி/i.test(String(request.question ?? "")),
+        })
+      : null;
+    const replyText = m9EarlyPractical?.reply ?? routed.canonicalAnswer ?? "";
     const nextConv = recordServerTurn(
       temporaryConversation,
       minimizedQuestion,
@@ -553,9 +573,6 @@ function handleNonExplanationOrLimit(
       responseStatus
     );
     sessionStore.saveTurn(request.sessionId, nextConv);
-    const m9HandoffEarly = request.m9Mode
-      ? detectM9Stage3Handoff(minimizedQuestion, m9HandoffPreferences(separated), separated.effectiveRequest)
-      : null;
     const allowEarlyHandoffActions = Boolean(
       request.m9Mode &&
         m9HandoffEarly &&
@@ -572,6 +589,13 @@ function handleNonExplanationOrLimit(
       status,
       responseStatus,
       mentorMode,
+      ...(m9EarlyPractical
+        ? {
+            answerPolicy: "UNKNOWN_VERIFICATION_REQUIRED" as const,
+            explanationSource: "DETERMINISTIC" as const,
+            evidenceCategories: m9EarlyPractical.evidenceCategories,
+          }
+        : {}),
       provider: "none",
       route: routed.route,
       contextOutcome: context.context_outcome,
@@ -585,7 +609,7 @@ function handleNonExplanationOrLimit(
         includeOfficialGuidance:
           responseStatus === "OFFICIAL_ESCALATION" || responseStatus === "INSUFFICIENT_EVIDENCE",
         includeReset: temporaryConversation.turnCount >= 1,
-        ...(allowEarlyHandoffActions && m9HandoffEarly
+        ...((allowEarlyHandoffActions || m9EarlyPractical) && m9HandoffEarly
           ? { extraActions: proposeM9HandoffActions(m9HandoffEarly, language) }
           : {}),
       }),
@@ -639,7 +663,16 @@ function labelEarlyM9AnswerPolicy(request: MentorRequest, response: MentorRespon
           : response.route === "AI_EXPLANATION_MOCK" ? "MOCK_PROVIDER"
             : "NONE"
   );
-  return { ...response, answerPolicy, explanationSource };
+  const evidenceCategories = response.evidenceCategories ?? (
+    explanationSource === "CANONICAL" || explanationSource === "DETERMINISTIC"
+      ? ["VERIFIED" as const]
+      : explanationSource === "REVIEWED_EDUCATIONAL" || explanationSource === "EXTERNAL_PROVIDER"
+        ? ["GENERAL_GUIDANCE" as const]
+        : answerPolicy === "UNKNOWN_VERIFICATION_REQUIRED"
+          ? ["UNKNOWN" as const]
+          : []
+  );
+  return { ...response, answerPolicy, explanationSource, evidenceCategories };
 }
 
 /**
@@ -1286,7 +1319,20 @@ export async function explainWithMentorAsync(
   const m9CollegeClarification = request.m9Mode && m9Handoff
     ? buildM9CollegeClarification(minimizedQuestion, m9Handoff.explicitCollegeCodes, language)
     : null;
-  const selectedAnswerText = m9AnswerPolicy === "CLARIFICATION"
+  const m9PracticalGuidance = request.m9Mode && m9Handoff
+    ? buildM9PracticalGuidance({
+        question: String(request.question ?? minimizedQuestion),
+        language,
+        colleges: (llmPayload.directory_matches ?? []).filter((college) =>
+          m9Handoff.explicitCollegeCodes.includes(college.college_code)
+        ),
+        branchOverviews: llmPayload.branch_overviews ?? [],
+        hasUnresolvedCollegeReference: m9Handoff.explicitCollegeCodes.length === 0 &&
+          /\b(?:college|institute|university|campus)\b|கல்லூரி|பல்கலைக்கழக/i.test(minimizedQuestion),
+        asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|career|jobs?|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி/i.test(String(request.question ?? "")),
+      })
+    : null;
+  const selectedAnswerText = m9PracticalGuidance?.reply ?? (m9AnswerPolicy === "CLARIFICATION"
     ? m9CollegeClarification ?? (language === "ta"
       ? "எந்தப் பாடப்பிரிவு அல்லது கல்லூரியைப் பற்றி அறிய விரும்புகிறீர்கள்?"
       : "Which branch or college would you like to explore?")
@@ -1294,7 +1340,7 @@ export async function explainWithMentorAsync(
       ? language === "ta"
         ? "நீங்கள் கேட்ட வடிகட்டலுடன் ஆளுகை செய்யப்பட்ட கல்லூரிப் பட்டியலை கீழே உள்ள பொத்தான் வழியாகப் பாருங்கள். இது கல்லூரி தரவரிசை அல்ல."
         : "Use the button below to browse the governed college directory with your requested filters. This is not a college ranking."
-      : vettedFallbackReply(true);
+      : vettedFallbackReply(true));
   if (selectedKnowledgeAnswer) {
     activeProvider = {
       name: "mock",
@@ -1361,6 +1407,17 @@ export async function explainWithMentorAsync(
       providerMode,
       explanationSource,
       answerPolicy: m9AnswerPolicy,
+      ...(m9PracticalGuidance
+        ? { evidenceCategories: m9PracticalGuidance.evidenceCategories }
+        : {
+            evidenceCategories: m9AnswerPolicy === "REVIEWED_EDUCATIONAL" || m9AnswerPolicy === "LLM_GROUNDED_EXPLANATION"
+              ? ["GENERAL_GUIDANCE" as const]
+              : m9AnswerPolicy === "UNKNOWN_VERIFICATION_REQUIRED"
+                ? ["UNKNOWN" as const]
+                : m9AnswerPolicy === "GOVERNED_DETERMINISTIC"
+                  ? ["VERIFIED" as const]
+                  : [],
+          }),
       provider: usedProvider,
       route,
       contextOutcome: context.context_outcome,

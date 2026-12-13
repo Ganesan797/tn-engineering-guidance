@@ -133,7 +133,7 @@ test("GQ-04 separates directory facts from institution-specific curriculum and u
 
   const attributes = await ask("What labs, fees, internships and placements are available at GCT for CSE?");
   assert.equal(attributes.result.answerPolicy, "UNKNOWN_VERIFICATION_REQUIRED");
-  assert.match(attributes.result.reply, /don’t have verified college-specific lab, fee/i);
+  assert.match(attributes.result.reply, /Current college-specific fee amounts are not verified here/i);
   assert.equal(attributes.calls, 0);
   assert.doesNotMatch(attributes.result.reply, /excellent placements|guaranteed opportunity/i);
 });
@@ -146,9 +146,9 @@ test("GQ-04 clarifies college ambiguity and keeps college comparisons neutral", 
   assert.doesNotMatch(ambiguous.result.reply, /lists COMPUTER SCIENCE AND ENGINEERING/i);
 
   const comparison = await ask("Compare GCT and CEG");
-  assert.equal(comparison.result.answerPolicy, "CLARIFICATION");
+  assert.equal(comparison.result.answerPolicy, "UNKNOWN_VERIFICATION_REQUIRED");
   assert.equal(comparison.calls, 0);
-  assert.match(comparison.result.reply, /programme listings, district and institution type/i);
+  assert.match(comparison.result.reply, /Governed directory/i);
   assert.doesNotMatch(comparison.result.reply, /GCT is (?:best|better)|CEG is (?:best|better)|placement rate/i);
 
   const unknown = await ask("Does Unlisted Institute offer Mechanical Engineering?");

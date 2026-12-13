@@ -70,7 +70,7 @@ test("GQ-04: unsupported named-college facts never invoke Gemini", async () => {
   assert.equal(calls, 0);
   assert.equal(result.answerPolicy, "UNKNOWN_VERIFICATION_REQUIRED");
   assert.equal(result.provider, "none");
-  assert.match(result.reply, /don’t have verified college-specific lab, fee|don't have verified college-specific lab, fee/i);
+  assert.match(result.reply, /Current college-specific fee amounts are not verified here/i);
 });
 
 test("GQ-04: reviewed educational source is labelled as reviewed in both languages", () => {
