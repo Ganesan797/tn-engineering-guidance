@@ -6,7 +6,10 @@ import {
 import { resolveM9EffectiveRequest } from "./m9-request-resolver.ts";
 import {
   buildM9CutoffHandoffReply,
+  buildM9CollegeClarification,
   buildM9DirectoryGrounding,
+  detectM9ExplicitProgrammeCodes,
+  hasAmbiguousM9CollegeMention,
   detectM9Stage3Handoff,
   proposeM9FollowUps,
   proposeM9HandoffActions,
@@ -629,7 +632,14 @@ function labelEarlyM9AnswerPolicy(request: MentorRequest, response: MentorRespon
       : response.responseStatus === "AI_ASSISTED_MOCK"
         ? "LLM_GROUNDED_EXPLANATION"
         : "GOVERNED_DETERMINISTIC";
-  return { ...response, answerPolicy };
+  const explanationSource = response.explanationSource ?? (
+    response.route === "CANONICAL_REVIEWED" ? "CANONICAL"
+      : response.route === "DETERMINISTIC" ? "DETERMINISTIC"
+        : response.route === "AI_EXPLANATION_PROVIDER" ? "EXTERNAL_PROVIDER"
+          : response.route === "AI_EXPLANATION_MOCK" ? "MOCK_PROVIDER"
+            : "NONE"
+  );
+  return { ...response, answerPolicy, explanationSource };
 }
 
 /**
@@ -1242,6 +1252,12 @@ export async function explainWithMentorAsync(
       concise,
     });
 
+  const explicitlyDetectedBranches = detectRequestedBranchCodes(minimizedQuestion);
+  const requestedM9Branches = m9Handoff?.explicitCollegeCodes.length === 1 && m9Handoff.branch
+    ? [m9Handoff.branch]
+    : explicitlyDetectedBranches.length > 0
+      ? explicitlyDetectedBranches
+      : detectM9ExplicitProgrammeCodes(minimizedQuestion);
   const m9AnswerPolicy = request.m9Mode && separated.effectiveRequest
     ? selectM9AnswerPolicy({
         intent: separated.effectiveRequest.intent,
@@ -1250,15 +1266,30 @@ export async function explainWithMentorAsync(
         hasGovernedDirectoryMatch: (llmPayload.directory_matches?.length ?? 0) > 0,
         hasNamedCollege: (m9Handoff?.explicitCollegeCodes.length ?? 0) > 0,
         hasExplicitDirectoryRequest: Boolean(m9Handoff?.isCollegeFilterQuery),
-        hasExplicitReviewedBranchQuestion: detectRequestedBranchCodes(minimizedQuestion).length > 0,
+        hasExplicitReviewedBranchQuestion: requestedM9Branches.length > 0,
         hasGovernedDirectoryAction: extraM9Actions.some((action) => action.actionKind === "REQUEST_FILTER_VIEW"),
+        requestedBranchCodes: requestedM9Branches,
+        reviewedBranchCodes: (llmPayload.branch_overviews ?? []).map((overview) => overview.code),
+        namedCollegeCount: m9Handoff?.explicitCollegeCodes.length ?? 0,
+        hasExactGovernedProgrammeMatch: Boolean(m9Handoff?.explicitCollegeCodes.length && m9Handoff.branch &&
+          (llmPayload.directory_matches ?? []).some((entry) =>
+            m9Handoff.explicitCollegeCodes.includes(entry.college_code) && entry.matching_branches.includes(m9Handoff.branch!)
+          )),
+        hasUnresolvedInstitutionReference: (m9Handoff?.explicitCollegeCodes.length ?? 0) === 0 &&
+          /\b(?:college|institute|university|campus)\b|கல்லூரி|பல்கலைக்கழக/i.test(minimizedQuestion) &&
+          /\b(?:offer|list|have|syllabus|curriculum|placement|fees?|labs?)\b|உள்ளதா|இருக்கிறதா/i.test(minimizedQuestion),
+        hasAmbiguousInstitutionReference: hasAmbiguousM9CollegeMention(minimizedQuestion),
+        hasRetainedReviewedBranchContext: Boolean(separated.explicitPreferences?.branchInterest),
       })
     : undefined;
   const selectedKnowledgeAnswer = Boolean(m9AnswerPolicy && m9AnswerPolicy !== "LLM_GROUNDED_EXPLANATION");
+  const m9CollegeClarification = request.m9Mode && m9Handoff
+    ? buildM9CollegeClarification(minimizedQuestion, m9Handoff.explicitCollegeCodes, language)
+    : null;
   const selectedAnswerText = m9AnswerPolicy === "CLARIFICATION"
-    ? language === "ta"
+    ? m9CollegeClarification ?? (language === "ta"
       ? "எந்தப் பாடப்பிரிவு அல்லது கல்லூரியைப் பற்றி அறிய விரும்புகிறீர்கள்?"
-      : "Which branch or college would you like to explore?"
+      : "Which branch or college would you like to explore?")
     : m9AnswerPolicy === "GOVERNED_DETERMINISTIC" && separated.effectiveRequest?.intent === "DIRECTORY_SEARCH"
       ? language === "ta"
         ? "நீங்கள் கேட்ட வடிகட்டலுடன் ஆளுகை செய்யப்பட்ட கல்லூரிப் பட்டியலை கீழே உள்ள பொத்தான் வழியாகப் பாருங்கள். இது கல்லூரி தரவரிசை அல்ல."

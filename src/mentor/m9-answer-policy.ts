@@ -16,12 +16,21 @@ export interface M9AnswerPolicyInput {
   readonly hasExplicitDirectoryRequest: boolean;
   readonly hasExplicitReviewedBranchQuestion: boolean;
   readonly hasGovernedDirectoryAction: boolean;
+  readonly requestedBranchCodes?: readonly string[];
+  readonly reviewedBranchCodes?: readonly string[];
+  readonly namedCollegeCount?: number;
+  readonly hasExactGovernedProgrammeMatch?: boolean;
+  readonly hasUnresolvedInstitutionReference?: boolean;
+  readonly hasAmbiguousInstitutionReference?: boolean;
+  readonly hasRetainedReviewedBranchContext?: boolean;
 }
 
-const COLLEGE_FACT_REQUEST = /\b(?:lab(?:orator(?:y|ies))?|facilit(?:y|ies)|equipment|fee(?:s)?|placement(?:s)?|internship(?:s)?|salary|hostel|accreditation|autonomous status)\b|ஆய்வகம்|கட்டணம்|வேலைவாய்ப்பு|பயிற்சி|விடுதி/i;
+const COLLEGE_FACT_REQUEST = /\b(?:lab(?:orator(?:y|ies))?|facilit(?:y|ies)|equipment|fee(?:s)?|placement(?:s)?|internship(?:s)?|salary|hostel|accreditation|autonomous status|syllabus|curriculum|subjects?|course\s+content|what\s+(?:do|will)\s+(?:i|students?)\s+study)\b|ஆய்வகம்|கட்டணம்|வேலைவாய்ப்பு|பயிற்சி|விடுதி|பாடத்திட்டம்|பாடங்கள்/i;
 const PERSONALIZED_REASONING = /\b(?:based on my|for me|my interests?|my strengths?|my concern|help me choose|which suits me|weigh|trade[- ]?off|compare for my|given my)\b|எனக்கு ஏற்ற|என் ஆர்வ|என் பலம்|என் கவலை|எதைத் தேர்வு/i;
-const EDUCATIONAL_QUESTION = /\b(?:what (?:is|do|will|can)|learn|study|subject|coursework|application|used in|difference|differ|career|job path|higher stud|practical|skill|explore)\b|என்ன|படிப்ப|பாடம்|வேறுபாடு|பயன்பாடு|தொழில்|மேற்படிப்பு|திறன்|செய்முறை/i;
+const EDUCATIONAL_QUESTION = /\b(?:what (?:is|do|will|can)|learn|study|subject|coursework|application|used in|difference|differ|compare|vs|career|job path|higher stud|practical|skill|explore)\b|என்ன|படிப்ப|பாடம்|வேறுபாடு|ஒப்பிடு|பயன்பாடு|தொழில்|மேற்படிப்பு|திறன்|செய்முறை/i;
 const OPEN_EXPLORATION = /\b(?:i (?:do not|don't) know what to ask|where (?:do|should) i start|not sure where to begin)\b|என்ன கேட்கணும்.*தெரியல|எங்கிருந்து தொடங்க/i;
+const EXPLICIT_OFFERING_LOOKUP = /\b(?:does|do)\b.{0,60}\b(?:offer|list|have)\b|\b(?:list|show|which|what)\s+(?:the\s+)?(?:programmes?|programs?|courses?|branches?)\b|(?:பாடம்|படிப்பு|பாடப்பிரிவு).{0,24}(?:உள்ளதா|இருக்கிறதா)|\b(?:irukka|irukkaa|ullatha)\b/i;
+const COLLEGE_COMPARISON = /\b(?:compare|comparison|difference|versus|vs\.?|which is better)\b|ஒப்பிட|வித்தியாச/i;
 
 /** Select one answer authority before any provider invocation. */
 export function selectM9AnswerPolicy(input: M9AnswerPolicyInput): M9AnswerPolicy {
@@ -31,9 +40,27 @@ export function selectM9AnswerPolicy(input: M9AnswerPolicyInput): M9AnswerPolicy
     return "GOVERNED_DETERMINISTIC";
   }
   if (input.hasNamedCollege && COLLEGE_FACT_REQUEST.test(q)) return "UNKNOWN_VERIFICATION_REQUIRED";
+  if (input.hasUnresolvedInstitutionReference) return "UNKNOWN_VERIFICATION_REQUIRED";
+  if (input.hasAmbiguousInstitutionReference && input.intent === "COLLEGE_EVIDENCE") return "CLARIFICATION";
+  if ((input.namedCollegeCount ?? (input.hasNamedCollege ? 1 : 0)) > 1 && COLLEGE_COMPARISON.test(q)) return "CLARIFICATION";
+  if (input.hasNamedCollege && input.requestedBranchCodes?.length && !input.hasExactGovernedProgrammeMatch) {
+    return "UNKNOWN_VERIFICATION_REQUIRED";
+  }
+  const requestedCodes = input.requestedBranchCodes ?? [];
+  const reviewedCodes = new Set(input.reviewedBranchCodes ?? []);
+  const allRequestedBranchesReviewed = requestedCodes.length > 0
+    ? requestedCodes.every((code) => reviewedCodes.has(code))
+    : input.hasReviewedBranchContent;
+  if (input.hasExplicitReviewedBranchQuestion && requestedCodes.length > 0 && !allRequestedBranchesReviewed) {
+    return "UNKNOWN_VERIFICATION_REQUIRED";
+  }
+  if (input.hasNamedCollege && input.hasExactGovernedProgrammeMatch && EXPLICIT_OFFERING_LOOKUP.test(q)) {
+    return "GOVERNED_DETERMINISTIC";
+  }
   const personalized = PERSONALIZED_REASONING.test(q);
-  if (input.hasReviewedBranchContent && personalized) return "LLM_GROUNDED_EXPLANATION";
-  if (input.hasReviewedBranchContent && input.hasExplicitReviewedBranchQuestion &&
+  if (allRequestedBranchesReviewed && personalized) return "LLM_GROUNDED_EXPLANATION";
+  if (allRequestedBranchesReviewed && input.hasReviewedBranchContent &&
+      (input.hasExplicitReviewedBranchQuestion || (requestedCodes.length === 0 && input.hasRetainedReviewedBranchContext)) &&
       (EDUCATIONAL_QUESTION.test(q) || input.intent === "DIRECTORY_SEARCH") &&
       !input.hasExplicitDirectoryRequest && !personalized) {
     return "REVIEWED_EDUCATIONAL";
