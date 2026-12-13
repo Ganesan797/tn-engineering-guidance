@@ -2,17 +2,19 @@
 
 ## Current execution — M9 Guidance Quality (2026-12-13)
 
-**Next active work:** [Evidence-led guidance quality plan](m9_guidance_quality_review_and_execution_2026-12-13.md), with a [15-case synthetic Tamil/English/Tanglish benchmark](../../review-evidence/m9-guidance-quality/benchmark_v1.json). Supersedes older “CR-04 ready for acceptance” snapshots below; CR-04 is integrated on main at `b8d9645a3eba21a14c0078ff0b0e44474a021f3f`.
+**Current GQ status (2026-12-13):** Starting from verified `origin/main` `6f36d36b3b7c6c9c0e50811f5ca1f850e9800dc2`, GQ-01 traced all 15 synthetic benchmark prompts through the actual deterministic/mock pipeline. GPT and Gemini comparisons are `NOT_RUN`: no owner QA authorization/configuration was present, and no external requests were made. GQ-02/03 candidate changes add typed, expiring non-sensitive pending-task state, resume the original historical-comparison intent after a location clarification, retain marks/community only as private request-scoped inputs, establish exact GCT 2005/EI identity before the branch explanation, and report unverified institution-specific lab/fee details honestly. The pre-change baseline showed the reproduced multi-turn defect: after an unrecognized-place clarification, “Coimbatore” changed to `DIRECTORY_SEARCH`; the candidate resumes `HISTORICAL_COMPARISON` and asks for cutoff/community re-entry through the private form. Focused GQ contract tests and typecheck pass; full verification is pending. No model feature, voice, public AI access, merge, deployment or real-student testing is authorized by this candidate.
+
+**Next active work:** [Evidence-led guidance quality plan](m9_guidance_quality_review_and_execution_2026-12-13.md), with the [15-case synthetic Tamil/English/Tanglish benchmark](../../review-evidence/m9-guidance-quality/benchmark_v1.json). Supersedes older “CR-04 ready for acceptance” snapshots below; CR-04 is integrated on main at `b8d9645a3eba21a14c0078ff0b0e44474a021f3f`.
 
 | Order | Work | Status / exit |
 |---|---|---|
-| GQ-01 | Compare current Mentor with sanitized owner-authorized GPT/Gemini language-only baselines; trace real orchestration | PREPARED / NOT RUN; produce real outputs, source labels and issue map |
-| GQ-02 | Recognize governed regional aliases, preserve typed pending non-sensitive task through clarification | NOT_STARTED; admission intent resumes; no cutoff/community retention |
-| GQ-03 | Answer named-institution questions with exact official offering authority first, brief branch explanation and action | NOT_STARTED; no invented institution-specific facts |
+| GQ-01 | Compare current Mentor with sanitized owner-authorized GPT/Gemini language-only baselines; trace real orchestration | Local baseline and candidate traced for all 15; GPT/Gemini `NOT_RUN` without owner QA authorization/config |
+| GQ-02 | Recognize governed regional aliases, preserve typed pending non-sensitive task through clarification | Implemented in candidate; typed intent/filters/missing slots/expiry; cutoff/community re-entry is private and explicit |
+| GQ-03 | Answer named-institution questions with exact official offering authority first, brief branch explanation and action | Implemented in candidate; exact GCT 2005/EI check, governed `OPEN_COLLEGE` action, no unsupported lab/fee claims |
 | GQ-04 | Decide **whether** constrained model semantic proposal helps residual ambiguous input | NOT AUTHORIZED; only if GQ-01–03 demonstrate need |
 | GQ-05 | Test integrated mobile/desktop, Tamil/Tanglish/English, existing owner-only Render pilot after explicit merge/deploy | NOT_STARTED; owner experience acceptance separate |
 
-**Now:** GQ-01 evidence execution and one minimal implementation plan; no new model, no voice, no public AI access, no ranking/predictor, no unauthorized deployment.
+**Now:** finish focused, full offline, responsive-browser and integrity verification; then commit and push this candidate only. No new model, no voice, no public AI access, no ranking/predictor, no merge, no deployment.
 
 ## Active Next Work — M9 Conversation Reliability (updated 2026-12-13)
 

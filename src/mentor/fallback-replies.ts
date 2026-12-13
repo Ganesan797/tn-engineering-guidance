@@ -3,7 +3,9 @@ import {
   isBranchStudyQuery,
   isCodingReadinessQuery,
 } from "./context-resolver.ts";
+import { detectM9NamedCollegeCodes, hasNegatedM9SearchFilter } from "./m9-handoff.ts";
 import { MockMentorProvider } from "./mock-provider.ts";
+import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type {
   BoundedExplanationContext,
   LlmContextPayload,
@@ -136,6 +138,39 @@ export function buildVettedFallbackReply(input: {
   const requestedBranches = namedBranches.length > 0
     ? namedBranches
     : (llmPayload.student_preferences?.branchInterest ?? "").split(",").filter((code) => /^[A-Z]{2}$/.test(code));
+
+  // Resolve exact institution/programme identity before giving general branch
+  // guidance. The directory proves only that a programme is listed, not local
+  // facilities, fees, internships or outcomes.
+  const namedCollegeCodes = detectM9NamedCollegeCodes(question);
+  const namedCollegeMatches = (llmPayload.directory_matches ?? [])
+    .filter((entry) => namedCollegeCodes.includes(entry.college_code));
+  if (llmPayload.student_preferences && namedCollegeCodes.length > 0 && requestedBranches.length > 0) {
+    const branchCode = requestedBranches.find((code) => namedCollegeMatches.some((entry) => entry.matching_branches.includes(code))) ?? requestedBranches[0];
+    const branchOverview = llmPayload.branch_overviews?.find((entry) => entry.code === branchCode);
+    const exactPairs = namedCollegeMatches.filter((entry) => entry.matching_branches.includes(branchCode));
+    const programmeName = exactPairs[0]
+      ? HISTORICAL_OBSERVATIONS.getGovernedOffering(exactPairs[0].college_code, branchCode)?.programmeName
+      : undefined;
+    const branchLabel = programmeName ?? BRANCH_STUDY_SUMMARIES[branchCode]?.label ?? branchOverview?.title ?? branchCode;
+    const collegeList = exactPairs.map((entry) => `${entry.college_name} (${entry.college_code})`).join(", ");
+    const generalOverview = BRANCH_STUDY_SUMMARIES[branchCode]?.[ta ? "ta" : "en"]
+      ?? branchOverview?.overview.split(/\n\n/).slice(0, 1).join(" ")
+      ?? "";
+    if (exactPairs.length === 0) {
+      return ta
+        ? `இந்தக் கல்லூரி–${branchLabel} இணைப்பை ஆளுகை செய்யப்பட்ட படிப்புப் பட்டியலில் உறுதிப்படுத்த முடியவில்லை. பொதுவாக, ${generalOverview} சரியான பாடப்பிரிவை கல்லூரியிடம் சரிபார்க்கவும்.`
+        : `I can’t verify this exact college–${branchLabel} pairing in the governed programme directory. In general, ${generalOverview} Please confirm the programme name and code with the college.`;
+    }
+    if (branchOverview && !/\b(?:labs?|laborator(?:y|ies)|fees?|placements?|internships?|equipment|facilities|செய்முறை|ஆய்வகம்|கட்டணம்|வேலைவாய்ப்பு)\b/i.test(question)) {
+      return ta
+        ? `${collegeList} ஆளுகை செய்யப்பட்ட பட்டியலில் ${branchLabel} படிப்பை வழங்குகிறது. ${generalOverview} அந்தப் படிப்பின் தற்போதைய பாடத்திட்டம் மற்றும் திட்டப்பணிகளை கல்லூரியிடம் சரிபார்க்கவும்.`
+        : `${collegeList} lists ${branchLabel} in the governed programme directory. ${generalOverview} Ask the college for the exact current syllabus and project subjects.`;
+    }
+    return ta
+      ? `${collegeList} பட்டியலில் ${branchLabel} உள்ளது. அந்தக் கல்லூரியின் தற்போதைய ஆய்வகங்கள், கட்டணம் அல்லது பயிற்சி விவரங்களுக்கு இங்கு சரிபார்க்கப்பட்ட ஆதாரம் இல்லை; கல்லூரியின் அதிகாரப்பூர்வத் தகவலைக் கேட்டு உறுதிப்படுத்துங்கள்.`
+      : `${collegeList} lists ${branchLabel} in the governed directory. I don’t have verified college-specific lab, fee or internship details here; please check the college’s official information.`;
+  }
 
   // 1. Look-alike / external college mismatch (S4)
   const mismatchedCollege = detectLookAlikeCollegeMismatch(question, context);
@@ -396,7 +431,8 @@ export function buildVettedFallbackReply(input: {
     ].filter(Boolean);
     const prefNote = summaryParts.length > 0 ? ` (${summaryParts.join("; ")})` : "";
     const dirMatches = llmPayload.directory_matches ?? [];
-    if (/govt\.?\s*college|government\s*college|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?கல்லூரி/i.test(question) || (prefs.constraints ?? "").includes("government colleges")) {
+    const explicitlyNegatesInstitutionType = hasNegatedM9SearchFilter(question).institutionType;
+    if (!explicitlyNegatesInstitutionType && (/govt\.?\s*college|government\s*college|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?கல்லூரி/i.test(question) || (prefs.constraints ?? "").includes("government colleges"))) {
       const sampleText =
         dirMatches.length > 0
           ? dirMatches

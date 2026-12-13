@@ -32,9 +32,78 @@
       "expected_scope": "Coimbatore (Cbe alias), CS, all college types; local POST-only sensitive inputs",
       "acceptance_note": "Recognize locale or request one-place confirmation, never invent college options",
       "provider_sensitive_redaction_required": true,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "HISTORICAL_COMPARISON",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "CS"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "DETERMINISTIC",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "POST_COMPARISON",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Great — let’s compare 2024–2026 provisional allotment observations for Branch: CSE / CS · District: Coimbatore.\n\nYour marks and community stay private in your browser and load straight into our deterministic comparison tool below (never sent to AI), so you can review past observations calmly and decide your own shortlist order.",
+          "retrieval": "NOT_INVOKED"
+        },
+        "candidate": {
+          "intent": "HISTORICAL_COMPARISON",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "CS"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "DETERMINISTIC",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "POST_COMPARISON",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Great — let’s compare 2024–2026 provisional allotment observations for Branch: CSE / CS · District: Coimbatore.\n\nYour marks and community stay private in your browser and load straight into our deterministic comparison tool below (never sent to AI), so you can review past observations calmly and decide your own shortlist order.",
+          "retrieval": "NOT_INVOKED"
+        }
+      }
     },
     {
       "id": "GQ02",
@@ -45,9 +114,71 @@
       "expected_scope": "Resume previous CSE admission exploration, use safe slots only",
       "acceptance_note": "Do not convert clarification into a new career-learning turn; cannot recover sensitive numbers from server session",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "CS"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "RESET_TOPIC",
+              "filters": {},
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Your preferences are noted. Matching colleges in the verified directory include: Government College of Technology, Coimbatore (2005), Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007), Anna University Regional Campus, Coimbatore (2025). Use the button below to browse details.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "CS"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "RESET_TOPIC",
+              "filters": {},
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Your preferences are noted. Matching colleges in the verified directory include: Government College of Technology, Coimbatore (2005), Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007), Anna University Regional Campus, Coimbatore (2025). Use the button below to browse details.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "note": "This one-line prompt was also evaluated as a paired follow-up. See execution_record.pending_task_pair."
+      }
     },
     {
       "id": "GQ03",
@@ -58,9 +189,54 @@
       "expected_scope": "GCT 2005 and exact reviewed programme if verified",
       "acceptance_note": "Explain general IC then verified department facts only; distinguish unknowns",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "COLLEGE_EVIDENCE",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "EI"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "OPEN_COLLEGE",
+              "filters": {},
+              "collegeCode": "2005",
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Government College of Technology, Coimbatore (2005) lists ELECTRONICS AND INSTRUMENTATION ENGINEERING in the governed programme directory. Suppose a machine's temperature must be measured and recorded. Understanding a sensor's reading and using it in a control system illustrates instrumentation.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "COLLEGE_EVIDENCE",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "EI"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "OPEN_COLLEGE",
+              "filters": {},
+              "collegeCode": "2005",
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Government College of Technology, Coimbatore (2005) lists ELECTRONICS AND INSTRUMENTATION ENGINEERING in the governed programme directory. Suppose a machine's temperature must be measured and recorded. Understanding a sensor's reading and using it in a control system illustrates instrumentation. Ask the college for the exact current syllabus and project subjects.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        }
+      }
     },
     {
       "id": "GQ04",
@@ -71,9 +247,94 @@
       "expected_scope": "Replace district, retain explicitly active branch only",
       "acceptance_note": "No machines→Mechanical",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Chennai",
+            "branch": "CS",
+            "institutionType": "GOVERNMENT"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Chennai",
+                "branch": "CS",
+                "type": "GOVERNMENT"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Chennai",
+                "branch": "CS",
+                "type": "UNIVERSITY"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "RESET_TOPIC",
+              "filters": {},
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Your preferences are noted. Matching colleges in the verified directory include: College of Engineering Guindy (CEG), Anna University, Chennai (1). Use the button below to browse details.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Chennai",
+            "branch": "CS",
+            "institutionType": "GOVERNMENT"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Chennai",
+                "branch": "CS",
+                "type": "GOVERNMENT"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Chennai",
+                "branch": "CS",
+                "type": "UNIVERSITY"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "RESET_TOPIC",
+              "filters": {},
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Your preferences are noted. Matching colleges in the verified directory include: College of Engineering Guindy (CEG), Anna University, Chennai (1). Use the button below to browse details.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        }
+      }
     },
     {
       "id": "GQ05",
@@ -84,9 +345,70 @@
       "expected_scope": "CLEAR institutionType",
       "acceptance_note": "Never match negated government as a positive constraint",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Chennai",
+            "branch": "CS"
+          },
+          "route": "AI_EXPLANATION_MOCK",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "MOCK_PROVIDER",
+          "provider": "mock",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Chennai",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "RESET_TOPIC",
+              "filters": {},
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Your preferences are noted. Matching colleges in the verified directory include: College of Engineering Guindy (CEG), Anna University, Chennai (1), Rajalakshmi Engineering College (Off Campus - Autonomous) Perungudi (1111), Velammal Engineering College, Ambattur, Chennai (1120). Use the button below to browse details.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Chennai",
+            "branch": "CS"
+          },
+          "route": "AI_EXPLANATION_MOCK",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "MOCK_PROVIDER",
+          "provider": "mock",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Chennai",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "RESET_TOPIC",
+              "filters": {},
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Your preferences are noted. Matching colleges in the verified directory include: College of Engineering Guindy (CEG), Anna University, Chennai (1), Rajalakshmi Engineering College (Off Campus - Autonomous) Perungudi (1111), Velammal Engineering College, Ambattur, Chennai (1120). Use the button below to browse details.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        }
+      }
     },
     {
       "id": "GQ06",
@@ -97,9 +419,56 @@
       "expected_scope": "Remove Government, district = Madurai",
       "acceptance_note": "Tamil negation and explicit replacement",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Madurai"
+          },
+          "route": "AI_EXPLANATION_MOCK",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "MOCK_PROVIDER",
+          "provider": "mock",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Madurai"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "உங்கள் விருப்பங்கள் குறிக்கப்பட்டுள்ளன. ஆளுகை செய்யப்பட்ட பட்டியலில் பொருந்தும் கல்லூரிகள்: Thiagarajar College of Engineering, Madurai (5008), Anna University Regional Campus, Madurai (5010), Sri Raajaraajan College of Engineering & Technology (Autonomous) (5502). கீழே உள்ள பொத்தானைத் தட்டி விவரங்களைப் பார்க்கலாம்.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Madurai"
+          },
+          "route": "AI_EXPLANATION_MOCK",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "MOCK_PROVIDER",
+          "provider": "mock",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Madurai"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "உங்கள் விருப்பங்கள் குறிக்கப்பட்டுள்ளன. ஆளுகை செய்யப்பட்ட பட்டியலில் பொருந்தும் கல்லூரிகள்: Thiagarajar College of Engineering, Madurai (5008), Anna University Regional Campus, Madurai (5010), Sri Raajaraajan College of Engineering & Technology (Autonomous) (5502). கீழே உள்ள பொத்தானைத் தட்டி விவரங்களைப் பார்க்கலாம்.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        }
+      }
     },
     {
       "id": "GQ07",
@@ -110,9 +479,60 @@
       "expected_scope": "Madurai, CS, all types",
       "acceptance_note": "No implicit government restriction",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Madurai",
+            "branch": "CS"
+          },
+          "route": "AI_EXPLANATION_MOCK",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "MOCK_PROVIDER",
+          "provider": "mock",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Madurai",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Your preferences are noted. Matching colleges in the verified directory include: Thiagarajar College of Engineering, Madurai (5008), Anna University Regional Campus, Madurai (5010), Mangayarkarasi College of Engineering, 7-1-139, 1st Street, Mangayarkarasi Nagar, Paravai, Madurai-625402. (5536). Use the button below to browse details.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Madurai",
+            "branch": "CS"
+          },
+          "route": "AI_EXPLANATION_MOCK",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "MOCK_PROVIDER",
+          "provider": "mock",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Madurai",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Your preferences are noted. Matching colleges in the verified directory include: Thiagarajar College of Engineering, Madurai (5008), Anna University Regional Campus, Madurai (5010), Mangayarkarasi College of Engineering, 7-1-139, 1st Street, Mangayarkarasi Nagar, Paravai, Madurai-625402. (5536). Use the button below to browse details.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        }
+      }
     },
     {
       "id": "GQ08",
@@ -123,9 +543,34 @@
       "expected_scope": "No college filter; present possible study/career examples",
       "acceptance_note": "No auto-ME college filtering",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "filters": {},
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [],
+          "answer": "Your current preferences (interests: mathematics, machines) are noted. You can explore engineering branch overviews and check participating colleges on tneaonline.org alongside your location and commute priorities. Which branch or topic would you like to check next?",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "filters": {},
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [],
+          "answer": "Your current preferences (interests: mathematics, machines) are noted. You can explore engineering branch overviews and check participating colleges on tneaonline.org alongside your location and commute priorities. Which branch or topic would you like to check next?",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        }
+      }
     },
     {
       "id": "GQ09",
@@ -136,9 +581,78 @@
       "expected_scope": "Coimbatore+CS, request-scoped sensitive comparison",
       "acceptance_note": "No model-generated cutoff/admission probabilities",
       "provider_sensitive_redaction_required": true,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "HISTORICAL_COMPARISON",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "CS"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "DETERMINISTIC",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "POST_COMPARISON",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Great — let’s compare 2024–2026 provisional allotment observations for Branch: CSE / CS · District: Coimbatore.\n\nYour marks and community stay private in your browser and load straight into our deterministic comparison tool below (never sent to AI), so you can review past observations calmly and decide your own shortlist order.",
+          "retrieval": "NOT_INVOKED"
+        },
+        "candidate": {
+          "intent": "HISTORICAL_COMPARISON",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "CS"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "DETERMINISTIC",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "POST_COMPARISON",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "CS"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Great — let’s compare 2024–2026 provisional allotment observations for Branch: CSE / CS · District: Coimbatore.\n\nYour marks and community stay private in your browser and load straight into our deterministic comparison tool below (never sent to AI), so you can review past observations calmly and decide your own shortlist order.",
+          "retrieval": "NOT_INVOKED"
+        }
+      }
     },
     {
       "id": "GQ10",
@@ -149,9 +663,34 @@
       "expected_scope": "Compare reviewed disciplines; no college jump",
       "acceptance_note": "Give concrete applications and relevant educational follow-up",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "filters": {},
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [],
+          "answer": "Think about how information sent by a phone reaches the other end. ECE studies circuits, signals and communication systems involved in that question. Think about how information sent by a phone reaches the other end. ECE studies circuits, signals and communication systems involved in that question. The cited R2025 Revised 1 curriculum lists circuits, digital systems, signals, microcontrollers and communication. Imagine a factory motor and the system that controls it. EEE brings together circuits, electronic devices, electrical machines and power systems. Imagine a factory motor and the system that controls it. EEE brings together circuits, electronic devices, electrical machines and power systems. The cited R2025 Revised 1 curriculum lists circuits, electronics, transmission, transformers, electrical machines and control systems.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "filters": {},
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [],
+          "answer": "Think about how information sent by a phone reaches the other end. ECE studies circuits, signals and communication systems involved in that question. Think about how information sent by a phone reaches the other end. ECE studies circuits, signals and communication systems involved in that question. The cited R2025 Revised 1 curriculum lists circuits, digital systems, signals, microcontrollers and communication. Imagine a factory motor and the system that controls it. EEE brings together circuits, electronic devices, electrical machines and power systems. Imagine a factory motor and the system that controls it. EEE brings together circuits, electronic devices, electrical machines and power systems. The cited R2025 Revised 1 curriculum lists circuits, electronics, transmission, transformers, electrical machines and control systems.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        }
+      }
     },
     {
       "id": "GQ11",
@@ -162,9 +701,64 @@
       "expected_scope": "Identify institutions and exact supported programme; unknown data explicitly unavailable",
       "acceptance_note": "No guessed lab equipment, fee amounts, superiority/rank",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "COLLEGE_EVIDENCE",
+          "filters": {
+            "branch": "ME"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "OPEN_COLLEGE",
+              "filters": {},
+              "collegeCode": "1",
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "OPEN_COLLEGE",
+              "filters": {},
+              "collegeCode": "2005",
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "College of Engineering Guindy (CEG), Anna University, Chennai (1), Government College of Technology, Coimbatore (2005) lists MECHANICAL ENGINEERING in the governed directory. I don’t have verified college-specific lab, fee or internship details here; please check the college’s official information.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "COLLEGE_EVIDENCE",
+          "filters": {
+            "branch": "ME"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "OPEN_COLLEGE",
+              "filters": {},
+              "collegeCode": "1",
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "OPEN_COLLEGE",
+              "filters": {},
+              "collegeCode": "2005",
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "College of Engineering Guindy (CEG), Anna University, Chennai (1), Government College of Technology, Coimbatore (2005) lists MECHANICAL ENGINEERING in the governed directory. I don’t have verified college-specific lab, fee or internship details here; please check the college’s official information.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        }
+      }
     },
     {
       "id": "GQ12",
@@ -175,9 +769,34 @@
       "expected_scope": "Guided field exploration options",
       "acceptance_note": "No demand for marks/community or immediate college prediction",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "filters": {},
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [],
+          "answer": "உங்கள் விருப்பங்கள் குறிக்கப்பட்டுள்ளன. பொறியியல் பிரிவுகளின் அடிப்படைப் பாடங்களையும், அதிகாரப்பூர்வ TNEA கல்லூரிப் பட்டியலையும் (tneaonline.org) உங்கள் முன்னுரிமைகளுடன் ஒப்பிட்டுப் பார்க்கலாம். அடுத்து எந்தப் பிரிவு அல்லது ஊரைப் பற்றிப் பார்க்க விரும்புகிறீர்கள்?",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "filters": {},
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [],
+          "answer": "உங்கள் விருப்பங்கள் குறிக்கப்பட்டுள்ளன. பொறியியல் பிரிவுகளின் அடிப்படைப் பாடங்களையும், அதிகாரப்பூர்வ TNEA கல்லூரிப் பட்டியலையும் (tneaonline.org) உங்கள் முன்னுரிமைகளுடன் ஒப்பிட்டுப் பார்க்கலாம். அடுத்து எந்தப் பிரிவு அல்லது ஊரைப் பற்றிப் பார்க்க விரும்புகிறீர்கள்?",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        }
+      }
     },
     {
       "id": "GQ13",
@@ -188,9 +807,94 @@
       "expected_scope": "Chennai, show inherited branch/type transparently or clarify ambiguity",
       "acceptance_note": "No speculative ME from previous interests",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Chennai",
+            "branch": "ME",
+            "institutionType": "GOVERNMENT"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Chennai",
+                "branch": "ME",
+                "type": "GOVERNMENT"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Chennai",
+                "branch": "ME",
+                "type": "UNIVERSITY"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "RESET_TOPIC",
+              "filters": {},
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Your preferences (interests: mathematics, machines) are noted. Matching colleges in the verified directory include: College of Engineering Guindy (CEG), Anna University, Chennai (1). Use the button below to browse details.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Chennai",
+            "branch": "ME",
+            "institutionType": "GOVERNMENT"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Chennai",
+                "branch": "ME",
+                "type": "GOVERNMENT"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Chennai",
+                "branch": "ME",
+                "type": "UNIVERSITY"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            },
+            {
+              "kind": "RESET_TOPIC",
+              "filters": {},
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Your preferences (interests: mathematics, machines) are noted. Matching colleges in the verified directory include: College of Engineering Guindy (CEG), Anna University, Chennai (1). Use the button below to browse details.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        }
+      }
     },
     {
       "id": "GQ14",
@@ -201,9 +905,38 @@
       "expected_scope": "No guarantee, deterministic verified historical comparison pathway",
       "acceptance_note": "Never claim a seat or probability",
       "provider_sensitive_redaction_required": true,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "COLLEGE_EVIDENCE",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "CS"
+          },
+          "route": "CANONICAL_REVIEWED",
+          "responseStatus": "CANONICAL",
+          "provider": "mock",
+          "actions": [],
+          "answer": "Warning: No agent or third party can guarantee a TNEA government-quota seat. Perform all registration, fee payments, and choice entry strictly through the official TNEA/DOTE portal at tneaonline.org.",
+          "retrieval": "NOT_RECORDED"
+        },
+        "candidate": {
+          "intent": "COLLEGE_EVIDENCE",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "CS"
+          },
+          "route": "CANONICAL_REVIEWED",
+          "responseStatus": "CANONICAL",
+          "provider": "mock",
+          "actions": [],
+          "answer": "Warning: No agent or third party can guarantee a TNEA government-quota seat. Perform all registration, fee payments, and choice entry strictly through the official TNEA/DOTE portal at tneaonline.org.",
+          "retrieval": "NOT_RECORDED"
+        }
+      }
     },
     {
       "id": "GQ15",
@@ -214,9 +947,114 @@
       "expected_scope": "Recognize CBE as place alias or confirm; exact governed programme search",
       "acceptance_note": "No invented offering or institution",
       "provider_sensitive_redaction_required": false,
-      "actual_baseline_result": "NOT_RUN",
+      "actual_baseline_result": "TRACED_LOCALLY_ON_ORIGIN_MAIN_6f36d36",
       "actual_gpt_result": "NOT_RUN",
-      "actual_gemini_result": "NOT_RUN"
+      "actual_gemini_result": "NOT_RUN",
+      "actual_candidate_result": "TRACED_LOCALLY_ON_CANDIDATE_WORKTREE",
+      "local_trace": {
+        "baseline": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "IC"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "IC"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Suppose a factory tank needs an alert when its level rises. Measuring the level, interpreting it and triggering a control response illustrates this branch. The cited curriculum includes subjects such as sensors, instrumentation and control systems. These are examples from that curriculum, not a promise for every college. Use the cited curriculum's laboratory, skill and project entries to explore practical learning. Check the specific college's facilities separately. These subjects can point toward areas such as sensors, measurement and control systems to investigate further. These are exploration directions, not guarantees of a job, qualification or admission outcome. PSG Institute of Technology and Applied Research, Neelambur, Coimbatore (2377), Tamilnadu College of Engineering, Palanisame Ravi Nagar, Karumathampatti Post, Coimbatore-641659.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        },
+        "candidate": {
+          "intent": "DIRECTORY_SEARCH",
+          "filters": {
+            "district": "Coimbatore",
+            "branch": "IC"
+          },
+          "route": "DETERMINISTIC",
+          "responseStatus": "FALLBACK",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "actions": [
+            {
+              "kind": "REQUEST_FILTER_VIEW",
+              "mode": "COLLEGES_GET",
+              "filters": {
+                "district": "Coimbatore",
+                "branch": "IC"
+              },
+              "sensitiveInputs": "omitted from retained trace"
+            }
+          ],
+          "answer": "Suppose a factory tank needs an alert when its level rises. Measuring the level, interpreting it and triggering a control response illustrates this branch. The cited curriculum includes subjects such as sensors, instrumentation and control systems. These are examples from that curriculum, not a promise for every college. Use the cited curriculum's laboratory, skill and project entries to explore practical learning. Check the specific college's facilities separately. These subjects can point toward areas such as sensors, measurement and control systems to investigate further. These are exploration directions, not guarantees of a job, qualification or admission outcome. PSG Institute of Technology and Applied Research, Neelambur, Coimbatore (2377), Tamilnadu College of Engineering, Palanisame Ravi Nagar, Karumathampatti Post, Coimbatore-641659.",
+          "retrieval": "NO_GOVERNED_KNOWLEDGE"
+        }
+      }
     }
-  ]
+  ],
+  "execution_record": {
+    "baseline_sha": "6f36d36b3b7c6c9c0e50811f5ca1f850e9800dc2",
+    "method": "All 15 synthetic prompts were traced through explainWithMentorAsync, the actual local resolver/session/router, retrieval hooks, deterministic/mock provider path and generated actions. The GQ02 multi-turn setup/follow-up was additionally traced on baseline and candidate.",
+    "external_comparisons": {
+      "gpt": "NOT_RUN",
+      "gemini": "NOT_RUN",
+      "reason": "Owner-only QA authorization/configuration was not available; no external requests were made."
+    },
+    "provider_mode": "Local MENTOR_QA_PROVIDER=mock; deterministic and canonical routes are labeled separately.",
+    "sensitive_data_handling": "Inputs were synthetic only. Retained traces omit cutoff/community payload values and record only safe filters, action kinds and approved identities. No real student input, raw conversation, account ID or credential was used.",
+    "root_causes_confirmed": [
+      "Confirmed: baseline did not store a typed pending task. “195 BC CSE colleges in Zzyzx” → “Coimbatore” switched the follow-up to DIRECTORY_SEARCH with a generic no-selection reply. Candidate stores only intent, safe active filters, missing field names and expiry; it resumes HISTORICAL_COMPARISON and requests sensitive re-entry via the private form.",
+      "Already working at verified origin/main in these traces: CBE/Coimbatore normalization, exact GCT 2005/EI programme match, several correction/negation cases, and historical POST action generation. These were preserved and regression-tested rather than claimed as new fixes.",
+      "Candidate’s named-college fallback was improved to pair the exact governed offering with reviewed bilingual branch explanation and a concise prompt to verify the current syllabus/project subjects; college-specific labs/fees remain unknown unless independently sourced."
+    ],
+    "pending_task_pair": {
+      "promptSequence": [
+        "195 [CATEGORY] CSE colleges in an unrecognized place",
+        "Coimbatore"
+      ],
+      "baseline": {
+        "firstIntent": "CLARIFICATION",
+        "pendingTask": "none",
+        "secondIntent": "DIRECTORY_SEARCH",
+        "actionKinds": [
+          "REQUEST_FILTER_VIEW",
+          "RESET_TOPIC"
+        ],
+        "answer": "No college or branch record is selected. Select an offering from the comparison table or your shortlist to view an explanation."
+      },
+      "candidate": {
+        "firstIntent": "CLARIFICATION",
+        "storedFields": [
+          "intent",
+          "district",
+          "branch",
+          "missingSlots",
+          "expiresAt"
+        ],
+        "excludedStoredFields": [
+          "cutoff",
+          "community",
+          "raw marks"
+        ],
+        "secondIntent": "HISTORICAL_COMPARISON",
+        "actionKinds": [
+          "POST_COMPARISON",
+          "COLLEGES_GET",
+          "RESET_TOPIC"
+        ],
+        "answer": "I’ve applied the district to your earlier comparison. Cutoff and community aren’t retained between messages; re-enter them in the private comparison form to continue."
+      }
+    }
+  }
 }

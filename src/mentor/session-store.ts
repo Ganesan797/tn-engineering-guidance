@@ -5,12 +5,14 @@ import {
   type MentorTopicId,
   type TemporaryConversationState,
   type M9SearchState,
+  type M9PendingTask,
 } from "./types.ts";
 
 export interface ServerSessionRecord {
   readonly maxTurns?: number;
   readonly preferences?: TemporaryConversationState["preferences"];
   readonly m9Search?: M9SearchState;
+  readonly m9PendingTask?: M9PendingTask;
   readonly sessionId: string;
   readonly topicId: MentorTopicId;
   readonly turnCount: number;
@@ -126,6 +128,7 @@ export class MentorSessionStore {
       maxTurns: input.m9Mode ? 8 : MAX_CONVERSATION_TURNS,
       preferences: existing.preferences,
       m9Search: input.m9Mode ? existing.m9Search : undefined,
+      m9PendingTask: input.m9Mode && (existing.m9PendingTask?.expiresAt ?? 0) > now ? existing.m9PendingTask : undefined,
       topicId: existing.topicId,
       turnCount: existing.turnCount,
       recentTurns: existing.recentTurns,
@@ -150,6 +153,7 @@ export class MentorSessionStore {
       maxTurns: state.maxTurns,
       preferences: state.preferences,
       m9Search: state.m9Search,
+      m9PendingTask: state.m9PendingTask,
       sessionId,
       topicId: state.topicId,
       turnCount: state.turnCount,
@@ -166,7 +170,12 @@ export class MentorSessionStore {
   public m9Snapshot(sessionId: string, now = Date.now()) {
     this.prune(now);
     const rec = this.sessions.get(sessionId);
-    return rec ? { turnCount: rec.turnCount, preferences: rec.preferences ?? {}, m9Search: rec.m9Search ?? {} } : null;
+    return rec ? {
+      turnCount: rec.turnCount,
+      preferences: rec.preferences ?? {},
+      m9Search: rec.m9Search ?? {},
+      m9PendingTask: rec.m9PendingTask && rec.m9PendingTask.expiresAt > now ? rec.m9PendingTask : null,
+    } : null;
   }
 }
 

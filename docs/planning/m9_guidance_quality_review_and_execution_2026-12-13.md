@@ -60,4 +60,4 @@ Do not send unredacted marks/community/MPC scores, real students' data, account 
 - OpenAI API overview: https://platform.openai.com/docs/overview
 - Google Gemini developer documentation: https://ai.google.dev/gemini-api/docs/get-started
 
-**State:** GQ-01 PLAN_PREPARED / EVALUATION_NOT_RUN; GQ-02–05 NOT_STARTED; real student Gemini NOT_AUTHORIZED.
+**Historical kickoff state (superseded):** GQ-01 PLAN_PREPARED / EVALUATION_NOT_RUN; GQ-02–05 NOT_STARTED. The current execution and verification state is recorded at the top of `docs/planning/current_execution_plan.md` and `PROJECT_STATUS.md`. GPT/Gemini external comparisons remain NOT_RUN absent owner-only QA authorization; real-student Gemini remains NOT_AUTHORIZED.
