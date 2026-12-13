@@ -44,12 +44,13 @@ test("home offers a distinct starting choice and three intents without duplicati
   }
 });
 
-test("M9-UX-01: homepage renders simplified hero, prominent owner-restricted AI entry, and unclipped search", () => {
+test("M9-UX-01: homepage presents normal exploration before optional owner-restricted AI and search", () => {
   const taHtml = renderStudentEntryPage({ route: "home", language: "ta" }, pack);
   assert.ok(taHtml.includes("சரியான வழிகாட்டுதல், சரியான தேர்ந்தெடுப்பு"));
   assert.ok(taHtml.includes("TNEA விண்ணப்பம் முதல் கலந்தாய்வு வரை உங்களுக்கான எளிய வழிகாட்டல்."));
-  assert.ok(taHtml.includes("AI வழிகாட்டலைத் தொடங்கு"));
-  assert.ok(taHtml.includes("உங்கள் ஆர்வம், விருப்பம், சூழ்நிலைக்கு ஏற்ப வழிகாட்டல்"));
+  assert.ok(taHtml.includes("ஒரு கேள்வி இருக்கிறதா?"));
+  assert.ok(taHtml.includes("AI வழிகாட்டல்"));
+  assert.ok(taHtml.includes("விருப்பமாக ஒரு கேள்வியைக் கேட்டு ஆராயுங்கள்"));
   assert.ok(taHtml.includes('href="/internal/m9-auth"'));
   assert.ok(taHtml.includes("உரிமையாளர் சோதனை"));
   assert.ok(taHtml.includes("home-ai-icon"));
@@ -57,15 +58,16 @@ test("M9-UX-01: homepage renders simplified hero, prominent owner-restricted AI 
   assert.ok(taHtml.includes('action="/ask"'));
   assert.ok(!taHtml.includes("home-hero-kicker"));
   assert.ok(
-    taHtml.indexOf('class="home-ai-card"') < taHtml.indexOf('class="home-paths-section"') &&
-    taHtml.indexOf('class="home-paths-section"') < taHtml.indexOf('class="home-search-section"'),
-    "Hierarchy must be Hero -> AI Guidance -> Step 1/2 Guidance -> Search"
+    taHtml.indexOf('class="home-paths-section"') < taHtml.indexOf('class="home-ai-secondary"') &&
+    taHtml.indexOf('class="home-ai-secondary"') < taHtml.indexOf('class="home-search-section"'),
+    "Hierarchy must be Hero -> Step 1/2 Guidance -> optional AI question -> Search"
   );
 
   const enHtml = renderStudentEntryPage({ route: "home", language: "en" }, pack);
   assert.ok(enHtml.includes("Right guidance, right choice"));
-  assert.ok(enHtml.includes("Start AI Guidance"));
-  assert.ok(enHtml.includes("Explore engineering options based on your interests and preferences."));
+  assert.ok(enHtml.includes("Have a question?"));
+  assert.ok(enHtml.includes("AI Guidance"));
+  assert.ok(enHtml.includes("Optionally ask a question and explore further."));
   assert.ok(enHtml.includes('href="/internal/m9-auth"'));
   assert.ok(enHtml.includes("Owner preview"));
 });

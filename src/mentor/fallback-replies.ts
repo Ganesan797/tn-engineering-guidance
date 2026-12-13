@@ -54,6 +54,22 @@ const BRANCH_STUDY_SUMMARIES: Record<string, BranchStudySummary> = {
   },
 };
 
+function m9PathwayNote(branchCode: string, ta: boolean): string {
+  const topics: Record<string, { en: string; ta: string }> = {
+    EC: { en: "communications, electronics and embedded-system study", ta: "தகவல் தொடர்பு, மின்னணுவியல், embedded-system மேற்படிப்பு" },
+    EE: { en: "power systems, electrical machines and control", ta: "மின்சக்தி அமைப்புகள், மின் இயந்திரங்கள், கட்டுப்பாடு" },
+    IC: { en: "sensors, measurement and control systems", ta: "உணரிகள், அளவீடு, கட்டுப்பாட்டு அமைப்புகள்" },
+    ME: { en: "mechanical design, mechanics and thermal subjects", ta: "இயந்திர வடிவமைப்பு, இயந்திரவியல், வெப்பவியல்" },
+  };
+  const topicsForBranch = topics[branchCode];
+  if (!topicsForBranch) return ta
+    ? "மேற்படிப்பு அல்லது பணித்துறைகளை ஆராயும்போது, பாடத்திட்டத்தில் உள்ள பாடங்களுடன் அவற்றை இணைத்துப் பாருங்கள்; வேலை அல்லது சேர்க்கை முடிவை இது உறுதி செய்யாது."
+    : "When exploring further study or work areas, connect them to the listed subjects; this does not guarantee a job or admission outcome.";
+  return ta
+    ? `இந்தப் பாடங்களிலிருந்து ${topicsForBranch.ta} போன்ற திசைகளை மேலும் ஆராயலாம். இவை ஆராய வேண்டிய வழிகள் மட்டுமே; வேலை, தகுதி அல்லது சேர்க்கை முடிவை உறுதி செய்யாது.`
+    : `These subjects can point toward areas such as ${topicsForBranch.en} to investigate further. These are exploration directions, not guarantees of a job, qualification or admission outcome.`;
+}
+
 function detectLookAlikeCollegeMismatch(
   question: string,
   context: BoundedExplanationContext
@@ -116,7 +132,10 @@ export function buildVettedFallbackReply(input: {
 }): string {
   const { question, language, context, llmPayload, untrustedContinuity } = input;
   const ta = language === "ta";
-  const requestedBranches = detectRequestedBranchCodes(question);
+  const namedBranches = detectRequestedBranchCodes(question);
+  const requestedBranches = namedBranches.length > 0
+    ? namedBranches
+    : (llmPayload.student_preferences?.branchInterest ?? "").split(",").filter((code) => /^[A-Z]{2}$/.test(code));
 
   // 1. Look-alike / external college mismatch (S4)
   const mismatchedCollege = detectLookAlikeCollegeMismatch(question, context);
@@ -129,6 +148,17 @@ export function buildVettedFallbackReply(input: {
 
   // 2. Branch-vs-branch academic comparison (S2)
   if (requestedBranches.length >= 2 && /\b(difference|compare|vs)\b|வித்தியாசம்/i.test(question)) {
+    if (llmPayload.student_preferences) {
+      const grounded = (llmPayload.branch_overviews ?? [])
+        .filter((overview) => requestedBranches.includes(overview.code))
+        .slice(0, 3);
+      if (grounded.length >= 2) {
+        const descriptions = grounded.map((overview) => `${overview.title}\n${overview.overview.split("\n\n").slice(0, 2).join("\n")}`).join("\n\n");
+        return ta
+          ? `${descriptions}\n\nஇந்தப் பாடங்களில் எது உங்களுக்கு அதிக ஆர்வமாக இருக்கிறது? அதை மேலும் ஆராயலாம்.`
+          : `${descriptions}\n\nWhich of these subjects would you like to explore further?`;
+      }
+    }
     const hasEcAndEe = requestedBranches.includes("EC") && requestedBranches.includes("EE");
     if (hasEcAndEe) {
       return ta
@@ -160,8 +190,25 @@ export function buildVettedFallbackReply(input: {
   }
 
   // 4. Branch-study scope question (S1 / S9-T3 / S10a)
-  if (isBranchStudyQuery(question)) {
+  if (isBranchStudyQuery(question) || (llmPayload.student_preferences?.branchInterest && /\b(?:career|jobs?|higher\s*study|future\s*study|skills?|practical|what\s+next|ask\s+(?:the\s+)?college|ask\s+students?)\b|வேலை|மேற்படிப்பு|திறன்|செய்முறை|அடுத்து|கல்லூரியில்\s*என்ன\s*கேட்க/i.test(question))) {
     const branchCode = requestedBranches[0] ?? context.selected_evidence[0]?.programmeCode ?? "CS";
+    if (llmPayload.student_preferences) {
+      const overview = llmPayload.branch_overviews?.find((item) => item.code === branchCode);
+      if (overview) {
+        const exactMatches = llmPayload.directory_matches ?? [];
+        const collegeNote = exactMatches.length > 0
+          ? ta
+            ? `\n\n${exactMatches.map((item) => `${item.college_name} (${item.college_code})`).join(", ")} பொருந்தும் ஆளுகை செய்யப்பட்ட பட்டியல் பதிவுகள். அந்தக் கல்லூரியின் சரியான ${overview.title} பாடத்திட்டம், ஆய்வகம் மற்றும் திட்டப் பாடங்களைத் தனியாகப் பார்த்து நீங்களே ஒப்பிடுங்கள்.`
+            : `\n\n${exactMatches.map((item) => `${item.college_name} (${item.college_code})`).join(", ")} are matching governed directory entries. Compare that college’s exact ${overview.title} syllabus, labs and project subjects for yourself.`
+          : "";
+        const paragraphs = overview.overview.split("\n\n");
+        const asksVerification = /ask\s+(?:the\s+)?college|ask\s+students?|கல்லூரியில்\s*என்ன\s*கேட்க/i.test(question);
+        if (asksVerification) return ta
+          ? `குறிப்பிட்ட கல்லூரியில் ${overview.title} பாடத்திட்டம், ஆய்வகம்/திட்டப் பயிற்சி, பயணச் செலவு பற்றி நேரடியாகக் கேளுங்கள். தற்போதைய மாணவரிடம் செய்முறை அனுபவத்தைப் பற்றியும் ஆசிரியரிடம் அடுத்த மேற்படிப்பு வழிகளைப் பற்றியும் கேட்கலாம். சரிபார்க்கப்படாத கல்லூரி விவரங்கள் இங்கே தெரியவில்லை.`
+          : `Ask the college for the exact ${overview.title} syllabus, lab and project access, and travel costs. Ask current students about practical work and a teacher about further study routes. College-specific details without evidence remain unknown here.`;
+        return `${paragraphs.slice(0, 3).join("\n\n")}\n\n${m9PathwayNote(branchCode, ta)}${collegeNote}`;
+      }
+    }
     const approvedBranchKnowledge = llmPayload.retrieved_knowledge?.find(
       (item) => item.factFamily === "BRANCH_CONCEPT_GUIDE" &&
         (item.content.toUpperCase().includes(branchCode === "CS" ? "CSE" : branchCode))

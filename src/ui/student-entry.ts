@@ -81,6 +81,8 @@ export function renderStudentEntryPage(
 .home-hero-copy{text-align:left;min-width:0}
 .home-title{font-size:2.05rem;font-weight:800;color:#0F2C59;line-height:1.25;margin:0 0 8px;letter-spacing:-0.02em;word-break:break-word}
 .home-sub{font-size:1rem;color:#475569;line-height:1.55;margin:0;max-width:56ch}
+.home-ai-secondary{max-width:920px;margin:0 auto;padding:6px 24px 14px;box-sizing:border-box}
+.home-ai-secondary-label{margin:0 0 10px;font-size:0.9rem;font-weight:750;color:#475569}
 .home-ai-card{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(135deg,#0F766E 0%,#115E59 55%,#0D4F4B 100%);color:#FFFFFF;border:1px solid rgba(204,251,241,0.28);border-radius:20px;padding:20px 22px;margin:0;text-decoration:none;box-shadow:0 12px 28px rgba(15,118,110,0.22);transition:transform 0.18s ease,box-shadow 0.18s ease}
 .home-ai-card::before{content:"";position:absolute;top:-45%;right:-10%;width:240px;height:240px;background:radial-gradient(circle,rgba(153,246,228,0.22) 0%,rgba(153,246,228,0) 70%);pointer-events:none}
 .home-ai-card::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,0.12) 50%,transparent 70%);transform:translateX(-120%);transition:transform 0.7s ease;pointer-events:none}
@@ -135,6 +137,7 @@ export function renderStudentEntryPage(
   .home-sub{font-size:0.85rem;line-height:1.45}
   .home-ask-wrap{padding:10px 12px;border-radius:16px}
   .home-search-section{padding:4px 14px 12px}
+  .home-ai-secondary{padding:6px 14px 12px}
   .home-ai-card{flex-direction:column;align-items:stretch;gap:12px;padding:16px;border-radius:16px;margin-bottom:0}
   .home-ai-title{font-size:1.08rem}
   .home-ai-sub{font-size:0.84rem}
@@ -275,7 +278,7 @@ export function renderStudentEntryPage(
 
       const sparkleIcon = `<span class="home-ai-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2ZM19 16L20.1 18.9L23 20L20.1 21.1L19 24L17.9 21.1L15 20L17.9 18.9L19 16Z"/></svg></span>`;
 
-      const heroWithAiSection = `<section class="home-hero-band" aria-labelledby="home-hero-title">
+      const heroSection = `<section class="home-hero-band" aria-labelledby="home-hero-title">
         <div class="home-hero-inner">
           <div class="home-hero-top">
             ${heroImg}
@@ -285,17 +288,6 @@ export function renderStudentEntryPage(
             </div>
           </div>
 
-          <a class="home-ai-card" href="/internal/m9-auth">
-            <div class="home-ai-body">
-              <div class="home-ai-head">
-                ${sparkleIcon}
-                <span class="home-ai-badge">${ta ? "உரிமையாளர் சோதனை · முன்னோட்டம்" : "Owner preview · Restricted testing"}</span>
-              </div>
-              <strong class="home-ai-title">${ta ? "AI வழிகாட்டலைத் தொடங்கு" : "Start AI Guidance"}</strong>
-              <span class="home-ai-sub">${ta ? "உங்கள் ஆர்வம், விருப்பம், சூழ்நிலைக்கு ஏற்ப வழிகாட்டல்" : "Explore engineering options based on your interests and preferences."}</span>
-            </div>
-            <span class="home-ai-cta">${ta ? "தொடங்குங்கள் →" : "Start →"}</span>
-          </a>
         </div>
       </section>`;
 
@@ -319,6 +311,21 @@ export function renderStudentEntryPage(
             <span class="home-path-cta">${ta ? "கட்-ஆஃப் கணக்கிடுங்கள் →" : "Check cutoff &amp; colleges →"}</span>
           </a>
         </div>
+      </section>`;
+
+      const aiQuestionSection = `<section class="home-ai-secondary" aria-label="${ta ? "கூடுதல் கேள்வி உதவி" : "Optional question help"}">
+        <p class="home-ai-secondary-label">${ta ? "ஒரு கேள்வி இருக்கிறதா?" : "Have a question?"}</p>
+        <a class="home-ai-card" href="/internal/m9-auth">
+          <div class="home-ai-body">
+            <div class="home-ai-head">
+              ${sparkleIcon}
+              <span class="home-ai-badge">${ta ? "உரிமையாளர் சோதனை · முன்னோட்டம்" : "Owner preview · Restricted testing"}</span>
+            </div>
+            <strong class="home-ai-title">${ta ? "AI வழிகாட்டல்" : "AI Guidance"}</strong>
+            <span class="home-ai-sub">${ta ? "விருப்பமாக ஒரு கேள்வியைக் கேட்டு ஆராயுங்கள்" : "Optionally ask a question and explore further."}</span>
+          </div>
+          <span class="home-ai-cta">${ta ? "கேளுங்கள் →" : "Ask →"}</span>
+        </a>
       </section>`;
 
       const searchSection = `<section class="home-search-section" aria-label="${ta ? "TNEA கேள்வித் தேடல்" : "TNEA question search"}">
@@ -353,7 +360,7 @@ export function renderStudentEntryPage(
         <a href="/colleges?lang=${language}">${ta ? "கல்லூரிகள் பட்டியல்" : "Colleges Directory"}</a>
       </nav>`;
 
-      return shell(`${heroWithAiSection}${pathsSection}${searchSection}${quietLinks}${ownerEntry}`, "guide", "home");
+      return shell(`${heroSection}${pathsSection}${aiQuestionSection}${searchSection}${quietLinks}${ownerEntry}`, "guide", "home");
     }
     const directions = `<nav aria-label="${message("entry.next")}"><h2>${message("entry.next")}</h2><ul>${route !== "beginner" ? `<li>${link("beginner", "entry.beginner")}</li>` : ""}${route !== "personal" ? `<li>${link("personal", "entry.personal")}</li>` : ""}<li>${link("home", "entry.return")}</li></ul></nav>`;
     if (route === "beginner") {

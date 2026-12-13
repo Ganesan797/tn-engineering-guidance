@@ -496,10 +496,15 @@ export function renderGovernedPilot(params: URLSearchParams, input: PilotInput =
   const variantReuse = !p ? getApprovedParentReuseForHeldVariant(branch, usesApprovedDirectory) : null;
   const batch2ARef = !p && !variantReuse ? getBatch2AGeneralReference(branch, usesApprovedDirectory) : null;
   const collegeCount=new Set(rows.map(i=>i.college)).size;
-  const formatApprovedCopy = (copyObj: NonNullable<typeof p>) =>
-   `<p>${t("இது பொதுவான கல்வி விளக்கம்; தேர்ந்தெடுத்த கல்லூரியின் பாடத்திட்டத்தை உறுதிப்படுத்தாது.","This general educational explanation does not establish any selected college’s curriculum.")}</p>` +
-   copyObj.copy[lang].split("\n").map((line,n)=>`<h3>${esc([t("எளிய விளக்கம்","Simple explanation"),t("பாடங்கள்","Typical subjects"),t("செய்முறையும் பயன்பாடும்","Practical learning and applications"),t("கவனிக்க வேண்டியது","Important considerations"),t("அடுத்து என்ன பார்க்கலாம்?","What to explore next?")][n])}</h3><p>${esc(line).replaceAll("\u2028","</p><p>")}</p>`).join("") +
-   `<details class="source-note"><summary>${t("பாடத்திட்ட ஆதாரம் & வரம்பு","Educational source & scope")}</summary><p class="supporting">${esc(copyObj.evidence.scope)} · ${esc(copyObj.evidence.locator)}</p><p><a href="${esc(copyObj.evidence.url)}">${t("பாடத்திட்ட ஆதாரம்","Educational source")}</a></p></details>`;
+  const formatApprovedCopy = (copyObj: NonNullable<typeof p>) => {
+   const headings=[t("எளிய விளக்கம்","Simple explanation"),t("பாடங்கள்","Typical subjects"),t("செய்முறையும் பயன்பாடும்","Practical learning and applications"),t("கவனிக்க வேண்டியது","Important considerations"),t("அடுத்து என்ன பார்க்கலாம்?","What to explore next?")];
+   const paragraphs=copyObj.copy[lang].split("\n").map((line,n)=>`<h3>${esc(headings[n])}</h3><p>${esc(line).replaceAll("\u2028","</p><p>")}</p>`);
+   return `<p>${t("இது பொதுவான கல்வி விளக்கம்; தேர்ந்தெடுத்த கல்லூரியின் பாடத்திட்டத்தை உறுதிப்படுத்தாது.","This general educational explanation does not establish any selected college’s curriculum.")}</p>` +
+    paragraphs.slice(0,2).join("") +
+    `<details class="branch-learning-more"><summary>${t("செய்முறை, வேறுபாடுகள், அடுத்த படி","Explore practical work, differences and next steps")}</summary>${paragraphs.slice(2).join("")}</details>` +
+    `<aside class="branch-followup"><h3>${t("அடுத்து என்ன கேட்கலாம்?","Questions to ask next")}</h3><ul><li>${t("இந்தப் பிரிவில் எந்தச் செய்முறைப் பாடங்கள் உள்ளன?","What practical subjects does this field include?")}</li><li>${t("தொடர்புடைய பிரிவுடன் என்ன வேறுபாடு?","How does it differ from a related branch?")}</li><li>${t("குறிப்பிட்ட கல்லூரியின் பாடத்திட்டம், ஆய்வகம், திட்டப் பயிற்சியை எங்கே சரிபார்ப்பது?","Where can I verify a particular college’s syllabus, labs and projects?")}</li></ul><a href="/journey/questions?lang=${lang}">${t("பொதுவான கேள்விகளைப் பார்","Browse common questions")}</a> · <a href="/internal/m9-auth?lang=${lang}">${t("AI-யிடம் மேலும் கேள் (உரிமையாளர் முன்னோட்டம்)","Ask AI for more (owner preview)")}</a></aside>` +
+    `<details class="source-note"><summary>${t("பாடத்திட்ட ஆதாரம் & வரம்பு","Educational source & scope")}</summary><p class="supporting">${esc(copyObj.evidence.scope)} · ${esc(copyObj.evidence.locator)}</p><p><a href="${esc(copyObj.evidence.url)}">${t("பாடத்திட்ட ஆதாரம்","Educational source")}</a></p></details>`;
+  };
   const renderVariantReuseCard = (reuse: NonNullable<typeof variantReuse>) => {
    const holdNoteTa = reuse.variantKind === "TAMIL"
     ? `${esc(branch)} பிரிவிற்கான தமிழ் வழிப் பாடநூல், தேர்வு மொழி, ஆய்வக வளங்கள், கட்டணம் மற்றும் கல்லூரி விதிகள் இன்னும் மதிப்பாய்வில் உள்ளன; இவை மூலப் பிரிவு (${esc(reuse.parent)}) உடன் ஒரே மாதிரியானவை எனக் கூறப்படவில்லை.`
