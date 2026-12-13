@@ -1,5 +1,19 @@
 # Current execution plan
 
+## Current execution — M9 Guidance Quality (2026-12-13)
+
+**Next active work:** [Evidence-led guidance quality plan](m9_guidance_quality_review_and_execution_2026-12-13.md), with a [15-case synthetic Tamil/English/Tanglish benchmark](../../review-evidence/m9-guidance-quality/benchmark_v1.json). Supersedes older “CR-04 ready for acceptance” snapshots below; CR-04 is integrated on main at `b8d9645a3eba21a14c0078ff0b0e44474a021f3f`.
+
+| Order | Work | Status / exit |
+|---|---|---|
+| GQ-01 | Compare current Mentor with sanitized owner-authorized GPT/Gemini language-only baselines; trace real orchestration | PREPARED / NOT RUN; produce real outputs, source labels and issue map |
+| GQ-02 | Recognize governed regional aliases, preserve typed pending non-sensitive task through clarification | NOT_STARTED; admission intent resumes; no cutoff/community retention |
+| GQ-03 | Answer named-institution questions with exact official offering authority first, brief branch explanation and action | NOT_STARTED; no invented institution-specific facts |
+| GQ-04 | Decide **whether** constrained model semantic proposal helps residual ambiguous input | NOT AUTHORIZED; only if GQ-01–03 demonstrate need |
+| GQ-05 | Test integrated mobile/desktop, Tamil/Tanglish/English, existing owner-only Render pilot after explicit merge/deploy | NOT_STARTED; owner experience acceptance separate |
+
+**Now:** GQ-01 evidence execution and one minimal implementation plan; no new model, no voice, no public AI access, no ranking/predictor, no unauthorized deployment.
+
 ## Active Next Work — M9 Conversation Reliability (updated 2026-12-13)
 
 **Authoritative next execution (supersedes older current-action snapshots below):** [M9-CR focused plan](m9_pre_student_review_execution_plan.md#m9-cr--conversation-reliability-focused-architecture-and-implementation-plan-owner-direction-2026-12-12). Owner requires systemic request/state correction before optional voice or extra institution-fact collection.
