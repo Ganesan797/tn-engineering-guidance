@@ -11,7 +11,7 @@
 | 1 | CR-01: typed request-resolution and server-state/privacy contract | Codex | ACCEPTED |
 | 2 | CR-02: reliable interest vs effective-search state, correction/negation, scoped reset | Codex | PASS_FOR_INTEGRATION; contract tests pass |
 | 3 | CR-03: same effective request for Gemini/deterministic/fallback + honest provenance | Codex | PASS_FOR_INTEGRATION; server actions and fallbacks verified |
-| 4 | CR-04: editable chips, actionable mobile reply, E2E browser and full tests | Antigravity | NOT_STARTED |
+| 4 | CR-04: editable chips, actionable mobile reply, E2E browser and full tests | Antigravity | IMPLEMENTED_AND_VERIFIED_ON_BRANCH (`feat/m9-cr-04-student-ux`; unmerged) |
 
 **Current baseline:** T03 is integrated at `348d312d9bdcbe9b539b23b908849aabcb6b6e34`. CR-02/03 candidate `cbb069ba35ca1e7a904028cfd7eb017308e458a2` is on `codex/m9-cr02-cr03`; focused CR/Mentor suite **54 passed, 1 gated live test skipped**, M9 contract tests **13 passed, 1 gated live test skipped**, strict typecheck **PASS**, and full offline suite **476/476 PASS** in a normal Git clone. The M6 hosting-readiness and M9 headless Chrome owner-chat checks passed in that normal clone. `CR04 = NOT_STARTED`; voice, real-student AI use, publication and deployment remain unauthorized/deferred. Technical review authorizes integration under the current task; no broader M9 milestone acceptance is implied.
 

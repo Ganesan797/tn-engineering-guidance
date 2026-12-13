@@ -400,6 +400,21 @@ function m9HandoffPreferences(resolved: ReturnType<typeof resolveAuthoritativeCo
   };
 }
 
+function buildM9EffectivePayload(
+  request: MentorRequest,
+  separated: SeparatedMentorContext
+): Pick<MentorResponse, "m9Effective"> {
+  if (!request.m9Mode || !separated.effectiveRequest) return {};
+  return {
+    m9Effective: {
+      intent: separated.effectiveRequest.intent,
+      activeSearch: separated.effectiveRequest.activeSearch,
+      operations: separated.effectiveRequest.operations,
+      explicitCurrentFilters: separated.effectiveRequest.explicitCurrentFilters,
+    },
+  };
+}
+
 function handleNonExplanationOrLimit(
   request: MentorRequest,
   resolved: ReturnType<typeof resolveAuthoritativeContext>,
@@ -418,6 +433,7 @@ function handleNonExplanationOrLimit(
     routed,
   } = resolved;
   const { governedWorkspace, temporaryConversation } = separated;
+  const m9EffectivePayload = buildM9EffectivePayload(request, separated);
 
   if (
     (routed.route === "AI_EXPLANATION_MOCK" || request.m9Mode) &&
@@ -478,6 +494,7 @@ function handleNonExplanationOrLimit(
       status: "ok",
       responseStatus: "CLARIFICATION_REQUIRED",
       mentorMode,
+      explanationSource: "DETERMINISTIC",
       provider: "none",
       route: "DETERMINISTIC",
       contextOutcome: context.context_outcome,
@@ -491,6 +508,7 @@ function handleNonExplanationOrLimit(
       suggestedFollowUps: [],
       officialEscalation: null,
       conversationState: clarificationTurn,
+      ...m9EffectivePayload,
     };
     options.onEvent?.({
       mentor_route: res.route,
@@ -574,6 +592,7 @@ function handleNonExplanationOrLimit(
         : {}),
       officialEscalation,
       conversationState: nextConv,
+      ...m9EffectivePayload,
     };
     options.onEvent?.({
       mentor_route: res.route,
@@ -619,6 +638,7 @@ export function explainWithMentor(
     separated,
   } = resolved;
   const { governedWorkspace, temporaryConversation } = separated;
+  const m9EffectivePayload = buildM9EffectivePayload(request, separated);
   const groundingPacket = buildMentorGroundingPacket(separated, context);
   const provider = options.provider ?? new MockMentorProvider();
 
@@ -677,6 +697,7 @@ export function explainWithMentor(
       groundingPacket,
       fallbackSource,
       validatorError,
+      ...buildM9EffectivePayload(request, separated),
     };
     options.onEvent?.({
       mentor_route: res.route,
@@ -781,6 +802,7 @@ export async function explainWithMentorAsync(
     separated,
   } = resolved;
   const { governedWorkspace, temporaryConversation } = separated;
+  const m9EffectivePayload = buildM9EffectivePayload(request, separated);
 
   // Empty-question bypass: never invoke retrieval or external provider when question is blank
   if (minimizedQuestion.trim() === "") {
@@ -889,6 +911,7 @@ export async function explainWithMentorAsync(
       groundingPacket: handoffPacket,
       fallbackSource: null,
       validatorError: null,
+      ...m9EffectivePayload,
     };
     options.onEvent?.({
       mentor_route: res.route,
@@ -1212,6 +1235,7 @@ export async function explainWithMentorAsync(
       groundingPacket,
       fallbackSource,
       validatorError,
+      ...m9EffectivePayload,
     };
     options.onEvent?.({
       mentor_route: res.route,
@@ -1312,6 +1336,7 @@ export async function explainWithMentorAsync(
       groundingPacket,
       fallbackSource,
       validatorError,
+      ...m9EffectivePayload,
     };
     options.onEvent?.({
       mentor_route: res.route,
