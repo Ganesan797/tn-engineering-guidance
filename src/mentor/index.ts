@@ -1,9 +1,8 @@
 import {
   buildLlmContextPayload,
-  detectRequestedBranchCodes,
   resolveBoundedContext,
 } from "./context-resolver.ts";
-import { updateM9Preferences } from "./m9-preferences.ts";
+import { resolveM9EffectiveRequest } from "./m9-request-resolver.ts";
 import {
   buildM9CutoffHandoffReply,
   buildM9DirectoryGrounding,
@@ -357,28 +356,25 @@ function resolveAuthoritativeContext(
         resetRequested: request.resetTopic,
       });
 
-  const isBranchCorrection = /\b(?:actually|instead of|rather than|correction)\b|பதிலாக|திருத்த/i.test(minimizedQuestion);
-  const currentBranchText = /பதிலாக/i.test(minimizedQuestion)
-    ? minimizedQuestion.split(/பதிலாக/i).at(-1) ?? minimizedQuestion
-    : minimizedQuestion.split(/\binstead of\b|\brather than\b/i)[0];
-  const explicitBranchCodes = request.m9Mode ? detectRequestedBranchCodes(isBranchCorrection ? currentBranchText : minimizedQuestion).slice(0, 3) : [];
-  const explicitPreferences = request.m9Mode
-    ? {
-        ...updateM9Preferences(temporaryConversation.preferences ?? {}, minimizedQuestion, request.explicitPreferences),
-        ...(explicitBranchCodes.length > 0
-          ? { branchInterest: explicitBranchCodes.join(",") }
-          : temporaryConversation.preferences?.branchInterest && !request.resetTopic && !isBranchCorrection
-            ? { branchInterest: temporaryConversation.preferences.branchInterest }
-            : {}),
-      }
-    : sanitizeExplicitPreferences(request.explicitPreferences);
-  if (request.m9Mode) temporaryConversation = { ...temporaryConversation, maxTurns: 8, preferences: explicitPreferences };
+  const effectiveRequest = request.m9Mode ? resolveM9EffectiveRequest({
+    question: minimizedQuestion,
+    language,
+    priorInterests: temporaryConversation.preferences,
+    priorSearch: temporaryConversation.m9Search,
+    explicitPreferences: request.explicitPreferences,
+    reset: request.resetTopic || temporaryConversation.resetTriggered,
+  }) : undefined;
+  const explicitPreferences = effectiveRequest?.educationalInterests ?? sanitizeExplicitPreferences(request.explicitPreferences);
+  if (request.m9Mode && effectiveRequest) temporaryConversation = {
+    ...temporaryConversation, maxTurns: 8, preferences: explicitPreferences, m9Search: effectiveRequest.activeSearch,
+  };
   const separated: SeparatedMentorContext = {
     governedWorkspace,
     temporaryConversation,
     explicitPreferences,
+    effectiveRequest,
   };
-  const routed = routeMentorRequest(request, minimizedQuestion, context);
+  const routed = routeMentorRequest(request.m9Mode && effectiveRequest ? { ...request, activeFilters: effectiveRequest.activeSearch } : request, minimizedQuestion, context);
 
   return {
     language,
@@ -390,6 +386,17 @@ function resolveAuthoritativeContext(
     context,
     separated,
     routed,
+  };
+}
+
+function m9HandoffPreferences(resolved: ReturnType<typeof resolveAuthoritativeContext>["separated"]) {
+  const search = resolved.effectiveRequest?.intent === "EDUCATIONAL_EXPLORATION" ? undefined : resolved.effectiveRequest?.activeSearch;
+  return {
+    ...resolved.explicitPreferences,
+    ...(search?.districts?.length ? { location: search.districts.join(",") } : search?.district ? { location: search.district } : {}),
+    ...(search?.branch ? { branchInterest: search.branch } : {}),
+    ...(search?.institutionType ? { collegeType: search.institutionType } : {}),
+    constraints: "",
   };
 }
 
@@ -477,7 +484,7 @@ function handleNonExplanationOrLimit(
     );
     sessionStore.saveTurn(request.sessionId, nextConv);
     const m9HandoffEarly = request.m9Mode
-      ? detectM9Stage3Handoff(minimizedQuestion, separated.explicitPreferences)
+      ? detectM9Stage3Handoff(minimizedQuestion, m9HandoffPreferences(separated))
       : null;
     const allowEarlyHandoffActions = Boolean(
       request.m9Mode &&
@@ -788,7 +795,7 @@ export async function explainWithMentorAsync(
   }
 
   const m9Handoff = request.m9Mode
-    ? detectM9Stage3Handoff(minimizedQuestion, separated.explicitPreferences)
+    ? detectM9Stage3Handoff(minimizedQuestion, m9HandoffPreferences(separated))
     : null;
   const extraM9Actions = m9Handoff ? proposeM9HandoffActions(m9Handoff, language) : [];
 

@@ -12,6 +12,7 @@ import {
 } from "../../src/mentor/index.ts";
 import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
 import { buildM9DirectoryGrounding, detectM9Stage3Handoff, proposeM9FollowUps } from "../../src/mentor/m9-handoff.ts";
+import { resolveM9EffectiveRequest } from "../../src/mentor/m9-request-resolver.ts";
 
 const env = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
 const questions = ["I enjoy mathematics and physics", "I prefer hands-on learning", "I am new to coding", "Explain that more simply", "Why?", "I prefer Chennai and commute from home", "I enjoy design instead", "What should I check next?"];
@@ -31,7 +32,9 @@ test("M9 retains coarse preferences for eight turns, correction and language swi
   }
   assert.match(seen[3].student_preferences?.interests ?? "", /mathematics/);
   assert.equal(seen[7].student_preferences?.interests, "design");
-  assert.equal(seen[7].student_preferences?.location, "Madurai");
+  assert.equal(seen[7].student_preferences?.location, undefined);
+  assert.equal(store.m9Snapshot("m9-synthetic")?.preferences?.location, undefined);
+  assert.equal(store.m9Snapshot("m9-synthetic")?.m9Search?.district, "Madurai");
   assert.ok(!JSON.stringify(seen[7].untrusted_conversation_context).includes("I enjoy"));
   const limited = await explainWithMentorAsync({ m9Mode: true, sessionId: "m9-synthetic", question: "Tell me more", language: "en" }, { env, sessionStore: store, explanationProvider: provider });
   assert.match(limited.reply, /8-turn/);
@@ -481,6 +484,34 @@ test("M9 retains a governed branch cue for a career follow-up and gives verifica
     { env, sessionStore: store, explanationProvider: unavailable },
   );
   assert.equal(reset.conversationState?.preferences?.branchInterest, undefined);
+});
+
+test("M9 effective request operations replace, clear and keep filters without persisting sensitive admission inputs", async () => {
+  const first = resolveM9EffectiveRequest({ question: "govt colleges in Coimbatore for ECE", language: "en" });
+  assert.deepEqual(first.activeSearch, { district: "Coimbatore", branch: "EC", institutionType: "GOVERNMENT" });
+  assert.deepEqual(first.operations, { district: "SET", branch: "SET", institutionType: "SET" });
+  const corrected = resolveM9EffectiveRequest({ question: "Actually Chennai instead, any college type", language: "en", priorSearch: first.activeSearch });
+  assert.deepEqual(corrected.activeSearch, { district: "Chennai", branch: "EC" });
+  assert.equal(corrected.operations.district, "REPLACE");
+  assert.equal(corrected.operations.institutionType, "CLEAR");
+  assert.equal(corrected.operations.branch, "KEEP");
+  const career = resolveM9EffectiveRequest({ question: "What careers follow Mechanical Engineering?", language: "en", priorInterests: first.educationalInterests, priorSearch: first.activeSearch });
+  assert.equal(career.intent, "EDUCATIONAL_EXPLORATION");
+  assert.equal(career.activeSearch.branch, "EC");
+  assert.equal(career.educationalInterests.location, undefined);
+  const negated = resolveM9EffectiveRequest({ question: "I do not want government colleges; show Chennai", language: "en", priorSearch: first.activeSearch });
+  assert.equal(negated.activeSearch.institutionType, undefined);
+  assert.equal(negated.activeSearch.district, "Chennai");
+  const resetStore = new MentorSessionStore();
+  const provider: MentorExplanationProvider = { name: "gemini", async explain({ payload }) {
+    assert.doesNotMatch(JSON.stringify(payload), /198|\bBC\b|Maths 92/);
+    return { reply: "I can explain the learning area and verified options." };
+  } };
+  await explainWithMentorAsync({ m9Mode: true, sessionId: "privacy-ops", question: "198 BC Chennai Mechanical cutoff", language: "en" }, { env, sessionStore: resetStore, explanationProvider: provider });
+  const snap = resetStore.m9Snapshot("privacy-ops");
+  assert.equal(snap?.preferences?.community, undefined);
+  assert.equal(snap?.preferences?.cutoff, undefined);
+  assert.ok(!JSON.stringify(snap).includes("198"));
 });
 
 test("M9 student-prompt hardening: MPC subject marks, hostel safety, prediction handoff, 7.5%+FG, Tanglish kovai, and lateral entry", async () => {

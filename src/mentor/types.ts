@@ -47,6 +47,29 @@ export interface ActiveFilterContext {
   readonly type?: string;
 }
 
+export type M9SlotOperation = "SET" | "REPLACE" | "CLEAR" | "KEEP" | "UNSPECIFIED";
+export type M9Intent = "EDUCATIONAL_EXPLORATION" | "COLLEGE_EVIDENCE" | "DIRECTORY_SEARCH" | "HISTORICAL_COMPARISON" | "CANONICAL_RULE" | "CLARIFICATION";
+export interface M9SearchState {
+  readonly district?: string;
+  /** Explicit multi-district scope retained separately; never coerced to one district. */
+  readonly districts?: readonly string[];
+  readonly branch?: string;
+  readonly institutionType?: string;
+}
+export interface M9RequestOperations {
+  readonly district: M9SlotOperation;
+  readonly branch: M9SlotOperation;
+  readonly institutionType: M9SlotOperation;
+}
+export interface M9EffectiveRequest {
+  readonly intent: M9Intent;
+  readonly educationalInterests: StudentPreferenceContext;
+  readonly activeSearch: M9SearchState;
+  readonly operations: M9RequestOperations;
+  readonly clarification: string | null;
+  readonly explicitCurrentFilters: M9SearchState;
+}
+
 export interface SelectedEvidenceSummary {
   readonly contextId: string;
   readonly collegeCode: string;
@@ -234,6 +257,7 @@ export interface ConversationTurnRecord {
 export interface TemporaryConversationState {
   readonly maxTurns?: number;
   readonly preferences?: StudentPreferenceContext;
+  readonly m9Search?: M9SearchState;
   readonly topicId: MentorTopicId;
   readonly turnCount: number;
   readonly recentTurns: readonly ConversationTurnRecord[];
@@ -260,6 +284,7 @@ export interface SeparatedMentorContext {
   readonly governedWorkspace: MentorWorkspaceContext;
   readonly temporaryConversation: TemporaryConversationState;
   readonly explicitPreferences: StudentPreferenceContext;
+  readonly effectiveRequest?: M9EffectiveRequest;
 }
 
 export interface GovernedRetrievalGroundingItem {
