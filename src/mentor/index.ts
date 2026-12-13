@@ -1,4 +1,5 @@
 import {
+  detectRequestedBranchCodes,
   buildLlmContextPayload,
   resolveBoundedContext,
 } from "./context-resolver.ts";
@@ -11,6 +12,7 @@ import {
   proposeM9HandoffActions,
 } from "./m9-handoff.ts";
 import { buildVettedFallbackReply } from "./fallback-replies.ts";
+import { selectM9AnswerPolicy } from "./m9-answer-policy.ts";
 import {
   buildMentorWorkspaceContext,
   classifyMentorTopic,
@@ -618,6 +620,18 @@ function handleNonExplanationOrLimit(
   return null;
 }
 
+function labelEarlyM9AnswerPolicy(request: MentorRequest, response: MentorResponse | null): MentorResponse | null {
+  if (!response || !request.m9Mode || response.answerPolicy) return response;
+  const answerPolicy = response.responseStatus === "CLARIFICATION_REQUIRED"
+    ? "CLARIFICATION"
+    : response.responseStatus === "INSUFFICIENT_EVIDENCE" || response.responseStatus === "OFFICIAL_ESCALATION"
+      ? "UNKNOWN_VERIFICATION_REQUIRED"
+      : response.responseStatus === "AI_ASSISTED_MOCK"
+        ? "LLM_GROUNDED_EXPLANATION"
+        : "GOVERNED_DETERMINISTIC";
+  return { ...response, answerPolicy };
+}
+
 /**
  * Synchronous deterministic/mock Mentor entrypoint using the unified state-aware orchestration pipeline.
  */
@@ -626,11 +640,11 @@ export function explainWithMentor(
   options: ExplainWithMentorOptions = {}
 ): MentorResponse {
   const preCheck = buildPreCheckFailure(request, options);
-  if (preCheck) return preCheck;
+  if (preCheck) return labelEarlyM9AnswerPolicy(request, preCheck)!;
 
   const started = Date.now();
   const resolved = resolveAuthoritativeContext(request, options);
-  const early = handleNonExplanationOrLimit(request, resolved, "MOCK_ONLY", started, options);
+  const early = labelEarlyM9AnswerPolicy(request, handleNonExplanationOrLimit(request, resolved, "MOCK_ONLY", started, options));
   if (early) return early;
 
   const {
@@ -786,7 +800,7 @@ export async function explainWithMentorAsync(
   options: ExplainWithMentorOptions = {}
 ): Promise<MentorResponse> {
   const preCheck = buildPreCheckFailure(request, options);
-  if (preCheck) return preCheck;
+  if (preCheck) return labelEarlyM9AnswerPolicy(request, preCheck)!;
 
   const { config, env } = prepareOrchestration(request, options);
   const useExternalProvider = config.provider !== "mock" && !options.explanationProvider && !options.provider;
@@ -794,7 +808,7 @@ export async function explainWithMentorAsync(
 
   const started = Date.now();
   const resolved = resolveAuthoritativeContext(request, options);
-  const early = handleNonExplanationOrLimit(request, resolved, providerMode, started, options);
+  const early = labelEarlyM9AnswerPolicy(request, handleNonExplanationOrLimit(request, resolved, providerMode, started, options));
   if (early) return early;
 
   const {
@@ -891,6 +905,7 @@ export async function explainWithMentorAsync(
     const res: MentorResponse = {
       status: "ok",
       responseStatus: "DETERMINISTIC",
+      answerPolicy: "GOVERNED_DETERMINISTIC",
       mentorMode: providerMode,
       providerMode,
       explanationSource: "NONE",
@@ -950,6 +965,7 @@ export async function explainWithMentorAsync(
     const res: MentorResponse = {
       status: "ok",
       responseStatus: "DETERMINISTIC",
+      answerPolicy: "GOVERNED_DETERMINISTIC",
       mentorMode: providerMode,
       providerMode,
       explanationSource: "NONE",
@@ -1216,14 +1232,44 @@ export async function explainWithMentorAsync(
     }
   }
 
-  const vettedFallbackReply = (): string =>
+  const vettedFallbackReply = (concise = false): string =>
     buildVettedFallbackReply({
       question: minimizedQuestion,
       language,
       context,
       llmPayload,
       untrustedContinuity,
+      concise,
     });
+
+  const m9AnswerPolicy = request.m9Mode && separated.effectiveRequest
+    ? selectM9AnswerPolicy({
+        intent: separated.effectiveRequest.intent,
+        question: minimizedQuestion,
+        hasReviewedBranchContent: (llmPayload.branch_overviews?.length ?? 0) > 0,
+        hasGovernedDirectoryMatch: (llmPayload.directory_matches?.length ?? 0) > 0,
+        hasNamedCollege: (m9Handoff?.explicitCollegeCodes.length ?? 0) > 0,
+        hasExplicitDirectoryRequest: Boolean(m9Handoff?.isCollegeFilterQuery),
+        hasExplicitReviewedBranchQuestion: detectRequestedBranchCodes(minimizedQuestion).length > 0,
+        hasGovernedDirectoryAction: extraM9Actions.some((action) => action.actionKind === "REQUEST_FILTER_VIEW"),
+      })
+    : undefined;
+  const selectedKnowledgeAnswer = Boolean(m9AnswerPolicy && m9AnswerPolicy !== "LLM_GROUNDED_EXPLANATION");
+  const selectedAnswerText = m9AnswerPolicy === "CLARIFICATION"
+    ? language === "ta"
+      ? "எந்தப் பாடப்பிரிவு அல்லது கல்லூரியைப் பற்றி அறிய விரும்புகிறீர்கள்?"
+      : "Which branch or college would you like to explore?"
+    : m9AnswerPolicy === "GOVERNED_DETERMINISTIC" && separated.effectiveRequest?.intent === "DIRECTORY_SEARCH"
+      ? language === "ta"
+        ? "நீங்கள் கேட்ட வடிகட்டலுடன் ஆளுகை செய்யப்பட்ட கல்லூரிப் பட்டியலை கீழே உள்ள பொத்தான் வழியாகப் பாருங்கள். இது கல்லூரி தரவரிசை அல்ல."
+        : "Use the button below to browse the governed college directory with your requested filters. This is not a college ranking."
+      : vettedFallbackReply(true);
+  if (selectedKnowledgeAnswer) {
+    activeProvider = {
+      name: "mock",
+      async explain() { return { reply: selectedAnswerText }; },
+    };
+  }
 
   try {
     const result = await activeProvider.explain({ payload: llmPayload, groundingPacket });
@@ -1231,14 +1277,16 @@ export async function explainWithMentorAsync(
 
     // Mandatory post-generation validation for ALL providers (zero bypass paths)
     let reply = result.reply;
-    let responseStatus: MentorResponseStatus = localM9Fallback ? "FALLBACK" : "AI_ASSISTED_MOCK";
-    let validationResult: "PASS" | "FALLBACK" = localM9Fallback ? "FALLBACK" : "PASS";
-    let usedProvider: MentorResponse["provider"] = localM9Fallback ? "none" : activeProvider.name;
+    let responseStatus: MentorResponseStatus = selectedKnowledgeAnswer
+      ? m9AnswerPolicy === "REVIEWED_EDUCATIONAL" ? "REVIEWED_EDUCATIONAL" : m9AnswerPolicy === "CLARIFICATION" ? "CLARIFICATION_REQUIRED" : "DETERMINISTIC"
+      : localM9Fallback ? "FALLBACK" : "AI_ASSISTED_MOCK";
+    let validationResult: "PASS" | "FALLBACK" = localM9Fallback && !selectedKnowledgeAnswer ? "FALLBACK" : "PASS";
+    let usedProvider: MentorResponse["provider"] = selectedKnowledgeAnswer || localM9Fallback ? "none" : activeProvider.name;
     let route: MentorResponse["route"] =
-      localM9Fallback ? "DETERMINISTIC" : activeProvider.name === "mock" ? "AI_EXPLANATION_MOCK" : "AI_EXPLANATION_PROVIDER";
+      selectedKnowledgeAnswer || localM9Fallback ? "DETERMINISTIC" : activeProvider.name === "mock" ? "AI_EXPLANATION_MOCK" : "AI_EXPLANATION_PROVIDER";
     let explanationSource: ExplanationSource =
-      localM9Fallback ? "NONE" : activeProvider.name === "mock" ? "MOCK_PROVIDER" : "EXTERNAL_PROVIDER";
-    let fallbackSource: MentorFallbackSource | null = localM9Fallback ? "OTHER" : null;
+      m9AnswerPolicy === "REVIEWED_EDUCATIONAL" ? "REVIEWED_EDUCATIONAL" : selectedKnowledgeAnswer ? "DETERMINISTIC" : localM9Fallback ? "NONE" : activeProvider.name === "mock" ? "MOCK_PROVIDER" : "EXTERNAL_PROVIDER";
+    let fallbackSource: MentorFallbackSource | null = localM9Fallback && !selectedKnowledgeAnswer ? "OTHER" : null;
     let validatorError: { readonly category: string; readonly detail: string } | null = null;
 
     try {
@@ -1248,9 +1296,11 @@ export async function explainWithMentorAsync(
     } catch (valErr) {
       validationResult = "FALLBACK";
       responseStatus = "FALLBACK";
-      usedProvider = "mock";
-      route = "AI_EXPLANATION_MOCK";
-      explanationSource = "MOCK_PROVIDER";
+      usedProvider = selectedKnowledgeAnswer || localM9Fallback ? "none" : "mock";
+      route = selectedKnowledgeAnswer || localM9Fallback ? "DETERMINISTIC" : "AI_EXPLANATION_MOCK";
+      explanationSource = selectedKnowledgeAnswer
+        ? m9AnswerPolicy === "REVIEWED_EDUCATIONAL" ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC"
+        : localM9Fallback ? "NONE" : "MOCK_PROVIDER";
       fallbackSource = "OUTPUT_VALIDATOR";
       validatorError =
         valErr instanceof UnsafeModelOutputError
@@ -1279,6 +1329,7 @@ export async function explainWithMentorAsync(
       mentorMode: providerMode,
       providerMode,
       explanationSource,
+      answerPolicy: m9AnswerPolicy,
       provider: usedProvider,
       route,
       contextOutcome: context.context_outcome,

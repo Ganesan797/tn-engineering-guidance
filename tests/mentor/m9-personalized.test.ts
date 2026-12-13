@@ -196,13 +196,14 @@ test("M9 supports zero-knowledge -> branch -> location/type -> cutoff handoff wi
     { env, sessionStore: store, explanationProvider: provider }
   );
 
-  // Turn 4: location + government colleges -> Gemini passes INSTITUTIONAL_STATUS & emits /colleges filter actions
+  // Turn 4: a simple filtered directory request is answered locally; the governed actions retain all filters.
   const turn4 = await explainWithMentorAsync(
     { m9Mode: true, sessionId: "handoff-ta", intent: "GENERAL_GUIDANCE", question: "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்", language: "ta" },
     { env, sessionStore: store, explanationProvider: provider }
   );
-  assert.equal(providerCalls, 4);
-  assert.equal(turn4.responseStatus, "AI_ASSISTED_MOCK");
+  assert.equal(providerCalls, 2);
+  assert.equal(turn4.responseStatus, "DETERMINISTIC");
+  assert.equal(turn4.provider, "none");
   const t4Filters = (turn4.suggestedActions ?? []).filter((a) => a.actionKind === "REQUEST_FILTER_VIEW");
   assert.equal(t4Filters.length, 2);
   assert.equal(t4Filters[0].payload.district, "Chennai");
@@ -216,7 +217,7 @@ test("M9 supports zero-knowledge -> branch -> location/type -> cutoff handoff wi
     { m9Mode: true, sessionId: "handoff-ta", intent: "GENERAL_GUIDANCE", question: "198 BC", language: "ta" },
     { env, sessionStore: store, explanationProvider: provider }
   );
-  assert.equal(providerCalls, 4, "Cutoff/community turn must never invoke Gemini");
+  assert.equal(providerCalls, 2, "Cutoff/community turn must never invoke Gemini; prior simple turns used reviewed/deterministic answers");
   assert.equal(turn5.responseStatus, "DETERMINISTIC");
   assert.equal(turn5.route, "DETERMINISTIC");
   assert.equal(turn5.conversationState?.turnCount, 5);
@@ -237,7 +238,7 @@ test("M9 supports zero-knowledge -> branch -> location/type -> cutoff handoff wi
     { m9Mode: true, sessionId: "handoff-rev", intent: "GENERAL_GUIDANCE", question: "198 BC Chennai CS government", language: "en" },
     { env, sessionStore: store, explanationProvider: provider }
   );
-  assert.equal(providerCalls, 4, "Direct cutoff/filter query in Turn 1 also skips LLM");
+  assert.equal(providerCalls, 2, "Direct cutoff/filter query in Turn 1 also skips LLM");
   assert.equal(reversed.responseStatus, "DETERMINISTIC");
   const revActions = reversed.suggestedActions ?? [];
   assert.equal(revActions[0].payload.mode, "POST_COMPARISON");
@@ -307,7 +308,7 @@ test("M9 Task 3: directory_matches grounds verified colleges & released branch o
     { env, sessionStore: store, explanationProvider: provider }
   );
   const res = await explainWithMentorAsync(
-    { m9Mode: true, sessionId: "t3-ground", intent: "GENERAL_GUIDANCE", question: "சென்னை மற்றும் கோவை அரசு கல்லூரிகள்", language: "ta" },
+    { m9Mode: true, sessionId: "t3-ground", intent: "GENERAL_GUIDANCE", question: "என் ஆர்வத்தை வைத்து இயந்திரப் பொறியியலில் சென்னை மற்றும் கோவை அரசு கல்லூரிகளை ஒப்பிட உதவுங்கள்", language: "ta" },
     { env, sessionStore: store, explanationProvider: provider }
   );
 
@@ -359,9 +360,10 @@ test("M9 Task 4 & Task 5: 5-turn Student Funnel passes with adaptive follow-up c
   );
 
   assert.notEqual(t1.reply, t2.reply, "Consecutive fallbacks must vary instead of repeating verbatim");
-  assert.notEqual(t3.reply, t4.reply, "Branch overview fallback and directory fallback must differ");
+  assert.notEqual(t3.reply, t4.reply, "Reviewed branch explanation and directory handoff must differ");
   assert.notEqual(t4.reply, t5.reply, "198 BC handoff must differ from Turn 4 college fallback");
-  assert.match(t4.reply, /2005|\(1\)/);
+  assert.match(t4.reply, /பொத்தான்|button below/i);
+  assert.equal(t4.explanationSource, "DETERMINISTIC");
   assert.equal(t5.responseStatus, "DETERMINISTIC");
 
   for (const turn of [t1, t2, t3, t4, t5]) {
@@ -423,8 +425,8 @@ test("M9 explore-first career depth: five synthetic questions ground branch lear
     { m9Mode: true, sessionId: "career-depth-me", question: mechanicalQuestion, language: "en" },
     { env, sessionStore: new MentorSessionStore(), explanationProvider: failedProvider },
   );
-  assert.equal(fallback.responseStatus, "FALLBACK");
-  assert.match(fallback.reply, /heat transfer|Thermodynamics/i);
+  assert.equal(fallback.responseStatus, "REVIEWED_EDUCATIONAL");
+  assert.match(fallback.reply, /heat transfer|mechanics|machine design/i);
   assert.match(fallback.reply, /further.study|work areas|job/i);
   assert.doesNotMatch(fallback.reply, /safe choice|admission chance|best college|guaranteed/i);
 
@@ -433,7 +435,7 @@ test("M9 explore-first career depth: five synthetic questions ground branch lear
     { m9Mode: true, sessionId: "career-depth-me-ta", question: mechanicalTamilQuestion, language: "ta" },
     { env, sessionStore: new MentorSessionStore(), explanationProvider: failedProvider },
   );
-  assert.equal(mechanicalTamilFallback.responseStatus, "FALLBACK");
+  assert.equal(mechanicalTamilFallback.responseStatus, "REVIEWED_EDUCATIONAL");
   assert.match(mechanicalTamilFallback.reply, /வெப்பப் பரிமாற்றம்|இயந்திர வடிவமைப்பு/);
   assert.match(mechanicalTamilFallback.reply, /மேற்படிப்பு|திசைகளை மேலும் ஆராயலாம்/);
 
@@ -441,7 +443,7 @@ test("M9 explore-first career depth: five synthetic questions ground branch lear
     { m9Mode: true, sessionId: "career-depth-gct", question: fitQuestion, language: "en" },
     { env, sessionStore: new MentorSessionStore(), explanationProvider: failedProvider },
   );
-  assert.equal(fitFallback.responseStatus, "FALLBACK");
+  assert.equal(fitFallback.responseStatus, "REVIEWED_EDUCATIONAL");
   assert.match(fitFallback.reply, /Government College of Technology.*2005/);
   assert.match(fitFallback.reply, /exact.*syllabus|project subjects/i);
   assert.doesNotMatch(fitFallback.reply, /best|top|ranked|admission chance|guaranteed/i);
@@ -450,7 +452,7 @@ test("M9 explore-first career depth: five synthetic questions ground branch lear
     { m9Mode: true, sessionId: "career-depth-gct-ta", question: "கோவை GCT-ல் Mechanical Engineering எடுப்பது நல்ல தேர்வா?", language: "ta" },
     { env, sessionStore: new MentorSessionStore(), explanationProvider: failedProvider },
   );
-  assert.equal(fitFallbackTa.responseStatus, "FALLBACK");
+  assert.equal(fitFallbackTa.responseStatus, "REVIEWED_EDUCATIONAL");
   assert.match(fitFallbackTa.reply, /வெப்பப் பரிமாற்றம்|இயந்திர வடிவமைப்பு|இயந்திரவியல்/);
   assert.match(fitFallbackTa.reply, /Government College of Technology.*2005/);
   assert.doesNotMatch(fitFallbackTa.reply, /சிறந்தது|தான் நல்லது|உறுதியாக கிடைக்கும்/);
@@ -608,8 +610,8 @@ test("M9 server routing applies the resolved request to actions and clarifies am
     m9Mode: true, sessionId: "resolved-fallback", question: "not government colleges; show Chennai ECE", language: "en",
   }, { env, sessionStore: fallbackStore, explanationProvider: failedProvider });
   const fallbackFilterActions = (fallback.suggestedActions ?? []).filter((action) => action.actionKind === "REQUEST_FILTER_VIEW");
-  assert.equal(fallback.responseStatus, "FALLBACK");
-  assert.equal(fallback.provider, "mock");
+  assert.equal(fallback.responseStatus, "DETERMINISTIC");
+  assert.equal(fallback.provider, "none");
   assert.ok(fallbackFilterActions.length > 0);
   assert.ok(fallbackFilterActions.every((action) => action.payload.district === "Chennai" && action.payload.branch === "EC" && action.payload.type !== "GOVERNMENT"));
   assert.deepEqual(fallbackStore.m9Snapshot("resolved-fallback")?.m9Search, { district: "Chennai", branch: "EC" });
@@ -720,7 +722,8 @@ test("M9 student-prompt hardening: MPC subject marks, hostel safety, prediction 
     { m9Mode: true, sessionId: "hard-f1", intent: "GENERAL_GUIDANCE", question: "kovai govt clg mech", language: "ta" },
     { env, sessionStore: store, explanationProvider: spyProvider }
   );
-  assert.equal(llmCalls, 1);
+  assert.equal(llmCalls, 0);
+  assert.equal(f1.responseStatus, "DETERMINISTIC");
   assert.equal(f1.suggestedActions?.[0]?.payload.district, "Coimbatore");
   assert.equal(f1.suggestedActions?.[0]?.payload.type, "GOVERNMENT");
   assert.equal(f1.suggestedActions?.[0]?.payload.branch, "ME");

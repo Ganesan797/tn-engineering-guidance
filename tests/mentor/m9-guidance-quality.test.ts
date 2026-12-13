@@ -82,7 +82,8 @@ test("GQ: named GCT programme identity is resolved before its concise educationa
   assert.doesNotMatch(response.reply, /placement rate|fee amount|guaranteed job/i);
   assert.equal(response.suggestedActions?.[0]?.actionKind, "OPEN_COLLEGE");
   assert.equal(response.suggestedActions?.[0]?.canonicalIds.collegeCode, "2005");
-  assert.equal(response.explanationSource, "NONE");
+  assert.equal(response.explanationSource, "REVIEWED_EDUCATIONAL");
+  assert.equal(response.answerPolicy, "REVIEWED_EDUCATIONAL");
   assert.equal(response.route, "DETERMINISTIC");
 });
 

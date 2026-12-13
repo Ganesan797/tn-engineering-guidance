@@ -131,8 +131,10 @@ export function buildVettedFallbackReply(input: {
   readonly context: BoundedExplanationContext;
   readonly llmPayload: LlmContextPayload;
   readonly untrustedContinuity?: UntrustedConversationContext;
+  /** Use a short answer-first projection when reviewed content is the selected authority. */
+  readonly concise?: boolean;
 }): string {
-  const { question, language, context, llmPayload, untrustedContinuity } = input;
+  const { question, language, context, llmPayload, untrustedContinuity, concise = false } = input;
   const ta = language === "ta";
   const namedBranches = detectRequestedBranchCodes(question);
   const requestedBranches = namedBranches.length > 0
@@ -188,7 +190,12 @@ export function buildVettedFallbackReply(input: {
         .filter((overview) => requestedBranches.includes(overview.code))
         .slice(0, 3);
       if (grounded.length >= 2) {
-        const descriptions = grounded.map((overview) => `${overview.title}\n${overview.overview.split("\n\n").slice(0, 2).join("\n")}`).join("\n\n");
+        const descriptions = grounded.map((overview) => {
+          const paragraphs = overview.overview.split("\n\n").filter((paragraph) => paragraph.trim());
+          return concise
+            ? `${BRANCH_STUDY_SUMMARIES[overview.code]?.label ?? overview.code}: ${paragraphs.slice(0, 1).join(" ")}`
+            : `${overview.title}\n${overview.overview.split("\n\n").slice(0, 2).join("\n")}`;
+        }).join("\n\n");
         return ta
           ? `${descriptions}\n\nஇந்தப் பாடங்களில் எது உங்களுக்கு அதிக ஆர்வமாக இருக்கிறது? அதை மேலும் ஆராயலாம்.`
           : `${descriptions}\n\nWhich of these subjects would you like to explore further?`;
@@ -241,7 +248,10 @@ export function buildVettedFallbackReply(input: {
         if (asksVerification) return ta
           ? `குறிப்பிட்ட கல்லூரியில் ${overview.title} பாடத்திட்டம், ஆய்வகம்/திட்டப் பயிற்சி, பயணச் செலவு பற்றி நேரடியாகக் கேளுங்கள். தற்போதைய மாணவரிடம் செய்முறை அனுபவத்தைப் பற்றியும் ஆசிரியரிடம் அடுத்த மேற்படிப்பு வழிகளைப் பற்றியும் கேட்கலாம். சரிபார்க்கப்படாத கல்லூரி விவரங்கள் இங்கே தெரியவில்லை.`
           : `Ask the college for the exact ${overview.title} syllabus, lab and project access, and travel costs. Ask current students about practical work and a teacher about further study routes. College-specific details without evidence remain unknown here.`;
-        return `${paragraphs.slice(0, 3).join("\n\n")}\n\n${m9PathwayNote(branchCode, ta)}${collegeNote}`;
+        const answerParagraphs = concise
+          ? paragraphs.slice(0, 2)
+          : paragraphs.slice(0, 3);
+        return `${answerParagraphs.join("\n\n")}\n\n${m9PathwayNote(branchCode, ta)}${collegeNote}`;
       }
     }
     const approvedBranchKnowledge = llmPayload.retrieved_knowledge?.find(

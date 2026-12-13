@@ -3605,6 +3605,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const youLabel = esc(t("நீங்கள்", "You"));
   const aiLabel = esc(t("AI உதவி விளக்கம்", "AI-assisted explanation"));
   const canonicalLabel = esc(t("சரிபார்க்கப்பட்ட பொது வழிகாட்டல்", "Reviewed guidance (not AI)"));
+  const reviewedEducationalLabel = esc(t("சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)", "Reviewed educational explanation (not AI)"));
   const deterministicLabel = esc(t("அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)", "Verified directory guidance (not AI)"));
   const fallbackLabel = esc(t("காப்புத் தகவல் குறிப்பு (AI பதில் அல்ல)", "Fallback summary (not live AI)"));
   const detailsLabel = esc(t("ஆதாரம் & நிபந்தனைகள்", "Sources & limitations"));
@@ -3675,11 +3676,12 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `var uSpan=document.createElement('span');uSpan.textContent=txt;uDiv.appendChild(uSpan);` +
     `out.appendChild(uDiv);` +
     `var isFb=(d.responseStatus==='FALLBACK'||d.validationResult==='FALLBACK'||Boolean(d.fallbackSource));` +
-    `var isCanon=(!isFb&&(d.responseStatus==='CANONICAL'||d.explanationSource==='CANONICAL'||d.route==='CANONICAL_REVIEWED'));` +
+    `var isReviewedEdu=(!isFb&&d.explanationSource==='REVIEWED_EDUCATIONAL');` +
+    `var isCanon=(!isFb&&!isReviewedEdu&&(d.responseStatus==='CANONICAL'||d.explanationSource==='CANONICAL'||d.route==='CANONICAL_REVIEWED'));` +
     `var isDet=(!isFb&&!isCanon&&(d.responseStatus==='DETERMINISTIC'||d.responseStatus==='CLARIFICATION_REQUIRED'||d.explanationSource==='DETERMINISTIC'||d.route==='DETERMINISTIC'||d.provider==='none'));` +
     `var isExt=(!isFb&&!isCanon&&!isDet&&d.explanationSource==='EXTERNAL_PROVIDER'&&d.provider&&d.provider!=='none');` +
-    `var botCls=isFb?' is-fallback':isCanon?' is-reviewed':(isDet||!isExt)?' is-deterministic':'';` +
-    `var badgeTxt=isFb?'${fallbackLabel}':isCanon?'${canonicalLabel}':(isDet||!isExt)?'${deterministicLabel}':'${aiLabel}';` +
+    `var botCls=isFb?' is-fallback':(isCanon||isReviewedEdu)?' is-reviewed':(isDet||!isExt)?' is-deterministic':'';` +
+    `var badgeTxt=isFb?'${fallbackLabel}':isReviewedEdu?'${reviewedEducationalLabel}':isCanon?'${canonicalLabel}':(isDet||!isExt)?'${deterministicLabel}':'${aiLabel}';` +
     `var bDiv=document.createElement('div');bDiv.className='mentor-msg-bot'+botCls;` +
     `var tag=document.createElement('span');tag.className='mentor-msg-tag';tag.textContent=badgeTxt;bDiv.appendChild(tag);` +
     `d.reply.split(/\\n+/).filter(Boolean).forEach(function(para){var p=document.createElement('p');p.textContent=para;bDiv.appendChild(p);});` +

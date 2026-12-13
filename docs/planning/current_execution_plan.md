@@ -1,21 +1,22 @@
 # Current execution plan
 
-## Current execution — M9 Guidance Quality (2026-12-13)
+## Current execution — M9 Guidance Quality / GQ-04 (2026-12-13)
 
-**Current GQ status (2026-12-13):** Starting from verified `origin/main` `6f36d36b3b7c6c9c0e50811f5ca1f850e9800dc2`, GQ-01 traced all 15 synthetic benchmark prompts through the actual deterministic/mock pipeline. GPT and Gemini comparisons are `NOT_RUN`: no owner QA authorization/configuration was present, and no external requests were made. GQ-02/03 candidate changes add typed, expiring non-sensitive pending-task state, resume the original historical-comparison intent after a location clarification, retain marks/community only as private request-scoped inputs, establish exact GCT 2005/EI identity before the branch explanation, and report unverified institution-specific lab/fee details honestly. The pre-change baseline showed the reproduced multi-turn defect: after an unrecognized-place clarification, “Coimbatore” changed to `DIRECTORY_SEARCH`; the candidate resumes `HISTORICAL_COMPARISON` and asks for cutoff/community re-entry through the private form. Candidate `0523c1d` is pushed; strict typecheck, focused suites and full offline suite pass (`484/484`) in a normal Git clone. Headless Chrome layout checks cover 320/360/390/1280/1440px. No model feature, voice, public AI access, merge, deployment or real-student testing is authorized by this candidate.
+**Baseline:** exact verified `origin/main = eaade8f32116e67af89ffeef46b051d95f4f49db`; GQ-02/03 are integrated. Candidate branch: `codex/m9-gq04-knowledge-first`.
 
-**Next active work:** [Evidence-led guidance quality plan](m9_guidance_quality_review_and_execution_2026-12-13.md), with the [15-case synthetic Tamil/English/Tanglish benchmark](../../review-evidence/m9-guidance-quality/benchmark_v1.json). GQ GQ implementation commit `0523c1dae78f67a7c378a771dc912522cf4c1899` is on `codex/m9-guidance-quality`, whose current pushed tip is `97f0de6874069681f48a083f563aedd74a58ee9b`; verification passed (`484/484`, strict typecheck, real Chrome layout/interactions at 360/390/1440 and existing 320/1280 checks). GPT/Gemini comparisons remain `NOT_RUN`; no external provider calls or real-student testing were made. GQ-04 model interpretation is not justified by the observed deterministic continuity defect and remains unimplemented; GQ-05 owner acceptance is pending. Supersedes older “CR-04 ready for acceptance” snapshots below; CR-04 is integrated on main at `b8d9645a3eba21a14c0078ff0b0e44474a021f3f`.
+**GQ-04 answer-selection contract:** `GOVERNED_DETERMINISTIC`, `REVIEWED_EDUCATIONAL`, `CLARIFICATION`, `LLM_GROUNDED_EXPLANATION`, `UNKNOWN_VERIFICATION_REQUIRED`. It prefers governed TNEA answers and concise reviewed bilingual branch content; calls the existing Gemini provider only for the broad preference-aware engineering question in the 15-case benchmark. Missing college-specific facts produce an evidence-gap response and next step, never a Gemini call to fill the gap. Reviewed answers use `REVIEWED_EDUCATIONAL`, not AI-generated attribution. Pending-task continuation and private re-entry for cutoff/community remain unchanged.
+
+**Measured dispatch decision (injected provider spy; not live model usage):** baseline main would dispatch 12/15 benchmark questions (80%); candidate dispatches 1/15 (6.7%), GQ08. Policies: GQ01 governed deterministic; GQ02 governed deterministic; GQ03 reviewed educational; GQ04 governed deterministic; GQ05 clarification without prior filter state; GQ06 governed deterministic; GQ07 governed deterministic; GQ08 grounded Gemini explanation; GQ09 governed deterministic; GQ10 reviewed educational; GQ11 unknown / verification required; GQ12 clarification; GQ13 governed deterministic; GQ14 governed deterministic; GQ15 governed deterministic. The candidate uses concise deterministic browse handoffs for simple directory searches while preserving governed action filters. No actual Gemini/GPT request was run; external comparison remains `NOT_RUN`.
+
+**Status:** `GQ04 = IMPLEMENTED_CANDIDATE; OWNER_REVIEW_PENDING`. Strict typecheck, focused tests and full offline suite are recorded below after final verification. No merge, deployment, additional model, access-control change, real-student use or voice work is authorized. This section supersedes the original GQ-04 “optional semantic interpreter decision” action snapshot below; historical kickoff notes remain intact.
 
 | Order | Work | Status / exit |
 |---|---|---|
-| GQ-01 | Compare current Mentor with sanitized owner-authorized GPT/Gemini language-only baselines; trace real orchestration | All 15 traced locally; GPT/Gemini `NOT_RUN`, no external calls |
-| GQ-02 | Recognize governed regional aliases, preserve typed pending non-sensitive task through clarification | PASS in candidate; typed intent/filters/missing slots/expiry; sensitive inputs re-enter privately |
-| GQ-03 | Answer named-institution questions with exact official offering authority first, brief branch explanation and action | PASS in candidate; exact GCT 2005/EI, governed `OPEN_COLLEGE`, branch teaching content; unsupported details disclosed as unknown |
-| GQ-04 | Decide **whether** constrained model semantic proposal helps residual ambiguous input | NOT AUTHORIZED; only if GQ-01–03 demonstrate need |
-| GQ-05 | Test integrated mobile/desktop, Tamil/Tanglish/English, existing owner-only Render pilot after explicit merge/deploy | NOT_STARTED; owner experience acceptance separate |
-
-**Now:** owner reviews pushed GQ candidate `0523c1d`. No model layer is warranted by the measured issue; GQ-04 remains unimplemented. No voice, public AI access, ranking/predictor, merge, deployment or real-student testing.
-
+| GQ-01 | Trace all 15 synthetic Tamil/English/Tanglish benchmark prompts through orchestration | Complete locally; no external requests |
+| GQ-02 | Governed alias and typed pending-task continuation | Integrated on current main |
+| GQ-03 | Named institution/programme identity and honest evidence boundary | Integrated on current main |
+| GQ-04 | Knowledge-first answer selection; reviewed answers before provider dispatch | Implemented candidate; owner review pending |
+| GQ-05 | Owner UX acceptance of integrated experience | Not started; separate decision |
 ## Active Next Work — M9 Conversation Reliability (updated 2026-12-13)
 
 **Authoritative next execution (supersedes older current-action snapshots below):** [M9-CR focused plan](m9_pre_student_review_execution_plan.md#m9-cr--conversation-reliability-focused-architecture-and-implementation-plan-owner-direction-2026-12-12). Owner requires systemic request/state correction before optional voice or extra institution-fact collection.
