@@ -1,5 +1,17 @@
 # TN Engineering Guidance — Project Status
 
+## Active Owner Priority — M9 Conversation Reliability (2026-12-12)
+
+**Decision:** Repair the underlying request/state architecture **before** optional voice or adding college-specific fact cards. A four-turn owner phone conversation exposed sticky preference regexes (including negation), inferred `machines → ME` search bias, hardcoded example colleges, a deterministic response labeled as AI, and correction replies that did not prove a server-side filter clear. See [M9 pre-student-review execution plan](docs/planning/m9_pre_student_review_execution_plan.md#m9-cr--conversation-reliability-focused-architecture-and-implementation-plan-owner-direction-2026-12-12).
+
+**Source state when planned:** GitHub `main = baada68ca99d5f2e99ce69f9cf429d598fd50ca6`, separate unmerged `codex/m9-t03-explore-career = c4eba7b892c676555083e128eba75481664514cf`. Planning updates do not imply a T03 merge or Render deployment. Reverify ancestry before coding.
+
+**Mission criterion:** The student can change intent/filters naturally, understand **exactly what was applied**, get a relevant next action, and never be silently constrained by earlier learning interests.
+
+**Focused delivery:** `CR-01` authoritative request/state contract (Codex; owner accepts once) → `CR-02` deterministic set/replace/clear + separate non-sensitive active search from interests; cutoff/community remain sensitive and request-scoped → `CR-03` shared intent/routing across Gemini/hand-off/fallback, truthful response badges and no arbitrary lists → `CR-04` visible editable filter controls, answer-first mobile layout and integrated Tamil/English evidence (Antigravity). Exact four-turn regression **plus general transition/privacy tests**.
+
+**Status:** `CR01 = PLANNED`, `CR02/CR03/CR04 = NOT_STARTED`; `VOICE = DEFERRED UNTIL CR_ACCEPTANCE`; `NEW_COLLEGE_FACT_PILOT = DEFERRED`; `REAL_STUDENT_GEMINI_USE = NOT_AUTHORIZED`. No merge, deploy, or access changes authorized by this plan. **Next single action:** owner-authorized CR-01 contract review; do not immediately implement screenshot-specific regex patches.
+
 ## Current Owner Direction — Pre-Student-Review Quality Gate (2026-12-12)
 
 ### Owner experience correction — Explore-first and deeper career education (2026-12-12)
