@@ -1,0 +1,119 @@
+import type { M9EffectiveRequest, M9RequestOperations, M9SearchState, StudentPreferenceContext } from "./types.ts";
+import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
+import { updateM9Preferences } from "./m9-preferences.ts";
+import { detectRequestedBranchCodes } from "./context-resolver.ts";
+import { detectM9Stage3Handoff, hasNegatedM9SearchFilter } from "./m9-handoff.ts";
+
+function operation(value: string | undefined, previous: string | undefined, clear: boolean): M9RequestOperations["branch"] {
+  if (clear) return "CLEAR";
+  if (!value) return previous ? "KEEP" : "UNSPECIFIED";
+  return previous && previous !== value ? "REPLACE" : "SET";
+}
+
+function explicitSearchPhrase(question: string): boolean {
+  return /\b(?:college|colleges|browse|search|find|list|directory|cutoff|cut-off|marks|rank|allotment|round|compare)\b|கல்லூரி|தேடு|ஒப்பீடு|கட்-?ஆஃப்|தரவரிசை/i.test(question);
+}
+
+function educationalQuestion(question: string): boolean {
+  return /\b(?:careers?|job|study|learn|branch|field|difference|skills?|higher study|interest|interested|prefer|design|machines?|electronics|engineering|what is engineering)\b|வேலை|படிக்க|கற்க|பிரிவின்|துறை|வித்தியாசம்|ஆர்வம்|பிடிக்கும்|விருப்பம்|பொறியியல் என்றால்/i.test(question);
+}
+
+function compareQuestion(question: string): boolean {
+  return /\b(?:cutoff|cut-off|marks?|rank|round|allotment|historical|compare)\b|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை|சுற்று|ஒதுக்கீடு|வரலாற்று/i.test(question) || /\b(?:OC|BCM?|MBC|SCA?|ST)\b/i.test(question);
+}
+
+function collegeEvidenceQuestion(question: string): boolean {
+  return /\b(?:at|in)\s+[A-Z0-9][\w.' -]{1,48}\b.*\b(?:college|programme|branch|course|lab|syllabus|fee|placement|opportunity)\b/i.test(question) || /\b(?:college|programme)\b.*\b(?:syllabus|lab|fee|placement|opportunity)\b/i.test(question);
+}
+
+export function resolveM9EffectiveRequest(input: {
+  question: string; language: SupportedLanguage; priorInterests?: StudentPreferenceContext;
+  priorSearch?: M9SearchState; explicitPreferences?: StudentPreferenceContext; reset?: boolean;
+}): M9EffectiveRequest {
+  const q = input.question.trim();
+  const priorSearch = input.reset ? {} : input.priorSearch ?? {};
+  const priorInterests = input.reset ? {} : input.priorInterests ?? {};
+  const replacementParts = q.split(/\b(?:instead of|rather than)\b|பதிலாக/i);
+  const currentQuery = replacementParts.length > 1
+    ? /பதிலாக/i.test(q) ? replacementParts.at(-1) ?? q : replacementParts[0]
+    : q;
+  // Use the same governed college, district and programme vocabulary as the handoff.
+  // No prior preferences are passed here: interests must not become search filters.
+  const detected = detectM9Stage3Handoff(currentQuery);
+  const negated = hasNegatedM9SearchFilter(currentQuery);
+  const educational = educationalQuestion(q);
+  const compare = compareQuestion(q);
+  const collegeEvidence = collegeEvidenceQuestion(q);
+  const searchQualified = explicitSearchPhrase(q) || collegeEvidence || compare || Boolean(input.explicitPreferences?.location?.trim());
+  const type = detected.type === "CONSTITUENT" ? "UNIVERSITY" : detected.type;
+  // The shared extractor already excludes negated occurrences and returns only a positive replacement.
+  const positiveType = type ?? undefined;
+  const positiveBranch = detected.branch ?? undefined;
+  const explicitLocation = input.explicitPreferences?.location?.trim();
+  const explicitDistricts = explicitLocation ? detectM9Stage3Handoff(explicitLocation).districts : [];
+  const requestedDistricts = detected.districts.length
+    ? detected.districts
+    : explicitDistricts;
+  const anyType = /\b(?:any|all)\s+(?:college\s+)?types?\b|எல்லா வகை(?:யான)? கல்லூரி|எந்த வகை கல்லூரி/i.test(q);
+  const anyDistrict = /\b(?:anywhere|any district|no district preference)\b|எந்த மாவட்டமாக இருந்தாலும்/i.test(q);
+  const anyBranch = /\b(?:any branch|all branches|no branch preference)\b|எந்தப் பிரிவாக இருந்தாலும்/i.test(q);
+  const useSearchTerms = searchQualified || !educational;
+  const clearType = useSearchTerms && (anyType || (negated.institutionType && !positiveType));
+  const clearDistrict = useSearchTerms && (anyDistrict || (negated.district && requestedDistricts.length === 0));
+  const clearBranch = useSearchTerms && (anyBranch || (negated.branch && !positiveBranch));
+  const searchDistricts = useSearchTerms ? requestedDistricts : [];
+  const searchBranch = useSearchTerms ? positiveBranch : undefined;
+  const searchType = useSearchTerms ? positiveType : undefined;
+  const district = searchDistricts[0];
+  const priorDistricts = priorSearch.districts ?? (priorSearch.district ? [priorSearch.district] : []);
+  const districtOperation: M9RequestOperations["district"] = clearDistrict
+    ? "CLEAR"
+    : searchDistricts.length === 0
+      ? priorDistricts.length ? "KEEP" : "UNSPECIFIED"
+      : priorDistricts.join("|") === searchDistricts.join("|") ? "KEEP" : priorDistricts.length ? "REPLACE" : "SET";
+  const operations: M9RequestOperations = {
+    district: districtOperation,
+    branch: operation(searchBranch, priorSearch.branch, clearBranch),
+    institutionType: operation(searchType, priorSearch.institutionType, clearType),
+  };
+  const activeSearch: M9SearchState = {
+    ...(operations.district === "KEEP"
+      ? priorSearch.districts?.length ? { districts: priorSearch.districts } : priorSearch.district ? { district: priorSearch.district } : {}
+      : searchDistricts.length > 1 ? { districts: searchDistricts } : district && operations.district !== "CLEAR" ? { district } : {}),
+    ...(operations.branch === "KEEP" ? { branch: priorSearch.branch } : searchBranch ? { branch: searchBranch } : {}),
+    ...(operations.institutionType === "KEEP" ? { institutionType: priorSearch.institutionType } : searchType ? { institutionType: searchType } : {}),
+  };
+
+  const updated = updateM9Preferences(priorInterests, q, input.explicitPreferences);
+  const branchTopic = detectRequestedBranchCodes(currentQuery).slice(0, 3).join(",");
+  const discardedHasBranch = replacementParts.length > 1 && detectRequestedBranchCodes(replacementParts.slice(1).join(" ")).length > 0;
+  const educationalInterests: StudentPreferenceContext = {
+    ...(updated.interests ? { interests: updated.interests } : {}),
+    ...(updated.strengths ? { strengths: updated.strengths } : {}),
+    ...(updated.concerns ? { concerns: updated.concerns } : {}),
+    ...(branchTopic ? { branchInterest: branchTopic } : !discardedHasBranch && priorInterests.branchInterest ? { branchInterest: priorInterests.branchInterest } : {}),
+  };
+  const clearOperation = clearType || clearDistrict || clearBranch;
+  const filterMention = searchDistricts.length > 0 || searchBranch || searchType || clearOperation;
+  const correction = /\b(?:actually|instead|rather|correction|change|switch|not|don't|without|avoid|vendaam|vendam|venam)\b|பதிலாக|மாற்று|வேண்டாம்/i.test(q);
+  const unknownLocation = searchQualified && !detected.districts.length &&
+    /\b(?:in|near|around|district(?:\s+of)?)\s+[A-Z][\p{L}-]+/iu.test(q);
+  const ambiguous = unknownLocation || (correction && !filterMention && Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType));
+  const clarification = ambiguous
+    ? input.language === "ta"
+      ? unknownLocation ? "இந்த இடம் அங்கீகரிக்கப்பட்ட மாவட்டப் பட்டியலில் தெளிவாக இல்லை. எந்த மாவட்டம் அல்லது அருகிலுள்ள நகரத்தைத் தேட வேண்டும்?" : "மாவட்டம், படிப்பு, அல்லது கல்லூரி வகை—இதில் எதை மாற்ற விரும்புகிறீர்கள்?"
+      : unknownLocation ? "I couldn’t match that place to a governed district. Which district or nearby city should I search?" : "Which filter would you like to change: district, branch, or college type?"
+    : null;
+  const intent = ambiguous ? "CLARIFICATION"
+    : compare ? "HISTORICAL_COMPARISON"
+    : collegeEvidence ? "COLLEGE_EVIDENCE"
+    : educational ? "EDUCATIONAL_EXPLORATION"
+    : filterMention ? "DIRECTORY_SEARCH"
+    : "EDUCATIONAL_EXPLORATION";
+  const explicitCurrentFilters: M9SearchState = {
+    ...(searchDistricts.length > 1 ? { districts: searchDistricts } : district && searchDistricts.length ? { district } : {}),
+    ...(searchBranch ? { branch: searchBranch } : {}),
+    ...(searchType ? { institutionType: searchType } : {}),
+  };
+  return { intent, educationalInterests, activeSearch, operations, clarification, explicitCurrentFilters };
+}

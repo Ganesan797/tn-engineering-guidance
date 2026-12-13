@@ -6,6 +6,7 @@ import type { CommunityCategory } from "../m5/types.ts";
 import type {
   M9ApprovedBranchOverview,
   M9DirectoryCollegeSummary,
+  M9EffectiveRequest,
   MentorSiteAction,
   StudentPreferenceContext,
 } from "./types.ts";
@@ -65,6 +66,64 @@ const DISTRICT_PATTERNS: readonly { district: string; taLabel: string; pattern: 
 
 const DISTRICT_TA_MAP = new Map(DISTRICT_PATTERNS.map((d) => [d.district, d.taLabel]));
 
+function isNegatedOccurrence(question: string, index: number, length: number): boolean {
+  const prefix = question.slice(0, index);
+  const boundary = Math.max(
+    prefix.lastIndexOf(";"), prefix.lastIndexOf(","), prefix.lastIndexOf("."), prefix.lastIndexOf("!"), prefix.lastIndexOf("?"),
+    ...[" but ", " however ", " instead ", " ஆனால் "].map((part) => prefix.toLowerCase().lastIndexOf(part))
+  );
+  let before = prefix.slice(boundary + 1);
+  const positiveCue = /\b(?:government|govt)\s+(?:vendaam|vendam|venam)\b|\b(?:show|find|search|list|browse|government|govt|private|sfc|self[- ]financing|aided|university|constituent|colleges?|branches?|courses?|programmes?|programs?|in|at|for|and|but|however|instead)\b|(?:அரசு(?:ப்|க்)?\s*வேண்டாம்)|ஆனால்|மேலும்|தனியார்|சுயநிதி/ig;
+  let cue: RegExpExecArray | null;
+  let latestCue = -1;
+  while ((cue = positiveCue.exec(before)) !== null) latestCue = Math.max(latestCue, cue.index + cue[0].length);
+  if (latestCue >= 0) before = before.slice(latestCue);
+  const after = question.slice(index + length, index + length + 32);
+  const afterClause = after.split(/[;,.!?]|\b(?:but|however|instead)\b/i, 1)[0] ?? "";
+  return /\b(?:not|no|never|don't|didn't|without|avoid|exclude|vendaam|vendam|venam)\b|வேண்டாம்|இல்லாமல்|தவிர/i.test(before) ||
+    /^\s*(?:is\s+)?(?:not|no|வேண்டாம்|இல்லை|vendaam|vendam|venam)\b/i.test(afterClause) ||
+    /\b(?:not|no|don't|didn't|without|vendaam|vendam|venam)\b|வேண்டாம்|இல்லை\s*$/i.test(afterClause);
+}
+
+function firstPositiveMatch(question: string, pattern: RegExp): RegExpExecArray | null {
+  const flags = pattern.flags.replace("g", "").replace("y", "");
+  const scanner = new RegExp(pattern.source, flags.includes("g") ? flags : `${flags}g`);
+  let match: RegExpExecArray | null;
+  while ((match = scanner.exec(question)) !== null) {
+    if (!isNegatedOccurrence(question, match.index, match[0].length)) return match;
+    if (match[0].length === 0) scanner.lastIndex += 1;
+  }
+  return null;
+}
+
+function hasNegatedMatch(question: string, pattern: RegExp): boolean {
+  const flags = pattern.flags.replace("g", "").replace("y", "");
+  const scanner = new RegExp(pattern.source, `${flags}g`);
+  let match: RegExpExecArray | null;
+  while ((match = scanner.exec(question)) !== null) {
+    if (isNegatedOccurrence(question, match.index, match[0].length)) return true;
+    if (match[0].length === 0) scanner.lastIndex += 1;
+  }
+  return false;
+}
+
+export function hasNegatedM9SearchFilter(question: string): { district: boolean; branch: boolean; institutionType: boolean } {
+  const district = DISTRICT_PATTERNS.some((item) => hasNegatedMatch(question, item.pattern)) ||
+    [...VALID_DISTRICTS].some((name) => {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return hasNegatedMatch(question, new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "iu"));
+    });
+  const branch = BRANCH_RULES.some((item) => hasNegatedMatch(question, item.pattern)) ||
+    [...VALID_BRANCHES].some((code) => code.length >= 3 && hasNegatedMatch(question, new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, "iu")));
+  const institutionType = [
+    /\b(?:govt\.?\s*)?aided\b|அரசு\s*உதவி/i,
+    /\b(?:university|constituent)\s+(?:college|dept|department)?\b|பல்கலைக்கழக\s*கல்லூரி/i,
+    /\b(?:self[- ]financing|private|sfc)\b|சுயநிதி|தனியார்/i,
+    /\b(?:govt\.?|government)\b|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?(?:கல்லூரி|$)/i,
+  ].some((pattern) => hasNegatedMatch(question, pattern));
+  return { district, branch, institutionType };
+}
+
 const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; pattern: RegExp }[] = [
   { code: "CS", taLabel: "CS (கணினி அறிவியல்)", enLabel: "CSE / CS", pattern: /\b(?:CSE|Computer\s+Science)\b|\bCS\b|கம்ப்யூட்டர்\s*சயின்ஸ்|கணினி\s*அறிவியல்/i },
   { code: "AD", taLabel: "AD (AI & DS)", enLabel: "AI & DS", pattern: /\b(?:AI\s*&?\s*DS|AIDS|Artificial\s+Intelligence)\b|செயற்கை\s*நுண்ணறிவு/i },
@@ -72,6 +131,7 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
   { code: "EE", taLabel: "EE (EEE)", enLabel: "EEE", pattern: /\b(?:EEE|Electrical\s+and\s+Electronics)\b|\bEE\b/i },
   { code: "IC", taLabel: "IC (கருவியியல் மற்றும் கட்டுப்பாட்டுப் பொறியியல்)", enLabel: "Instrumentation and Control", pattern: /\b(?:instrumentation(?:\s+and\s+control)?|control\s+and\s+instrumentation)\b|கருவியியல்/i },
   { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\b(?:mech|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்|இயந்திரப்\s*பொறியியல(?:்|ில்|ுக்கு|ை|்?பற்றி)?/i },
+  // Keep the standalone code case-sensitive so common English "me" is not a branch filter.
   { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\bME\b/ },
   { code: "CE", taLabel: "CE (கட்டுமானப் பொறியியல்)", enLabel: "Civil (CE)", pattern: /\bcivil(?:\s+engineering)?\b|சிவில்|கட்டுமானப்\s*பொறியியல்/i },
   { code: "CE", taLabel: "CE (கட்டுமானப் பொறியியல்)", enLabel: "Civil (CE)", pattern: /\bCE\b/ },
@@ -154,9 +214,15 @@ function extractCommunity(question: string, hasCutoff: boolean): CommunityCatego
 function extractDistricts(question: string, preferences?: StudentPreferenceContext): string[] {
   const qDistricts: string[] = [];
   for (const item of DISTRICT_PATTERNS) {
-    if (item.pattern.test(question) && VALID_DISTRICTS.has(item.district)) {
+    if (firstPositiveMatch(question, item.pattern) && VALID_DISTRICTS.has(item.district)) {
       qDistricts.push(item.district);
     }
+  }
+  // Canonical governed district names extend coverage beyond the alias list.
+  for (const district of VALID_DISTRICTS) {
+    const escaped = district.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const exact = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "iu");
+    if (firstPositiveMatch(question, exact)) qDistricts.push(district);
   }
   if (qDistricts.length > 0) return [...new Set(qDistricts)];
 
@@ -195,10 +261,10 @@ function extractInstitutionType(
   question: string,
   preferences?: StudentPreferenceContext
 ): M9Stage3HandoffSignal["type"] {
-  if (/\b(?:govt\.?\s*)?aided\b|அரசு\s*உதவி/i.test(question)) return "AIDED";
-  if (/\buniversity\s+(?:college|dept|department)\b|பல்கலைக்கழக\s*கல்லூரி/i.test(question)) return "UNIVERSITY";
-  if (/\b(?:self[- ]financing|private|sfc)\b|சுயநிதி|தனியார்/i.test(question)) return "SFC";
-  if (/\b(?:govt\.?|government)\b|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?(?:கல்லூரி|$)/i.test(question)) return "GOVERNMENT";
+  if (firstPositiveMatch(question, /\b(?:govt\.?\s*)?aided\b|அரசு\s*உதவி/i)) return "AIDED";
+  if (firstPositiveMatch(question, /\b(?:university|constituent)\s+(?:college|dept|department)?\b|பல்கலைக்கழக\s*கல்லூரி/i)) return "UNIVERSITY";
+  if (firstPositiveMatch(question, /\b(?:self[- ]financing|private|sfc)\b|சுயநிதி|தனியார்/i)) return "SFC";
+  if (firstPositiveMatch(question, /\b(?:govt\.?|government)\b|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?(?:கல்லூரி|$)/i)) return "GOVERNMENT";
   if ((preferences?.constraints ?? "").includes("government colleges")) return "GOVERNMENT";
   return null;
 }
@@ -210,9 +276,22 @@ function extractBranch(
 ): string | null {
   for (const rule of BRANCH_RULES) {
     if (suppressSubjectChemistry && rule.code === "CH") continue;
-    if (rule.pattern.test(question) && VALID_BRANCHES.has(rule.code)) {
+    if (firstPositiveMatch(question, rule.pattern) && VALID_BRANCHES.has(rule.code)) {
       return rule.code;
     }
+  }
+  // Use actual governed programme codes/names for branches not covered by common aliases.
+  const offerings = HISTORICAL_OBSERVATIONS.getAllGovernedOfferings();
+  const names = [...new Map(offerings.map((o) => [o.programmeCode.toUpperCase(), o.programmeName])).entries()]
+    .sort((a, b) => b[1].length - a[1].length);
+  for (const [code, name] of names) {
+    if (suppressSubjectChemistry && code === "CH") continue;
+    // Short codes such as IS/BC/ME collide with ordinary words and community labels.
+    // Common short programme codes are already handled by BRANCH_RULES above.
+    const codeMatch = code.length >= 3 ? new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, "iu") : null;
+    const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const nameMatch = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapedName}(?=$|[^\\p{L}\\p{N}])`, "iu");
+    if (((codeMatch && firstPositiveMatch(question, codeMatch)) || firstPositiveMatch(question, nameMatch)) && VALID_BRANCHES.has(code)) return code;
   }
   const priorBranch = preferences?.branchInterest?.split(",")[0];
   if (priorBranch && VALID_BRANCHES.has(priorBranch)) return priorBranch;
@@ -238,15 +317,27 @@ function extractQuota(question: string): M9Stage3HandoffSignal["quota"] {
 
 export function detectM9Stage3Handoff(
   question: string,
-  preferences?: StudentPreferenceContext
+  preferences?: StudentPreferenceContext,
+  effectiveRequest?: M9EffectiveRequest
 ): M9Stage3HandoffSignal {
   const { isRawSubjectMarksQuery, subjectMarks } = parseRawSubjectMarks(question);
   const cutoff = isRawSubjectMarksQuery ? (subjectMarks?.computedCutoff ?? null) : extractCutoff(question);
   const community = extractCommunity(question, cutoff !== null);
   const quota = extractQuota(question);
-  const districts = extractDistricts(question, preferences);
-  const type = extractInstitutionType(question, preferences);
-  const branch = extractBranch(question, preferences, isRawSubjectMarksQuery);
+  const educationalOnly = effectiveRequest?.intent === "EDUCATIONAL_EXPLORATION";
+  const clarificationOnly = effectiveRequest?.intent === "CLARIFICATION";
+  const effectiveFilters = educationalOnly || clarificationOnly ? {} : effectiveRequest?.activeSearch;
+  const districts = effectiveRequest
+    ? effectiveFilters?.districts?.length
+      ? [...effectiveFilters.districts]
+      : effectiveFilters?.district ? [effectiveFilters.district] : []
+    : extractDistricts(question, preferences);
+  const type = effectiveRequest
+    ? (effectiveFilters?.institutionType as M9Stage3HandoffSignal["type"] | undefined) ?? null
+    : extractInstitutionType(question, preferences);
+  const branch = effectiveRequest
+    ? clarificationOnly ? null : educationalOnly ? extractBranch(question, preferences, isRawSubjectMarksQuery) : effectiveFilters?.branch ?? null
+    : extractBranch(question, preferences, isRawSubjectMarksQuery);
 
   const isCutoffOrCommunityQuery =
     isRawSubjectMarksQuery ||

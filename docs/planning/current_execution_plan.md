@@ -1,6 +1,6 @@
 # Current execution plan
 
-## Active Next Work — M9 Conversation Reliability (2026-12-12)
+## Active Next Work — M9 Conversation Reliability (updated 2026-12-13)
 
 **Authoritative next execution (supersedes older current-action snapshots below):** [M9-CR focused plan](m9_pre_student_review_execution_plan.md#m9-cr--conversation-reliability-focused-architecture-and-implementation-plan-owner-direction-2026-12-12). Owner requires systemic request/state correction before optional voice or extra institution-fact collection.
 
@@ -8,14 +8,16 @@
 
 | Sequence | Task | Owner | State |
 |---|---|---|---|
-| 1 | CR-01: typed request-resolution and server-state/privacy contract | Codex | PLANNED — owner acceptance required |
-| 2 | CR-02: reliable interest vs effective-search state, correction/negation, scoped reset | Codex | NOT_STARTED |
-| 3 | CR-03: same effective request for Gemini/deterministic/fallback + honest provenance | Codex | NOT_STARTED |
+| 1 | CR-01: typed request-resolution and server-state/privacy contract | Codex | ACCEPTED |
+| 2 | CR-02: reliable interest vs effective-search state, correction/negation, scoped reset | Codex | PASS_FOR_INTEGRATION; contract tests pass |
+| 3 | CR-03: same effective request for Gemini/deterministic/fallback + honest provenance | Codex | PASS_FOR_INTEGRATION; server actions and fallbacks verified |
 | 4 | CR-04: editable chips, actionable mobile reply, E2E browser and full tests | Antigravity | NOT_STARTED |
 
-**Mission acceptance:** Latest explicit corrections win; ambiguous filters are visible/clarified; search is not silently narrowed by career interests; actions match the shown filters; sensitive marks/community never persist in session or reach Gemini/GET URLs; student still controls choices; no fabricated college claims. Four-turn regression plus reusable state/privacy invariants. **Engineering status:** PLAN ONLY; no source implementation or deployment authorized by a documentation update.
+**Current baseline:** T03 is integrated at `348d312d9bdcbe9b539b23b908849aabcb6b6e34`. CR-02/03 candidate `cbb069ba35ca1e7a904028cfd7eb017308e458a2` is on `codex/m9-cr02-cr03`; focused CR/Mentor suite **54 passed, 1 gated live test skipped**, M9 contract tests **13 passed, 1 gated live test skipped**, strict typecheck **PASS**, and full offline suite **476/476 PASS** in a normal Git clone. The M6 hosting-readiness and M9 headless Chrome owner-chat checks passed in that normal clone. `CR04 = NOT_STARTED`; voice, real-student AI use, publication and deployment remain unauthorized/deferred. Technical review authorizes integration under the current task; no broader M9 milestone acceptance is implied.
 
-**Repo baseline at plan recording:** `main = baada68ca99d5f2e99ce69f9cf429d598fd50ca6`; T03 separate branch `c4eba7b892c676555083e128eba75481664514cf`. Reverify at kickoff. **Hold:** voice, college-department fact expansion, public/student AI access. **Next single action:** CR-01 contract review.
+**Mission acceptance:** Latest explicit corrections win; ambiguous filters are visible/clarified; search is not silently narrowed by career interests; actions match the shown filters; sensitive marks/community never persist in session or reach Gemini/GET URLs; student still controls choices; no fabricated college claims. Four-turn regression plus reusable state/privacy invariants. **Current engineering status:** CR-02/03 candidate is validated and ready for the integration authorized by this task; CR-04 is not started, and there is no deployment or access change.
+
+**Repo baseline at plan recording:** `main = baada68ca99d5f2e99ce69f9cf429d598fd50ca6`; T03 separate branch `c4eba7b892c676555083e128eba75481664514cf`. This is a historical kickoff snapshot. T03 is now integrated at `348d312d9bdcbe9b539b23b908849aabcb6b6e34`. **Hold:** voice, college-department fact expansion, public/student AI access. **Next single action:** owner review of the CR-02/03 candidate.
 
 **Current integrated status (2026-12-10, `main` at `8e0873dd07afa55e9380696717aed8d74aeae0ea`):** UX Modernization (`UX-D02`, `UX-R01`–`UX-R08`, `f77cc49`), M7 Mobile UX Cleanup (`d615f3e`), Branch Explanation Coverage Batch 1 + 2A (`db00073`), and M8-T09A + U1–U6 Student Fee/Concession/TFC Mentor Guidance (`8e0873d`) are integrated on `main`. Public AI Mentor is enabled on the Render pilot (`https://tn-guidance-pilot.onrender.com/`) per owner direction. Strict typecheck **PASS**, Mentor suites **53 / 53 PASS**, full test suite **474 / 475 PASS** in detached worktree (`tests/smoke/hosting-readiness.test.ts` fails only on worktree `UNKNOWN` commit SHA check). See [Project Status](../../PROJECT_STATUS.md) for the live baseline.
 

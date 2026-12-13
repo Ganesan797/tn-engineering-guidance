@@ -12,6 +12,7 @@ import {
 } from "../../src/mentor/index.ts";
 import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
 import { buildM9DirectoryGrounding, detectM9Stage3Handoff, proposeM9FollowUps } from "../../src/mentor/m9-handoff.ts";
+import { resolveM9EffectiveRequest } from "../../src/mentor/m9-request-resolver.ts";
 
 const env = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
 const questions = ["I enjoy mathematics and physics", "I prefer hands-on learning", "I am new to coding", "Explain that more simply", "Why?", "I prefer Chennai and commute from home", "I enjoy design instead", "What should I check next?"];
@@ -31,7 +32,9 @@ test("M9 retains coarse preferences for eight turns, correction and language swi
   }
   assert.match(seen[3].student_preferences?.interests ?? "", /mathematics/);
   assert.equal(seen[7].student_preferences?.interests, "design");
-  assert.equal(seen[7].student_preferences?.location, "Madurai");
+  assert.equal(seen[7].student_preferences?.location, undefined);
+  assert.equal(store.m9Snapshot("m9-synthetic")?.preferences?.location, undefined);
+  assert.equal(store.m9Snapshot("m9-synthetic")?.m9Search?.district, "Madurai");
   assert.ok(!JSON.stringify(seen[7].untrusted_conversation_context).includes("I enjoy"));
   const limited = await explainWithMentorAsync({ m9Mode: true, sessionId: "m9-synthetic", question: "Tell me more", language: "en" }, { env, sessionStore: store, explanationProvider: provider });
   assert.match(limited.reply, /8-turn/);
@@ -481,6 +484,131 @@ test("M9 retains a governed branch cue for a career follow-up and gives verifica
     { env, sessionStore: store, explanationProvider: unavailable },
   );
   assert.equal(reset.conversationState?.preferences?.branchInterest, undefined);
+});
+
+test("M9 effective request operations replace, clear and keep filters without persisting sensitive admission inputs", async () => {
+  const first = resolveM9EffectiveRequest({ question: "govt colleges in Coimbatore for ECE", language: "en" });
+  assert.deepEqual(first.activeSearch, { district: "Coimbatore", branch: "EC", institutionType: "GOVERNMENT" });
+  assert.deepEqual(first.operations, { district: "SET", branch: "SET", institutionType: "SET" });
+  const corrected = resolveM9EffectiveRequest({ question: "Actually Chennai instead, any college type", language: "en", priorSearch: first.activeSearch });
+  assert.deepEqual(corrected.activeSearch, { district: "Chennai", branch: "EC" });
+  assert.equal(corrected.operations.district, "REPLACE");
+  assert.equal(corrected.operations.institutionType, "CLEAR");
+  assert.equal(corrected.operations.branch, "KEEP");
+  const career = resolveM9EffectiveRequest({ question: "What careers follow Mechanical Engineering?", language: "en", priorInterests: first.educationalInterests, priorSearch: first.activeSearch });
+  assert.equal(career.intent, "EDUCATIONAL_EXPLORATION");
+  assert.equal(career.activeSearch.branch, "EC");
+  assert.equal(career.educationalInterests.location, undefined);
+  const negated = resolveM9EffectiveRequest({ question: "I do not want government colleges; show Chennai", language: "en", priorSearch: first.activeSearch });
+  assert.equal(negated.activeSearch.institutionType, undefined);
+  assert.equal(negated.activeSearch.district, "Chennai");
+  assert.equal(negated.activeSearch.branch, "EC");
+  const positiveReplacement = resolveM9EffectiveRequest({
+    question: "not government; show private colleges in Chennai for ME",
+    language: "en",
+    priorSearch: first.activeSearch,
+  });
+  assert.deepEqual(positiveReplacement.activeSearch, { district: "Chennai", branch: "ME", institutionType: "SFC" });
+  const tamilCorrection = resolveM9EffectiveRequest({
+    question: "அரசுக் கல்லூரிகள் வேண்டாம்; கோவை EEE கல்லூரிகள்",
+    language: "ta",
+    priorSearch: { district: "Chennai", branch: "EC", institutionType: "GOVERNMENT" },
+  });
+  assert.equal(tamilCorrection.activeSearch.district, "Coimbatore");
+  assert.equal(tamilCorrection.activeSearch.branch, "EE");
+  assert.equal(tamilCorrection.activeSearch.institutionType, undefined);
+  const tanglishCorrection = resolveM9EffectiveRequest({
+    question: "govt vendaam private colleges kovai mech",
+    language: "ta",
+    priorSearch: { district: "Chennai", branch: "EC", institutionType: "GOVERNMENT" },
+  });
+  assert.equal(tanglishCorrection.activeSearch.district, "Coimbatore");
+  assert.equal(tanglishCorrection.activeSearch.branch, "ME");
+  assert.equal(tanglishCorrection.activeSearch.institutionType, "SFC");
+  const expandedGovernedSearch = resolveM9EffectiveRequest({ question: "Dharmapuri colleges for Chemical Engineering", language: "en" });
+  assert.deepEqual(expandedGovernedSearch.activeSearch, { district: "Dharmapuri", branch: "CH" });
+  const careerSwitch = resolveM9EffectiveRequest({
+    question: "What careers follow Mechanical Engineering?",
+    language: "en",
+    priorSearch: { district: "Coimbatore", branch: "EC", institutionType: "GOVERNMENT" },
+    priorInterests: { branchInterest: "ME", interests: "machines" },
+  });
+  assert.deepEqual(careerSwitch.activeSearch, { district: "Coimbatore", branch: "EC", institutionType: "GOVERNMENT" }, "Educational exploration must not mutate active search filters");
+  const ambiguousCorrection = resolveM9EffectiveRequest({
+    question: "Actually, not that one",
+    language: "en",
+    priorSearch: first.activeSearch,
+  });
+  assert.equal(ambiguousCorrection.intent, "CLARIFICATION");
+  assert.ok(ambiguousCorrection.clarification);
+  assert.deepEqual(ambiguousCorrection.activeSearch, first.activeSearch);
+  const unknownDistrict = resolveM9EffectiveRequest({
+    question: "Find colleges in Narnia for ECE",
+    language: "en",
+    priorSearch: first.activeSearch,
+  });
+  assert.equal(unknownDistrict.intent, "CLARIFICATION");
+  assert.match(unknownDistrict.clarification ?? "", /couldn’t match that place/);
+  assert.deepEqual(detectM9Stage3Handoff("not government; show Chennai", undefined, negated).districts, ["Chennai"]);
+  assert.equal(detectM9Stage3Handoff("not government; show Chennai", undefined, negated).type, null, "The handoff must not reparse a cleared institution type");
+  assert.equal(detectM9Stage3Handoff("what careers can follow?", { branchInterest: "ME" }, careerSwitch).isCollegeFilterQuery, false, "Career-interest context must not become a college-search filter");
+  const resetStore = new MentorSessionStore();
+  const provider: MentorExplanationProvider = { name: "gemini", async explain({ payload }) {
+    assert.doesNotMatch(JSON.stringify(payload), /198|\bBC\b|Maths 92/);
+    return { reply: "I can explain the learning area and verified options." };
+  } };
+  await explainWithMentorAsync({ m9Mode: true, sessionId: "privacy-ops", question: "198 BC Chennai Mechanical cutoff", language: "en" }, { env, sessionStore: resetStore, explanationProvider: provider });
+  const snap = resetStore.m9Snapshot("privacy-ops");
+  assert.equal(snap?.preferences?.community, undefined);
+  assert.equal(snap?.preferences?.cutoff, undefined);
+  assert.ok(!JSON.stringify(snap).includes("198"));
+});
+
+test("M9 server routing applies the resolved request to actions and clarifies ambiguous corrections without Gemini", async () => {
+  const store = new MentorSessionStore();
+  let providerCalls = 0;
+  const provider: MentorExplanationProvider = {
+    name: "gemini",
+    async explain() {
+      providerCalls += 1;
+      return { reply: "You can explore governed college and programme information in the directory." };
+    },
+  };
+  await explainWithMentorAsync({
+    m9Mode: true, sessionId: "resolved-actions", question: "government colleges in Coimbatore for ECE", language: "en",
+  }, { env, sessionStore: store, explanationProvider: provider });
+  const corrected = await explainWithMentorAsync({
+    m9Mode: true, sessionId: "resolved-actions", question: "I do not want government colleges; show Chennai", language: "en",
+  }, { env, sessionStore: store, explanationProvider: provider });
+  const filterActions = (corrected.suggestedActions ?? []).filter((action) => action.actionKind === "REQUEST_FILTER_VIEW");
+  assert.ok(filterActions.length > 0);
+  assert.ok(filterActions.every((action) => action.payload.district === "Chennai"));
+  assert.ok(filterActions.every((action) => action.payload.type !== "GOVERNMENT"));
+  assert.ok(filterActions.every((action) => action.payload.branch === "EC"));
+  assert.deepEqual(store.m9Snapshot("resolved-actions")?.m9Search, { district: "Chennai", branch: "EC" });
+
+  const callsBeforeClarification = providerCalls;
+  const clarification = await explainWithMentorAsync({
+    m9Mode: true, sessionId: "resolved-actions", question: "Actually, not that one", language: "en",
+  }, { env, sessionStore: store, explanationProvider: provider });
+  assert.equal(clarification.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.equal(clarification.provider, "none");
+  assert.equal(providerCalls, callsBeforeClarification);
+  assert.match(clarification.reply, /Which filter would you like to change/);
+  assert.ok(!(clarification.suggestedActions ?? []).some((action) => action.actionKind === "REQUEST_FILTER_VIEW"));
+  assert.deepEqual(store.m9Snapshot("resolved-actions")?.m9Search, { district: "Chennai", branch: "EC" });
+
+  const fallbackStore = new MentorSessionStore();
+  const failedProvider: MentorExplanationProvider = { name: "gemini", async explain() { throw new Error("synthetic provider unavailable"); } };
+  const fallback = await explainWithMentorAsync({
+    m9Mode: true, sessionId: "resolved-fallback", question: "not government colleges; show Chennai ECE", language: "en",
+  }, { env, sessionStore: fallbackStore, explanationProvider: failedProvider });
+  const fallbackFilterActions = (fallback.suggestedActions ?? []).filter((action) => action.actionKind === "REQUEST_FILTER_VIEW");
+  assert.equal(fallback.responseStatus, "FALLBACK");
+  assert.equal(fallback.provider, "mock");
+  assert.ok(fallbackFilterActions.length > 0);
+  assert.ok(fallbackFilterActions.every((action) => action.payload.district === "Chennai" && action.payload.branch === "EC" && action.payload.type !== "GOVERNMENT"));
+  assert.deepEqual(fallbackStore.m9Snapshot("resolved-fallback")?.m9Search, { district: "Chennai", branch: "EC" });
 });
 
 test("M9 student-prompt hardening: MPC subject marks, hostel safety, prediction handoff, 7.5%+FG, Tanglish kovai, and lateral entry", async () => {
