@@ -466,6 +466,48 @@ function handleNonExplanationOrLimit(
     return res;
   }
 
+  if (request.m9Mode && separated.effectiveRequest?.clarification) {
+    const clarificationTurn = recordServerTurn(
+      temporaryConversation,
+      minimizedQuestion,
+      "",
+      "CLARIFICATION_REQUIRED"
+    );
+    sessionStore.saveTurn(request.sessionId, clarificationTurn);
+    const res: MentorResponse = {
+      status: "ok",
+      responseStatus: "CLARIFICATION_REQUIRED",
+      mentorMode,
+      provider: "none",
+      route: "DETERMINISTIC",
+      contextOutcome: context.context_outcome,
+      language,
+      disclosure,
+      provenance,
+      reply: separated.effectiveRequest.clarification,
+      contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, { includeReset: clarificationTurn.turnCount > 0 }),
+      suggestedFollowUps: [],
+      officialEscalation: null,
+      conversationState: clarificationTurn,
+    };
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: mentorMode,
+      provider: res.provider,
+      response_status: res.responseStatus,
+      validation_result: "BYPASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "NONE",
+      latency_ms: Date.now() - started,
+    });
+    return res;
+  }
+
   if (routed.route !== "AI_EXPLANATION_MOCK") {
     const isValidationError = routed.blockedReason === "CONTEXT_VALIDATION_ERROR";
     const status: MentorResponse["status"] = isValidationError
@@ -484,7 +526,7 @@ function handleNonExplanationOrLimit(
     );
     sessionStore.saveTurn(request.sessionId, nextConv);
     const m9HandoffEarly = request.m9Mode
-      ? detectM9Stage3Handoff(minimizedQuestion, m9HandoffPreferences(separated))
+      ? detectM9Stage3Handoff(minimizedQuestion, m9HandoffPreferences(separated), separated.effectiveRequest)
       : null;
     const allowEarlyHandoffActions = Boolean(
       request.m9Mode &&
@@ -795,7 +837,7 @@ export async function explainWithMentorAsync(
   }
 
   const m9Handoff = request.m9Mode
-    ? detectM9Stage3Handoff(minimizedQuestion, m9HandoffPreferences(separated))
+    ? detectM9Stage3Handoff(minimizedQuestion, m9HandoffPreferences(separated), separated.effectiveRequest)
     : null;
   const extraM9Actions = m9Handoff ? proposeM9HandoffActions(m9Handoff, language) : [];
 
