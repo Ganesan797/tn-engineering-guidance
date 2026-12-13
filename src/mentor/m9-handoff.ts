@@ -388,12 +388,12 @@ function formatTypeLabel(type: NonNullable<M9Stage3HandoffSignal["type"]>, langu
   return "Self-Financing colleges";
 }
 
-function resolveEffectiveTypeForDistrict(
+function findPublicAlternativeType(
   district: string | undefined,
   requestedType: M9Stage3HandoffSignal["type"],
   branch: string | null
-): M9Stage3HandoffSignal["type"] {
-  if (!requestedType || !district || requestedType !== "GOVERNMENT") return requestedType;
+): "UNIVERSITY" | "CONSTITUENT" | null {
+  if (!requestedType || !district || requestedType !== "GOVERNMENT") return null;
   const matchingDistrict = Object.entries(COHORT_300_METADATA).filter(
     ([, meta]) => meta.district.trim().toLowerCase() === district.trim().toLowerCase()
   );
@@ -403,7 +403,7 @@ function resolveEffectiveTypeForDistrict(
     return Boolean(set && set.has(branch));
   };
   if (matchingDistrict.some(([code, meta]) => meta.type.toUpperCase() === "GOVERNMENT" && offersBranch(code))) {
-    return "GOVERNMENT";
+    return null;
   }
   if (matchingDistrict.some(([code, meta]) => meta.type.toUpperCase() === "UNIVERSITY" && offersBranch(code))) {
     return "UNIVERSITY";
@@ -455,15 +455,29 @@ export function buildM9CutoffHandoffReply(
         ? "உங்கள் கட்-ஆஃப் விவரங்களுடன்"
         : "with your marks";
 
+  const altType = signal.districts.length === 1
+    ? findPublicAlternativeType(signal.districts[0], signal.type, signal.branch)
+    : null;
+  const mismatchNote = altType
+    ? (() => {
+        const distLabel = formatDistrictLabel(signal.districts[0], language);
+        const branchText = signal.branch ? formatBranchLabel(signal.branch, language) : "";
+        const altLabel = formatTypeLabel(altType, language);
+        return ta
+          ? `\n\nகுறிப்பு: ${distLabel} மாவட்டத்தில் ஆளுகை செய்யப்பட்ட அரசுக் கல்லூரி${branchText ? `களில் ${branchText}` : ""} பட்டியலில் இல்லை; ${altLabel} தனியாக வகைப்படுத்தப்பட்டுள்ளது. விரும்பினால் கீழே உள்ள தனி பொத்தான் வழியாகப் பார்க்கலாம்.`
+          : `\n\nNote: Governed Government colleges in ${distLabel}${branchText ? ` do not list ${branchText}` : " are not listed"}; ${altLabel} institutions are classified separately. Your Government filter is preserved unless you choose the separate option below.`;
+      })()
+    : "";
+
   if (ta) {
     return (
       `சூப்பர்! ${scopeLine} 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவை உடனே ஒப்பிட்டுப் பார்க்கலாம்.\n\n` +
-      `உங்கள் மதிப்பெண்ணும் பிரிவும் AI-க்கு அனுப்பப்படாமல் நேராக நம் பாதுகாப்பான ஒப்பீட்டுக் கருவியில் மட்டுமே பயன்படும். கீழே உள்ள பொத்தானைத் தட்டி கடந்த ஆண்டு குறைந்தபட்ச மதிப்பெண்களையும் கல்லூரிகளையும் பாருங்கள் — இறுதி விருப்ப வரிசை உங்கள் கையில்தான் உள்ளது.`
+      `உங்கள் மதிப்பெண்ணும் பிரிவும் AI-க்கு அனுப்பப்படாமல் நேராக நம் பாதுகாப்பான ஒப்பீட்டுக் கருவியில் மட்டுமே பயன்படும். கீழே உள்ள பொத்தானைத் தட்டி கடந்த ஆண்டு குறைந்தபட்ச மதிப்பெண்களையும் கல்லூரிகளையும் பாருங்கள் — இறுதி விருப்ப வரிசை உங்கள் கையில்தான் உள்ளது.${mismatchNote}`
     );
   }
   return (
     `Great — let’s compare 2024–2026 provisional allotment observations ${scopeLine}.\n\n` +
-    `Your marks and community stay private in your browser and load straight into our deterministic comparison tool below (never sent to AI), so you can review past observations calmly and decide your own shortlist order.`
+    `Your marks and community stay private in your browser and load straight into our deterministic comparison tool below (never sent to AI), so you can review past observations calmly and decide your own shortlist order.${mismatchNote}`
   );
 }
 
@@ -491,14 +505,13 @@ export function proposeM9HandoffActions(
           : "";
 
     const buildPostPayload = (district?: string) => {
-      const effectiveType = resolveEffectiveTypeForDistrict(district, signal.type, signal.branch);
       return {
         mode: "POST_COMPARISON",
         ...(signal.cutoff ? { cutoff: signal.cutoff } : {}),
         ...(signal.community ? { community: signal.community } : {}),
         ...(signal.quota ? { quota: signal.quota } : {}),
         ...(district ? { district } : {}),
-        ...(effectiveType ? { type: effectiveType } : {}),
+        ...(signal.type ? { type: signal.type } : {}),
         ...(signal.branch ? { branch: signal.branch } : {}),
       };
     };
@@ -539,20 +552,40 @@ export function proposeM9HandoffActions(
         validationResult: "VALID",
       });
       if (onlyDist || signal.type || signal.branch) {
-        const effectiveType = resolveEffectiveTypeForDistrict(onlyDist, signal.type, signal.branch);
         proposed.push({
           actionKind: "REQUEST_FILTER_VIEW",
           canonicalIds: {},
           payload: {
             mode: "COLLEGES_GET",
             ...(onlyDist ? { district: onlyDist } : {}),
-            ...(effectiveType ? { type: effectiveType } : {}),
+            ...(signal.type ? { type: signal.type } : {}),
             ...(signal.branch ? { branch: signal.branch } : {}),
           },
           displayLabel: ta ? "பொருந்தும் கல்லூரிகளைப் பார் →" : "Browse matching colleges →",
           requiresConfirmation: true,
           validationResult: "VALID",
         });
+        const altType = findPublicAlternativeType(onlyDist, signal.type, signal.branch);
+        if (altType && onlyDist) {
+          const distLabel = formatDistrictLabel(onlyDist, language);
+          const altLabelTa = altType === "UNIVERSITY" ? "பல்கலைக்கழகக்" : "உறுப்புக்";
+          const altLabelEn = altType === "UNIVERSITY" ? "University" : "Constituent";
+          proposed.push({
+            actionKind: "REQUEST_FILTER_VIEW",
+            canonicalIds: {},
+            payload: {
+              mode: "COLLEGES_GET",
+              district: onlyDist,
+              type: altType,
+              ...(signal.branch ? { branch: signal.branch } : {}),
+            },
+            displayLabel: ta
+              ? `${distLabel} ${altLabelTa} கல்லூரிகளையும் பார் →`
+              : `Also check ${distLabel} ${altLabelEn} colleges →`,
+            requiresConfirmation: true,
+            validationResult: "VALID",
+          });
+        }
       }
     }
     return proposed;
@@ -562,16 +595,15 @@ export function proposeM9HandoffActions(
     if (signal.districts.length >= 2) {
       for (const dist of signal.districts.slice(0, 2)) {
         const distLabel = formatDistrictLabel(dist, language);
-        const effType = resolveEffectiveTypeForDistrict(dist, signal.type, signal.branch);
-        const typeTagTa = effType === "GOVERNMENT" ? " அரசு" : effType === "UNIVERSITY" ? " பல்கலை." : "";
-        const typeTagEn = effType === "GOVERNMENT" ? " Govt" : effType === "UNIVERSITY" ? " Univ" : "";
+        const typeTagTa = signal.type === "GOVERNMENT" ? " அரசு" : signal.type === "UNIVERSITY" ? " பல்கலை." : "";
+        const typeTagEn = signal.type === "GOVERNMENT" ? " Govt" : signal.type === "UNIVERSITY" ? " Univ" : "";
         proposed.push({
           actionKind: "REQUEST_FILTER_VIEW",
           canonicalIds: {},
           payload: {
             mode: "COLLEGES_GET",
             district: dist,
-            ...(effType ? { type: effType } : {}),
+            ...(signal.type ? { type: signal.type } : {}),
             ...(signal.branch ? { branch: signal.branch } : {}),
           },
           displayLabel: ta
@@ -584,16 +616,15 @@ export function proposeM9HandoffActions(
     } else {
       const onlyDist = signal.districts[0];
       const distLabel = onlyDist ? formatDistrictLabel(onlyDist, language) : "";
-      const effType = resolveEffectiveTypeForDistrict(onlyDist, signal.type, signal.branch);
-      const typeTagTa = effType === "GOVERNMENT" ? " அரசு" : effType === "UNIVERSITY" ? " பல்கலை." : "";
-      const typeTagEn = effType === "GOVERNMENT" ? " Govt" : effType === "UNIVERSITY" ? " Univ" : "";
+      const typeTagTa = signal.type === "GOVERNMENT" ? " அரசு" : signal.type === "UNIVERSITY" ? " பல்கலை." : "";
+      const typeTagEn = signal.type === "GOVERNMENT" ? " Govt" : signal.type === "UNIVERSITY" ? " Univ" : "";
       proposed.push({
         actionKind: "REQUEST_FILTER_VIEW",
         canonicalIds: {},
         payload: {
           mode: "COLLEGES_GET",
           ...(onlyDist ? { district: onlyDist } : {}),
-          ...(effType ? { type: effType } : {}),
+          ...(signal.type ? { type: signal.type } : {}),
           ...(signal.branch ? { branch: signal.branch } : {}),
         },
         displayLabel: ta
@@ -602,6 +633,26 @@ export function proposeM9HandoffActions(
         requiresConfirmation: true,
         validationResult: "VALID",
       });
+      const altType = findPublicAlternativeType(onlyDist, signal.type, signal.branch);
+      if (altType && onlyDist) {
+        const altLabelTa = altType === "UNIVERSITY" ? "பல்கலைக்கழகக்" : "உறுப்புக்";
+        const altLabelEn = altType === "UNIVERSITY" ? "University" : "Constituent";
+        proposed.push({
+          actionKind: "REQUEST_FILTER_VIEW",
+          canonicalIds: {},
+          payload: {
+            mode: "COLLEGES_GET",
+            district: onlyDist,
+            type: altType,
+            ...(signal.branch ? { branch: signal.branch } : {}),
+          },
+          displayLabel: ta
+            ? `${distLabel} ${altLabelTa} கல்லூரிகளையும் பார் →`
+            : `Also check ${distLabel} ${altLabelEn} colleges →`,
+          requiresConfirmation: true,
+          validationResult: "VALID",
+        });
+      }
     }
   }
 
