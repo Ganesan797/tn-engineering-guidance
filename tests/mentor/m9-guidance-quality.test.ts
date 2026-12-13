@@ -55,7 +55,8 @@ test("GQ: clarified historical task resumes safely and requires private re-entry
   assert.equal(resumeAction?.payload.cutoff, undefined);
   assert.equal(resumeAction?.payload.community, undefined);
   assert.equal(store.m9Snapshot("gq-pending")?.m9PendingTask?.missingSlots.includes("cutoff"), true);
-  assert.doesNotMatch(JSON.stringify(resumed.conversationState), /195|185|BC|cutoff|community/i);
+  // Slot names are intentionally retained; student-entered values are not.
+  assert.doesNotMatch(JSON.stringify(resumed.conversationState), /195|185|\bBC\b/i);
 
   const reentered = await explainWithMentorAsync({ m9Mode: true, sessionId: "gq-pending", question: "185 BC", language: "en" }, { env: mockEnv, sessionStore: store });
   assert.equal(reentered.m9Effective?.intent, "HISTORICAL_COMPARISON");
