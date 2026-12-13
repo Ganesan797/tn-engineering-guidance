@@ -361,12 +361,17 @@ function resolveAuthoritativeContext(
     language,
     priorInterests: temporaryConversation.preferences,
     priorSearch: temporaryConversation.m9Search,
+    priorPendingTask: temporaryConversation.m9PendingTask,
     explicitPreferences: request.explicitPreferences,
     reset: request.resetTopic || temporaryConversation.resetTriggered,
   }) : undefined;
   const explicitPreferences = effectiveRequest?.educationalInterests ?? sanitizeExplicitPreferences(request.explicitPreferences);
   if (request.m9Mode && effectiveRequest) temporaryConversation = {
-    ...temporaryConversation, maxTurns: 8, preferences: explicitPreferences, m9Search: effectiveRequest.activeSearch,
+    ...temporaryConversation,
+    maxTurns: 8,
+    preferences: explicitPreferences,
+    m9Search: effectiveRequest.activeSearch,
+    m9PendingTask: effectiveRequest.pendingTask ?? undefined,
   };
   const separated: SeparatedMentorContext = {
     governedWorkspace,
@@ -863,6 +868,69 @@ export async function explainWithMentorAsync(
     : null;
   const extraM9Actions = m9Handoff ? proposeM9HandoffActions(m9Handoff, language) : [];
 
+  const pendingTask = separated.effectiveRequest?.pendingTask;
+  if (request.m9Mode && separated.effectiveRequest?.resumedPendingTask && pendingTask) {
+    const needsDistrict = pendingTask.missingSlots.includes("district");
+    const needsSensitiveReentry = pendingTask.missingSlots.some((slot) => slot === "cutoff" || slot === "community");
+    const pendingReply = needsDistrict
+      ? language === "ta"
+        ? "இந்தத் தேடல் முன்பு தொடங்கிய ஒப்பீட்டையே தொடர்கிறது. எந்த மாவட்டத்தைப் பார்க்க வேண்டும்?"
+        : "This continues your earlier comparison request. Which district should I use?"
+      : language === "ta"
+        ? "மாவட்டத்தைப் பொருத்தியுள்ளேன். முந்தைய மதிப்பெண்/கட்-ஆஃப் மற்றும் சமூகப் பிரிவு உரையாடலுக்கு இடையில் சேமிக்கப்படாது; தனிப்பட்ட ஒப்பீட்டு படிவத்தில் அவற்றை மீண்டும் உள்ளிடுங்கள்."
+        : "I’ve applied the district to your earlier comparison. Cutoff and community aren’t retained between messages; re-enter them in the private comparison form to continue."
+    const pendingSignal = m9Handoff
+      ? { ...m9Handoff, isCutoffOrCommunityQuery: needsSensitiveReentry, cutoff: null, community: null, subjectMarks: null, isRawSubjectMarksQuery: false }
+      : null;
+    const pendingActions = !needsDistrict && needsSensitiveReentry && pendingSignal
+      ? proposeM9HandoffActions(pendingSignal, language)
+      : [];
+    const packet = buildMentorGroundingPacket(separated, context, { retrievalStatus: "NOT_INVOKED" });
+    const nextConv = recordServerTurn(temporaryConversation, "[pending-task-resumed]", pendingReply, "DETERMINISTIC");
+    sessionStore.saveTurn(request.sessionId, nextConv);
+    const res: MentorResponse = {
+      status: "ok",
+      responseStatus: "DETERMINISTIC",
+      mentorMode: providerMode,
+      providerMode,
+      explanationSource: "NONE",
+      provider: "none",
+      route: "DETERMINISTIC",
+      contextOutcome: context.context_outcome,
+      language,
+      disclosure,
+      provenance,
+      reply: pendingReply,
+      contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeReset: temporaryConversation.turnCount >= 1,
+        extraActions: pendingActions,
+      }),
+      suggestedFollowUps: [],
+      officialEscalation: null,
+      conversationState: nextConv,
+      groundingPacket: packet,
+      fallbackSource: null,
+      validatorError: null,
+      ...m9EffectivePayload,
+    };
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: res.mentorMode,
+      provider: res.provider,
+      response_status: res.responseStatus,
+      validation_result: "BYPASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "PENDING_TASK_RESUMED",
+      latency_ms: Date.now() - started,
+    });
+    return res;
+  }
+
   if (
     request.m9Mode &&
     m9Handoff?.isCutoffOrCommunityQuery &&
@@ -1100,6 +1168,7 @@ export async function explainWithMentorAsync(
     retrievedKnowledge,
   });
 
+  const localM9Fallback = Boolean(request.m9Mode && !options.explanationProvider && !options.provider && !useExternalProvider);
   let activeProvider: MentorExplanationProvider;
   if (options.explanationProvider) {
     activeProvider = options.explanationProvider;
@@ -1107,6 +1176,11 @@ export async function explainWithMentorAsync(
     activeProvider = new MockMentorExplanationProvider(options.provider);
   } else if (useExternalProvider) {
     activeProvider = createAuthorizedGeminiProvider(env, options.geminiProvider);
+  } else if (localM9Fallback) {
+    activeProvider = {
+      name: "mock",
+      async explain() { return { reply: vettedFallbackReply() }; },
+    };
   } else {
     activeProvider = new MockMentorExplanationProvider();
   }
@@ -1157,14 +1231,14 @@ export async function explainWithMentorAsync(
 
     // Mandatory post-generation validation for ALL providers (zero bypass paths)
     let reply = result.reply;
-    let responseStatus: MentorResponseStatus = "AI_ASSISTED_MOCK";
-    let validationResult: "PASS" | "FALLBACK" = "PASS";
-    let usedProvider: MentorResponse["provider"] = activeProvider.name;
+    let responseStatus: MentorResponseStatus = localM9Fallback ? "FALLBACK" : "AI_ASSISTED_MOCK";
+    let validationResult: "PASS" | "FALLBACK" = localM9Fallback ? "FALLBACK" : "PASS";
+    let usedProvider: MentorResponse["provider"] = localM9Fallback ? "none" : activeProvider.name;
     let route: MentorResponse["route"] =
-      activeProvider.name === "mock" ? "AI_EXPLANATION_MOCK" : "AI_EXPLANATION_PROVIDER";
+      localM9Fallback ? "DETERMINISTIC" : activeProvider.name === "mock" ? "AI_EXPLANATION_MOCK" : "AI_EXPLANATION_PROVIDER";
     let explanationSource: ExplanationSource =
-      activeProvider.name === "mock" ? "MOCK_PROVIDER" : "EXTERNAL_PROVIDER";
-    let fallbackSource: MentorFallbackSource | null = null;
+      localM9Fallback ? "NONE" : activeProvider.name === "mock" ? "MOCK_PROVIDER" : "EXTERNAL_PROVIDER";
+    let fallbackSource: MentorFallbackSource | null = localM9Fallback ? "OTHER" : null;
     let validatorError: { readonly category: string; readonly detail: string } | null = null;
 
     try {
@@ -1247,7 +1321,7 @@ export async function explainWithMentorAsync(
       retrieval_status: groundingPacket.retrievalStatus,
       fallback_source: fallbackSource,
       validator_category: validatorError?.category ?? null,
-      provider_status: validationResult === "FALLBACK" ? "VALIDATOR_FALLBACK" : "OK",
+      provider_status: localM9Fallback ? "LOCAL_VETTED_FALLBACK" : validationResult === "FALLBACK" ? "VALIDATOR_FALLBACK" : "OK",
       latency_ms: latencyMs,
     });
     return res;

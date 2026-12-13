@@ -1,6 +1,6 @@
 # M9 Guidance Quality — Comparative Review and Bounded Execution (2026-12-13)
 
-**Authority:** owner-requested planning and bounded preparation; **implementation NOT STARTED**; owner-only model tests NOT RUN. Baseline: main at b8d9645a3eba21a14c0078ff0b0e44474a021f3f (PR #3 merged). Existing restricted pilot is https://tn-guidance-pilot.onrender.com/; deployed SHA not independently established in this review.
+**Authority:** This paragraph preserves the original planning snapshot; current implementation and verification state is recorded in `docs/planning/current_execution_plan.md` and `PROJECT_STATUS.md`. GPT/Gemini owner-only comparisons remain NOT_RUN. Planning began from main `b8d9645a3eba21a14c0078ff0b0e44474a021f3f` (PR #3 merged); the bounded GQ implementation was based on newer verified main `6f36d36b3b7c6c9c0e50811f5ca1f850e9800dc2`. Existing restricted pilot is https://tn-guidance-pilot.onrender.com/; deployed SHA was not independently established.
 
 ## Mission / non-negotiables
 
@@ -60,4 +60,4 @@ Do not send unredacted marks/community/MPC scores, real students' data, account 
 - OpenAI API overview: https://platform.openai.com/docs/overview
 - Google Gemini developer documentation: https://ai.google.dev/gemini-api/docs/get-started
 
-**State:** GQ-01 PLAN_PREPARED / EVALUATION_NOT_RUN; GQ-02–05 NOT_STARTED; real student Gemini NOT_AUTHORIZED.
+**Historical kickoff state (superseded):** GQ-01 PLAN_PREPARED / EVALUATION_NOT_RUN; GQ-02–05 NOT_STARTED. The current execution and verification state is recorded at the top of `docs/planning/current_execution_plan.md` and `PROJECT_STATUS.md`. GPT/Gemini external comparisons remain NOT_RUN absent owner-only QA authorization; real-student Gemini remains NOT_AUTHORIZED.

@@ -25,6 +25,7 @@ export interface M9Stage3HandoffSignal {
   readonly subjectMarks: M9SubjectMarks | null;
   readonly isRawSubjectMarksQuery: boolean;
   readonly districts: readonly string[];
+  readonly explicitCollegeCodes: readonly string[];
   readonly type: "GOVERNMENT" | "AIDED" | "SFC" | "UNIVERSITY" | "CONSTITUENT" | null;
   readonly branch: string | null;
   readonly isCutoffOrCommunityQuery: boolean;
@@ -43,7 +44,7 @@ const VALID_BRANCHES = new Set(
 
 const DISTRICT_PATTERNS: readonly { district: string; taLabel: string; pattern: RegExp }[] = [
   { district: "Chennai", taLabel: "சென்னை", pattern: /\b(?:chennai|madras)\b|சென்னை/i },
-  { district: "Coimbatore", taLabel: "கோவை", pattern: /\b(?:coimbatore|kovai)\b|கோவை|கோயம்புத்தூர்/i },
+  { district: "Coimbatore", taLabel: "கோவை", pattern: /\b(?:coimbatore|kovai|cbe)\b|கோவை|கோயம்புத்தூர்/i },
   { district: "Madurai", taLabel: "மதுரை", pattern: /\bmadurai\b|மதுரை/i },
   { district: "Tiruchirappalli", taLabel: "திருச்சி", pattern: /\b(?:tiruchirappalli|trichy)\b|திருச்சி/i },
   { district: "Salem", taLabel: "சேலம்", pattern: /\bsalem\b|சேலம்/i },
@@ -65,6 +66,19 @@ const DISTRICT_PATTERNS: readonly { district: string; taLabel: string; pattern: 
 ];
 
 const DISTRICT_TA_MAP = new Map(DISTRICT_PATTERNS.map((d) => [d.district, d.taLabel]));
+
+/** Exact approved aliases only; short ambiguous acronyms are not treated as college identities. */
+export function detectM9NamedCollegeCodes(question: string): string[] {
+  const q = question.toLocaleLowerCase();
+  return Object.entries(COHORT_300_METADATA)
+    .filter(([, meta]) => meta.aliases.some((alias) => {
+      const normalized = alias.trim().toLocaleLowerCase();
+      if (normalized.length < 2) return false;
+      const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "u").test(q);
+    }))
+    .map(([code]) => code);
+}
 
 function isNegatedOccurrence(question: string, index: number, length: number): boolean {
   const prefix = question.slice(0, index);
@@ -128,8 +142,9 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
   { code: "CS", taLabel: "CS (கணினி அறிவியல்)", enLabel: "CSE / CS", pattern: /\b(?:CSE|Computer\s+Science)\b|\bCS\b|கம்ப்யூட்டர்\s*சயின்ஸ்|கணினி\s*அறிவியல்/i },
   { code: "AD", taLabel: "AD (AI & DS)", enLabel: "AI & DS", pattern: /\b(?:AI\s*&?\s*DS|AIDS|Artificial\s+Intelligence)\b|செயற்கை\s*நுண்ணறிவு/i },
   { code: "EC", taLabel: "EC (ECE)", enLabel: "ECE", pattern: /\b(?:ECE|Electronics\s+and\s+Communication)\b|\bEC\b|எலக்ட்ரானிக்ஸ்/i },
+  { code: "EI", taLabel: "EI (மின்னணு மற்றும் கருவியியல்)", enLabel: "Electronics and Instrumentation (EI)", pattern: /\b(?:electronics\s+and\s+instrumentation(?:\s+engineering)?|EI)\b/i },
   { code: "EE", taLabel: "EE (EEE)", enLabel: "EEE", pattern: /\b(?:EEE|Electrical\s+and\s+Electronics)\b|\bEE\b/i },
-  { code: "IC", taLabel: "IC (கருவியியல் மற்றும் கட்டுப்பாட்டுப் பொறியியல்)", enLabel: "Instrumentation and Control", pattern: /\b(?:instrumentation(?:\s+and\s+control)?|control\s+and\s+instrumentation)\b|கருவியியல்/i },
+  { code: "IC", taLabel: "IC (கருவியியல் மற்றும் கட்டுப்பாட்டுப் பொறியியல்)", enLabel: "Instrumentation and Control", pattern: /\b(?:instrumentation(?:\s+and\s+control)?|control\s+and\s+instrumentation|IC)\b|கருவியியல்/i },
   { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\b(?:mech|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்|இயந்திரப்\s*பொறியியல(?:்|ில்|ுக்கு|ை|்?பற்றி)?/i },
   // Keep the standalone code case-sensitive so common English "me" is not a branch filter.
   { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\bME\b/ },
@@ -226,18 +241,14 @@ function extractDistricts(question: string, preferences?: StudentPreferenceConte
   }
   if (qDistricts.length > 0) return [...new Set(qDistricts)];
 
-  // Unambiguous single-campus college aliases (never infer ambiguous acronyms like "CIT")
-  if (/\bceg\b|கிண்டி\s*பொறியியல்/i.test(question) && VALID_DISTRICTS.has("Chennai")) {
-    return ["Chennai"];
-  }
-  if ((/\bgct\b/i.test(question) || /\bpsg\b/i.test(question)) && VALID_DISTRICTS.has("Coimbatore")) {
-    return ["Coimbatore"];
-  }
-  if (/\btce\b/i.test(question) && VALID_DISTRICTS.has("Madurai")) {
-    return ["Madurai"];
-  }
-  if (/\bmit\b/i.test(question) && VALID_DISTRICTS.has("Chengalpattu")) {
-    return ["Chengalpattu"];
+  // A single named institution may supply its governed district. Multiple named
+  // institutions never collapse into one district filter.
+  const namedCodes = detectM9NamedCollegeCodes(question);
+  const namedDistricts = [...new Set(namedCodes
+    .map((code) => COHORT_300_METADATA[code]?.district.trim())
+    .filter((district): district is string => Boolean(district && VALID_DISTRICTS.has(district))))];
+  if (namedDistricts.length === 1 && namedCodes.length === 1) {
+    return namedDistricts;
   }
 
   const prefLoc = preferences?.location ?? "";
@@ -272,8 +283,26 @@ function extractInstitutionType(
 function extractBranch(
   question: string,
   preferences?: StudentPreferenceContext,
-  suppressSubjectChemistry = false
+  suppressSubjectChemistry = false,
+  namedCollegeCodes: readonly string[] = []
 ): string | null {
+  if (namedCollegeCodes.length > 0) {
+    const terms = question.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+    const stop = new Set(["engineering", "technology", "and", "the", "at", "in", "for", "what", "about", "course", "branch", "college", "programme", "program"]);
+    const requestedTerms = new Set(terms.filter((term) => term.length >= 4 && !stop.has(term)));
+    const candidates = HISTORICAL_OBSERVATIONS.getAllGovernedOfferings().filter((offering) => namedCollegeCodes.includes(offering.collegeCode));
+    const scores = new Map<string, number>();
+    for (const offering of candidates) {
+      const code = offering.programmeCode.toUpperCase();
+      const codeMatch = new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, "iu").test(question);
+      const nameTerms = offering.programmeName.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+      const score = codeMatch ? 100 : nameTerms.filter((term) => requestedTerms.has(term)).length;
+      if (score > 0) scores.set(code, Math.max(scores.get(code) ?? 0, score));
+    }
+    const best = Math.max(0, ...scores.values());
+    const matches = [...scores].filter(([, score]) => score === best).map(([code]) => code);
+    if (best > 0 && matches.length === 1) return matches[0] ?? null;
+  }
   for (const rule of BRANCH_RULES) {
     if (suppressSubjectChemistry && rule.code === "CH") continue;
     if (firstPositiveMatch(question, rule.pattern) && VALID_BRANCHES.has(rule.code)) {
@@ -324,6 +353,7 @@ export function detectM9Stage3Handoff(
   const cutoff = isRawSubjectMarksQuery ? (subjectMarks?.computedCutoff ?? null) : extractCutoff(question);
   const community = extractCommunity(question, cutoff !== null);
   const quota = extractQuota(question);
+  const explicitCollegeCodes = detectM9NamedCollegeCodes(question);
   const educationalOnly = effectiveRequest?.intent === "EDUCATIONAL_EXPLORATION";
   const clarificationOnly = effectiveRequest?.intent === "CLARIFICATION";
   const effectiveFilters = educationalOnly || clarificationOnly ? {} : effectiveRequest?.activeSearch;
@@ -336,8 +366,8 @@ export function detectM9Stage3Handoff(
     ? (effectiveFilters?.institutionType as M9Stage3HandoffSignal["type"] | undefined) ?? null
     : extractInstitutionType(question, preferences);
   const branch = effectiveRequest
-    ? clarificationOnly ? null : educationalOnly ? extractBranch(question, preferences, isRawSubjectMarksQuery) : effectiveFilters?.branch ?? null
-    : extractBranch(question, preferences, isRawSubjectMarksQuery);
+    ? clarificationOnly ? null : educationalOnly ? extractBranch(question, preferences, isRawSubjectMarksQuery, explicitCollegeCodes) : effectiveFilters?.branch ?? null
+    : extractBranch(question, preferences, isRawSubjectMarksQuery, explicitCollegeCodes);
 
   const isCutoffOrCommunityQuery =
     isRawSubjectMarksQuery ||
@@ -347,7 +377,7 @@ export function detectM9Stage3Handoff(
         question.trim().length <= 24));
 
   const isCollegeFilterQuery =
-    (districts.length > 0 || type !== null) &&
+    (districts.length > 0 || type !== null || explicitCollegeCodes.length > 0) &&
     (/\b(?:colleges?|clg|list|show|browse|filter|find)\b|கல்லூரி|பட்டியல்|பார்க்க|காட்டு/i.test(question) ||
       question.trim().split(/\s+/).length <= 8);
 
@@ -358,6 +388,7 @@ export function detectM9Stage3Handoff(
     subjectMarks,
     isRawSubjectMarksQuery,
     districts,
+    explicitCollegeCodes,
     type,
     branch,
     isCutoffOrCommunityQuery,
@@ -591,6 +622,26 @@ export function proposeM9HandoffActions(
     return proposed;
   }
 
+  if (signal.explicitCollegeCodes.length > 0) {
+    for (const collegeCode of signal.explicitCollegeCodes.slice(0, 2)) {
+      const meta = COHORT_300_METADATA[collegeCode];
+      if (!meta) continue;
+      const offerings = OFFERINGS_BY_COLLEGE.get(collegeCode);
+      if (!offerings?.size || (signal.branch && !offerings.has(signal.branch))) continue;
+      proposed.push({
+        actionKind: "OPEN_COLLEGE",
+        canonicalIds: { collegeCode },
+        payload: { collegeCode },
+        displayLabel: ta
+          ? `${meta.name} (${collegeCode}) — கல்லூரி விவரங்களைத் திறக்கவும் →`
+          : `Open ${meta.name} (${collegeCode}) details →`,
+        requiresConfirmation: false,
+        validationResult: "VALID",
+      });
+    }
+    return proposed;
+  }
+
   if (signal.districts.length > 0 || signal.type) {
     if (signal.districts.length >= 2) {
       for (const dist of signal.districts.slice(0, 2)) {
@@ -697,14 +748,7 @@ export function buildM9DirectoryGrounding(input: {
   branchOverviews: M9ApprovedBranchOverview[];
 } {
   const { signal, question, preferences, language } = input;
-  const normalizedQuestion = question.toLocaleLowerCase();
-  const explicitlyNamedColleges = Object.entries(COHORT_300_METADATA)
-    .filter(([, meta]) => meta.aliases.some((alias) => {
-      const normalizedAlias = alias.trim().toLocaleLowerCase();
-      const escapedAlias = normalizedAlias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return normalizedAlias.length > 1 && new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapedAlias}(?=$|[^\\p{L}\\p{N}])`, "u").test(normalizedQuestion);
-    }))
-    .map(([code]) => code);
+  const explicitlyNamedColleges = detectM9NamedCollegeCodes(question);
   const asksColleges =
     signal.districts.length > 0 ||
     signal.type !== null ||

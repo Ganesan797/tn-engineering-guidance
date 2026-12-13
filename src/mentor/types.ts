@@ -49,12 +49,20 @@ export interface ActiveFilterContext {
 
 export type M9SlotOperation = "SET" | "REPLACE" | "CLEAR" | "KEEP" | "UNSPECIFIED";
 export type M9Intent = "EDUCATIONAL_EXPLORATION" | "COLLEGE_EVIDENCE" | "DIRECTORY_SEARCH" | "HISTORICAL_COMPARISON" | "CANONICAL_RULE" | "CLARIFICATION";
+export type M9PendingSlot = "district" | "branch" | "institutionType" | "cutoff" | "community" | "college" | "programme";
 export interface M9SearchState {
   readonly district?: string;
   /** Explicit multi-district scope retained separately; never coerced to one district. */
   readonly districts?: readonly string[];
   readonly branch?: string;
   readonly institutionType?: string;
+}
+/** Only non-sensitive intent and governed search slots are retained for the bounded session. */
+export interface M9PendingTask {
+  readonly intent: Exclude<M9Intent, "CLARIFICATION">;
+  readonly activeSearch: M9SearchState;
+  readonly missingSlots: readonly M9PendingSlot[];
+  readonly expiresAt: number;
 }
 export interface M9RequestOperations {
   readonly district: M9SlotOperation;
@@ -68,6 +76,8 @@ export interface M9EffectiveRequest {
   readonly operations: M9RequestOperations;
   readonly clarification: string | null;
   readonly explicitCurrentFilters: M9SearchState;
+  readonly pendingTask: M9PendingTask | null;
+  readonly resumedPendingTask: boolean;
 }
 
 export interface SelectedEvidenceSummary {
@@ -258,6 +268,7 @@ export interface TemporaryConversationState {
   readonly maxTurns?: number;
   readonly preferences?: StudentPreferenceContext;
   readonly m9Search?: M9SearchState;
+  readonly m9PendingTask?: M9PendingTask;
   readonly topicId: MentorTopicId;
   readonly turnCount: number;
   readonly recentTurns: readonly ConversationTurnRecord[];

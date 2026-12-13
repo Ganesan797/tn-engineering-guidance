@@ -263,6 +263,7 @@ export function detectRequestedBranchCodes(question: string): string[] {
   const rules: readonly { code: string; pattern: RegExp }[] = [
     { code: "CS", pattern: /\b(?:cse|cs|computer\s+science)\b/i },
     { code: "EC", pattern: /\b(?:ece|ec|electronics\s+and\s+communication)\b/i },
+    { code: "EI", pattern: /\b(?:ei|electronics\s+and\s+instrumentation)\b/i },
     { code: "EE", pattern: /\b(?:eee|ee|electrical\s+and\s+electronics)\b/i },
     { code: "IC", pattern: /\b(?:instrumentation(?:\s+and\s+control)?|control\s+and\s+instrumentation)\b|கருவியியல்/i },
     { code: "ME", pattern: /\b(?:mech|me|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்|இயந்திரப்\s*பொறியியல(?:்|ில்|ுக்கு|ை|்?பற்றி)?/i },

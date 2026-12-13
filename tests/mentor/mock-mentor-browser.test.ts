@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 
-test("Mentor Browser & HTTP Integration Audit (320px, 360px, 390px, 1280px)", async () => {
+test("Mentor Browser & HTTP Integration Audit (320px, 360px, 390px, 1280px, 1440px)", async () => {
   // Start local mvp-server with MENTOR_QA_ENABLED=1 and MENTOR_QA_PROVIDER=mock
   const serverProc = spawn(
     process.execPath,
@@ -48,7 +48,7 @@ test("Mentor Browser & HTTP Integration Audit (320px, 360px, 390px, 1280px)", as
     const homeHtml = await homeRes.text();
     assert.ok(!homeHtml.includes("mentor-explain-details"), "Homepage must not expose Mentor widget");
 
-    // 3. Headless Chrome UI + Layout checks across 320px, 360px, 390px, 1280px
+    // 3. Headless Chrome UI + Layout checks across 320px, 360px, 390px, 1280px, 1440px
     const chromePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
     let chromeProc;
     try {
@@ -126,8 +126,8 @@ test("Mentor Browser & HTTP Integration Audit (320px, 360px, 390px, 1280px)", as
         sessionId
       );
 
-      // Check 320px, 360px, 390px, 1280px zero overflow with collapsed & expanded Mentor panel
-      for (const width of [320, 360, 390, 1280]) {
+      // Check 320px, 360px, 390px, 1280px, 1440px zero overflow with collapsed & expanded Mentor panel
+      for (const width of [320, 360, 390, 1280, 1440]) {
         await sendCdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 768 }, sessionId);
         const overflow = await sendCdp(
           "Runtime.evaluate",
