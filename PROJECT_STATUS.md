@@ -1,5 +1,13 @@
 # TN Engineering Guidance — Project Status
 
+## Active Owner Review — M9 Guidance Quality (2026-12-13)
+
+**Current priority:** The owner’s live phone experiment found that “Cbe” did not resolve as Coimbatore, the follow-up “Coimbatore” did not visibly resume the original CSE cutoff comparison, and a GCT Instrumentation question received lengthy general curricular fallback. The CR-01–04 reliability foundation is preserved; **conversation/task completion** is the next milestone, not more college records or optional voice.
+
+**Project plan:** [M9 Guidance Quality review and execution](docs/planning/m9_guidance_quality_review_and_execution_2026-12-13.md) and [synthetic multilingual benchmark](review-evidence/m9-guidance-quality/benchmark_v1.json). Explicit GQ-01 comparative evaluation → GQ-02 aliases/pending clarification → GQ-03 verified answer/action ordering → optional GQ-04 semantic interpreter **only if evidence supports it** → GQ-05 owner UX/deployment acceptance. GPT/Gemini are language-understanding comparators **not TNEA authorities**. No model-generated admission facts or persistent cutoff/community.
+
+**Baseline:** Main verified at `b8d9645a3eba21a14c0078ff0b0e44474a021f3f` (CR-04 PR #3 merged). Live Render deployment SHA was not independently verified through the available public endpoint. **Status:** `GQ01 = PREPARED / MODEL_BENCHMARK_NOT_RUN`; `GQ02–GQ05 = NOT_STARTED`; `REAL_STUDENT_GEMINI_USE = NOT_AUTHORIZED`. This planning branch has no app-code changes, no deployment, and no real-student testing. Historical status entries below retain their original snapshots.
+
 ## Active Owner Priority — M9 Conversation Reliability (2026-12-12)
 
 **Decision:** Repair the underlying request/state architecture **before** optional voice or adding college-specific fact cards. A four-turn owner phone conversation exposed sticky preference regexes (including negation), inferred `machines → ME` search bias, hardcoded example colleges, a deterministic response labeled as AI, and correction replies that did not prove a server-side filter clear. See [M9 pre-student-review execution plan](docs/planning/m9_pre_student_review_execution_plan.md#m9-cr--conversation-reliability-focused-architecture-and-implementation-plan-owner-direction-2026-12-12).

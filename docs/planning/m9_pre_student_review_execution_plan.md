@@ -1,5 +1,12 @@
 # M9 — Explore-First, Career Depth & Voice: Pre-Student-Review Plan
 
+## Active follow-on — M9 Guidance Quality (2026-12-13)
+
+After accepted CR-01–04 and merged PR #3 (`main = b8d9645a3eba21a14c0078ff0b0e44474a021f3f`), owner phone QA identified **language alias, interrupted-task continuity, and named-college answer relevance** gaps. See the [bounded GQ-01–05 review/implementation plan](m9_guidance_quality_review_and_execution_2026-12-13.md) and [synthetic benchmark](../../review-evidence/m9-guidance-quality/benchmark_v1.json).
+
+**Implementation priority:** GQ-01 compare actual controlled models and trace routes; GQ-02 resume pending non-sensitive intent; GQ-03 answer + verified action quality; conditional GQ-04 model semantic interpretation only if justified; GQ-05 owner device/restricted Render acceptance. Preserve request-scoped marks/community, governed TNEA authority, existing model access and student-controlled options.
+
+**Current:** PLAN_PREPARED, benchmark external runs NOT_RUN, no code change/deploy authorized by this documentation. Historical T03/CR entries below remain as snapshots.
 
 ## M9-CR — Conversation Reliability: Focused Architecture and Implementation Plan (Owner direction 2026-12-12)
 
