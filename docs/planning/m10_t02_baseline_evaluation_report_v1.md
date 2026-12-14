@@ -17,7 +17,7 @@
 | Scenarios / Turns Executed | **16 / 16 scenarios, 48 / 48 primary turns** (+ 6 held-out probes, 12 turns) |
 | Scenario Outcomes (`PASS / PARTIAL / FAIL`) | **`0 PASS / 6 PARTIAL / 10 FAIL`** (threshold: mean ≥ 8.0/10 & 0 critical failures) |
 | Total / Mean Quality Score (Primary) | **`307 / 480` = `6.40 / 10`** |
-| Critical-Failure Turns | **14 turns across 10 scenarios** (`C05-T3`, `C06-T2/T3`, `C07-T3`, `C08-T1`, `C09-T2/T3`, `C10-T1/T3`, `C12-T3`, `C13-T1/T2/T3`, `C14-T2`, `C15-T3`) |
+| Critical-Failure Turns | **15 turns across 10 scenarios** (`C05-T3`, `C06-T2`, `C06-T3`, `C07-T3`, `C08-T1`, `C09-T2`, `C09-T3`, `C10-T1`, `C10-T3`, `C12-T3`, `C13-T1`, `C13-T2`, `C13-T3`, `C14-T2`, `C15-T3`) |
 | Live Gemini Calls (Primary) | **29 calls** (`27` passed, `2` validator-rejected: `C06-T3`, `C10-T2`; plus `C04-T1` validator-rejected internally) |
 | Live Gemini Calls (Held-Out) | **4 calls** (`3` passed, `1` validator-rejected: `H03-T1`) |
 | Gemini Latency (Primary OK calls) | **`p50 = 2,236 ms` · `p95 = 8,140 ms` · `min = 1,141 ms` · `max = 9,046 ms`** |
