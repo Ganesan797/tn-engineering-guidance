@@ -1,5 +1,14 @@
 # Current execution plan
 
+## M10-T01 — Primary student dialogue source restored (2026-12-14)
+
+On `codex/m10-t01-benchmark`, all 16 owner-supplied synthetic conversations / 48 exact turns have been restored from the earlier owner message, with complete scenario-level expected outcomes and proposed per-turn evaluation annotations. The earlier blocker `BLOCKED_ON_OWNER_DIALOGUES` is resolved. **Next:** validate the fixture; owner reviews rubric and benchmark; only then authorize M10-T02 unchanged-baseline execution. No Mentor implementation, live provider comparison, merge, deployment or wider student use has occurred. See [M10 benchmark contract](m10_student_conversation_benchmark_contract_v1.md).
+
+
+## M10-T01 — Student conversation benchmark contract (2026-12-14)
+
+Verified source: `origin/main = 32bb2eb6a8167ec2c7654c0a79df77003b7555b0`. The [single M10 evaluation contract](m10_student_conversation_benchmark_contract_v1.md) defines 16 scenario outcomes, per-turn evidence and answer-policy fields, a 0–2 × five-dimension rubric, critical-failure overrides, held-out generalization probes and the later M10-T02 baseline protocol. The [machine-readable register](m10_student_conversation_benchmark_v1.json) and [schema](m10_student_conversation_benchmark_v1.schema.json) have **16 scenario entries and 0 of 48 required turns**, because the owner's original three-turn text/full expected outcomes were not supplied. The completion validator must fail until those exact prompts are recovered and owner-approved. `M10_T01 = BLOCKED_ON_OWNER_DIALOGUES`; thresholds `PROPOSED`; M10-T02 and feature implementation `NOT_STARTED`. No live model call, merge or deployment.
+
 ## Active execution — GQ-05B Conversational Correctness (2026-12-14)
 
 **Current verified base:** `origin/main = 3564bf1c0823765f50225522fca70f7882cd49f5`; GQ-04/04B already merged. Antigravity GQ-05 local owner-authorized browser/provider scenarios found five generic language, context and response defects. Engineering 500/500 PASS and deployed SHA/auth checks do not establish student experience acceptance; authenticated owner-only Render Mentor conversations remain untested.
