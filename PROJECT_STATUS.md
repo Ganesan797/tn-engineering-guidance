@@ -1,5 +1,12 @@
 # TN Engineering Guidance — Project Status
 
+## Current execution — GQ-05B Conversation Correctness (2026-12-14)
+
+**Source:** verified main `3564bf1c0823765f50225522fca70f7882cd49f5`, with GQ-04 and GQ-04B merged and deployed on the existing restricted Render pilot according to Antigravity's version/auth checks. Antigravity GQ-05 exploratory journeys returned `HOLD_WITH_BOUNDED_FIX` even though clean-clone typecheck and 500/500 tests passed. Its owner-only Gemini check was local, not authenticated against Render. The Antigravity local report commit `fbba7fa` has not been pushed or incorporated.
+
+**Next bounded task:** `GQ-05B` — shared fixes for false short branch codes (English `at`), personalized career intent short-circuit, multi-college comparison context/filter bias, Tanglish cutoff intent, beginner starter actions and Tamil direct-offering/response completeness. Distinguish governed TNEA facts, reviewed educational guidance, unknown institution-specific facts, and Gemini only for authorized grounded personalized explanation. Preserve sensitive request-scoped admission criteria, source labels and non-ranking. **Plan:** [GQ-05B execution contract](docs/planning/m9_gq05b_conversation_correctness_and_llm_authority_2026-12-14.md). `GQ05B = PLAN_RECORDED / IMPLEMENTATION_NOT_RUN`; `GQ05 = HOLD_WITH_BOUNDED_FIX`; no new deployment or student observation accepted.
+
+
 ## Active Owner Review — M9 Guidance Quality (2026-12-14)
 
 **Current task:** GQ-04 knowledge-first answer selection on isolated branch `codex/m9-gq04-knowledge-first`, based on verified `origin/main = eaade8f32116e67af89ffeef46b051d95f4f49db`. GQ-02/03 are already integrated in that baseline. Candidate work selects one of five answer policies before provider dispatch: governed deterministic, reviewed educational, clarification, grounded Gemini explanation, or unknown / official verification required. It preserves request-scoped admission inputs, the typed pending-task contract, M8 behavior, and source labels. It does not change model, access, or admission-data authority.
