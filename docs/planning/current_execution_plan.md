@@ -1,5 +1,14 @@
 # Current execution plan
 
+## Active execution — GQ-05B Conversational Correctness (2026-12-14)
+
+**Current verified base:** `origin/main = 3564bf1c0823765f50225522fca70f7882cd49f5`; GQ-04/04B already merged. Antigravity GQ-05 local owner-authorized browser/provider scenarios found five generic language, context and response defects. Engineering 500/500 PASS and deployed SHA/auth checks do not establish student experience acceptance; authenticated owner-only Render Mentor conversations remain untested.
+
+**Task and student outcomes:** Fix generic parser collision (`at` ≠ branch AT absent explicit branch context), personalized interest routing, all named college contexts without first-institution filter bias, Tanglish cutoff-to-historical handoff, beginner starter options, Tamil offering lookup, and complete Tamil prose. Preserve existing evidence-aware guided fees/placements and rule that Gemini only interprets/explains within approved constraints, never supplies missing TNEA facts. See [GQ-05B task/outcome/acceptance](m9_gq05b_conversation_correctness_and_llm_authority_2026-12-14.md).
+
+**Execution gate:** One Codex branch from that base → reproduce/repair with general regression fixtures → full typecheck/offline/privacy/browser → push candidate without merging → Antigravity retest including controlled owner-only live Gemini → owner restricted-pilot phone acceptance. `PLAN_RECORDED; IMPLEMENTATION_NOT_RUN; GQ05_HOLD`. Antigravity docs evidence at local `fbba7fa` not pushed; reconcile without overwriting newer controls.
+
+
 ## Current execution — M9 Guidance Quality / GQ-04B (2026-12-14)
 
 **Baseline:** exact verified `origin/main = eaade8f32116e67af89ffeef46b051d95f4f49db`; GQ-02/03 are integrated. Candidate branch: `codex/m9-gq04-knowledge-first`.
