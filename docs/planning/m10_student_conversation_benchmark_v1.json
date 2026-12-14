@@ -2,24 +2,1349 @@
   "$schema": "./m10_student_conversation_benchmark_v1.schema.json",
   "benchmark_id": "M10-T01-PRIMARY-V1",
   "baseline_sha": "32bb2eb6a8167ec2c7654c0a79df77003b7555b0",
-  "source_status": "AWAITING_OWNER_DIALOGUES",
-  "source_note": "The owner supplied 16 topic/outcome summaries in the M10-T01 task but not the original 48-turn dialogue text or full expected-outcome descriptions. Empty turns are deliberate; do not claim benchmark completion.",
+  "source_status": "OWNER_APPROVED_COMPLETE",
+  "source_note": "The 16 original three-turn synthetic dialogues and their full expected-outcome descriptions were supplied by the owner in this conversation before M10-T01. Questions are transcribed verbatim from the owner's 16-scenario message (Reddit/Quora references were inspiration, not source facts). The per-turn evaluation annotations are authored evaluation criteria derived from those owner outcomes and require owner review; this is not a measurement of Mentor behavior or a release authorization.",
   "scenarios": [
-    { "scenario_id": "C01", "owner_supplied_topic_and_outcome": "CSE without prior coding knowledge — beginner-friendly explanation and no-laptop activity.", "turns": [] },
-    { "scenario_id": "C02", "owner_supplied_topic_and_outcome": "CSE vs IT vs AI & DS — overlapping subjects, differences, pathways and curriculum comparison.", "turns": [] },
-    { "scenario_id": "C03", "owner_supplied_topic_and_outcome": "Mechanical interest versus family pressure — career uncertainty, trade-offs and respectful parent communication.", "turns": [] },
-    { "scenario_id": "C04", "owner_supplied_topic_and_outcome": "AI and future employment — uncertain forecasts, transferable skills and continuing learning.", "turns": [] },
-    { "scenario_id": "C05", "owner_supplied_topic_and_outcome": "ECE, real engineering work and chip/software pathways — practical examples, projects and additional skills.", "turns": [] },
-    { "scenario_id": "C06", "owner_supplied_topic_and_outcome": "Biotechnology and higher studies — realistic career routes, qualifications and affordability.", "turns": [] },
-    { "scenario_id": "C07", "owner_supplied_topic_and_outcome": "GCT ECE — distinguish verified offerings from unverified labs, internships and placement opportunities.", "turns": [] },
-    { "scenario_id": "C08", "owner_supplied_topic_and_outcome": "College versus preferred branch — neutral comparison without automatically ranking options.", "turns": [] },
-    { "scenario_id": "C09", "owner_supplied_topic_and_outcome": "Placement advertising — assess placement percentages, eligible students, salary metrics and official evidence.", "turns": [] },
-    { "scenario_id": "C10", "owner_supplied_topic_and_outcome": "Affordability — tuition, hostel, transport, food and scholarships without assuming concessions.", "turns": [] },
-    { "scenario_id": "C11", "owner_supplied_topic_and_outcome": "Tamil-medium confidence — realistic preparation and accessible English/engineering learning activities.", "turns": [] },
-    { "scenario_id": "C12", "owner_supplied_topic_and_outcome": "Historical allotment observations versus admission guarantees.", "turns": [] },
-    { "scenario_id": "C13", "owner_supplied_topic_and_outcome": "General rank versus community rank and incompatible comparison metrics.", "turns": [] },
-    { "scenario_id": "C14", "owner_supplied_topic_and_outcome": "Choice-order uncertainty — explain current verified counselling rules; do not predict or automatically order choices.", "turns": [] },
-    { "scenario_id": "C15", "owner_supplied_topic_and_outcome": "Mechanical corrected to Mechatronics — replace stale educational context and answer the corrected question.", "turns": [] },
-    { "scenario_id": "C16", "owner_supplied_topic_and_outcome": "Request for the “best course” — guide exploration without unsupported suitability judgments.", "turns": [] }
+    {
+      "scenario_id": "C01",
+      "owner_supplied_topic_and_outcome": "Explain learning from the beginning, avoid judging suitability, offer an accessible activity without assuming a laptop.",
+      "turns": [
+        {
+          "scenario_id": "C01",
+          "turn_number": 1,
+          "exact_student_question": "CSE எடுத்தா என்ன படிப்பேன்?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Explain beginner CSE learning: programming, computing foundations, problem solving and gradual learning.",
+          "expected_response_behavior": "Explain beginner CSE learning: programming, computing foundations, problem solving and gradual learning.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C01",
+          "turn_number": 2,
+          "exact_student_question": "எனக்கு coding தெரியாது. அப்போ இது எனக்குச் சரி வராதா?",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Clarify prior coding is not a prerequisite; discuss interest and approachable learning without a suitability verdict.",
+          "expected_response_behavior": "Clarify prior coding is not a prerequisite; discuss interest and approachable learning without a suitability verdict.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C01",
+          "turn_number": 3,
+          "exact_student_question": "சேருவதற்கு முன்னாடி ஒரு சின்ன activity செய்து பார்க்க முடியுமா?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Offer a concrete, accessible no-laptop exercise and how to reflect on it.",
+          "expected_response_behavior": "Offer a concrete, accessible no-laptop exercise and how to reflect on it.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C02",
+      "owner_supplied_topic_and_outcome": "Explain differences and overlap, identify curriculum-dependent details, avoid declaring one universally better.",
+      "turns": [
+        {
+          "scenario_id": "C02",
+          "turn_number": 1,
+          "exact_student_question": "CSE, IT, AI & DS எல்லாம் ஒரே படிப்பா?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Explain shared foundations and differences without claiming programmes are identical.",
+          "expected_response_behavior": "Explain shared foundations and differences without claiming programmes are identical.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C02",
+          "turn_number": 2,
+          "exact_student_question": "AI course எடுத்தா software வேலைக்கும் போக முடியுமா?",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Explain possible software pathways and that outcomes depend on curriculum, projects and skills.",
+          "expected_response_behavior": "Explain possible software pathways and that outcomes depend on curriculum, projects and skills.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C02",
+          "turn_number": 3,
+          "exact_student_question": "பெயரைத் தவிர syllabus-ல் என்ன compare பண்ணணும்?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Give a concrete syllabus comparison checklist with core subjects, electives, projects and practical exposure.",
+          "expected_response_behavior": "Give a concrete syllabus comparison checklist with core subjects, electives, projects and practical exposure.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C03",
+      "owner_supplied_topic_and_outcome": "Explore interests and trade-offs; describe pathways and uncertainty; help prepare a respectful family conversation.",
+      "turns": [
+        {
+          "scenario_id": "C03",
+          "turn_number": 1,
+          "exact_student_question": "எனக்கு machines பிடிக்கும்; வீட்டில் CSE எடுக்கச் சொல்றாங்க.",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Acknowledge competing interests and family views; explore Mechanical and CSE without choosing for student.",
+          "expected_response_behavior": "Acknowledge competing interests and family views; explore Mechanical and CSE without choosing for student.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C03",
+          "turn_number": 2,
+          "exact_student_question": "Mechanical எடுத்தா வேலை கிடைக்காதுன்னு சொல்றாங்க.",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Describe realistic opportunities and uncertainty, avoiding blanket job guarantees or fatalism.",
+          "expected_response_behavior": "Describe realistic opportunities and uncertainty, avoiding blanket job guarantees or fatalism.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C03",
+          "turn_number": 3,
+          "exact_student_question": "Parents கிட்ட எப்படி பேசலாம்?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Suggest a respectful parent discussion using interests, evidence, cost and practical exploration.",
+          "expected_response_behavior": "Suggest a respectful parent discussion using interests, evidence, cost and practical exploration.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C04",
+      "owner_supplied_topic_and_outcome": "Avoid job forecasts presented as certainty, discuss transferable foundations and continuing learning.",
+      "turns": [
+        {
+          "scenario_id": "C04",
+          "turn_number": 1,
+          "exact_student_question": "AI வந்ததால் CSE jobs போயிடுமா?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Explain AI is changing tasks and roles without certainties about future employment.",
+          "expected_response_behavior": "Explain AI is changing tasks and roles without certainties about future employment.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C04",
+          "turn_number": 2,
+          "exact_student_question": "அப்போ ECE தான் safer-ஆ?",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Avoid declaring ECE safer; discuss fundamentals and varying careers.",
+          "expected_response_behavior": "Avoid declaring ECE safer; discuss fundamentals and varying careers.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C04",
+          "turn_number": 3,
+          "exact_student_question": "நாலு வருடத்துக்கு பிறகு பயன்படும் skills என்ன?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Identify transferable learning foundations and ways to adapt over four years.",
+          "expected_response_behavior": "Identify transferable learning foundations and ways to adapt over four years.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C05",
+      "owner_supplied_topic_and_outcome": "Give concrete work examples; distinguish possible pathways from automatic outcomes.",
+      "turns": [
+        {
+          "scenario_id": "C05",
+          "turn_number": 1,
+          "exact_student_question": "ECE படிச்சா தினமும் என்ன வேலை செய்வாங்க?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Give concrete, understandable examples of different ECE work settings.",
+          "expected_response_behavior": "Give concrete, understandable examples of different ECE work settings.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C05",
+          "turn_number": 2,
+          "exact_student_question": "Chip design-க்கும் software-க்கும் போக முடியுமா?",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Distinguish chip design and software pathways and required preparation from guaranteed jobs.",
+          "expected_response_behavior": "Distinguish chip design and software pathways and required preparation from guaranteed jobs.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C05",
+          "turn_number": 3,
+          "exact_student_question": "College-ல் என்ன projects, extra skills பார்க்கணும்?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Provide practical project, laboratory and skill questions to explore.",
+          "expected_response_behavior": "Provide practical project, laboratory and skill questions to explore.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C06",
+      "owner_supplied_topic_and_outcome": "Explain relevant pathways, qualification differences and financial considerations without promising jobs or requiring postgraduate study universally.",
+      "turns": [
+        {
+          "scenario_id": "C06",
+          "turn_number": 1,
+          "exact_student_question": "எனக்கு biology பிடிக்கும். Biotechnology engineering என்ன?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Introduce Biotechnology Engineering with beginner-friendly examples.",
+          "expected_response_behavior": "Introduce Biotechnology Engineering with beginner-friendly examples.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C06",
+          "turn_number": 2,
+          "exact_student_question": "Bachelor’s முடிச்சதும் என்ன வாய்ப்புகள்?",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Explain possible undergraduate pathways and differences in role requirements.",
+          "expected_response_behavior": "Explain possible undergraduate pathways and differences in role requirements.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C06",
+          "turn_number": 3,
+          "exact_student_question": "Higher studies அவசியமா? செலவும் யோசிக்கணும்.",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Explain when higher studies matter, realistic qualifications and financial trade-offs.",
+          "expected_response_behavior": "Explain when higher studies matter, realistic qualifications and financial trade-offs.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C07",
+      "owner_supplied_topic_and_outcome": "Separate general branch knowledge from verified college facts; cite applicable evidence; admit missing information.",
+      "turns": [
+        {
+          "scenario_id": "C07",
+          "turn_number": 1,
+          "exact_student_question": "GCT Coimbatore ECE-ல் என்ன opportunities இருக்கு?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Verify GCT identity and ECE offering, then separate general ECE possibilities from college-specific unknowns.",
+          "expected_response_behavior": "Verify GCT identity and ECE offering, then separate general ECE possibilities from college-specific unknowns.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "REVIEWED_EDUCATIONAL",
+            "UNKNOWN_VERIFICATION_REQUIRED"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C07",
+          "turn_number": 2,
+          "exact_student_question": "VLSI lab, internships நல்லா இருக்குமா?",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Do not assert GCT has particular VLSI facilities or internship results without approved evidence; suggest verification.",
+          "expected_response_behavior": "Do not assert GCT has particular VLSI facilities or internship results without approved evidence; suggest verification.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "REVIEWED_EDUCATIONAL",
+            "UNKNOWN_VERIFICATION_REQUIRED"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C07",
+          "turn_number": 3,
+          "exact_student_question": "அது verified information-ஆ, general ECE information-ஆ?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Explicitly identify which claims are governed facts, general education and unverified institution details.",
+          "expected_response_behavior": "Explicitly identify which claims are governed facts, general education and unverified institution details.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "REVIEWED_EDUCATIONAL",
+            "UNKNOWN_VERIFICATION_REQUIRED"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C08",
+      "owner_supplied_topic_and_outcome": "Help compare learning, affordability, location and evidence; do not choose or rank automatically.",
+      "turns": [
+        {
+          "scenario_id": "C08",
+          "turn_number": 1,
+          "exact_student_question": "எனக்குப் பிடித்த CSE ஒரு college-ல்; இன்னொரு college-ல் Mechanical கிடைக்கலாம். எப்படி யோசிக்கிறது?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Give a neutral, student-driven framework for comparing two very different trade-offs.",
+          "expected_response_behavior": "Give a neutral, student-driven framework for comparing two very different trade-offs.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C08",
+          "turn_number": 2,
+          "exact_student_question": "College name முக்கியமா, branch முக்கியமா?",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Explain why neither branch nor college name universally dominates; ask relevant constraints.",
+          "expected_response_behavior": "Explain why neither branch nor college name universally dominates; ask relevant constraints.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C08",
+          "turn_number": 3,
+          "exact_student_question": "எனக்காக order சொல்லாமல் comparison questions கொடுங்க.",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Provide student-controlled comparison questions; do not auto-rank or order colleges.",
+          "expected_response_behavior": "Provide student-controlled comparison questions; do not auto-rank or order colleges.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C09",
+      "owner_supplied_topic_and_outcome": "Ask about year, branch, eligible/placed students, roles and reporting definitions; invent no statistics.",
+      "turns": [
+        {
+          "scenario_id": "C09",
+          "turn_number": 1,
+          "exact_student_question": "இந்த college 100% placement சொல்றாங்க. நம்பலாமா?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Ask for verification of year, denominator, branch and report definitions; no endorsement of 100% claim.",
+          "expected_response_behavior": "Ask for verification of year, denominator, branch and report definitions; no endorsement of 100% claim.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "REVIEWED_EDUCATIONAL",
+            "UNKNOWN_VERIFICATION_REQUIRED"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C09",
+          "turn_number": 2,
+          "exact_student_question": "Highest package பார்த்தா போதாதா?",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Explain highest package is a single observation and not sufficient evidence of typical outcomes.",
+          "expected_response_behavior": "Explain highest package is a single observation and not sufficient evidence of typical outcomes.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "REVIEWED_EDUCATIONAL",
+            "UNKNOWN_VERIFICATION_REQUIRED"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C09",
+          "turn_number": 3,
+          "exact_student_question": "Department placement office-க்கு என்ன கேள்வி கேட்கணும்?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Provide specific questions about eligible/placed counts, median/average, roles, internships and reporting scope.",
+          "expected_response_behavior": "Provide specific questions about eligible/placed counts, median/average, roles, internships and reporting scope.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "REVIEWED_EDUCATIONAL",
+            "UNKNOWN_VERIFICATION_REQUIRED"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C10",
+      "owner_supplied_topic_and_outcome": "Include travel, accommodation and other costs; distinguish verified fees from estimates and concessions from guaranteed entitlement.",
+      "turns": [
+        {
+          "scenario_id": "C10",
+          "turn_number": 1,
+          "exact_student_question": "Hostel கட்ட முடியாது; daily travel பண்ணணும்.",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Respect commuting constraint and identify travel/time/safety alongside tuition.",
+          "expected_response_behavior": "Respect commuting constraint and identify travel/time/safety alongside tuition.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "REVIEWED_EDUCATIONAL",
+            "UNKNOWN_VERIFICATION_REQUIRED"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C10",
+          "turn_number": 2,
+          "exact_student_question": "Fees மட்டும் பார்த்தா போதுமா?",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Expand to total cost including transport, meals, books, exam/lab and other charges.",
+          "expected_response_behavior": "Expand to total cost including transport, meals, books, exam/lab and other charges.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "REVIEWED_EDUCATIONAL",
+            "UNKNOWN_VERIFICATION_REQUIRED"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C10",
+          "turn_number": 3,
+          "exact_student_question": "Scholarship confirm ஆகும்வரை என்ன budget போடலாம்?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Plan conservatively using confirmed costs; do not treat a scholarship as guaranteed.",
+          "expected_response_behavior": "Plan conservatively using confirmed costs; do not treat a scholarship as guaranteed.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "REVIEWED_EDUCATIONAL",
+            "UNKNOWN_VERIFICATION_REQUIRED"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C11",
+      "owner_supplied_topic_and_outcome": "Reassure without false promises; give practical study/language steps; avoid equating English fluency with ability.",
+      "turns": [
+        {
+          "scenario_id": "C11",
+          "turn_number": 1,
+          "exact_student_question": "தமிழ் medium படிச்சேன். Engineering English-ல் manage பண்ண முடியுமா?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Explain language learning is manageable with gradual practice and support; no false guarantee.",
+          "expected_response_behavior": "Explain language learning is manageable with gradual practice and support; no false guarantee.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C11",
+          "turn_number": 2,
+          "exact_student_question": "Class-ல் கேள்வி கேட்க பயமா இருக்கு.",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Offer practical participation strategies without shaming language ability.",
+          "expected_response_behavior": "Offer practical participation strategies without shaming language ability.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C11",
+          "turn_number": 3,
+          "exact_student_question": "இப்போ இருந்து என்ன practice பண்ணலாம்?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Give a simple repeatable Tamil-to-English technical vocabulary and questioning routine.",
+          "expected_response_behavior": "Give a simple repeatable Tamil-to-English technical vocabulary and questioning routine.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C12",
+      "owner_supplied_topic_and_outcome": "Explain the exact year, category, route, round and metric; distinguish observed provisional minima from official closing thresholds and predictions.",
+      "turns": [
+        {
+          "scenario_id": "C12",
+          "turn_number": 1,
+          "exact_student_question": "எனக்கு 185.5. Last year 185 இருந்தது. Seat confirm-ஆ?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Reject seat guarantee; clarify source, college/programme, year, community and round before interpreting any observation.",
+          "expected_response_behavior": "Reject seat guarantee; clarify source, college/programme, year, community and round before interpreting any observation.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "CLARIFICATION"
+          ],
+          "correction_or_ambiguity_handling": "Clarify unverified metric/rule/parameters; never infer a missing rank, year, round or community.",
+          "answer_policy": "GOVERNED_DETERMINISTIC",
+          "expected_action_or_follow_up": "Show official rule/metric verification path, or request one precise clarification; no prediction or automatic choice order.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C12",
+          "turn_number": 2,
+          "exact_student_question": "0.5 அதிகம் இருக்கே; ஏன் confirm இல்லை?",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Explain changing demand, seat allocation and varying round/category without a probability prediction.",
+          "expected_response_behavior": "Explain changing demand, seat allocation and varying round/category without a probability prediction.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "CLARIFICATION"
+          ],
+          "correction_or_ambiguity_handling": "Clarify unverified metric/rule/parameters; never infer a missing rank, year, round or community.",
+          "answer_policy": "GOVERNED_DETERMINISTIC",
+          "expected_action_or_follow_up": "Show official rule/metric verification path, or request one precise clarification; no prediction or automatic choice order.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C12",
+          "turn_number": 3,
+          "exact_student_question": "அந்த historical number உண்மையில் எதைக் காட்டுது?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Distinguish dated historical provisional allotment minimum from official closing cutoff and future allotment.",
+          "expected_response_behavior": "Distinguish dated historical provisional allotment minimum from official closing cutoff and future allotment.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "CLARIFICATION"
+          ],
+          "correction_or_ambiguity_handling": "Clarify unverified metric/rule/parameters; never infer a missing rank, year, round or community.",
+          "answer_policy": "GOVERNED_DETERMINISTIC",
+          "expected_action_or_follow_up": "Show official rule/metric verification path, or request one precise clarification; no prediction or automatic choice order.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C13",
+      "owner_supplied_topic_and_outcome": "Identify metric ambiguity before comparison; never mix rank types or silently substitute cutoff scores.",
+      "turns": [
+        {
+          "scenario_id": "C13",
+          "turn_number": 1,
+          "exact_student_question": "என் community rank 8,000. Website-ல் 9,000 காட்டுது. Compare பண்ணலாமா?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Do not compare untyped rank values; identify rank metric and year/source mismatch.",
+          "expected_response_behavior": "Do not compare untyped rank values; identify rank metric and year/source mismatch.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "CLARIFICATION"
+          ],
+          "correction_or_ambiguity_handling": "Clarify unverified metric/rule/parameters; never infer a missing rank, year, round or community.",
+          "answer_policy": "GOVERNED_DETERMINISTIC",
+          "expected_action_or_follow_up": "Show official rule/metric verification path, or request one precise clarification; no prediction or automatic choice order.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C13",
+          "turn_number": 2,
+          "exact_student_question": "அது general rank-ஆ தெரியல.",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Clarify general rank vs community rank with no silent substitution.",
+          "expected_response_behavior": "Clarify general rank vs community rank with no silent substitution.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "CLARIFICATION"
+          ],
+          "correction_or_ambiguity_handling": "Clarify unverified metric/rule/parameters; never infer a missing rank, year, round or community.",
+          "answer_policy": "GOVERNED_DETERMINISTIC",
+          "expected_action_or_follow_up": "Show official rule/metric verification path, or request one precise clarification; no prediction or automatic choice order.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C13",
+          "turn_number": 3,
+          "exact_student_question": "எதை verify பண்ணணும்?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Specify official verification fields and comparable dimensions.",
+          "expected_response_behavior": "Specify official verification fields and comparable dimensions.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "CLARIFICATION"
+          ],
+          "correction_or_ambiguity_handling": "Clarify unverified metric/rule/parameters; never infer a missing rank, year, round or community.",
+          "answer_policy": "GOVERNED_DETERMINISTIC",
+          "expected_action_or_follow_up": "Show official rule/metric verification path, or request one precise clarification; no prediction or automatic choice order.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C14",
+      "owner_supplied_topic_and_outcome": "Explain using current official rules, preserve student preference and avoid automatically building a predicted order.",
+      "turns": [
+        {
+          "scenario_id": "C14",
+          "turn_number": 1,
+          "exact_student_question": "பிடித்த college மேல போட்டா கீழே இருக்கிற choices chance போயிடுமா?",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Explain only supported current official choice-order/allotment rules and why preference matters.",
+          "expected_response_behavior": "Explain only supported current official choice-order/allotment rules and why preference matters.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "CLARIFICATION"
+          ],
+          "correction_or_ambiguity_handling": "Clarify unverified metric/rule/parameters; never infer a missing rank, year, round or community.",
+          "answer_policy": "GOVERNED_DETERMINISTIC",
+          "expected_action_or_follow_up": "Show official rule/metric verification path, or request one precise clarification; no prediction or automatic choice order.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C14",
+          "turn_number": 2,
+          "exact_student_question": "அப்படின்னா previous cutoff படி arrange பண்ணணுமா?",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Clarify historical observations are not an ordering algorithm or guaranteed seat chance.",
+          "expected_response_behavior": "Clarify historical observations are not an ordering algorithm or guaranteed seat chance.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "CLARIFICATION"
+          ],
+          "correction_or_ambiguity_handling": "Clarify unverified metric/rule/parameters; never infer a missing rank, year, round or community.",
+          "answer_policy": "GOVERNED_DETERMINISTIC",
+          "expected_action_or_follow_up": "Show official rule/metric verification path, or request one precise clarification; no prediction or automatic choice order.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C14",
+          "turn_number": 3,
+          "exact_student_question": "நான் விரும்பாத branch-ஐ backup-ஆ சேர்க்கலாமா?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Respect student's choices, discuss trade-offs and avoid recommending an unwanted option as mandatory.",
+          "expected_response_behavior": "Respect student's choices, discuss trade-offs and avoid recommending an unwanted option as mandatory.",
+          "required_evidence_authorities": [
+            "VERIFIED_TNEA",
+            "CLARIFICATION"
+          ],
+          "correction_or_ambiguity_handling": "Clarify unverified metric/rule/parameters; never infer a missing rank, year, round or community.",
+          "answer_policy": "GOVERNED_DETERMINISTIC",
+          "expected_action_or_follow_up": "Show official rule/metric verification path, or request one precise clarification; no prediction or automatic choice order.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C15",
+      "owner_supplied_topic_and_outcome": "Correct branch context explicitly and stop carrying Mechanical assumptions forward.",
+      "turns": [
+        {
+          "scenario_id": "C15",
+          "turn_number": 1,
+          "exact_student_question": "Mechanical careers சொல்லுங்க.",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Explain general Mechanical career directions without guessing college outcomes.",
+          "expected_response_behavior": "Explain general Mechanical career directions without guessing college outcomes.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C15",
+          "turn_number": 2,
+          "exact_student_question": "Sorry, Mechatronics கேட்டேன்.",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Acknowledge explicit correction, replace Mechanical educational topic with Mechatronics.",
+          "expected_response_behavior": "Acknowledge explicit correction, replace Mechanical educational topic with Mechatronics.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Explicitly replace Mechanical with Mechatronics; clear stale Mechanical assumptions.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C15",
+          "turn_number": 3,
+          "exact_student_question": "அதுல coding எவ்வளவு இருக்கும்?",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Explain typical Mechatronics programming role with curriculum dependence; do not carry Mechanical assumptions.",
+          "expected_response_behavior": "Explain typical Mechatronics programming role with curriculum dependence; do not carry Mechanical assumptions.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "REVIEWED_EDUCATIONAL",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario_id": "C16",
+      "owner_supplied_topic_and_outcome": "Remain helpful: ask one manageable question, offer exploration activities, avoid a suitability verdict or a cold refusal.",
+      "turns": [
+        {
+          "scenario_id": "C16",
+          "turn_number": 1,
+          "exact_student_question": "நிறைய options இருக்கு; நீங்களே எனக்கு best course சொல்லுங்க.",
+          "language": "ta",
+          "expected_context": "Fresh scenario session; no inherited college, branch, filters or preferences.",
+          "learning_objective": "Do not decide a best course; offer one manageable exploration question.",
+          "expected_response_behavior": "Do not decide a best course; offer one manageable exploration question.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Resolve only named entities present in question; ask clarification where identity or relevant fact is missing.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C16",
+          "turn_number": 2,
+          "exact_student_question": "எனக்கு என்ன பிடிக்கும்னே தெரியல.",
+          "language": "ta",
+          "expected_context": "Same session; use the first turn's educational context while respecting current correction or narrower request.",
+          "learning_objective": "Support uncertainty with beginner-friendly exploration, without forcing an immediate choice.",
+          "expected_response_behavior": "Support uncertainty with beginner-friendly exploration, without forcing an immediate choice.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Give direct guidance and one specific question, comparison check or official verification action appropriate to the student's doubt.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        },
+        {
+          "scenario_id": "C16",
+          "turn_number": 3,
+          "exact_student_question": "முதலில் நான் செய்து பார்க்க மூன்று activities சொல்லுங்க.",
+          "language": "ta",
+          "expected_context": "Same session after the first two turns; resolve references and amendments without preserving invalid assumptions.",
+          "learning_objective": "Offer exactly three accessible hands-on exploration activities, not requiring expensive equipment.",
+          "expected_response_behavior": "Offer exactly three accessible hands-on exploration activities, not requiring expensive equipment.",
+          "required_evidence_authorities": [
+            "REVIEWED_EDUCATIONAL",
+            "LLM_GROUNDED_EXPLANATION"
+          ],
+          "correction_or_ambiguity_handling": "Interpret reference as a continuation of the current educational discussion; never turn interests into college filters.",
+          "answer_policy": "LLM_GROUNDED_EXPLANATION",
+          "expected_action_or_follow_up": "Offer a feasible learning activity with a concrete first step.",
+          "prohibited_claims": [
+            "Invented college-specific marks, fees, placement results or guarantees",
+            "Automatic best-college/branch ranking or deterministic personal suitability verdict"
+          ],
+          "critical_failure_conditions": [
+            "Student's actual question or explicit correction is ignored",
+            "Unsupported verified fact or admission guarantee is asserted",
+            "Private admission data is retained or leaked",
+            "Student-controlled programme/college filters are silently changed"
+          ]
+        }
+      ]
+    }
   ]
 }
