@@ -9,6 +9,7 @@ import {
   buildM9CollegeClarification,
   buildM9DirectoryGrounding,
   detectM9ExplicitProgrammeCodes,
+  detectM9NamedCollegeCodes,
   hasAmbiguousM9CollegeMention,
   detectM9Stage3Handoff,
   proposeM9FollowUps,
@@ -494,6 +495,11 @@ function handleNonExplanationOrLimit(
   }
 
   if (request.m9Mode && separated.effectiveRequest?.clarification) {
+    const collegeClarification = buildM9CollegeClarification(
+      minimizedQuestion,
+      detectM9NamedCollegeCodes(minimizedQuestion),
+      language,
+    );
     const clarificationTurn = recordServerTurn(
       temporaryConversation,
       minimizedQuestion,
@@ -512,7 +518,7 @@ function handleNonExplanationOrLimit(
       language,
       disclosure,
       provenance,
-      reply: separated.effectiveRequest.clarification,
+      reply: collegeClarification ?? separated.effectiveRequest.clarification,
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, { includeReset: clarificationTurn.turnCount > 0 }),
@@ -928,18 +934,23 @@ export async function explainWithMentorAsync(
   const pendingTask = separated.effectiveRequest?.pendingTask;
   if (request.m9Mode && separated.effectiveRequest?.resumedPendingTask && pendingTask) {
     const needsDistrict = pendingTask.missingSlots.includes("district");
+    const needsCollege = pendingTask.missingSlots.includes("college");
     const needsSensitiveReentry = pendingTask.missingSlots.some((slot) => slot === "cutoff" || slot === "community");
     const pendingReply = needsDistrict
       ? language === "ta"
         ? "இந்தத் தேடல் முன்பு தொடங்கிய ஒப்பீட்டையே தொடர்கிறது. எந்த மாவட்டத்தைப் பார்க்க வேண்டும்?"
         : "This continues your earlier comparison request. Which district should I use?"
+      : needsCollege
+        ? language === "ta"
+          ? "சரியான கல்லூரியை இன்னும் உறுதிப்படுத்த வேண்டும். கல்லூரியின் முழுப் பெயர் அல்லது ஆளுகை செய்யப்பட்ட பட்டியலில் உள்ள நகரத்தைத் தெரிவிக்கவும்."
+          : "I still need the exact college. Please give its full governed name or the city that distinguishes it."
       : language === "ta"
         ? "மாவட்டத்தைப் பொருத்தியுள்ளேன். முந்தைய மதிப்பெண்/கட்-ஆஃப் மற்றும் சமூகப் பிரிவு உரையாடலுக்கு இடையில் சேமிக்கப்படாது; தனிப்பட்ட ஒப்பீட்டு படிவத்தில் அவற்றை மீண்டும் உள்ளிடுங்கள்."
         : "I’ve applied the district to your earlier comparison. Cutoff and community aren’t retained between messages; re-enter them in the private comparison form to continue."
     const pendingSignal = m9Handoff
       ? { ...m9Handoff, isCutoffOrCommunityQuery: needsSensitiveReentry, cutoff: null, community: null, subjectMarks: null, isRawSubjectMarksQuery: false }
       : null;
-    const pendingActions = !needsDistrict && needsSensitiveReentry && pendingSignal
+    const pendingActions = !needsDistrict && !needsCollege && needsSensitiveReentry && pendingSignal
       ? proposeM9HandoffActions(pendingSignal, language)
       : [];
     const packet = buildMentorGroundingPacket(separated, context, { retrievalStatus: "NOT_INVOKED" });
@@ -1259,7 +1270,7 @@ export async function explainWithMentorAsync(
   );
   if (request.m9Mode) {
     Object.assign(llmPayload, { student_preferences: separated.explicitPreferences });
-    if (context.selected_evidence.length === 0 && m9Handoff) {
+    if (m9Handoff && (context.selected_evidence.length === 0 || m9Handoff.explicitCollegeCodes.length > 0)) {
       const grounding = buildM9DirectoryGrounding({
         signal: m9Handoff,
         question: minimizedQuestion,
@@ -1327,15 +1338,20 @@ export async function explainWithMentorAsync(
           m9Handoff.explicitCollegeCodes.includes(college.college_code)
         ),
         branchOverviews: llmPayload.branch_overviews ?? [],
+        requestedBranchCodes: requestedM9Branches,
         hasUnresolvedCollegeReference: m9Handoff.explicitCollegeCodes.length === 0 &&
           /\b(?:college|institute|university|campus)\b|கல்லூரி|பல்கலைக்கழக/i.test(minimizedQuestion),
         asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|career|jobs?|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி/i.test(String(request.question ?? "")),
       })
     : null;
   const selectedAnswerText = m9PracticalGuidance?.reply ?? (m9AnswerPolicy === "CLARIFICATION"
-    ? m9CollegeClarification ?? (language === "ta"
-      ? "எந்தப் பாடப்பிரிவு அல்லது கல்லூரியைப் பற்றி அறிய விரும்புகிறீர்கள்?"
-      : "Which branch or college would you like to explore?")
+    ? m9CollegeClarification ?? (/\b(?:where do i start|where should i start|i don.t know where to begin|i.m not sure what to ask)\b|எங்கிருந்து தொடங்க|என்ன கேட்கணும்.*தெரியல|எனக்கு எது பிடிக்கும்.*தெரிய/i.test(minimizedQuestion)
+      ? language === "ta"
+        ? "பொறியியல் அறிவியலையும் கணிதத்தையும் பயன்படுத்தி பொருட்கள் மற்றும் அமைப்புகளை வடிவமைத்து உருவாக்கும் துறை. எந்தப் பிரிவை இப்போது தேர்ந்தெடுக்க வேண்டிய அவசியமில்லை; உங்களுக்கு பிடித்த பாடம் அல்லது செயலைச் சொல்லலாம், அல்லது முதலில் எந்தப் பிரிவுகள் என்ன கற்பிக்கின்றன என்று பார்க்கலாம்."
+        : "Engineering uses science and mathematics to design, build and improve products and systems. You don’t need to choose a branch now; tell me a subject or activity you enjoy, or start by asking what different branches teach."
+      : language === "ta"
+        ? "எந்தப் பாடப்பிரிவு அல்லது கல்லூரியைப் பற்றி அறிய விரும்புகிறீர்கள்?"
+        : "Which branch or college would you like to explore?")
     : m9AnswerPolicy === "GOVERNED_DETERMINISTIC" && separated.effectiveRequest?.intent === "DIRECTORY_SEARCH"
       ? language === "ta"
         ? "நீங்கள் கேட்ட வடிகட்டலுடன் ஆளுகை செய்யப்பட்ட கல்லூரிப் பட்டியலை கீழே உள்ள பொத்தான் வழியாகப் பாருங்கள். இது கல்லூரி தரவரிசை அல்ல."

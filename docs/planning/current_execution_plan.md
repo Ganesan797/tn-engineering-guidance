@@ -6,7 +6,7 @@
 
 **Task and student outcomes:** Fix generic parser collision (`at` ≠ branch AT absent explicit branch context), personalized interest routing, all named college contexts without first-institution filter bias, Tanglish cutoff-to-historical handoff, beginner starter options, Tamil offering lookup, and complete Tamil prose. Preserve existing evidence-aware guided fees/placements and rule that Gemini only interprets/explains within approved constraints, never supplies missing TNEA facts. See [GQ-05B task/outcome/acceptance](m9_gq05b_conversation_correctness_and_llm_authority_2026-12-14.md).
 
-**Execution gate:** One Codex branch from that base → reproduce/repair with general regression fixtures → full typecheck/offline/privacy/browser → push candidate without merging → Antigravity retest including controlled owner-only live Gemini → owner restricted-pilot phone acceptance. `PLAN_RECORDED; IMPLEMENTATION_NOT_RUN; GQ05_HOLD`. Antigravity docs evidence at local `fbba7fa` not pushed; reconcile without overwriting newer controls.
+**Candidate and gate:** `codex/m9-gq05b-conversation-correctness` implements shared corrections with nine new regression tests covering the eight reported journeys and unseen multilingual cases. Strict typecheck, focused Mentor tests (47 passed, 1 gated live test skipped), and the serial full offline suite (509/509) pass; existing headless Chrome Mentor and M6 audits pass at 320–1440px in a normal Git checkout. Controlled owner-only live Gemini and phone acceptance remain separate. `IMPLEMENTED_CANDIDATE; OWNER_REVIEW_PENDING; GQ05_HOLD`. No merge, deployment, access change or student observation is implied.
 
 
 ## Current execution — M9 Guidance Quality / GQ-04B (2026-12-14)

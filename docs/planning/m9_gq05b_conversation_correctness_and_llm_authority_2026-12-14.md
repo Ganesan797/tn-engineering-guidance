@@ -1,9 +1,9 @@
 # M9-GQ-05B — Generic Conversational Correctness and Evidence-Aware LLM Use
 
-**Date:** 2026-12-14  
-**Owner decision:** Continue existing M9 Guidance Quality work; no new milestone, source dataset, framework, model or public access.  
-**Base:** verified `origin/main` `3564bf1c0823765f50225522fca70f7882cd49f5` (GQ-02/03, GQ-04 and GQ-04B integrated).  
-**Trigger:** Antigravity GQ-05 eight-journey browser/owner-only local-provider review, reported `HOLD_WITH_BOUNDED_FIX`.  
+**Date:** 2026-12-14
+**Owner decision:** Continue existing M9 Guidance Quality work; no new milestone, source dataset, framework, model or public access.
+**Base:** verified `origin/main` `3564bf1c0823765f50225522fca70f7882cd49f5` (GQ-02/03, GQ-04 and GQ-04B integrated).
+**Trigger:** Antigravity GQ-05 eight-journey browser/owner-only local-provider review, reported `HOLD_WITH_BOUNDED_FIX`.
 **Evidence status:** Full Antigravity `gq05-live-report.json` is local to that environment and was not available in this GitHub session. The owner-provided findings are transcribed below; do not claim this document reran them. Antigravity local docs commit `fbba7fa` remains unpushed; reconcile it before updating final controls.
 
 ## Outcome / why

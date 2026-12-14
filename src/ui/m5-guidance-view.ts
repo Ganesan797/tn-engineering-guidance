@@ -3552,8 +3552,8 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const quickPrompts =
     idPrefix === "ai"
       ? [
-          t("எனக்கு எது பிடிக்கும் என்று தெரியவில்லை", "I'm not sure what I like"),
-          t("எனக்கு கணிதம், கருவிகள் பிடிக்கும்", "I like maths and machines"),
+          t("பொறியியல் என்றால் என்ன, இதில் என்ன கற்கலாம்?", "What is engineering, and what might students learn?"),
+          t("பொருட்களை உருவாக்குவது பிடிக்கும்; எந்தப் பிரிவுகளை ஆராயலாம்?", "I like making things; what branches could I explore?"),
         ]
       : idPrefix === "shortlist"
       ? [
@@ -3564,9 +3564,9 @@ function renderMentorPanel(input: MentorPanelInput): string {
           t("Upward Movement எனக்கு உதவுமா?", "How does Upward Movement work?"),
         ]
       : [
+          t("பொறியியல் என்றால் என்ன, இதில் என்ன கற்கலாம்?", "What is engineering, and what might students learn?"),
+          t("பொருட்களை உருவாக்குவது பிடிக்கும்; எந்தப் பிரிவுகளை ஆராயலாம்?", "I like making things; what branches could I explore?"),
           t("இது ஏன் காட்டப்படுகிறது?", "Why is this shown?"),
-          t("தேர்ந்தெடுத்த விருப்பங்களை ஒப்பிடவும்", "Compare selected options"),
-          t("ஏன் தரவு இல்லை?", "Why no data?"),
           t("என் பெற்றோருக்கு எளிமையாக விளக்கவும்", "Explain to parent"),
         ];
 

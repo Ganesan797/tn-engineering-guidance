@@ -2,7 +2,7 @@ import type { M9EffectiveRequest, M9RequestOperations, M9SearchState, StudentPre
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import { updateM9Preferences } from "./m9-preferences.ts";
 import { detectRequestedBranchCodes } from "./context-resolver.ts";
-import { detectM9NamedCollegeCodes, detectM9Stage3Handoff, hasNegatedM9SearchFilter } from "./m9-handoff.ts";
+import { detectM9NamedCollegeCodes, detectM9Stage3Handoff, hasAmbiguousM9CollegeMention, hasNegatedM9SearchFilter } from "./m9-handoff.ts";
 import type { M9PendingSlot, M9PendingTask } from "./types.ts";
 
 function operation(value: string | undefined, previous: string | undefined, clear: boolean): M9RequestOperations["branch"] {
@@ -12,7 +12,7 @@ function operation(value: string | undefined, previous: string | undefined, clea
 }
 
 function explicitSearchPhrase(question: string): boolean {
-  return /\b(?:college|colleges|browse|search|find|list|directory|cutoff|cut-off|marks|rank|allotment|round|compare)\b|கல்லூரி|தேடு|ஒப்பீடு|கட்-?ஆஃப்|தரவரிசை/i.test(question);
+  return /\b(?:college|colleges|browse|search|find|list|directory|cut[\s-]?off|marks|rank|allotment|round|compare)\b|கல்லூரி|தேடு|ஒப்பீடு|கட்\s*ஆஃப்|கட்-?ஆஃப்|தரவரிசை/i.test(question);
 }
 
 function educationalQuestion(question: string): boolean {
@@ -20,15 +20,15 @@ function educationalQuestion(question: string): boolean {
 }
 
 function compareQuestion(question: string): boolean {
-  return /\b(?:cutoff|cut-off|marks?|rank|round|allotment|historical|past\s+admission|previous[- ]year)\b|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை|சுற்று|ஒதுக்கீடு|வரலாற்று/i.test(question) ||
+  return /\b(?:cut[\s-]?off|marks?|rank|round|allotment|historical|past\s+admission|previous[- ]year)\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை|சுற்று|ஒதுக்கீடு|வரலாற்று/i.test(question) ||
     (/\b(?:compare|comparison)\b/i.test(question) && /\b(?:cutoff|cut-off|marks?|rank|round|allotment|historical|previous[- ]year)\b/i.test(question)) ||
     (/(?:\b\d{2,3}(?:\.\d{1,2})?\b[\s\S]*\b(?:OC|BCM?|MBC|SCA?|ST)\b|\b(?:OC|BCM?|MBC|SCA?|ST)\b[\s\S]*\b\d{2,3}(?:\.\d{1,2})?\b)/i.test(question)) ||
     (/\b(?:OC|BCM?|MBC|SCA?|ST)\b/i.test(question) && /\b(?:cutoff|cut-off|marks?|rank|round|allotment|colleges?)\b|கட்-?ஆஃப்|மதிப்பெண்|கல்லூரி/i.test(question));
 }
 
-function collegeEvidenceQuestion(question: string): boolean {
+function collegeEvidenceQuestion(question: string, hasDetectedProgramme: boolean): boolean {
   const namedCollege = detectM9NamedCollegeCodes(question).length > 0;
-  return (namedCollege && (detectRequestedBranchCodes(question).length > 0 || /\b(?:course|programme|program|branch|lab(?:s|orator(?:y|ies))?|syllabus|fee|placement|opportunity|good\s+choice)\b/i.test(question) || /கல்லூரி|பாடப்பிரிவு|பாடத்திட்டம்/i.test(question))) ||
+  return (namedCollege && (hasDetectedProgramme || detectRequestedBranchCodes(question).length > 0 || /\b(?:course|programme|program|branch|lab(?:s|orator(?:y|ies))?|syllabus|fee|placement|opportunity|good\s+choice)\b/i.test(question) || /கல்லூரி|பாடம்|பாடப்பிரிவு|பாடத்திட்டம்|உள்ளதா|இருக்கிறதா|கிடைக்கிறதா/i.test(question))) ||
     /\b(?:at|in)\s+[A-Z0-9][\w.' -]{1,48}\b.*\b(?:college|programme|branch|course|lab|syllabus|fee|placement|opportunity)\b/i.test(question) ||
     /\b(?:college|programme)\b.*\b(?:syllabus|lab|fee|placement|opportunity)\b/i.test(question);
 }
@@ -50,8 +50,9 @@ export function resolveM9EffectiveRequest(input: {
   const negated = hasNegatedM9SearchFilter(currentQuery);
   const educational = educationalQuestion(q);
   const compare = compareQuestion(q);
-  const collegeEvidence = collegeEvidenceQuestion(q);
+  const collegeEvidence = collegeEvidenceQuestion(q, Boolean(detected.branch));
   const namedColleges = detectM9NamedCollegeCodes(q);
+  const ambiguousCollegeReference = compare && hasAmbiguousM9CollegeMention(q);
   const searchQualified = explicitSearchPhrase(q) || collegeEvidence || compare || Boolean(input.explicitPreferences?.location?.trim());
   const type = detected.type === "CONSTITUENT" ? "UNIVERSITY" : detected.type;
   // The shared extractor already excludes negated occurrences and returns only a positive replacement.
@@ -110,11 +111,11 @@ export function resolveM9EffectiveRequest(input: {
   const correction = /\b(?:actually|instead|rather|correction|change|switch|not|don't|without|avoid|vendaam|vendam|venam)\b|பதிலாக|மாற்று|வேண்டாம்/i.test(q);
   const unknownLocation = searchQualified && !detected.districts.length &&
     /\b(?:in|near|around|district(?:\s+of)?)\s+[A-Z][\p{L}-]+/iu.test(q);
-  const ambiguous = unknownLocation || (correction && !filterMention && Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType));
+  const ambiguous = ambiguousCollegeReference || unknownLocation || (correction && !filterMention && Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType));
   const clarification = ambiguous
     ? input.language === "ta"
-      ? unknownLocation ? "இந்த இடம் அங்கீகரிக்கப்பட்ட மாவட்டப் பட்டியலில் தெளிவாக இல்லை. எந்த மாவட்டம் அல்லது அருகிலுள்ள நகரத்தைத் தேட வேண்டும்?" : "மாவட்டம், படிப்பு, அல்லது கல்லூரி வகை—இதில் எதை மாற்ற விரும்புகிறீர்கள்?"
-      : unknownLocation ? "I couldn’t match that place to a governed district. Which district or nearby city should I search?" : "Which filter would you like to change: district, branch, or college type?"
+      ? ambiguousCollegeReference ? "இந்தக் கல்லூரிச் சுருக்கப்பெயர் ஒன்றுக்கு மேற்பட்ட ஆளுகை செய்யப்பட்ட கல்லூரிகளுடன் பொருந்துகிறது. சரியான கல்லூரிப் பெயர் அல்லது நான்கு இலக்கக் குறியீட்டைத் தெரிவிக்கவும்; பிறகு பாதுகாப்பான ஒப்பீட்டைத் தொடரலாம்." : unknownLocation ? "இந்த இடம் அங்கீகரிக்கப்பட்ட மாவட்டப் பட்டியலில் தெளிவாக இல்லை. எந்த மாவட்டம் அல்லது அருகிலுள்ள நகரத்தைத் தேட வேண்டும்?" : "மாவட்டம், படிப்பு, அல்லது கல்லூரி வகை—இதில் எதை மாற்ற விரும்புகிறீர்கள்?"
+      : ambiguousCollegeReference ? "That college abbreviation matches multiple governed institutions. Which exact college name or four-digit code do you mean? Then I can continue the historical comparison." : unknownLocation ? "I couldn’t match that place to a governed district. Which district or nearby city should I search?" : "Which filter would you like to change: district, branch, or college type?"
     : null;
   const currentIntent = ambiguous ? "CLARIFICATION"
     : compare ? "HISTORICAL_COMPARISON"
@@ -128,8 +129,9 @@ export function resolveM9EffectiveRequest(input: {
     : undefined;
   const pureClarification = Boolean(priorPending && !educational && !collegeEvidence && !compare && !explicitSearchPhrase(q) &&
     (requestedDistricts.length > 0 || positiveBranch || positiveType || clearOperation) && q.length <= 80);
+  const resolvedCollege = namedColleges.length === 1 || requestedDistricts.length === 1;
   const resumedPendingTask = pureClarification && Boolean(priorPending?.missingSlots.some(slot =>
-    (slot === "district" && requestedDistricts.length > 0) || (slot === "branch" && positiveBranch) || (slot === "institutionType" && positiveType)));
+    (slot === "college" && resolvedCollege) || (slot === "district" && requestedDistricts.length > 0) || (slot === "branch" && positiveBranch) || (slot === "institutionType" && positiveType)));
   const intent = resumedPendingTask && priorPending
     ? priorPending.intent
     : currentIntent;
@@ -138,12 +140,13 @@ export function resolveM9EffectiveRequest(input: {
     const pendingIntent = compare ? "HISTORICAL_COMPARISON" : collegeEvidence ? "COLLEGE_EVIDENCE" : "DIRECTORY_SEARCH";
     const missingSlots: M9PendingSlot[] = [];
     if (unknownLocation) missingSlots.push("district");
+    if (ambiguousCollegeReference) missingSlots.push("college");
     if (pendingIntent === "HISTORICAL_COMPARISON") missingSlots.push("cutoff", "community");
     if (namedColleges.length > 0 && !positiveBranch) missingSlots.push("programme");
     pendingTask = { intent: pendingIntent, activeSearch, missingSlots, expiresAt: now + 30 * 60 * 1000 };
   } else if (resumedPendingTask && priorPending) {
     const remaining = priorPending.missingSlots.filter((slot) =>
-      !((slot === "district" && requestedDistricts.length > 0) || (slot === "branch" && positiveBranch) || (slot === "institutionType" && positiveType))
+      !((slot === "college" && resolvedCollege) || (slot === "district" && requestedDistricts.length > 0) || (slot === "branch" && positiveBranch) || (slot === "institutionType" && positiveType))
     );
     pendingTask = remaining.length > 0
       ? { ...priorPending, activeSearch, missingSlots: remaining, expiresAt: now + 30 * 60 * 1000 }

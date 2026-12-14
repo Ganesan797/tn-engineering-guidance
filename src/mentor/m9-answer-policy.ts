@@ -26,16 +26,19 @@ export interface M9AnswerPolicyInput {
 }
 
 const COLLEGE_FACT_REQUEST = /\b(?:lab(?:orator(?:y|ies))?|facilit(?:y|ies)|equipment|fee(?:s)?|placement(?:s)?|internship(?:s)?|salary|hostel|accreditation|autonomous status|syllabus|curriculum|subjects?|course\s+content|what\s+(?:do|will)\s+(?:i|students?)\s+study|scholarships?|concessions?|waivers?|projects?|career|jobs?)\b|ஆய்வகம்|கட்டணம்|வேலைவாய்ப்பு|பயிற்சி|விடுதி|பாடத்திட்டம்|பாடங்கள்|உதவித்தொகை|சலுகை|திட்டப்பணி|தொழில்/i;
-const PERSONALIZED_REASONING = /\b(?:based on my|for me|my interests?|my strengths?|my concern|help me choose|which suits me|weigh|trade[- ]?off|compare for my|given my)\b|எனக்கு ஏற்ற|என் ஆர்வ|என் பலம்|என் கவலை|எதைத் தேர்வு/i;
+const PERSONALIZED_REASONING = /\b(?:based on my|for me|my interests?|my strengths?|my concern|help me (?:choose|decide)|which (?:branch|field) (?:suits?|fits?) me|which suits me|weigh|trade[- ]?off|compare for my|given my|what should i explore|which branch should i consider)\b|எனக்கு ஏற்ற|எனக்கு எது (?:பொருந்தும்|சரியாக இருக்கும்)|என் ஆர்வ|என் பலம்|என் கவலை|எதைத் தேர்வு|எனக்கு எது பொருத்தம்|\b(?:enakku|ennaku)\b.{0,60}\b(?:pudikkum|interests?|suit|choose|branch)\b/i;
 const EDUCATIONAL_QUESTION = /\b(?:what (?:is|do|will|can)|learn|study|subject|coursework|application|used in|difference|differ|compare|vs|career|job path|higher stud|practical|skill|explore)\b|என்ன|படிப்ப|பாடம்|வேறுபாடு|ஒப்பிடு|பயன்பாடு|தொழில்|மேற்படிப்பு|திறன்|செய்முறை/i;
-const OPEN_EXPLORATION = /\b(?:i (?:do not|don't) know what to ask|where (?:do|should) i start|not sure where to begin)\b|என்ன கேட்கணும்.*தெரியல|எங்கிருந்து தொடங்க/i;
-const EXPLICIT_OFFERING_LOOKUP = /\b(?:does|do)\b.{0,60}\b(?:offer|list|have)\b|\b(?:list|show|which|what)\s+(?:the\s+)?(?:programmes?|programs?|courses?|branches?)\b|(?:பாடம்|படிப்பு|பாடப்பிரிவு).{0,24}(?:உள்ளதா|இருக்கிறதா)|\b(?:irukka|irukkaa|ullatha)\b/i;
+const OPEN_EXPLORATION = /\b(?:i (?:do not|don't) know what to ask|i (?:do not|don't) know where to begin|where (?:do|should) i start|not sure where to begin)\b|என்ன கேட்கணும்.*தெரியல|எங்கிருந்து தொடங்க|எனக்கு எது பிடிக்கும்.*தெரிய/i;
+const EXPLICIT_OFFERING_LOOKUP = /\b(?:does|do)\b.{0,60}\b(?:offer|list|have)\b|\b(?:list|show|which|what)\s+(?:the\s+)?(?:programmes?|programs?|courses?|branches?)\b|(?:பாடம்|படிப்பு|பாடப்பிரிவு).{0,32}(?:உள்ளதா|இருக்கிறதா|கிடைக்கிறதா)|(?:உள்ளதா|இருக்கிறதா|கிடைக்கிறதா).{0,32}(?:பாடம்|படிப்பு|பாடப்பிரிவு)|\b(?:irukka|irukkaa|ullatha)\b/i;
 const COLLEGE_COMPARISON = /\b(?:compare|comparison|difference|versus|vs\.?|which is better)\b|ஒப்பிட|வித்தியாச/i;
 
 /** Select one answer authority before any provider invocation. */
 export function selectM9AnswerPolicy(input: M9AnswerPolicyInput): M9AnswerPolicy {
   const q = input.question.trim();
-  if (input.intent === "CLARIFICATION" || q.length < 4 || OPEN_EXPLORATION.test(q)) return "CLARIFICATION";
+  const personalized = PERSONALIZED_REASONING.test(q);
+  const meaningfulPersonalizedQuestion = personalized && q.length >= 12 &&
+    !input.hasAmbiguousInstitutionReference && !input.hasUnresolvedInstitutionReference;
+  if ((input.intent === "CLARIFICATION" && !meaningfulPersonalizedQuestion) || q.length < 4 || OPEN_EXPLORATION.test(q)) return "CLARIFICATION";
   if (input.intent === "HISTORICAL_COMPARISON" || input.intent === "CANONICAL_RULE") {
     return "GOVERNED_DETERMINISTIC";
   }
@@ -59,8 +62,8 @@ export function selectM9AnswerPolicy(input: M9AnswerPolicyInput): M9AnswerPolicy
   if (input.hasNamedCollege && input.hasExactGovernedProgrammeMatch && EXPLICIT_OFFERING_LOOKUP.test(q)) {
     return "GOVERNED_DETERMINISTIC";
   }
-  const personalized = PERSONALIZED_REASONING.test(q);
   if (allRequestedBranchesReviewed && personalized) return "LLM_GROUNDED_EXPLANATION";
+  if (meaningfulPersonalizedQuestion) return "LLM_GROUNDED_EXPLANATION";
   if (allRequestedBranchesReviewed && input.hasReviewedBranchContent &&
       (input.hasExplicitReviewedBranchQuestion || (requestedCodes.length === 0 && input.hasRetainedReviewedBranchContext)) &&
       (EDUCATIONAL_QUESTION.test(q) || input.intent === "DIRECTORY_SEARCH") &&
