@@ -1,5 +1,10 @@
 # TN Engineering Guidance — Project Status
 
+## M10-T01 — Original 48 turns restored (2026-12-14)
+
+**Current:** The 16 original three-turn student dialogues and their full scenario outcomes, previously shared by the owner in this ChatGPT conversation, are restored verbatim to the existing isolated `codex/m10-t01-benchmark` fixture. The missing-source blocker has been resolved. Per-turn evaluation annotations and the 8/10 proposed threshold remain subject to owner review. `M10_T01 = 48_TURNS_RESTORED / OWNER_REVIEW_PENDING`; `M10_T02 = NOT_STARTED`. No Mentor code, source dataset, model behavior, deployment or student access was changed. [Benchmark contract](docs/planning/m10_student_conversation_benchmark_contract_v1.md).
+
+
 ## M10-T01 benchmark contract — owner dialogue source pending (2026-12-14)
 
 At verified `origin/main = 32bb2eb6a8167ec2c7654c0a79df77003b7555b0`, an isolated documentation branch records the [M10 student-conversation evaluation contract](docs/planning/m10_student_conversation_benchmark_contract_v1.md), JSON Schema and 16-scenario register. The owner supplied topics and short outcomes, but the original three-turn dialogues and full expected-outcome descriptions were not available; the register intentionally has **0/48 turns** and cannot pass its complete gate. `M10_T01 = BLOCKED_ON_OWNER_DIALOGUES`; proposed scoring thresholds remain `PENDING_OWNER_APPROVAL`; `M10_T02 = NOT_STARTED`. No Mentor code, dataset, model, access, merge or deployment change is implied. Existing TNEA authority, privacy and student choice boundaries remain in force.
