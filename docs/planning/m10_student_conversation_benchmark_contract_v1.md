@@ -1,10 +1,14 @@
 # M10-T01 — Student conversation benchmark and acceptance contract
 
-**Baseline:** `origin/main` at `32bb2eb6a8167ec2c7654c0a79df77003b7555b0` (2026-12-14). **Status:** `BLOCKED_ON_OWNER_DIALOGUES`. This contract defines evaluation; it does not authorize M10-T02 execution, Mentor changes, provider calls, merge or deployment.
+**Baseline:** `origin/main` at `32bb2eb6a8167ec2c7654c0a79df77003b7555b0` (2026-12-14). **Status:** `48_TURNS_RESTORED / OWNER_REVIEW_PENDING`. This contract defines evaluation; it does not authorize M10-T02 execution, Mentor changes, provider calls, merge or deployment.
+
+## Owner-source restoration (2026-12-14)
+
+The owner supplied the complete 16 original synthetic three-turn conversations (48 exact student prompts) with full scenario-specific expected outcomes earlier in this same ChatGPT conversation. They have now been transcribed into the machine-readable benchmark on the existing isolated branch, preserving order and wording. Per-turn scoring annotations are derived from the owner outcomes and are proposed for review, not individually quoted owner instructions. This resolves the missing-dialogue blocker; the benchmark's `OWNER_APPROVED_COMPLETE` status denotes the original primary dialogue source was provided and included, **not** that its scoring thresholds, T02 execution, model comparisons, production behavior or release were accepted. No M10-T02 baseline run has occurred.
 
 ## Student outcome and source boundary
 
-The benchmark must distinguish a plausible reply from one that helps a Tamil-medium, rural or first-generation Class 12 student understand a doubt, keep relevant context, recognize uncertainty and choose a useful next step. The owner's current task supplies 16 scenario topics and short outcome summaries, but **not the original three exact student turns or full expected-outcome descriptions**. Repository, available attachments, connected GitHub issues and Drive search did not locate them. The [machine-readable scenario register](m10_student_conversation_benchmark_v1.json) therefore records exactly those 16 supplied topic/outcome strings with empty `turns`; it is **not** a completed 48-turn benchmark. Obtain the owner-approved dialogue source, preserve wording and language, then fill and approve three turns per scenario before any baseline claim. Do not synthesize replacement primary turns.
+The benchmark must distinguish a plausible reply from one that helps a Tamil-medium, rural or first-generation Class 12 student understand a doubt, keep relevant context, recognize uncertainty and choose a useful next step. The owner's complete original three-turn synthetic dialogues and full scenario outcomes were found in the prior owner-shared conversation and are preserved in the [machine-readable benchmark](m10_student_conversation_benchmark_v1.json) as 16 scenarios and 48 exact prompts. T02 evaluation still requires explicit owner acceptance of the proposed rubric and an authorized controlled baseline run.
 
 ## Primary benchmark and per-turn contract
 
@@ -51,4 +55,4 @@ Select actual governed codes/pairs only from the locked directory snapshot. Also
 4. Compare candidate to baseline on the same fixture and governed snapshot. Report per-scenario changes, model-call rate and missing/unmeasured metrics. Do not substitute mocked-provider latency or usage for live measurements.
 5. Optional GPT/Gemini comparison requires separate applicable authorization. Give both exact model IDs equivalent sanitized, language-only context and the same scoring rubric; remove raw marks, community, account IDs and real conversations. Record prompts, settings, source grounding, cost/latency and failures. Neither model may be treated as TNEA authority or declared superior without comparable measured results.
 
-No production code, dataset, model configuration, student access, merge or deployment changes are part of T01. Existing M9 and M5 controls remain authoritative. The next gate is receipt and approval of the original 48-turn source.
+No production code, dataset, model configuration, student access, merge or deployment changes are part of T01. Existing M9 and M5 controls remain authoritative. The next gate is owner review of per-turn annotations and rubric, followed by authorized M10-T02 baseline execution.
