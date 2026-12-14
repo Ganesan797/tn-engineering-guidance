@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ganesan797/tn-engineering-guidance/docs/planning/m10_student_conversation_benchmark_v1.schema.json",
+  "title": "M10-T01 primary conversation benchmark",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "benchmark_id", "baseline_sha", "source_status", "source_note", "scenarios"],
+  "properties": {
+    "$schema": { "const": "./m10_student_conversation_benchmark_v1.schema.json" },
+    "benchmark_id": { "const": "M10-T01-PRIMARY-V1" },
+    "baseline_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "source_status": { "enum": ["AWAITING_OWNER_DIALOGUES", "OWNER_APPROVED_COMPLETE"] },
+    "source_note": { "type": "string", "minLength": 1 },
+    "scenarios": {
+      "type": "array", "minItems": 16, "maxItems": 16,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["scenario_id", "owner_supplied_topic_and_outcome", "turns"],
+        "properties": {
+          "scenario_id": { "type": "string", "pattern": "^C(0[1-9]|1[0-6])$" },
+          "owner_supplied_topic_and_outcome": { "type": "string", "minLength": 10 },
+          "turns": {
+            "type": "array", "maxItems": 3,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["scenario_id", "turn_number", "exact_student_question", "language", "expected_context", "learning_objective", "expected_response_behavior", "required_evidence_authorities", "correction_or_ambiguity_handling", "answer_policy", "expected_action_or_follow_up", "prohibited_claims", "critical_failure_conditions"],
+              "properties": {
+                "scenario_id": { "type": "string", "pattern": "^C(0[1-9]|1[0-6])$" },
+                "turn_number": { "type": "integer", "minimum": 1, "maximum": 3 },
+                "exact_student_question": { "type": "string", "minLength": 1 },
+                "language": { "enum": ["ta", "en", "tanglish"] },
+                "expected_context": { "type": "string", "minLength": 1 },
+                "learning_objective": { "type": "string", "minLength": 1 },
+                "expected_response_behavior": { "type": "string", "minLength": 1 },
+                "required_evidence_authorities": { "type": "array", "uniqueItems": true, "items": { "enum": ["VERIFIED_TNEA", "REVIEWED_EDUCATIONAL", "LLM_GROUNDED_EXPLANATION", "UNKNOWN_VERIFICATION_REQUIRED", "CLARIFICATION"] } },
+                "correction_or_ambiguity_handling": { "type": "string", "minLength": 1 },
+                "answer_policy": { "enum": ["GOVERNED_DETERMINISTIC", "REVIEWED_EDUCATIONAL", "CLARIFICATION", "LLM_GROUNDED_EXPLANATION", "UNKNOWN_VERIFICATION_REQUIRED"] },
+                "expected_action_or_follow_up": { "type": "string", "minLength": 1 },
+                "prohibited_claims": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                "critical_failure_conditions": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "source_status": { "const": "AWAITING_OWNER_DIALOGUES" } } },
+      "then": {
+        "properties": {
+          "scenarios": { "items": { "properties": { "turns": { "maxItems": 0 } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "source_status": { "const": "OWNER_APPROVED_COMPLETE" } } },
+      "then": {
+        "properties": {
+          "scenarios": { "items": { "properties": { "turns": { "minItems": 3, "maxItems": 3 } } } }
+        }
+      }
+    }
+  ]
+}

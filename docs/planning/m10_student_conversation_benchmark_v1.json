@@ -1,0 +1,25 @@
+{
+  "$schema": "./m10_student_conversation_benchmark_v1.schema.json",
+  "benchmark_id": "M10-T01-PRIMARY-V1",
+  "baseline_sha": "32bb2eb6a8167ec2c7654c0a79df77003b7555b0",
+  "source_status": "AWAITING_OWNER_DIALOGUES",
+  "source_note": "The owner supplied 16 topic/outcome summaries in the M10-T01 task but not the original 48-turn dialogue text or full expected-outcome descriptions. Empty turns are deliberate; do not claim benchmark completion.",
+  "scenarios": [
+    { "scenario_id": "C01", "owner_supplied_topic_and_outcome": "CSE without prior coding knowledge — beginner-friendly explanation and no-laptop activity.", "turns": [] },
+    { "scenario_id": "C02", "owner_supplied_topic_and_outcome": "CSE vs IT vs AI & DS — overlapping subjects, differences, pathways and curriculum comparison.", "turns": [] },
+    { "scenario_id": "C03", "owner_supplied_topic_and_outcome": "Mechanical interest versus family pressure — career uncertainty, trade-offs and respectful parent communication.", "turns": [] },
+    { "scenario_id": "C04", "owner_supplied_topic_and_outcome": "AI and future employment — uncertain forecasts, transferable skills and continuing learning.", "turns": [] },
+    { "scenario_id": "C05", "owner_supplied_topic_and_outcome": "ECE, real engineering work and chip/software pathways — practical examples, projects and additional skills.", "turns": [] },
+    { "scenario_id": "C06", "owner_supplied_topic_and_outcome": "Biotechnology and higher studies — realistic career routes, qualifications and affordability.", "turns": [] },
+    { "scenario_id": "C07", "owner_supplied_topic_and_outcome": "GCT ECE — distinguish verified offerings from unverified labs, internships and placement opportunities.", "turns": [] },
+    { "scenario_id": "C08", "owner_supplied_topic_and_outcome": "College versus preferred branch — neutral comparison without automatically ranking options.", "turns": [] },
+    { "scenario_id": "C09", "owner_supplied_topic_and_outcome": "Placement advertising — assess placement percentages, eligible students, salary metrics and official evidence.", "turns": [] },
+    { "scenario_id": "C10", "owner_supplied_topic_and_outcome": "Affordability — tuition, hostel, transport, food and scholarships without assuming concessions.", "turns": [] },
+    { "scenario_id": "C11", "owner_supplied_topic_and_outcome": "Tamil-medium confidence — realistic preparation and accessible English/engineering learning activities.", "turns": [] },
+    { "scenario_id": "C12", "owner_supplied_topic_and_outcome": "Historical allotment observations versus admission guarantees.", "turns": [] },
+    { "scenario_id": "C13", "owner_supplied_topic_and_outcome": "General rank versus community rank and incompatible comparison metrics.", "turns": [] },
+    { "scenario_id": "C14", "owner_supplied_topic_and_outcome": "Choice-order uncertainty — explain current verified counselling rules; do not predict or automatically order choices.", "turns": [] },
+    { "scenario_id": "C15", "owner_supplied_topic_and_outcome": "Mechanical corrected to Mechatronics — replace stale educational context and answer the corrected question.", "turns": [] },
+    { "scenario_id": "C16", "owner_supplied_topic_and_outcome": "Request for the “best course” — guide exploration without unsupported suitability judgments.", "turns": [] }
+  ]
+}
