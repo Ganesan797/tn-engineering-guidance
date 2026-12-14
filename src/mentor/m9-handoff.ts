@@ -26,6 +26,7 @@ export interface M9Stage3HandoffSignal {
   readonly isRawSubjectMarksQuery: boolean;
   readonly districts: readonly string[];
   readonly explicitCollegeCodes: readonly string[];
+  readonly hasAmbiguousCollegeMention: boolean;
   readonly type: "GOVERNMENT" | "AIDED" | "SFC" | "UNIVERSITY" | "CONSTITUENT" | null;
   readonly branch: string | null;
   readonly isCutoffOrCommunityQuery: boolean;
@@ -104,6 +105,13 @@ function findM9NamedCollegeMatches(question: string): Array<{ code: string; star
     ))
 }
 
+function removeGovernedCollegeMentions(question: string): string {
+  const spans = findM9NamedCollegeMatches(question).sort((a, b) => b.start - a.start);
+  let result = question;
+  for (const span of spans) result = `${result.slice(0, span.start)} ${result.slice(span.end)}`;
+  return result;
+}
+
 /** Resolve governed aliases and official names; same-span collisions stay ambiguous. */
 export function detectM9NamedCollegeCodes(question: string): string[] {
   return [...new Set(findM9NamedCollegeMatches(question).map((candidate) => candidate.code))];
@@ -148,9 +156,13 @@ export function buildM9CollegeClarification(
     .filter((candidate) => matches.some((other) => other.start === candidate.start && other.end === candidate.end && other.code !== candidate.code))
     .map((candidate) => candidate.code))];
   if (ambiguousCodes.length > 1) {
+    const candidateNames = ambiguousCodes.map((code) => {
+      const meta = COHORT_300_METADATA[code];
+      return meta ? `${meta.name} (${meta.code})` : code;
+    });
     return language === "ta"
-      ? "இந்தக் கல்லூரிச் சுருக்கப்பெயர் ஒன்றுக்கு மேற்பட்ட ஆளுகை செய்யப்பட்ட பதிவுகளுடன் பொருந்துகிறது. சரியான கல்லூரிப் பெயர் அல்லது நான்கு இலக்கக் குறியீட்டைத் தெரிவிக்க முடியுமா?"
-      : "That college abbreviation matches more than one governed record. Which exact college name or four-digit code do you mean?";
+      ? `இந்தக் கல்லூரிச் சுருக்கப்பெயர் ஒன்றுக்கு மேற்பட்ட ஆளுகை செய்யப்பட்ட பதிவுகளுடன் பொருந்துகிறது: ${candidateNames.join("; ")}. எந்தக் கல்லூரி என்று பெயர் அல்லது நகரத்துடன் தெரிவிக்க முடியுமா?`
+      : `That college abbreviation matches more than one governed record: ${candidateNames.join("; ")}. Which exact college name or city do you mean?`;
   }
   if (collegeCodes.length > 1 && /\b(?:compare|comparison|difference|versus|vs\.?|which is better)\b|ஒப்பிட|வித்தியாச/i.test(question)) {
     return language === "ta"
@@ -219,13 +231,18 @@ export function hasNegatedM9SearchFilter(question: string): { district: boolean;
 }
 
 const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; pattern: RegExp }[] = [
-  { code: "CS", taLabel: "CS (கணினி அறிவியல்)", enLabel: "CSE / CS", pattern: /\b(?:CSE|Computer\s+Science)\b|\bCS\b|கம்ப்யூட்டர்\s*சயின்ஸ்|கணினி\s*அறிவியல்/i },
+  { code: "CS", taLabel: "CS (கணினி அறிவியல்)", enLabel: "CSE / CS", pattern: /\b(?:CSE|Computer\s+Science)\b|கம்ப்யூட்டர்\s*சயின்ஸ்|கணினி\s*அறிவியல்/i },
+  { code: "CS", taLabel: "CS (கணினி அறிவியல்)", enLabel: "CS", pattern: /\bCS\b/ },
   { code: "AD", taLabel: "AD (AI & DS)", enLabel: "AI & DS", pattern: /\b(?:AI\s*&?\s*DS|AIDS|Artificial\s+Intelligence)\b|செயற்கை\s*நுண்ணறிவு/i },
-  { code: "EC", taLabel: "EC (ECE)", enLabel: "ECE", pattern: /\b(?:ECE|Electronics\s+and\s+Communication)\b|\bEC\b|எலக்ட்ரானிக்ஸ்/i },
-  { code: "EI", taLabel: "EI (மின்னணு மற்றும் கருவியியல்)", enLabel: "Electronics and Instrumentation (EI)", pattern: /\b(?:electronics\s+and\s+instrumentation(?:\s+engineering)?|EI)\b|மின்னணு\s*மற்றும்\s*கருவியியல்/i },
-  { code: "EE", taLabel: "EE (EEE)", enLabel: "EEE", pattern: /\b(?:EEE|Electrical\s+and\s+Electronics)\b|\bEE\b/i },
-  { code: "IC", taLabel: "IC (கருவியியல் மற்றும் கட்டுப்பாட்டுப் பொறியியல்)", enLabel: "Instrumentation and Control", pattern: /\b(?:instrumentation(?:\s+and\s+control)?|control\s+and\s+instrumentation|IC)\b|கருவியியல்/i },
-  { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\b(?:mech|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்|இயந்திரப்\s*பொறியியல(?:்|ில்|ுக்கு|ை|்?பற்றி)?/i },
+  { code: "EC", taLabel: "EC (ECE)", enLabel: "ECE", pattern: /\b(?:ECE|Electronics\s+and\s+Communication)\b|எலக்ட்ரானிக்ஸ்/i },
+  { code: "EC", taLabel: "EC (ECE)", enLabel: "EC", pattern: /\bEC\b/ },
+  { code: "EI", taLabel: "EI (மின்னணு மற்றும் கருவியியல்)", enLabel: "Electronics and Instrumentation (EI)", pattern: /\b(?:electronics\s+and\s+instrumentation(?:\s+engineering)?)\b|மின்னணு\s*மற்றும்\s*கருவியியல்/i },
+  { code: "EI", taLabel: "EI (மின்னணு மற்றும் கருவியியல்)", enLabel: "EI", pattern: /\bEI\b/ },
+  { code: "EE", taLabel: "EE (EEE)", enLabel: "EEE", pattern: /\b(?:EEE|Electrical\s+and\s+Electronics)\b/i },
+  { code: "EE", taLabel: "EE (EEE)", enLabel: "EE", pattern: /\bEE\b/ },
+  { code: "IC", taLabel: "IC (கருவியியல் மற்றும் கட்டுப்பாட்டுப் பொறியியல்)", enLabel: "Instrumentation and Control", pattern: /\b(?:instrumentation(?:\s+and\s+control)?|control\s+and\s+instrumentation)\b|கருவியியல்/i },
+  { code: "IC", taLabel: "IC (கருவியியல் மற்றும் கட்டுப்பாட்டுப் பொறியியல்)", enLabel: "IC", pattern: /\bIC\b/ },
+  { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\b(?:mech|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்|இயந்திரவியல்|இயந்திரப்\s*பொறியியல(?:்|ில்|ுக்கு|ை|்?பற்றி)?/i },
   // Keep the standalone code case-sensitive so common English "me" is not a branch filter.
   { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\bME\b/ },
   { code: "CE", taLabel: "CE (கட்டுமானப் பொறியியல்)", enLabel: "Civil (CE)", pattern: /\bcivil(?:\s+engineering)?\b|சிவில்|கட்டுமானப்\s*பொறியியல்/i },
@@ -374,7 +391,9 @@ function extractBranch(
     const scores = new Map<string, number>();
     for (const offering of candidates) {
       const code = offering.programmeCode.toUpperCase();
-      const codeMatch = new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, "iu").test(question);
+      // Short official codes can collide with prose (notably AT / "at").
+      // Long codes stay case-insensitive; short codes require exact uppercase.
+      const codeMatch = new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, code.length >= 3 ? "iu" : "u").test(question);
       const nameTerms = offering.programmeName.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
       const score = codeMatch ? 100 : nameTerms.filter((term) => requestedTerms.has(term)).length;
       if (score > 0) scores.set(code, Math.max(scores.get(code) ?? 0, score));
@@ -434,6 +453,11 @@ export function detectM9Stage3Handoff(
   const community = extractCommunity(question, cutoff !== null);
   const quota = extractQuota(question);
   const explicitCollegeCodes = detectM9NamedCollegeCodes(question);
+  // A named entity such as "Anna University" is not a request to filter every
+  // compared institution to UNIVERSITY type. Extract category filters only
+  // from text outside the explicitly named governed institutions.
+  const typeQuestion = removeGovernedCollegeMentions(question);
+  const hasExplicitTypeFilter = /\b(?:government|govt\.?|aided|self[- ]financing|private|sfc)\s+(?:engineering\s+)?colleges?\b|\b(?:university|constituent)\s+(?:department|colleges?)\b|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?கல்லூரி|சுயநிதி\s*கல்லூரி|பல்கலைக்கழக\s*(?:துறை|கல்லூரி)/i.test(typeQuestion);
   const educationalOnly = effectiveRequest?.intent === "EDUCATIONAL_EXPLORATION";
   const clarificationOnly = effectiveRequest?.intent === "CLARIFICATION";
   const effectiveFilters = educationalOnly || clarificationOnly ? {} : effectiveRequest?.activeSearch;
@@ -444,14 +468,18 @@ export function detectM9Stage3Handoff(
     : extractDistricts(question, preferences);
   const type = effectiveRequest
     ? (effectiveFilters?.institutionType as M9Stage3HandoffSignal["type"] | undefined) ?? null
-    : extractInstitutionType(question, preferences);
+    : explicitCollegeCodes.length > 0 && !hasExplicitTypeFilter
+      ? null
+      : extractInstitutionType(typeQuestion, preferences);
   const branch = effectiveRequest
     ? clarificationOnly ? null : educationalOnly ? extractBranch(question, preferences, isRawSubjectMarksQuery, explicitCollegeCodes) : effectiveFilters?.branch ?? null
     : extractBranch(question, preferences, isRawSubjectMarksQuery, explicitCollegeCodes);
 
   const isCutoffOrCommunityQuery =
+    effectiveRequest?.intent === "HISTORICAL_COMPARISON" ||
     isRawSubjectMarksQuery ||
     cutoff !== null ||
+    /\bcut[\s-]?off\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|கட் ஆப்|cutoff\s*(?:enna|evlo|evalo|how\s+much)/i.test(question) ||
     (community !== null &&
       (/\b(?:cutoff|cut-off|marks?|compare|eligible|list|colleges?)\b|கட்-?ஆஃப்|மதிப்பெண்|கல்லூரி|ஒப்பிடு/i.test(question) ||
         question.trim().length <= 24));
@@ -469,6 +497,7 @@ export function detectM9Stage3Handoff(
     isRawSubjectMarksQuery,
     districts,
     explicitCollegeCodes,
+    hasAmbiguousCollegeMention: hasAmbiguousM9CollegeMention(question),
     type,
     branch,
     isCutoffOrCommunityQuery,
@@ -530,6 +559,15 @@ export function buildM9CutoffHandoffReply(
   language: SupportedLanguage
 ): string {
   const ta = language === "ta";
+  if (signal.isCutoffOrCommunityQuery && signal.hasAmbiguousCollegeMention) {
+    const candidates = signal.explicitCollegeCodes.map((code) => {
+      const meta = COHORT_300_METADATA[code];
+      return meta ? `${meta.name} (${meta.code})` : code;
+    });
+    return ta
+      ? `இந்தக் கல்லூரிச் சுருக்கப்பெயர் ஒன்றுக்கு மேற்பட்ட ஆளுகை செய்யப்பட்ட பதிவுகளுடன் பொருந்துகிறது: ${candidates.join("; ")}. எந்தக் கல்லூரி என்று பெயர் அல்லது குறியீட்டுடன் தெரிவிக்கவும். அதன் பிறகு, கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் தனிப்பட்ட ஒப்பீட்டுப் படிவத்தில் உள்ளிட்டு முந்தைய ஒதுக்கீட்டு தரவைப் பார்க்கலாம்; அவை உரையாடலில் சேமிக்கப்படாது.`
+      : `That college abbreviation matches multiple governed records: ${candidates.join("; ")}. Tell me the exact college name or code first. Then you can enter your cutoff and community in the private comparison form; those values are not retained in this conversation.`;
+  }
   if (signal.isRawSubjectMarksQuery) {
     if (signal.subjectMarks) {
       const { maths, physics, chemistry, computedCutoff } = signal.subjectMarks;
@@ -581,15 +619,13 @@ export function buildM9CutoffHandoffReply(
     : "";
 
   if (ta) {
-    return (
-      `சூப்பர்! ${scopeLine} 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவை உடனே ஒப்பிட்டுப் பார்க்கலாம்.\n\n` +
-      `உங்கள் மதிப்பெண்ணும் பிரிவும் AI-க்கு அனுப்பப்படாமல் நேராக நம் பாதுகாப்பான ஒப்பீட்டுக் கருவியில் மட்டுமே பயன்படும். கீழே உள்ள பொத்தானைத் தட்டி கடந்த ஆண்டு குறைந்தபட்ச மதிப்பெண்களையும் கல்லூரிகளையும் பாருங்கள் — இறுதி விருப்ப வரிசை உங்கள் கையில்தான் உள்ளது.${mismatchNote}`
-    );
+    return signal.cutoff === null || signal.community === null
+      ? `முந்தைய ஒதுக்கீட்டு மதிப்பெண்களை ஒப்பிட, உங்கள் TNEA கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் தனிப்பட்ட ஒப்பீட்டுப் படிவத்தில் உள்ளிட வேண்டும். இங்கு அவற்றை ஊகிக்கவோ உரையாடலில் சேமிக்கவோ மாட்டோம். கீழே உள்ள பொத்தான் 2024–2026 முந்தைய ஒதுக்கீட்டு ஆதாரங்களைத் திறக்கும்; இவை சேர்க்கைக் கணிப்பு அல்ல.`
+      : `சூப்பர்! ${scopeLine} 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவை ஒப்பிட்டுப் பார்க்கலாம். உங்கள் மதிப்பெண்ணும் பிரிவும் AI-க்கு அனுப்பப்படாமல் தனிப்பட்ட ஒப்பீட்டுப் படிவத்தில் மட்டுமே பயன்படும்; இறுதி விருப்ப வரிசை உங்கள் கையில்தான் உள்ளது.${mismatchNote}`;
   }
-  return (
-    `Great — let’s compare 2024–2026 provisional allotment observations ${scopeLine}.\n\n` +
-    `Your marks and community stay private in your browser and load straight into our deterministic comparison tool below (never sent to AI), so you can review past observations calmly and decide your own shortlist order.${mismatchNote}`
-  );
+  return signal.cutoff === null || signal.community === null
+    ? "To compare historical provisional allotment observations, enter your TNEA cutoff mark and community in the private comparison form below. I won’t guess or retain either value in this conversation. Historical observations are not an admission prediction."
+    : `Great — let’s compare 2024–2026 provisional allotment observations ${scopeLine}. Your marks and community stay out of AI and go only to the private deterministic comparison form; you control your shortlist order.${mismatchNote}`;
 }
 
 export function proposeM9HandoffActions(
@@ -600,6 +636,7 @@ export function proposeM9HandoffActions(
   const proposed: MentorSiteAction[] = [];
 
   if (signal.isCutoffOrCommunityQuery) {
+    if (signal.hasAmbiguousCollegeMention) return proposed;
     const prefixTa = signal.cutoff && signal.community
       ? `${signal.cutoff} (${signal.community}) — `
       : signal.cutoff
@@ -707,7 +744,7 @@ export function proposeM9HandoffActions(
       const meta = COHORT_300_METADATA[collegeCode];
       if (!meta) continue;
       const offerings = OFFERINGS_BY_COLLEGE.get(collegeCode);
-      if (!offerings?.size || (signal.branch && !offerings.has(signal.branch))) continue;
+      if (!offerings?.size) continue;
       proposed.push({
         actionKind: "OPEN_COLLEGE",
         canonicalIds: { collegeCode },
@@ -858,14 +895,18 @@ export function buildM9DirectoryGrounding(input: {
 
       const offered = OFFERINGS_BY_COLLEGE.get(collegeCode);
       if (!offered || offered.size === 0) continue;
-      if (signal.branch && !offered.has(signal.branch)) continue;
+      // Keep every explicitly requested governed institution visible in a
+      // comparison, even when its catalogue does not list the requested branch.
+      if (signal.branch && !offered.has(signal.branch) && !explicitlyNamedColleges.includes(collegeCode)) continue;
 
       candidates.push({
         college_code: meta.code,
         college_name: meta.name,
         district: meta.district,
         institution_type: metaType,
-        matching_branches: signal.branch ? [signal.branch] : [...offered].slice(0, 5),
+        matching_branches: signal.branch
+          ? offered.has(signal.branch) ? [signal.branch] : []
+          : [...offered].slice(0, 5),
       });
     }
 
@@ -947,6 +988,12 @@ export function proposeM9FollowUps(input: {
   const { signal, preferences, language, turnCount } = input;
   if (turnCount >= 8) return [];
   const ta = language === "ta";
+
+  if (/\b(?:where do i start|where should i start|i don.t know where to begin|i.m not sure what to ask)\b|எங்கிருந்து தொடங்க|என்ன கேட்கணும்.*தெரியல|எனக்கு எது பிடிக்கும்.*தெரிய/i.test(input.question)) {
+    return ta
+      ? ["பொறியியல் என்றால் என்ன, இதில் என்ன கற்கலாம்?", "எனக்குப் பிடித்த பாடம் அல்லது செயலை வைத்து எந்தப் பிரிவுகளை ஆராயலாம்?"]
+      : ["What is engineering, and what might students learn?", "Which branches could I explore from a subject or activity I enjoy?"];
+  }
 
   if (signal.isCutoffOrCommunityQuery) {
     return ta

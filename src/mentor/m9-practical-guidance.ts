@@ -16,6 +16,7 @@ export interface M9PracticalGuidanceInput {
   readonly language: SupportedLanguage;
   readonly colleges: readonly M9DirectoryCollegeSummary[];
   readonly branchOverviews: readonly { readonly code: string; readonly title: string; readonly overview: string }[];
+  readonly requestedBranchCodes?: readonly string[];
   readonly hasUnresolvedCollegeReference: boolean;
   readonly asksForOutcomes?: boolean;
 }
@@ -114,6 +115,19 @@ export function buildM9PracticalGuidance(input: M9PracticalGuidanceInput): M9Pra
     replyParts.push(careerGuide);
   }
   if (isCompare) {
+    const requestedCode = input.requestedBranchCodes?.length === 1 ? input.requestedBranchCodes[0] : undefined;
+    if (requestedCode && input.colleges.length > 1) {
+      const listed = input.colleges.filter((college) => college.matching_branches.includes(requestedCode));
+      const notListed = input.colleges.filter((college) => !college.matching_branches.includes(requestedCode));
+      if (listed.length || notListed.length) {
+        const branchName = branchLabels.get(requestedCode) ?? requestedCode;
+        const listedNames = listed.map((college) => `${directoryDisplayName(college.college_name)} (${college.college_code})`).join(", ");
+        const missingNames = notListed.map((college) => `${directoryDisplayName(college.college_name)} (${college.college_code})`).join(", ");
+        replyParts.push(ta
+          ? `ஆளுகைப்பட்ட படிப்புப் பட்டியலில் ${branchName}${listedNames ? ` ${listedNames}-இல் உள்ளது` : " எந்தக் கல்லூரியிலும் இல்லை"}${missingNames ? `; ${missingNames}-இல் இந்தப் படிப்பு பட்டியலிடப்படவில்லை` : ""}. நடப்பு சேர்க்கை ஆண்டின் அதிகாரப்பூர்வப் பட்டியலை மீண்டும் சரிபார்க்கவும்.`
+          : `The governed programme directory lists ${branchName}${listedNames ? ` at ${listedNames}` : " at neither college"}${missingNames ? `; it does not list this programme at ${missingNames}` : ""}. Recheck the current official admission-year directory.`);
+      }
+    }
     replyParts.push(ta
       ? "இவை தரம் அல்லது உங்களுக்கான பொருத்தத்தைத் தீர்மானிக்காது. பாடத்திட்டம், மொத்தச் செலவு, பயணம், நடைமுறை அனுபவத்தை இரண்டிலும் ஒரே கேள்விகளால் ஒப்பிடுங்கள்."
       : "Directory facts do not establish quality or personal suitability. Compare syllabus, total cost, travel and practical access equally at both colleges.");

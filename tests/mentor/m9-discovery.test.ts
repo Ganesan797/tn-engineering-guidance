@@ -72,7 +72,7 @@ test("owner AI panel contains governed discovery region and safe navigation; nor
   // M9-UX-02 & UX-03: dedicated AI framing, no wrongly highlighted shortlist bottom tab, and owner-only return path
   assert.doesNotMatch(ai, /gov-header-details/);
   assert.match(ai, /AI help — may be wrong/);
-  assert.match(ai, /I(&#39;|')m not sure what I like/);
+  assert.match(ai, /What is engineering, and what might students learn\?/);
   assert.match(ai, /&from=ai&lang=en/);
   assert.doesNotMatch(ai, /<a href="\/m5-guidance\?tab=shortlist&lang=en" class="nav-tab-item active"/);
   assert.ok(ai.indexOf('id="mentor-ai-q"') < ai.indexOf('id="mentor-ai-discovery"'), "Composer must stay above discovery cards");

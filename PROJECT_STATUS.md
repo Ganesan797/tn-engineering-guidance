@@ -1,5 +1,12 @@
 # TN Engineering Guidance — Project Status
 
+## Current execution — GQ-05B Conversation Correctness (2026-12-14)
+
+**Source:** verified main `3564bf1c0823765f50225522fca70f7882cd49f5`, with GQ-04 and GQ-04B merged and deployed on the existing restricted Render pilot according to Antigravity's version/auth checks. Antigravity GQ-05 exploratory journeys returned `HOLD_WITH_BOUNDED_FIX` even though clean-clone typecheck and 500/500 tests passed. Its owner-only Gemini check was local, not authenticated against Render. The Antigravity local report commit `fbba7fa` has not been pushed or incorporated.
+
+**GQ-05B candidate:** On `codex/m9-gq05b-conversation-correctness`, bounded fixes address false short branch codes (English `at`), personalized career intent, multi-college comparison context/filter bias, multilingual cutoff intent, beginner starter actions and Tamil direct-offering responses. The new 9-test regression suite covers the eight reported journeys and unseen phrasing; focused Mentor tests pass (47 passed, 1 gated live test skipped), strict typecheck passes, and the serial full offline suite passes (509/509) in a normal Git checkout. Existing headless Chrome Mentor and M6 mobile audits pass at 320–1440px. Deterministic TNEA facts, reviewed education, unknown institution-specific facts and authorized grounded Gemini explanation remain separate. Cutoff and community stay request-scoped; live Gemini and owner phone acceptance were not run. **Plan:** [GQ-05B execution contract](docs/planning/m9_gq05b_conversation_correctness_and_llm_authority_2026-12-14.md). `GQ05B = IMPLEMENTED_CANDIDATE / OWNER_REVIEW_PENDING`; `GQ05 = HOLD_PENDING_RETEST`; no merge or deployment.
+
+
 ## Active Owner Review — M9 Guidance Quality (2026-12-14)
 
 **Current task:** GQ-04 knowledge-first answer selection on isolated branch `codex/m9-gq04-knowledge-first`, based on verified `origin/main = eaade8f32116e67af89ffeef46b051d95f4f49db`. GQ-02/03 are already integrated in that baseline. Candidate work selects one of five answer policies before provider dispatch: governed deterministic, reviewed educational, clarification, grounded Gemini explanation, or unknown / official verification required. It preserves request-scoped admission inputs, the typed pending-task contract, M8 behavior, and source labels. It does not change model, access, or admission-data authority.
