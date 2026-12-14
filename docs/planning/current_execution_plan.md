@@ -1,6 +1,6 @@
 # Current execution plan
 
-## Current execution — M9 Guidance Quality / GQ-04 (2026-12-13)
+## Current execution — M9 Guidance Quality / GQ-04B (2026-12-14)
 
 **Baseline:** exact verified `origin/main = eaade8f32116e67af89ffeef46b051d95f4f49db`; GQ-02/03 are integrated. Candidate branch: `codex/m9-gq04-knowledge-first`.
 
@@ -10,16 +10,18 @@
 
 **Generic coverage acceptance check:** `tests/mentor/m9-generic-coverage.test.ts` uses actual governed pairs for Government GCT, University CEG and MIT, Aided PSG Tech and CIT, and Self-Financing RMD. It spans common CS/EC/EE/ME/Instrumentation codes and additional governed families (including GI, AE, RA, TX, IY, CH, CU, and IB); it checks governed alias/full-name identity, exact pair detection, ambiguous/unknown colleges, unsupported pairs, reviewed branch coverage, unsupported campus facts, college comparisons, historical handoff, Tamil/Tanglish/English and follow-up context. A reviewed text existing is insufficient unless all explicitly requested branches have reviewed content. A named college-specific syllabus question is labeled as general branch guidance only or as unavailable reviewed curriculum; fees/labs/internships/placements return an evidence gap, not a Gemini call. These are representative regression checks, not exhaustive validation of every pair or question.
 
-**Latest verification:** Candidate code commit `d5cad3fad769fe03f8be00a2ce74c7376c79fda8`; strict typecheck PASS; focused GQ-04 generic/policy/guidance/M9 tests `32 passed, 0 failed, 1 gated live test skipped`; M5 UI/browser suite `28/28 PASS`; isolated hosting-readiness test PASS in a normal Git clone. Full offline suite `494/494 PASS` and typecheck PASS in a normal Git clone. The linked worktree full run was `493/494`; its only failure was the hosting test's SHA lookup (`UNKNOWN` under linked-worktree metadata), while the clean clone passed it. This environment issue does not require a product code change. `git diff --check` passes. Automated headless-browser checks are engineering evidence only; no live Gemini/GPT or real-student validation was performed.
+**GQ-04B — practical guidance:** Commit `7545ccfffcddb7f0df41b5f7cba241809ab58f30` adds a bounded evidence-aware response builder. It labels exact governed directory facts, reviewed general advice and unsupported college-specific details separately. It covers fee budgeting and current official verification, reuses existing reviewed concession answers, teaches placement-report interpretation without reporting outcomes, and compares governed directory attributes without ranking colleges. Responses are bounded to the existing 900-character validator limit so combined questions do not lose later evidence boundaries through silent truncation. Practical responses use no Gemini calls. No new provider, source dataset, student access or admission decision logic was added.
 
-**Status:** `GQ04 = GENERIC_COVERAGE_VERIFIED_CANDIDATE; OWNER_REVIEW_PENDING` on `codex/m9-gq04-knowledge-first`. No merge, deployment, additional model, access-control change, real-student use or voice work is authorized. No actual Gemini/GPT benchmark requests were made, so live answer quality, token usage, latency and provider fallback rate remain `NOT_RUN`; mocked/injected provider tests verify dispatch and fallback behavior only. This section supersedes the original GQ-04 “optional semantic interpreter decision” action snapshot below; historical kickoff notes remain intact.
+**Latest verification:** On `codex/m9-gq04-knowledge-first`, strict typecheck PASS; focused GQ-04B/GQ-04/GQ02-03 regression tests `24/24 PASS`; full offline suite `500/500 PASS` in a normal Git clone at the candidate commit, including responsive browser audits and hosting readiness; `git diff --check` passes. The first concurrent clean-clone run timed out several unrelated HTTP/browser tests under resource contention; the subsequent serial clean-clone run passed all 500 tests. No live Gemini/GPT comparison or external model call was made. Browser checks are automated engineering evidence, not student validation.
+
+**Status:** `GQ04B = IMPLEMENTED_CANDIDATE; OWNER_REVIEW_PENDING` at `7545ccfffcddb7f0df41b5f7cba241809ab58f30`, preserving the GQ-04 generic answer-selection candidate and the 15-case dispatch result. No merge, deployment, additional model, access-control change, real-student use or voice work is authorized. Live model quality, token usage, latency and provider fallback rate remain `NOT_RUN`; tests use injected providers only. This section supersedes the original GQ-04 “optional semantic interpreter decision” action snapshot below; historical kickoff notes remain intact.
 
 | Order | Work | Status / exit |
 |---|---|---|
 | GQ-01 | Trace all 15 synthetic Tamil/English/Tanglish benchmark prompts through orchestration | Complete locally; no external requests |
 | GQ-02 | Governed alias and typed pending-task continuation | Integrated on current main |
 | GQ-03 | Named institution/programme identity and honest evidence boundary | Integrated on current main |
-| GQ-04 | Knowledge-first answer selection; reviewed answers before provider dispatch | Implemented candidate; owner review pending |
+| GQ-04 | Knowledge-first answer selection; reviewed answers before provider dispatch | GQ-04B evidence-aware practical guidance candidate; owner review pending |
 | GQ-05 | Owner UX acceptance of integrated experience | Not started; separate decision |
 ## Active Next Work — M9 Conversation Reliability (updated 2026-12-13)
 
