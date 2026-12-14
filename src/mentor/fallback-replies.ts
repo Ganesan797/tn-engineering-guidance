@@ -131,8 +131,10 @@ export function buildVettedFallbackReply(input: {
   readonly context: BoundedExplanationContext;
   readonly llmPayload: LlmContextPayload;
   readonly untrustedContinuity?: UntrustedConversationContext;
+  /** Use a short answer-first projection when reviewed content is the selected authority. */
+  readonly concise?: boolean;
 }): string {
-  const { question, language, context, llmPayload, untrustedContinuity } = input;
+  const { question, language, context, llmPayload, untrustedContinuity, concise = false } = input;
   const ta = language === "ta";
   const namedBranches = detectRequestedBranchCodes(question);
   const requestedBranches = namedBranches.length > 0
@@ -146,7 +148,10 @@ export function buildVettedFallbackReply(input: {
   const namedCollegeMatches = (llmPayload.directory_matches ?? [])
     .filter((entry) => namedCollegeCodes.includes(entry.college_code));
   if (llmPayload.student_preferences && namedCollegeCodes.length > 0 && requestedBranches.length > 0) {
-    const branchCode = requestedBranches.find((code) => namedCollegeMatches.some((entry) => entry.matching_branches.includes(code))) ?? requestedBranches[0];
+    const exactDirectoryBranches = [...new Set(namedCollegeMatches.flatMap((entry) => entry.matching_branches))];
+    const branchCode = exactDirectoryBranches.length === 1
+      ? exactDirectoryBranches[0]
+      : requestedBranches.find((code) => namedCollegeMatches.some((entry) => entry.matching_branches.includes(code))) ?? requestedBranches[0];
     const branchOverview = llmPayload.branch_overviews?.find((entry) => entry.code === branchCode);
     const exactPairs = namedCollegeMatches.filter((entry) => entry.matching_branches.includes(branchCode));
     const programmeName = exactPairs[0]
@@ -164,8 +169,13 @@ export function buildVettedFallbackReply(input: {
     }
     if (branchOverview && !/\b(?:labs?|laborator(?:y|ies)|fees?|placements?|internships?|equipment|facilities|செய்முறை|ஆய்வகம்|கட்டணம்|வேலைவாய்ப்பு)\b/i.test(question)) {
       return ta
-        ? `${collegeList} ஆளுகை செய்யப்பட்ட பட்டியலில் ${branchLabel} படிப்பை வழங்குகிறது. ${generalOverview} அந்தப் படிப்பின் தற்போதைய பாடத்திட்டம் மற்றும் திட்டப்பணிகளை கல்லூரியிடம் சரிபார்க்கவும்.`
-        : `${collegeList} lists ${branchLabel} in the governed programme directory. ${generalOverview} Ask the college for the exact current syllabus and project subjects.`;
+        ? `${collegeList} ஆளுகை செய்யப்பட்ட பட்டியலில் ${branchLabel} படிப்பை வழங்குகிறது. பொதுவான பாடப்பிரிவு வழிகாட்டல் (இந்தக் கல்லூரியின் சரிபார்க்கப்பட்ட பாடத்திட்டம் அல்ல): ${generalOverview} அந்தக் கல்லூரியின் தற்போதைய பாடத்திட்டம் மற்றும் திட்டப்பணிகளை நேரடியாகச் சரிபார்க்கவும்.`
+        : `${collegeList} lists ${branchLabel} in the governed programme directory. General branch guidance (not a verified syllabus for this college): ${generalOverview} Please check this college’s current syllabus and project subjects directly.`;
+    }
+    if (!branchOverview) {
+      return ta
+        ? `${collegeList} ஆளுகை செய்யப்பட்ட பட்டியலில் ${branchLabel} உள்ளது. இந்தப் பாடப்பிரிவுக்கான சரிபார்க்கப்பட்ட பாடத்திட்ட விளக்கம் இங்கு இல்லை; கல்லூரியின் அதிகாரப்பூர்வப் பாடத்திட்டத்தையும் பாடப்பெயர்களையும் சரிபார்க்கவும்.`
+        : `${collegeList} lists ${branchLabel} in the governed directory. I don’t have reviewed curriculum details for this programme here; please check the college’s official syllabus and subject list.`;
     }
     return ta
       ? `${collegeList} பட்டியலில் ${branchLabel} உள்ளது. அந்தக் கல்லூரியின் தற்போதைய ஆய்வகங்கள், கட்டணம் அல்லது பயிற்சி விவரங்களுக்கு இங்கு சரிபார்க்கப்பட்ட ஆதாரம் இல்லை; கல்லூரியின் அதிகாரப்பூர்வத் தகவலைக் கேட்டு உறுதிப்படுத்துங்கள்.`
@@ -188,7 +198,12 @@ export function buildVettedFallbackReply(input: {
         .filter((overview) => requestedBranches.includes(overview.code))
         .slice(0, 3);
       if (grounded.length >= 2) {
-        const descriptions = grounded.map((overview) => `${overview.title}\n${overview.overview.split("\n\n").slice(0, 2).join("\n")}`).join("\n\n");
+        const descriptions = grounded.map((overview) => {
+          const paragraphs = overview.overview.split("\n\n").filter((paragraph) => paragraph.trim());
+          return concise
+            ? `${BRANCH_STUDY_SUMMARIES[overview.code]?.label ?? overview.code}: ${paragraphs.slice(0, 1).join(" ")}`
+            : `${overview.title}\n${overview.overview.split("\n\n").slice(0, 2).join("\n")}`;
+        }).join("\n\n");
         return ta
           ? `${descriptions}\n\nஇந்தப் பாடங்களில் எது உங்களுக்கு அதிக ஆர்வமாக இருக்கிறது? அதை மேலும் ஆராயலாம்.`
           : `${descriptions}\n\nWhich of these subjects would you like to explore further?`;
@@ -226,7 +241,12 @@ export function buildVettedFallbackReply(input: {
 
   // 4. Branch-study scope question (S1 / S9-T3 / S10a)
   if (isBranchStudyQuery(question) || (llmPayload.student_preferences?.branchInterest && /\b(?:career|jobs?|higher\s*study|future\s*study|skills?|practical|what\s+next|ask\s+(?:the\s+)?college|ask\s+students?)\b|வேலை|மேற்படிப்பு|திறன்|செய்முறை|அடுத்து|கல்லூரியில்\s*என்ன\s*கேட்க/i.test(question))) {
-    const branchCode = requestedBranches[0] ?? context.selected_evidence[0]?.programmeCode ?? "CS";
+    const branchCode = requestedBranches[0] ?? context.selected_evidence[0]?.programmeCode;
+    if (!branchCode) {
+      return ta
+        ? "எந்தப் பாடப்பிரிவைப் பற்றி அறிய விரும்புகிறீர்கள்? கல்லூரிப் பட்டியலில் உள்ள சரியான படிப்புப் பெயர் அல்லது குறியீட்டைத் தெரிவிக்கலாம்."
+        : "Which branch would you like to explore? You can name a programme from the governed college listing.";
+    }
     if (llmPayload.student_preferences) {
       const overview = llmPayload.branch_overviews?.find((item) => item.code === branchCode);
       if (overview) {
@@ -241,7 +261,10 @@ export function buildVettedFallbackReply(input: {
         if (asksVerification) return ta
           ? `குறிப்பிட்ட கல்லூரியில் ${overview.title} பாடத்திட்டம், ஆய்வகம்/திட்டப் பயிற்சி, பயணச் செலவு பற்றி நேரடியாகக் கேளுங்கள். தற்போதைய மாணவரிடம் செய்முறை அனுபவத்தைப் பற்றியும் ஆசிரியரிடம் அடுத்த மேற்படிப்பு வழிகளைப் பற்றியும் கேட்கலாம். சரிபார்க்கப்படாத கல்லூரி விவரங்கள் இங்கே தெரியவில்லை.`
           : `Ask the college for the exact ${overview.title} syllabus, lab and project access, and travel costs. Ask current students about practical work and a teacher about further study routes. College-specific details without evidence remain unknown here.`;
-        return `${paragraphs.slice(0, 3).join("\n\n")}\n\n${m9PathwayNote(branchCode, ta)}${collegeNote}`;
+        const answerParagraphs = concise
+          ? paragraphs.slice(0, 2)
+          : paragraphs.slice(0, 3);
+        return `${answerParagraphs.join("\n\n")}\n\n${m9PathwayNote(branchCode, ta)}${collegeNote}`;
       }
     }
     const approvedBranchKnowledge = llmPayload.retrieved_knowledge?.find(
@@ -276,7 +299,12 @@ export function buildVettedFallbackReply(input: {
     /\b(maths?|mathematics|physics|chemistry)\b|கணிதம்|இயற்பியல்|வேதியியல்/i.test(question) &&
     /\b(difficult|hard|tough|weak|struggl)\b|கஷ்டம்|சிரமம்|அப்போ/i.test(question)
   ) {
-    const branchCode = requestedBranches[0] ?? context.selected_evidence[0]?.programmeCode ?? "CS";
+    const branchCode = requestedBranches[0] ?? context.selected_evidence[0]?.programmeCode;
+    if (!branchCode) {
+      return ta
+        ? "கணிதத்தில் சிரமம் இருப்பது மட்டும் ஒரு பாடப்பிரிவைத் தேர்வு செய்ய முடிவு செய்யாது. எந்தப் பாடப்பிரிவைப் பற்றி கவலைப்படுகிறீர்கள்?"
+        : "Difficulty with Maths alone does not decide whether a branch fits. Which branch are you concerned about?";
+    }
     const branchLabel =
       BRANCH_STUDY_SUMMARIES[branchCode]?.label ??
       context.selected_evidence[0]?.programmeName ??

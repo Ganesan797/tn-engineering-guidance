@@ -82,7 +82,8 @@ test("GQ: named GCT programme identity is resolved before its concise educationa
   assert.doesNotMatch(response.reply, /placement rate|fee amount|guaranteed job/i);
   assert.equal(response.suggestedActions?.[0]?.actionKind, "OPEN_COLLEGE");
   assert.equal(response.suggestedActions?.[0]?.canonicalIds.collegeCode, "2005");
-  assert.equal(response.explanationSource, "NONE");
+  assert.equal(response.explanationSource, "REVIEWED_EDUCATIONAL");
+  assert.equal(response.answerPolicy, "REVIEWED_EDUCATIONAL");
   assert.equal(response.route, "DETERMINISTIC");
 });
 
@@ -92,7 +93,8 @@ test("GQ: named lab and fee questions report evidence gaps without comparing col
   assert.equal(response.m9Effective?.intent, "COLLEGE_EVIDENCE");
   assert.equal(response.m9Effective?.activeSearch.branch, "ME");
   assert.deepEqual(response.suggestedActions?.filter((action) => action.actionKind === "OPEN_COLLEGE").map((action) => action.canonicalIds.collegeCode), ["1", "2005"]);
-  assert.match(response.reply, /don’t have verified college-specific lab, fee|don't have verified college-specific lab, fee/i);
+  assert.match(response.reply, /college-specific lab.*unverified/i);
+  assert.match(response.reply, /college-specific fee amounts are not verified|college-specific fees are unverified/i);
   assert.doesNotMatch(response.reply, /better college|higher quality|ranked/i);
 });
 

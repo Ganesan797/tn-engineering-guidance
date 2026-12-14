@@ -41,6 +41,15 @@ const VALID_DISTRICTS = new Set(
 const VALID_BRANCHES = new Set(
   HISTORICAL_OBSERVATIONS.getAllGovernedOfferings().map((o) => o.programmeCode.toUpperCase())
 );
+const GOVERNED_PROGRAMME_NAMES = (() => {
+  const namesByCode = new Map<string, Set<string>>();
+  for (const offering of HISTORICAL_OBSERVATIONS.getAllGovernedOfferings()) {
+    const names = namesByCode.get(offering.programmeCode.toUpperCase()) ?? new Set<string>();
+    names.add(offering.programmeName);
+    namesByCode.set(offering.programmeCode.toUpperCase(), names);
+  }
+  return namesByCode;
+})();
 
 const DISTRICT_PATTERNS: readonly { district: string; taLabel: string; pattern: RegExp }[] = [
   { district: "Chennai", taLabel: "சென்னை", pattern: /\b(?:chennai|madras)\b|சென்னை/i },
@@ -67,17 +76,88 @@ const DISTRICT_PATTERNS: readonly { district: string; taLabel: string; pattern: 
 
 const DISTRICT_TA_MAP = new Map(DISTRICT_PATTERNS.map((d) => [d.district, d.taLabel]));
 
-/** Exact approved aliases only; short ambiguous acronyms are not treated as college identities. */
-export function detectM9NamedCollegeCodes(question: string): string[] {
+function findM9NamedCollegeMatches(question: string): Array<{ code: string; start: number; end: number }> {
   const q = question.toLocaleLowerCase();
-  return Object.entries(COHORT_300_METADATA)
-    .filter(([, meta]) => meta.aliases.some((alias) => {
-      const normalized = alias.trim().toLocaleLowerCase();
-      if (normalized.length < 2) return false;
+  const matches: Array<{ code: string; start: number; end: number }> = [];
+  for (const [code, meta] of Object.entries(COHORT_300_METADATA)) {
+    // Official directory names provide a generic identity path for institutions
+    // whose governed metadata does not carry a short alias. Keep the aliases as
+    // the preferred student vocabulary and retain ambiguous aliases as multiple
+    // candidates for clarification.
+    const primaryName = meta.name.split(",", 1)[0].replace(/\s*\([^)]*\)/g, "").trim();
+    const labels = new Set([meta.name, primaryName, ...meta.aliases]);
+    for (const label of labels) {
+      const normalized = label.trim().toLocaleLowerCase();
+      if (normalized.length < 2) continue;
       const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "u").test(q);
-    }))
-    .map(([code]) => code);
+      const matcher = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${escaped})(?=$|[^\\p{L}\\p{N}])`, "giu");
+      for (const match of q.matchAll(matcher)) {
+        const start = match.index + match[0].indexOf(match[1]);
+        matches.push({ code, start, end: start + match[1].length });
+      }
+    }
+  }
+  return matches
+    .filter((candidate) => !matches.some((other) =>
+      other.start <= candidate.start && other.end >= candidate.end &&
+      (other.start < candidate.start || other.end > candidate.end)
+    ))
+}
+
+/** Resolve governed aliases and official names; same-span collisions stay ambiguous. */
+export function detectM9NamedCollegeCodes(question: string): string[] {
+  return [...new Set(findM9NamedCollegeMatches(question).map((candidate) => candidate.code))];
+}
+
+/** Finds exact meaningful programme-name mentions from governed listings. */
+export function detectM9ExplicitProgrammeCodes(question: string): string[] {
+  const questionTokens = new Set((question.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []));
+  const ignored = new Set(["and", "the", "of", "in", "for", "engineering", "technology", "programme", "program", "course", "branch", "college"]);
+  const codes = new Set<string>();
+  for (const [code, names] of GOVERNED_PROGRAMME_NAMES) {
+    for (const name of names) {
+      const tokens = [...new Set((name.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((token) => !ignored.has(token)))];
+      if (tokens.length >= 2 && tokens.every((token) => questionTokens.has(token))) {
+        codes.add(code.toUpperCase());
+        break;
+      }
+    }
+  }
+  return [...codes];
+}
+
+export function hasAmbiguousM9CollegeMention(question: string): boolean {
+  const matches = findM9NamedCollegeMatches(question);
+  const codesBySpan = new Map<string, Set<string>>();
+  for (const match of matches) {
+    const key = `${match.start}:${match.end}`;
+    const codes = codesBySpan.get(key) ?? new Set<string>();
+    codes.add(match.code);
+    codesBySpan.set(key, codes);
+  }
+  return [...codesBySpan.values()].some((codes) => codes.size > 1);
+}
+
+export function buildM9CollegeClarification(
+  question: string,
+  collegeCodes: readonly string[],
+  language: SupportedLanguage,
+): string | null {
+  const matches = findM9NamedCollegeMatches(question);
+  const ambiguousCodes = [...new Set(matches
+    .filter((candidate) => matches.some((other) => other.start === candidate.start && other.end === candidate.end && other.code !== candidate.code))
+    .map((candidate) => candidate.code))];
+  if (ambiguousCodes.length > 1) {
+    return language === "ta"
+      ? "இந்தக் கல்லூரிச் சுருக்கப்பெயர் ஒன்றுக்கு மேற்பட்ட ஆளுகை செய்யப்பட்ட பதிவுகளுடன் பொருந்துகிறது. சரியான கல்லூரிப் பெயர் அல்லது நான்கு இலக்கக் குறியீட்டைத் தெரிவிக்க முடியுமா?"
+      : "That college abbreviation matches more than one governed record. Which exact college name or four-digit code do you mean?";
+  }
+  if (collegeCodes.length > 1 && /\b(?:compare|comparison|difference|versus|vs\.?|which is better)\b|ஒப்பிட|வித்தியாச/i.test(question)) {
+    return language === "ta"
+      ? "ஆளுகை செய்யப்பட்ட படிப்புப் பட்டியல், மாவட்டம், கல்லூரி வகை ஆகியவற்றை மட்டும் ஒப்பிடலாம். எந்தப் பாடப்பிரிவு அல்லது சரிபார்க்கப்பட்ட அம்சத்தைப் பார்க்க விரும்புகிறீர்கள்? தரவரிசை அல்லது கல்லூரித் தரத்தை ஊகிக்க முடியாது."
+      : "I can compare governed programme listings, district and institution type only. Which branch or verified factor should I check? I can’t infer a college ranking or quality.";
+  }
+  return null;
 }
 
 function isNegatedOccurrence(question: string, index: number, length: number): boolean {
@@ -142,7 +222,7 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
   { code: "CS", taLabel: "CS (கணினி அறிவியல்)", enLabel: "CSE / CS", pattern: /\b(?:CSE|Computer\s+Science)\b|\bCS\b|கம்ப்யூட்டர்\s*சயின்ஸ்|கணினி\s*அறிவியல்/i },
   { code: "AD", taLabel: "AD (AI & DS)", enLabel: "AI & DS", pattern: /\b(?:AI\s*&?\s*DS|AIDS|Artificial\s+Intelligence)\b|செயற்கை\s*நுண்ணறிவு/i },
   { code: "EC", taLabel: "EC (ECE)", enLabel: "ECE", pattern: /\b(?:ECE|Electronics\s+and\s+Communication)\b|\bEC\b|எலக்ட்ரானிக்ஸ்/i },
-  { code: "EI", taLabel: "EI (மின்னணு மற்றும் கருவியியல்)", enLabel: "Electronics and Instrumentation (EI)", pattern: /\b(?:electronics\s+and\s+instrumentation(?:\s+engineering)?|EI)\b/i },
+  { code: "EI", taLabel: "EI (மின்னணு மற்றும் கருவியியல்)", enLabel: "Electronics and Instrumentation (EI)", pattern: /\b(?:electronics\s+and\s+instrumentation(?:\s+engineering)?|EI)\b|மின்னணு\s*மற்றும்\s*கருவியியல்/i },
   { code: "EE", taLabel: "EE (EEE)", enLabel: "EEE", pattern: /\b(?:EEE|Electrical\s+and\s+Electronics)\b|\bEE\b/i },
   { code: "IC", taLabel: "IC (கருவியியல் மற்றும் கட்டுப்பாட்டுப் பொறியியல்)", enLabel: "Instrumentation and Control", pattern: /\b(?:instrumentation(?:\s+and\s+control)?|control\s+and\s+instrumentation|IC)\b|கருவியியல்/i },
   { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\b(?:mech|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்|இயந்திரப்\s*பொறியியல(?:்|ில்|ுக்கு|ை|்?பற்றி)?/i },
@@ -400,7 +480,7 @@ function formatDistrictLabel(district: string, language: SupportedLanguage): str
   return language === "ta" ? DISTRICT_TA_MAP.get(district) ?? district : district;
 }
 
-function formatBranchLabel(branchCode: string, language: SupportedLanguage): string {
+export function formatM9BranchLabel(branchCode: string, language: SupportedLanguage): string {
   const hit = BRANCH_RULES.find((r) => r.code === branchCode);
   if (!hit) return branchCode;
   return language === "ta" ? hit.taLabel : hit.enLabel;
@@ -470,7 +550,7 @@ export function buildM9CutoffHandoffReply(
   }
 
   const parts: string[] = [];
-  if (signal.branch) parts.push(ta ? `துறை: ${formatBranchLabel(signal.branch, "ta")}` : `Branch: ${formatBranchLabel(signal.branch, "en")}`);
+  if (signal.branch) parts.push(ta ? `துறை: ${formatM9BranchLabel(signal.branch, "ta")}` : `Branch: ${formatM9BranchLabel(signal.branch, "en")}`);
   if (signal.districts.length > 0) {
     const label = signal.districts.map((d) => formatDistrictLabel(d, language)).join(", ");
     parts.push(ta ? `மாவட்டம்: ${label}` : `District: ${label}`);
@@ -492,7 +572,7 @@ export function buildM9CutoffHandoffReply(
   const mismatchNote = altType
     ? (() => {
         const distLabel = formatDistrictLabel(signal.districts[0], language);
-        const branchText = signal.branch ? formatBranchLabel(signal.branch, language) : "";
+        const branchText = signal.branch ? formatM9BranchLabel(signal.branch, language) : "";
         const altLabel = formatTypeLabel(altType, language);
         return ta
           ? `\n\nகுறிப்பு: ${distLabel} மாவட்டத்தில் ஆளுகை செய்யப்பட்ட அரசுக் கல்லூரி${branchText ? `களில் ${branchText}` : ""} பட்டியலில் இல்லை; ${altLabel} தனியாக வகைப்படுத்தப்பட்டுள்ளது. விரும்பினால் கீழே உள்ள தனி பொத்தான் வழியாகப் பார்க்கலாம்.`
@@ -845,7 +925,7 @@ export function buildM9DirectoryGrounding(input: {
     const lines = rawCopy.split("\n").map((l) => l.trim()).filter(Boolean);
     branchOverviews.push({
       code: profile.id,
-      title: lines[0] ?? formatBranchLabel(profile.id, language),
+      title: lines[0] ?? formatM9BranchLabel(profile.id, language),
       // Pass the complete approved five-part profile (field, learning,
       // applications, limits and next exploration) so M9 can explain before
       // offering a college handoff. New copy remains subject to M4 approval.

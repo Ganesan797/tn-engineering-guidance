@@ -21,6 +21,7 @@ export type MentorProviderName = "mock" | "external" | string;
 export type MentorProviderMode = "MOCK_ONLY" | "EXTERNAL_PROVIDER";
 export type ExplanationSource =
   | "CANONICAL"
+  | "REVIEWED_EDUCATIONAL"
   | "DETERMINISTIC"
   | "MOCK_PROVIDER"
   | "EXTERNAL_PROVIDER"
@@ -170,6 +171,7 @@ export type MentorResponseStatus =
   | "CANONICAL"
   | "DETERMINISTIC"
   | "AI_ASSISTED_MOCK"
+  | "REVIEWED_EDUCATIONAL"
   | "CLARIFICATION_REQUIRED"
   | "NEEDS_DISAMBIGUATION"
   | "STALE_EVIDENCE"
@@ -360,6 +362,9 @@ export interface MentorResponse {
   readonly mentorMode: MentorProviderMode;
   readonly providerMode?: MentorProviderMode;
   readonly explanationSource?: ExplanationSource;
+  readonly answerPolicy?: "GOVERNED_DETERMINISTIC" | "REVIEWED_EDUCATIONAL" | "CLARIFICATION" | "LLM_GROUNDED_EXPLANATION" | "UNKNOWN_VERIFICATION_REQUIRED";
+  /** M9 evidence scope represented in the reply; absent means the legacy route supplied none. */
+  readonly evidenceCategories?: readonly ("VERIFIED" | "GENERAL_GUIDANCE" | "UNKNOWN")[];
   readonly provider: MentorProviderName | "none";
   readonly route: MentorRouteType;
   readonly contextOutcome: ContextResolutionOutcome;
