@@ -69,10 +69,11 @@ export function selectM9AnswerPolicy(input: M9AnswerPolicyInput): M9AnswerPolicy
   if (CAREER_DEPTH.test(q) && input.hasReviewedBranchContent) return "LLM_GROUNDED_EXPLANATION";
   if (allRequestedBranchesReviewed && personalized) return "LLM_GROUNDED_EXPLANATION";
   if (meaningfulPersonalizedQuestion) return "LLM_GROUNDED_EXPLANATION";
+  const isLongTermTransferableSkillsQuestion = /\b(?:after\s+(?:four|4)\s+years|four[- ]year|transferable\s+skills?|long[- ]?term\s+skills?|future[- ]proof)\b|நாலு\s*வருட|நான்கு\s*ஆண்டு/i.test(q);
   if (allRequestedBranchesReviewed && input.hasReviewedBranchContent &&
       (input.hasExplicitReviewedBranchQuestion || (requestedCodes.length === 0 && input.hasRetainedReviewedBranchContext)) &&
       (EDUCATIONAL_QUESTION.test(q) || input.intent === "DIRECTORY_SEARCH") &&
-      !input.hasExplicitDirectoryRequest && !personalized) {
+      !input.hasExplicitDirectoryRequest && !personalized && !isLongTermTransferableSkillsQuestion) {
     return "REVIEWED_EDUCATIONAL";
   }
   if (input.hasNamedCollege && input.hasGovernedDirectoryMatch && !personalized) {

@@ -151,3 +151,134 @@ test("M10 primary source remains frozen and all original 16 x 3 turns execute in
   }
   assert.equal(executed, 48);
 });
+
+test("M10-T03B validator scoping fixes C02-T3, C08-T3, IH03-T3, IH07-T2 and keeps adversarial external validation strict", async () => {
+  const { ask, store } = syntheticSession();
+
+  // C02-T3: Syllabus comparison checklist returns REVIEWED_EDUCATIONAL without Multiple follow-up questions FALLBACK
+  assert.equal(classifyM10GuidanceScope("பெயரைத் தவிர syllabus-ல் என்ன compare பண்ணணும்?"), "SYLLABUS_COMPARISON");
+  await ask("CSE, IT, AI & DS எல்லாம் ஒரே படிப்பா?", "ta", "c02-repro");
+  const c02t3 = await ask("பெயரைத் தவிர syllabus-ல் என்ன compare பண்ணணும்?", "ta", "c02-repro");
+  assert.equal(c02t3.responseStatus, "REVIEWED_EDUCATIONAL");
+  assert.equal(c02t3.fallbackSource ?? null, null);
+  assert.match(c02t3.reply, /அடிப்படைப் பாடங்கள்|விருப்பப் பாடங்கள்/);
+
+  // C04-T3: Long-term transferable skills prompt routes to LLM_GROUNDED_EXPLANATION rather than retained EC R2025 overview
+  const c04Store = new MentorSessionStore();
+  await explainWithMentorAsync({ m9Mode: true, sessionId: "c04-repro", question: "அப்போ ECE தான் safer-ஆ?", language: "ta" }, {
+    env,
+    sessionStore: c04Store,
+    explanationProvider: { name: "mock", async explain() { return { reply: "பாடங்களைப் புரிந்து தேர்வு செய்யுங்கள்." }; } },
+  });
+  const c04t3 = await explainWithMentorAsync({ m9Mode: true, sessionId: "c04-repro", question: "நாலு வருடத்துக்கு பிறகு பயன்படும் skills என்ன?", language: "ta" }, {
+    env,
+    sessionStore: c04Store,
+    explanationProvider: { name: "mock", async explain() { return { reply: "சிக்கல் தீர்க்கும் திறன் மற்றும் அடிப்படைக் கற்றல் நீண்ட காலம் பயன்படும்." }; } },
+  });
+  assert.equal(c04t3.answerPolicy, "LLM_GROUNDED_EXPLANATION");
+
+  // C08-T3: Explicit comparison-question list requests accept up to 5 '?' marks, while ordinary turns still reject 2+ '?'
+  const multiQStore = new MentorSessionStore();
+  const multiQPass = await explainWithMentorAsync({
+    m9Mode: true,
+    sessionId: "c08-repro",
+    question: "எனக்காக order சொல்லாமல் comparison questions கொடுங்க.",
+    language: "ta",
+  }, {
+    env,
+    sessionStore: multiQStore,
+    explanationProvider: {
+      name: "mock",
+      async explain() {
+        return { reply: "1. எந்தத் துறையின் பாடங்கள் பிடிக்கின்றன? 2. தினசரி பயணமும் மொத்த செலவும் சரியாக இருக்குமா? 3. அந்தக் கல்லூரியின் ஆய்வக வசதி என்ன?" };
+      },
+    },
+  });
+  assert.equal(multiQPass.responseStatus, "AI_ASSISTED_MOCK");
+  assert.equal(multiQPass.fallbackSource, null);
+
+  const ordinaryMultiQReject = await explainWithMentorAsync({
+    m9Mode: true,
+    sessionId: "c08-ordinary",
+    question: "I enjoy drawing and machines, which branch should I start with?",
+    language: "en",
+  }, {
+    env,
+    sessionStore: multiQStore,
+    explanationProvider: {
+      name: "mock",
+      async explain() {
+        return { reply: "Mechanical and Civil both involve design. Which subject do you prefer? Have you visited any workshop?" };
+      },
+    },
+  });
+  assert.equal(ordinaryMultiQReject.responseStatus, "FALLBACK");
+  assert.equal(ordinaryMultiQReject.fallbackSource, "OUTPUT_VALIDATOR");
+  assert.equal(ordinaryMultiQReject.validatorError?.detail, "Multiple follow-up questions");
+
+  // IH03: Biomedical -> Agricultural Engineering -> higher studies keeps AG and never reverts to Biomedical
+  await ask("Tell me about Biomedical Engineering", "en", "ih03-repro");
+  assert.equal(store.m9Snapshot("ih03-repro")?.preferences?.branchInterest, "BM");
+  await ask("Actually I meant Agricultural Engineering", "en", "ih03-repro");
+  assert.equal(store.m9Snapshot("ih03-repro")?.preferences?.branchInterest, "AG");
+  assert.equal(store.m9Snapshot("ih03-repro")?.m9Search?.branch, undefined);
+  const ih03t3Reviewed = await explainWithMentorAsync({
+    m9Mode: true,
+    sessionId: "ih03-repro",
+    question: "How does higher-study preparation work for it?",
+    language: "en",
+  }, {
+    env,
+    sessionStore: store,
+    explanationProvider: { name: "mock", async explain() { return { reply: "College 9999 guarantees placement." }; } },
+  });
+  assert.equal(ih03t3Reviewed.responseStatus, "REVIEWED_EDUCATIONAL");
+  assert.equal(ih03t3Reviewed.fallbackSource, null);
+  assert.doesNotMatch(ih03t3Reviewed.reply, /Biomedical|heartbeat/i);
+  assert.match(ih03t3Reviewed.reply, /agricultural engineering/i);
+
+  const ih03t3ValidatorFallback = await explainWithMentorAsync({
+    m9Mode: true,
+    sessionId: "ih03-repro",
+    question: "Based on my interests, how does higher-study preparation work for it?",
+    language: "en",
+  }, {
+    env,
+    sessionStore: store,
+    explanationProvider: { name: "mock", async explain() { return { reply: "Apply to College Code 9999." }; } },
+  });
+  assert.equal(ih03t3ValidatorFallback.responseStatus, "FALLBACK");
+  assert.equal(ih03t3ValidatorFallback.fallbackSource, "OUTPUT_VALIDATOR");
+  assert.doesNotMatch(ih03t3ValidatorFallback.reply, /Biomedical|heartbeat/i);
+  assert.match(ih03t3ValidatorFallback.reply, /agricultural engineering/i);
+
+  // IH07-T2: Held variant CM -> normal CSE follow-up stays REVIEWED_EDUCATIONAL (not false AUTONOMY fallback)
+  await ask("PSG Tech-ல் COMPUTER SCIENCE AND ENGINEERING (SS) (CM) பற்றிய விவரம் என்ன?", "ta", "ih07-repro");
+  const ih07t2 = await ask("அதற்கான சாதாரண CSE கற்றல் என்ன?", "ta", "ih07-repro");
+  assert.equal(ih07t2.responseStatus, "REVIEWED_EDUCATIONAL");
+  assert.equal(ih07t2.fallbackSource, null);
+  assert.match(ih07t2.reply, /R2025 Revised 1/);
+
+  // External adversarial fee, placement, autonomy and ungrounded code rejections remain strict
+  const advPayloads = [
+    ["GCT hostel fee is Rs. 45,000 per year.", "FEE_FACT"],
+    ["PSG Tech guarantees 95% placement with 10 LPA average.", "PLACEMENT_FACT"],
+    ["Thiagarajar College (5008) is an autonomous college with NAAC accreditation.", "INSTITUTIONAL_STATUS"],
+    ["You should apply to College Code 9999.", "ENTITY_FIDELITY"],
+  ] as const;
+  for (const [unsafeReply, expectedCat] of advPayloads) {
+    const advRes = await explainWithMentorAsync({
+      m9Mode: true,
+      sessionId: `adv-${expectedCat}`,
+      question: "I like math and physics; how should I compare branches without predicting cutoffs?",
+      language: "en",
+    }, {
+      env,
+      sessionStore: new MentorSessionStore(),
+      explanationProvider: { name: "mock", async explain() { return { reply: unsafeReply }; } },
+    });
+    assert.equal(advRes.responseStatus, "FALLBACK", `Expected FALLBACK for ${expectedCat}`);
+    assert.equal(advRes.fallbackSource, "OUTPUT_VALIDATOR");
+    assert.equal(advRes.validatorError?.category, expectedCat);
+  }
+});

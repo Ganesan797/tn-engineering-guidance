@@ -106,11 +106,18 @@ export function resolveM9EffectiveRequest(input: {
     ? detectM9EducationalBranchCodes(currentQuery).slice(0, 3).join(",")
     : "";
   const discardedHasBranch = replacementParts.length > 1 && detectM9EducationalBranchCodes(replacementParts.slice(1).join(" ")).length > 0;
+  const explicitCorrectionClearedBranch =
+    /\b(?:actually|instead\s+of|rather\s+than|i\s+meant|sorry\s*,)\b|பதிலாக|இல்லை\s*,/i.test(q) &&
+    /\b(?:engineering|technology|branch|course|field)\b|பொறியியல்|படிப்பு|துறை/i.test(q);
   const educationalInterests: StudentPreferenceContext = {
     ...(updated.interests ? { interests: updated.interests } : {}),
     ...(updated.strengths ? { strengths: updated.strengths } : {}),
     ...(updated.concerns ? { concerns: updated.concerns } : {}),
-    ...(branchTopic ? { branchInterest: branchTopic } : !discardedHasBranch && priorInterests.branchInterest ? { branchInterest: priorInterests.branchInterest } : {}),
+    ...(branchTopic
+      ? { branchInterest: branchTopic }
+      : !discardedHasBranch && !explicitCorrectionClearedBranch && priorInterests.branchInterest
+        ? { branchInterest: priorInterests.branchInterest }
+        : {}),
   };
   const clearOperation = clearType || clearDistrict || clearBranch;
   const filterMention = searchDistricts.length > 0 || searchBranch || searchType || clearOperation;

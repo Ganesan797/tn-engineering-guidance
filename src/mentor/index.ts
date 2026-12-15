@@ -1438,10 +1438,37 @@ export async function explainWithMentorAsync(
     let fallbackSource: MentorFallbackSource | null = localM9Fallback && !selectedKnowledgeAnswer ? "OTHER" : null;
     let validatorError: { readonly category: string; readonly detail: string } | null = null;
 
+    const groundedApprovedSnippets = selectedKnowledgeAnswer
+      ? (llmPayload.branch_overviews ?? []).map((overview) => overview.overview)
+      : [];
+    const explicitMultiQuestionRequest =
+      /\b(?:comparison\s+questions?|questions?\s+to\s+ask|what\s+questions|give\s+me\s+\d*\s*questions)\b|கேள்வி(?:கள்)?\s*(?:கொடு|சொல்லு|கேட்க)/i.test(
+        minimizedQuestion
+      );
     try {
-      reply = validateLlmReply(result.reply, llmPayload);
-      if (request.m9Mode && (reply.match(/[?？]/g) ?? []).length > 1) throw new UnsafeModelOutputError("Multiple follow-up questions", "OTHER_VALIDATOR_ERROR");
-      if (request.m9Mode && reply.split(/[.!?]/).some(sentence => /first.year|year.one|முதல(?:ாம்)?\s*(வருட|ஆண்ட)/i.test(sentence) && /teach|taught|கற்றுக்கொ|கற்பி/i.test(sentence) && !/\bnot\b|cannot|முடியாது|இல்லை/i.test(sentence))) throw new UnsafeModelOutputError("Unsupported teaching sequence", "OTHER_VALIDATOR_ERROR");
+      // Keep strict factual and safety validation on every path, while scoping
+      // approved branch-overview disclaimer wording and LLM-only style checks
+      // away from deterministic/reviewed educational responses.
+      reply = validateLlmReply(result.reply, llmPayload, groundedApprovedSnippets);
+      if (!selectedKnowledgeAnswer) {
+        const maxQuestions = explicitMultiQuestionRequest ? 5 : 1;
+        if (request.m9Mode && (reply.match(/[?？]/g) ?? []).length > maxQuestions) {
+          throw new UnsafeModelOutputError("Multiple follow-up questions", "OTHER_VALIDATOR_ERROR");
+        }
+        if (
+          request.m9Mode &&
+          reply
+            .split(/[.!?]/)
+            .some(
+              (sentence) =>
+                /first.year|year.one|முதல(?:ாம்)?\s*(வருட|ஆண்ட)/i.test(sentence) &&
+                /teach|taught|கற்றுக்கொ|கற்பி/i.test(sentence) &&
+                !/\bnot\b|cannot|முடியாது|இல்லை/i.test(sentence)
+            )
+        ) {
+          throw new UnsafeModelOutputError("Unsupported teaching sequence", "OTHER_VALIDATOR_ERROR");
+        }
+      }
     } catch (valErr) {
       validationResult = "FALLBACK";
       responseStatus = "FALLBACK";

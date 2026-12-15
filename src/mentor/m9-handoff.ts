@@ -253,6 +253,13 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
   { code: "AU", taLabel: "AU (வாகனப் பொறியியல்)", enLabel: "Automobile (AU)", pattern: /\bautomobile(?:\s+engineering)?\b|வாகனப்\s*பொறியியல்/i },
   { code: "BM", taLabel: "BM (உயிர்மருத்துவம்)", enLabel: "Biomedical (BM)", pattern: /\bbiomedical(?:\s+engineering)?\b|உயிர்மருத்துவ|பயோமெடிக்கல்/i },
   { code: "CH", taLabel: "CH (வேதிப் பொறியியல்)", enLabel: "Chemical (CH)", pattern: /\bchemical(?:\s+engineering)?\b|வேதிப்\s*பொறியியல்/i },
+  { code: "AG", taLabel: "AG (வேளாண் பொறியியல்)", enLabel: "Agricultural Engineering (AG)", pattern: /\bagricultur(?:al|e)(?:\s+engineering)?\b|வேளாண்\s*பொறியியல்/i },
+  { code: "AO", taLabel: "AO (விண்வெளிப் பொறியியல்)", enLabel: "Aerospace Engineering (AO)", pattern: /\baerospace(?:\s+engineering)?\b/i },
+  { code: "AE", taLabel: "AE (வானூர்திப் பொறியியல்)", enLabel: "Aeronautical Engineering (AE)", pattern: /\baeronautical(?:\s+engineering)?\b/i },
+  { code: "MT", taLabel: "MT (உலோகவியல் பொறியியல்)", enLabel: "Metallurgical Engineering (MT)", pattern: /\bmetallurg(?:ical|y)(?:\s+engineering)?\b/i },
+  { code: "MI", taLabel: "MI (சுரங்கப் பொறியியல்)", enLabel: "Mining Engineering (MI)", pattern: /\bmining(?:\s+engineering)?\b/i },
+  { code: "TX", taLabel: "TX (நெசவுத் தொழில்நுட்பம்)", enLabel: "Textile Technology (TX)", pattern: /\btextile(?:\s+technology|\s+engineering)?\b/i },
+  { code: "RA", taLabel: "RA (ரோபாட்டிக்ஸ் & ஆட்டோமேஷன்)", enLabel: "Robotics and Automation (RA)", pattern: /\brobotics(?:\s+and\s+automation)?\b/i },
   { code: "BT", taLabel: "BT (உயிரித் தொழில்நுட்பம்)", enLabel: "Biotech (BT)", pattern: /\bbiotechnology\b|உயிரித்\s*தொழில்நுட்ப/i },
   { code: "FD", taLabel: "FD (உணவுத் தொழில்நுட்பம்)", enLabel: "Food Tech (FD)", pattern: /\bfood\s+technology\b|உணவுத்\s*தொழில்நுட்ப/i },
 ];

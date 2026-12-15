@@ -3,7 +3,7 @@ import {
   isBranchStudyQuery,
   isCodingReadinessQuery,
 } from "./context-resolver.ts";
-import { detectM9NamedCollegeCodes, hasNegatedM9SearchFilter } from "./m9-handoff.ts";
+import { detectM9NamedCollegeCodes, formatM9BranchLabel, hasNegatedM9SearchFilter } from "./m9-handoff.ts";
 import { MockMentorProvider } from "./mock-provider.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type {
@@ -286,7 +286,7 @@ export function buildVettedFallbackReply(input: {
       }
       return `${contextNote}${approvedBranchKnowledge.content}`;
     }
-    const fallbackName = BRANCH_STUDY_SUMMARIES[branchCode]?.label ?? branchCode;
+    const fallbackName = BRANCH_STUDY_SUMMARIES[branchCode]?.label ?? formatM9BranchLabel(branchCode, language);
     const selected = context.selected_evidence[0];
     const differentSelection = selected && selected.programmeCode !== branchCode;
     return ta

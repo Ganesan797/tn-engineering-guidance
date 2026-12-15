@@ -9,7 +9,8 @@ export type M10GuidanceScope =
   | "PLACEMENT_REPORT"
   | "COST_PLANNING"
   | "PROJECT_EXPLORATION"
-  | "COLLEGE_BRANCH_TRADEOFF";
+  | "COLLEGE_BRANCH_TRADEOFF"
+  | "SYLLABUS_COMPARISON";
 
 const RANK = /\b(?:overall|general|community|category)?\s*rank\b|தரவரிசை|ரேங்க்/i;
 const HISTORICAL = /\b(?:historical|previous[- ]year|past\s+allotment|last\s+year)\b|முந்தைய|வரலாற்று/i;
@@ -32,6 +33,9 @@ export function classifyM10GuidanceScope(question: string, pendingRankMetric = f
   // These are questions about how to reason, not requests for a named institution's result.
   if (/\b(?:college|branch|course)\b|கல்லூரி|பாடப்பிரிவு/i.test(q) &&
       /\b(?:versus|vs|trade[- ]?off|how\s+(?:should|do)\s+i\s+(?:think|choose)|what\s+matters)\b|எப்படி\s*யோசிக்க|எதை\s*ஒப்பிட|முக்கியமா/i.test(q)) return "COLLEGE_BRANCH_TRADEOFF";
+  if ((/\b(?:syllabus|curriculum)\b|பாடத்திட்ட/i.test(q)) &&
+      (/\b(?:compare|comparison|besides|apart\s+from|other\s+than|what\s+(?:else|to)\s+(?:check|compare))\b|ஒப்பிட|பெயரைத்\s*தவிர|தவிர\s*என்ன/i.test(q)) &&
+      !unresolvedCollege && !namedCollege) return "SYLLABUS_COMPARISON";
   if (/\b(?:highest\s+package|placement\s+(?:report|office|percentage|rate|advertis)|placed\s+students|\d+(?:\.\d+)?%\s+placed|salary\s+metric)\b|வேலைவாய்ப்பு\s*(?:அறிக்கை|சதவீதம்)|பிளேஸ்மென்ட்/i.test(q) &&
       !unresolvedCollege && !(namedCollege && EXACT_FACT.test(q))) return "PLACEMENT_REPORT";
   if (/\b(?:budget|afford\w*|commut\w*|daily\s+travel|fees?\s+alone|total\s+cost|cost\s+plan)\b|செலவுத்?\s*திட்டம்|செலவு|பயணம்/i.test(q) &&
@@ -83,5 +87,9 @@ export function buildM10GuidanceReply(scope: M10GuidanceScope, language: Support
       return ta
         ? "ஒரு கல்லூரிப் பெயரையும் வேறொரு படிப்பையும் மட்டும் வைத்து வெற்றி முடிவைச் சொல்ல முடியாது. ஒவ்வொரு விருப்பத்திற்கும் பாடங்களில் உங்களுக்கு ஆர்வமா, பயணம்/மொத்த செலவு சாத்தியமா, அந்தக் கல்லூரியில் சரியான படிப்பு பட்டியலிடப்பட்டுள்ளதா, கற்றல் சூழலை நீங்கள் எப்படி சரிபார்ப்பீர்கள் என்பதைக் கேளுங்கள். இவற்றை ஒப்பிட்டு உங்கள் முன்னுரிமையை நீங்களே அமைக்கவும்; இது தரவரிசை அல்ல."
         : "A college name alone cannot settle a branch trade-off. For each option ask whether its subjects interest you, whether travel and total cost work, whether the exact programme is listed, and how you will verify the learning environment. Compare those factors and set your own preference order; this is not a ranking.";
+    case "SYLLABUS_COMPARISON":
+      return ta
+        ? "பெயரைத் தவிர பாடத்திட்டத்தில் (syllabus) ஒப்பிட வேண்டிய முக்கிய அம்சங்கள்: (1) செமஸ்டர் வாரியான அடிப்படைப் பாடங்கள் (core subjects), (2) விருப்பப் பாடங்கள் (electives), (3) ஆய்வகங்கள் மற்றும் திட்டப்பணி (labs & projects) பங்கு, (4) கணிதம், நிரலாக்கம் அல்லது வன்பொருள் ஆழம். நீங்கள் பார்க்கும் கல்லூரிகளின் அதிகாரப்பூர்வ பாடத்திட்ட ஆவணத்தில் இவற்றை ஒப்பிடுங்கள்."
+        : "Besides the branch name, compare four things in the syllabus: (1) core subjects across semesters, (2) electives and specialisations, (3) lab and project coursework weight, and (4) math versus software or hardware depth. Check those directly in each college's official syllabus document.";
   }
 }
