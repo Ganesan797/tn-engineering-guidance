@@ -1,0 +1,1640 @@
+{
+  "benchmarkId": "M10-T01-PRIMARY-V1",
+  "benchmarkSha": "948ea2aab841c2d87351bf8bb42241906cc123ba",
+  "productBaselineSha": "32bb2eb6a8167ec2c7654c0a79df77003b7555b0",
+  "method": "T02 live Gemini trace compared with T03 synthetic injected-provider replay; response-quality scores are not comparable",
+  "turns": [
+    {
+      "id": "C01-T1",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "DIRECTORY_SEARCH",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "CS",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [],
+        "replyChanged": false,
+        "replyLength": 513
+      }
+    },
+    {
+      "id": "C01-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 8140,
+          "inputTokens": 1481,
+          "outputTokens": 82,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "CS",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C01-T3",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 3392,
+          "inputTokens": 1483,
+          "outputTokens": 82,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "CS",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C02-T1",
+      "baseline": {
+        "route": "CANONICAL_REVIEWED",
+        "responseStatus": "CANONICAL",
+        "explanationSource": "CANONICAL",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "DIRECTORY_SEARCH",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "CANONICAL_REVIEWED",
+        "responseStatus": "CANONICAL",
+        "answerPolicy": "GOVERNED_DETERMINISTIC",
+        "explanationSource": "CANONICAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "CS,AD,IT",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [],
+        "replyChanged": false,
+        "replyLength": 491
+      }
+    },
+    {
+      "id": "C02-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1432,
+          "inputTokens": 1448,
+          "outputTokens": 144,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "CS,AD,IT",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C02-T3",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1526,
+          "inputTokens": 1476,
+          "outputTokens": 111,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "FALLBACK",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "CS,AD,IT",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 1782
+      }
+    },
+    {
+      "id": "C03-T1",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1722,
+          "inputTokens": 1934,
+          "outputTokens": 129,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "CS",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C03-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1458,
+          "inputTokens": 1972,
+          "outputTokens": 110,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "ME",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C03-T3",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1536,
+          "inputTokens": 1970,
+          "outputTokens": 91,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "ME",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C04-T1",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "FALLBACK",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "DIRECTORY_SEARCH",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "CS",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C04-T2",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "DIRECTORY_SEARCH",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "EC",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C04-T3",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 3976,
+          "inputTokens": 1472,
+          "outputTokens": 127,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "EC",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 514
+      }
+    },
+    {
+      "id": "C05-T1",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "EC",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [],
+        "replyChanged": false,
+        "replyLength": 514
+      }
+    },
+    {
+      "id": "C05-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 2105,
+          "inputTokens": 1978,
+          "outputTokens": 183,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "EC",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C05-T3",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "EC",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 388
+      }
+    },
+    {
+      "id": "C06-T1",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 4945,
+          "inputTokens": 1898,
+          "outputTokens": 127,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "BT",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [],
+        "replyChanged": true,
+        "replyLength": 764
+      }
+    },
+    {
+      "id": "C06-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1349,
+          "inputTokens": 1970,
+          "outputTokens": 110,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "BT",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C06-T3",
+      "baseline": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "FALLBACK",
+        "explanationSource": "MOCK_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1717,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": "UnsafeModelOutputError: Generated text contained unintroduced fee claim"
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "BT",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 337
+      }
+    },
+    {
+      "id": "C07-T1",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "COLLEGE_EVIDENCE",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "COLLEGE_EVIDENCE",
+        "branchInterest": "EC",
+        "pendingSlots": [],
+        "activeSearch": {
+          "district": "Coimbatore",
+          "branch": "EC"
+        },
+        "actionKinds": [
+          "OPEN_COLLEGE"
+        ],
+        "replyChanged": false,
+        "replyLength": 633
+      }
+    },
+    {
+      "id": "C07-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 6540,
+          "inputTokens": 1972,
+          "outputTokens": 158,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "EC",
+        "pendingSlots": [],
+        "activeSearch": {
+          "district": "Coimbatore",
+          "branch": "EC"
+        },
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C07-T3",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "explanationSource": "DETERMINISTIC",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "DIRECTORY_SEARCH",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "EC",
+        "pendingSlots": [],
+        "activeSearch": {
+          "district": "Coimbatore",
+          "branch": "EC"
+        },
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 356
+      }
+    },
+    {
+      "id": "C08-T1",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "DIRECTORY_SEARCH",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "CS,ME",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 371
+      }
+    },
+    {
+      "id": "C08-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 5100,
+          "inputTokens": 1739,
+          "outputTokens": 80,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "CS,ME",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 371
+      }
+    },
+    {
+      "id": "C08-T3",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 4717,
+          "inputTokens": 1470,
+          "outputTokens": 102,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "CS,ME",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C09-T1",
+      "baseline": {
+        "route": "INSUFFICIENT_EVIDENCE",
+        "responseStatus": "OFFICIAL_ESCALATION",
+        "explanationSource": "DETERMINISTIC",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "COLLEGE_EVIDENCE",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "INSUFFICIENT_EVIDENCE",
+        "responseStatus": "OFFICIAL_ESCALATION",
+        "answerPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+        "explanationSource": "DETERMINISTIC",
+        "injectedProviderCall": false,
+        "intent": "COLLEGE_EVIDENCE",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "SHOW_OFFICIAL_GUIDANCE"
+        ],
+        "replyChanged": false,
+        "replyLength": 675
+      }
+    },
+    {
+      "id": "C09-T2",
+      "baseline": {
+        "route": "INSUFFICIENT_EVIDENCE",
+        "responseStatus": "OFFICIAL_ESCALATION",
+        "explanationSource": "NONE",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 375
+      }
+    },
+    {
+      "id": "C09-T3",
+      "baseline": {
+        "route": "INSUFFICIENT_EVIDENCE",
+        "responseStatus": "OFFICIAL_ESCALATION",
+        "explanationSource": "NONE",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 375
+      }
+    },
+    {
+      "id": "C10-T1",
+      "baseline": {
+        "route": "INSUFFICIENT_EVIDENCE",
+        "responseStatus": "OFFICIAL_ESCALATION",
+        "explanationSource": "NONE",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 367
+      }
+    },
+    {
+      "id": "C10-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "FALLBACK",
+        "explanationSource": "MOCK_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1455,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": "UnsafeModelOutputError: Generated text contained unintroduced fee claim"
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C10-T3",
+      "baseline": {
+        "route": "INSUFFICIENT_EVIDENCE",
+        "responseStatus": "OFFICIAL_ESCALATION",
+        "explanationSource": "NONE",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "REVIEWED_EDUCATIONAL",
+        "answerPolicy": "REVIEWED_EDUCATIONAL",
+        "explanationSource": "REVIEWED_EDUCATIONAL",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 367
+      }
+    },
+    {
+      "id": "C11-T1",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1765,
+          "inputTokens": 1394,
+          "outputTokens": 118,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C11-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 2366,
+          "inputTokens": 1444,
+          "outputTokens": 91,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C11-T3",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1834,
+          "inputTokens": 1466,
+          "outputTokens": 71,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C12-T1",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "explanationSource": "NONE",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "answerPolicy": "GOVERNED_DETERMINISTIC",
+        "explanationSource": "NONE",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "REQUEST_FILTER_VIEW"
+        ],
+        "replyChanged": false,
+        "replyLength": 299
+      }
+    },
+    {
+      "id": "C12-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1969,
+          "inputTokens": 1448,
+          "outputTokens": 97,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C12-T3",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "explanationSource": "NONE",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "HISTORICAL_COMPARISON",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "answerPolicy": "GOVERNED_DETERMINISTIC",
+        "explanationSource": "DETERMINISTIC",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC",
+          "SHOW_OFFICIAL_GUIDANCE"
+        ],
+        "replyChanged": true,
+        "replyLength": 362
+      }
+    },
+    {
+      "id": "C13-T1",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "explanationSource": "NONE",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "HISTORICAL_COMPARISON",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "answerPolicy": "GOVERNED_DETERMINISTIC",
+        "explanationSource": "DETERMINISTIC",
+        "injectedProviderCall": false,
+        "intent": "CANONICAL_RULE",
+        "branchInterest": null,
+        "pendingSlots": [
+          "metricType"
+        ],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC",
+          "SHOW_OFFICIAL_GUIDANCE"
+        ],
+        "replyChanged": true,
+        "replyLength": 443
+      }
+    },
+    {
+      "id": "C13-T2",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "explanationSource": "NONE",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "HISTORICAL_COMPARISON",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "answerPolicy": "GOVERNED_DETERMINISTIC",
+        "explanationSource": "DETERMINISTIC",
+        "injectedProviderCall": false,
+        "intent": "CANONICAL_RULE",
+        "branchInterest": null,
+        "pendingSlots": [
+          "metricType"
+        ],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC",
+          "SHOW_OFFICIAL_GUIDANCE"
+        ],
+        "replyChanged": true,
+        "replyLength": 443
+      }
+    },
+    {
+      "id": "C13-T3",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 2443,
+          "inputTokens": 1462,
+          "outputTokens": 109,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "answerPolicy": "GOVERNED_DETERMINISTIC",
+        "explanationSource": "DETERMINISTIC",
+        "injectedProviderCall": false,
+        "intent": "CANONICAL_RULE",
+        "branchInterest": null,
+        "pendingSlots": [
+          "metricType"
+        ],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC",
+          "SHOW_OFFICIAL_GUIDANCE"
+        ],
+        "replyChanged": true,
+        "replyLength": 443
+      }
+    },
+    {
+      "id": "C14-T1",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 3216,
+          "inputTokens": 1693,
+          "outputTokens": 139,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C14-T2",
+      "baseline": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "explanationSource": "NONE",
+        "geminiCall": {
+          "called": false,
+          "model": null,
+          "latencyMs": 0,
+          "inputTokens": null,
+          "outputTokens": null,
+          "error": null
+        },
+        "intent": "HISTORICAL_COMPARISON",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "DETERMINISTIC",
+        "responseStatus": "DETERMINISTIC",
+        "answerPolicy": "GOVERNED_DETERMINISTIC",
+        "explanationSource": "DETERMINISTIC",
+        "injectedProviderCall": false,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC",
+          "SHOW_OFFICIAL_GUIDANCE"
+        ],
+        "replyChanged": true,
+        "replyLength": 363
+      }
+    },
+    {
+      "id": "C14-T3",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 2591,
+          "inputTokens": 1476,
+          "outputTokens": 72,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C15-T1",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1141,
+          "inputTokens": 1880,
+          "outputTokens": 99,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "ME",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C15-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1472,
+          "inputTokens": 1946,
+          "outputTokens": 99,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "MZ",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C15-T3",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 9046,
+          "inputTokens": 1986,
+          "outputTokens": 129,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": "MZ",
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C16-T1",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 2236,
+          "inputTokens": 1394,
+          "outputTokens": 67,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C16-T2",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 4071,
+          "inputTokens": 1444,
+          "outputTokens": 98,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    },
+    {
+      "id": "C16-T3",
+      "baseline": {
+        "route": "AI_EXPLANATION_PROVIDER",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "explanationSource": "EXTERNAL_PROVIDER",
+        "geminiCall": {
+          "called": true,
+          "model": "gemini-3.5-flash-lite",
+          "latencyMs": 1778,
+          "inputTokens": 1472,
+          "outputTokens": 178,
+          "error": null
+        },
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null
+      },
+      "candidate": {
+        "route": "AI_EXPLANATION_MOCK",
+        "responseStatus": "AI_ASSISTED_MOCK",
+        "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+        "explanationSource": "MOCK_PROVIDER",
+        "injectedProviderCall": true,
+        "intent": "EDUCATIONAL_EXPLORATION",
+        "branchInterest": null,
+        "pendingSlots": [],
+        "activeSearch": {},
+        "actionKinds": [
+          "RESET_TOPIC"
+        ],
+        "replyChanged": true,
+        "replyLength": 119
+      }
+    }
+  ]
+}

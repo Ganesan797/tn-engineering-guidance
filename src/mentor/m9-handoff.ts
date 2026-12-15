@@ -245,16 +245,52 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
   { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\b(?:mech|mechanical(?:\s+engineering)?)\b|மெக்கானிக்கல்|இயந்திரவியல்|இயந்திரப்\s*பொறியியல(?:்|ில்|ுக்கு|ை|்?பற்றி)?/i },
   // Keep the standalone code case-sensitive so common English "me" is not a branch filter.
   { code: "ME", taLabel: "ME (இயந்திரப் பொறியியல்)", enLabel: "Mechanical (ME)", pattern: /\bME\b/ },
+  { code: "MZ", taLabel: "MZ (மெகாட்ரானிக்ஸ்)", enLabel: "Mechatronics (MZ)", pattern: /\bmechatronics(?:\s+engineering)?\b|மெகாட்ரானிக்ஸ்/i },
   { code: "CE", taLabel: "CE (கட்டுமானப் பொறியியல்)", enLabel: "Civil (CE)", pattern: /\bcivil(?:\s+engineering)?\b|சிவில்|கட்டுமானப்\s*பொறியியல்/i },
   { code: "CE", taLabel: "CE (கட்டுமானப் பொறியியல்)", enLabel: "Civil (CE)", pattern: /\bCE\b/ },
   { code: "IT", taLabel: "IT (தகவல் தொழில்நுட்பம்)", enLabel: "IT", pattern: /\binformation\s+technology\b|தகவல்\s*தொழில்நுட்ப/i },
   { code: "IT", taLabel: "IT (தகவல் தொழில்நுட்பம்)", enLabel: "IT", pattern: /\bIT\b/ },
   { code: "AU", taLabel: "AU (வாகனப் பொறியியல்)", enLabel: "Automobile (AU)", pattern: /\bautomobile(?:\s+engineering)?\b|வாகனப்\s*பொறியியல்/i },
-  { code: "BM", taLabel: "BM (உயிர்மருத்துவம்)", enLabel: "Biomedical (BM)", pattern: /\bbiomedical(?:\s+engineering)?\b|உயிர்மருத்துவ/i },
+  { code: "BM", taLabel: "BM (உயிர்மருத்துவம்)", enLabel: "Biomedical (BM)", pattern: /\bbiomedical(?:\s+engineering)?\b|உயிர்மருத்துவ|பயோமெடிக்கல்/i },
   { code: "CH", taLabel: "CH (வேதிப் பொறியியல்)", enLabel: "Chemical (CH)", pattern: /\bchemical(?:\s+engineering)?\b|வேதிப்\s*பொறியியல்/i },
   { code: "BT", taLabel: "BT (உயிரித் தொழில்நுட்பம்)", enLabel: "Biotech (BT)", pattern: /\bbiotechnology\b|உயிரித்\s*தொழில்நுட்ப/i },
   { code: "FD", taLabel: "FD (உணவுத் தொழில்நுட்பம்)", enLabel: "Food Tech (FD)", pattern: /\bfood\s+technology\b|உணவுத்\s*தொழில்நுட்ப/i },
 ];
+
+const UNIQUE_GOVERNED_EDUCATIONAL_NAMES = (() => {
+  const uniqueNames = new Map<string, Set<string>>();
+  for (const [code, names] of GOVERNED_PROGRAMME_NAMES) {
+    for (const name of names) {
+      const stem = name.replace(/\s+(?:engineering|technology)$/i, "").trim();
+      // A lone generic word such as "Information" is not a programme mention.
+      // Single-word branch names with a safe ordinary-language form have the
+      // explicit reviewed aliases above; compound names come from the directory.
+      if (stem.length < 5 || !/\s/.test(stem)) continue;
+      const codes = uniqueNames.get(stem.toLocaleLowerCase()) ?? new Set<string>();
+      codes.add(code);
+      uniqueNames.set(stem.toLocaleLowerCase(), codes);
+    }
+  }
+  return [...uniqueNames]
+    .filter(([, codes]) => codes.size === 1)
+    .sort((a, b) => b[0].length - a[0].length)
+    .map(([stem, codes]) => ({ stem, code: [...codes][0] }));
+})();
+
+/** Explicit educational topics across the governed programme families. */
+export function detectM9EducationalBranchCodes(question: string): string[] {
+  const found = new Set<string>();
+  for (const rule of BRANCH_RULES) {
+    if (VALID_BRANCHES.has(rule.code) && firstPositiveMatch(question, rule.pattern)) found.add(rule.code);
+  }
+  for (const { stem, code } of UNIQUE_GOVERNED_EDUCATIONAL_NAMES) {
+    const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (firstPositiveMatch(question, new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "iu"))) {
+      found.add(code);
+    }
+  }
+  return [...found];
+}
 
 function parseRawSubjectMarks(question: string): {
   isRawSubjectMarksQuery: boolean;

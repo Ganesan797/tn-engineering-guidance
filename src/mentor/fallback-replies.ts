@@ -231,8 +231,8 @@ export function buildVettedFallbackReply(input: {
       branchCode;
     if (!isSoftwareHeavy) {
       return ta
-        ? `${branchLabel} பிரிவில் சேர முன்பே coding தெரிந்திருக்க வேண்டிய அவசியமில்லை; இங்கு coding என்பது ஒரு சிறிய பகுதி மட்டுமே, இயற்பியல் மற்றும் பொறியியல் அடிப்படைகளே முதன்மையானவை. அடிப்படைகளிலிருந்து படிப்படியாகக் கற்றுக்கொள்ளலாம்; உங்கள் ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம்.`
-        : `You do not need prior coding experience for ${branchLabel}; coding is only a minor supporting component while core physics and engineering fundamentals come first, and beginners can build the basics step-by-step.`;
+        ? `${branchLabel} படிப்பில் coding எவ்வளவு இருக்கும் என்பதை இந்தப் பொதுவான விளக்கம் மட்டும் உறுதிப்படுத்தாது. நீங்கள் பார்க்கும் கல்லூரியின் தற்போதைய செமஸ்டர் பாடப்பட்டியலில் programming, கட்டுப்பாட்டு மென்பொருள் மற்றும் செய்முறைப் பாடங்களைப் பாருங்கள். தொடக்கப் பயிற்சி பற்றி கல்லூரியிடம் கேளுங்கள்.`
+        : `This general ${branchLabel} overview cannot establish how much coding your exact programme includes. Check the college's current semester syllabus for programming, control software and practical subjects, and ask how beginners are supported.`;
     }
     return ta
       ? `${branchLabel} படிப்பில் சேர முன்பே coding தெரிந்திருக்க வேண்டிய அவசியமில்லை; அடிப்படைகளிலிருந்து மெதுவாகக் கற்றுக்கொள்ளலாம். உங்கள் ஆர்வத்தையும் கற்றுக்கொள்ளும் விருப்பத்தையும் பொறுத்து இந்தப் பிரிவு பொருந்துமா என்பதை நீங்களே முடிவு செய்யலாம்.`

@@ -2,7 +2,8 @@ import type { M9EffectiveRequest, M9RequestOperations, M9SearchState, StudentPre
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import { updateM9Preferences } from "./m9-preferences.ts";
 import { detectRequestedBranchCodes } from "./context-resolver.ts";
-import { detectM9NamedCollegeCodes, detectM9Stage3Handoff, hasAmbiguousM9CollegeMention, hasNegatedM9SearchFilter } from "./m9-handoff.ts";
+import { detectM9EducationalBranchCodes, detectM9NamedCollegeCodes, detectM9Stage3Handoff, hasAmbiguousM9CollegeMention, hasNegatedM9SearchFilter } from "./m9-handoff.ts";
+import { classifyM10GuidanceScope } from "./m10-guidance-scope.ts";
 import type { M9PendingSlot, M9PendingTask } from "./types.ts";
 
 function operation(value: string | undefined, previous: string | undefined, clear: boolean): M9RequestOperations["branch"] {
@@ -38,6 +39,11 @@ export function resolveM9EffectiveRequest(input: {
   priorSearch?: M9SearchState; priorPendingTask?: M9PendingTask; explicitPreferences?: StudentPreferenceContext; reset?: boolean; now?: number;
 }): M9EffectiveRequest {
   const q = input.question.trim();
+  const now = input.now ?? Date.now();
+  const priorPending = !input.reset && input.priorPendingTask && input.priorPendingTask.expiresAt > now
+    ? input.priorPendingTask
+    : undefined;
+  const conceptualScope = classifyM10GuidanceScope(q, priorPending?.missingSlots.includes("metricType"));
   const priorSearch = input.reset ? {} : input.priorSearch ?? {};
   const priorInterests = input.reset ? {} : input.priorInterests ?? {};
   const replacementParts = q.split(/\b(?:instead of|rather than)\b|பதிலாக/i);
@@ -48,12 +54,12 @@ export function resolveM9EffectiveRequest(input: {
   // No prior preferences are passed here: interests must not become search filters.
   const detected = detectM9Stage3Handoff(currentQuery);
   const negated = hasNegatedM9SearchFilter(currentQuery);
-  const educational = educationalQuestion(q);
-  const compare = compareQuestion(q);
-  const collegeEvidence = collegeEvidenceQuestion(q, Boolean(detected.branch));
+  const educational = Boolean(conceptualScope) || educationalQuestion(q) || detectM9EducationalBranchCodes(currentQuery).length > 0;
+  const compare = !conceptualScope && compareQuestion(q);
+  const collegeEvidence = !conceptualScope && collegeEvidenceQuestion(q, Boolean(detected.branch));
   const namedColleges = detectM9NamedCollegeCodes(q);
   const ambiguousCollegeReference = compare && hasAmbiguousM9CollegeMention(q);
-  const searchQualified = explicitSearchPhrase(q) || collegeEvidence || compare || Boolean(input.explicitPreferences?.location?.trim());
+  const searchQualified = !conceptualScope && (explicitSearchPhrase(q) || collegeEvidence || compare || Boolean(input.explicitPreferences?.location?.trim()));
   const type = detected.type === "CONSTITUENT" ? "UNIVERSITY" : detected.type;
   // The shared extractor already excludes negated occurrences and returns only a positive replacement.
   const positiveType = type ?? undefined;
@@ -66,7 +72,7 @@ export function resolveM9EffectiveRequest(input: {
   const anyType = /\b(?:any|all)\s+(?:college\s+)?types?\b|எல்லா வகை(?:யான)? கல்லூரி|எந்த வகை கல்லூரி/i.test(q);
   const anyDistrict = /\b(?:anywhere|any district|no district preference)\b|எந்த மாவட்டமாக இருந்தாலும்/i.test(q);
   const anyBranch = /\b(?:any branch|all branches|no branch preference)\b|எந்தப் பிரிவாக இருந்தாலும்/i.test(q);
-  const useSearchTerms = searchQualified || !educational;
+  const useSearchTerms = !conceptualScope && (searchQualified || !educational);
   const clearType = useSearchTerms && (anyType || (negated.institutionType && !positiveType));
   const clearDistrict = useSearchTerms && (anyDistrict || (negated.district && requestedDistricts.length === 0));
   const clearBranch = useSearchTerms && (anyBranch || (negated.branch && !positiveBranch));
@@ -95,11 +101,9 @@ export function resolveM9EffectiveRequest(input: {
 
   const updated = updateM9Preferences(priorInterests, q, input.explicitPreferences);
   const branchTopic = (educational || collegeEvidence)
-    ? (namedColleges.length > 0 && detected.branch
-      ? [detected.branch]
-      : detectRequestedBranchCodes(currentQuery).slice(0, 3)).join(",")
+    ? detectM9EducationalBranchCodes(currentQuery).slice(0, 3).join(",")
     : "";
-  const discardedHasBranch = replacementParts.length > 1 && detectRequestedBranchCodes(replacementParts.slice(1).join(" ")).length > 0;
+  const discardedHasBranch = replacementParts.length > 1 && detectM9EducationalBranchCodes(replacementParts.slice(1).join(" ")).length > 0;
   const educationalInterests: StudentPreferenceContext = {
     ...(updated.interests ? { interests: updated.interests } : {}),
     ...(updated.strengths ? { strengths: updated.strengths } : {}),
@@ -117,16 +121,14 @@ export function resolveM9EffectiveRequest(input: {
       ? ambiguousCollegeReference ? "இந்தக் கல்லூரிச் சுருக்கப்பெயர் ஒன்றுக்கு மேற்பட்ட ஆளுகை செய்யப்பட்ட கல்லூரிகளுடன் பொருந்துகிறது. சரியான கல்லூரிப் பெயர் அல்லது நான்கு இலக்கக் குறியீட்டைத் தெரிவிக்கவும்; பிறகு பாதுகாப்பான ஒப்பீட்டைத் தொடரலாம்." : unknownLocation ? "இந்த இடம் அங்கீகரிக்கப்பட்ட மாவட்டப் பட்டியலில் தெளிவாக இல்லை. எந்த மாவட்டம் அல்லது அருகிலுள்ள நகரத்தைத் தேட வேண்டும்?" : "மாவட்டம், படிப்பு, அல்லது கல்லூரி வகை—இதில் எதை மாற்ற விரும்புகிறீர்கள்?"
       : ambiguousCollegeReference ? "That college abbreviation matches multiple governed institutions. Which exact college name or four-digit code do you mean? Then I can continue the historical comparison." : unknownLocation ? "I couldn’t match that place to a governed district. Which district or nearby city should I search?" : "Which filter would you like to change: district, branch, or college type?"
     : null;
-  const currentIntent = ambiguous ? "CLARIFICATION"
+  const currentIntent = conceptualScope === "RANK_METRIC" ? "CANONICAL_RULE"
+    : conceptualScope ? "EDUCATIONAL_EXPLORATION"
+    : ambiguous ? "CLARIFICATION"
     : compare ? "HISTORICAL_COMPARISON"
     : collegeEvidence ? "COLLEGE_EVIDENCE"
     : educational ? "EDUCATIONAL_EXPLORATION"
     : filterMention ? "DIRECTORY_SEARCH"
     : "EDUCATIONAL_EXPLORATION";
-  const now = input.now ?? Date.now();
-  const priorPending = !input.reset && input.priorPendingTask && input.priorPendingTask.expiresAt > now
-    ? input.priorPendingTask
-    : undefined;
   const pureClarification = Boolean(priorPending && !educational && !collegeEvidence && !compare && !explicitSearchPhrase(q) &&
     (requestedDistricts.length > 0 || positiveBranch || positiveType || clearOperation) && q.length <= 80);
   const resolvedCollege = namedColleges.length === 1 || requestedDistricts.length === 1;
@@ -136,7 +138,11 @@ export function resolveM9EffectiveRequest(input: {
     ? priorPending.intent
     : currentIntent;
   let pendingTask: M9PendingTask | null = null;
-  if (ambiguous && currentIntent === "CLARIFICATION") {
+  if (conceptualScope === "RANK_METRIC") {
+    // Only a non-sensitive missing metric label survives a follow-up. Numeric
+    // ranks, marks and category values are never copied into session state.
+    pendingTask = { intent: "CANONICAL_RULE", activeSearch: {}, missingSlots: ["metricType"], expiresAt: now + 30 * 60 * 1000 };
+  } else if (ambiguous && currentIntent === "CLARIFICATION") {
     const pendingIntent = compare ? "HISTORICAL_COMPARISON" : collegeEvidence ? "COLLEGE_EVIDENCE" : "DIRECTORY_SEARCH";
     const missingSlots: M9PendingSlot[] = [];
     if (unknownLocation) missingSlots.push("district");

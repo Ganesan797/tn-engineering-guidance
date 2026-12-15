@@ -18,6 +18,7 @@ import {
 import { buildVettedFallbackReply } from "./fallback-replies.ts";
 import { selectM9AnswerPolicy } from "./m9-answer-policy.ts";
 import { buildM9PracticalGuidance } from "./m9-practical-guidance.ts";
+import { buildM10GuidanceReply, classifyM10GuidanceScope } from "./m10-guidance-scope.ts";
 import {
   buildMentorWorkspaceContext,
   classifyMentorTopic,
@@ -525,6 +526,61 @@ function handleNonExplanationOrLimit(
       suggestedFollowUps: [],
       officialEscalation: null,
       conversationState: clarificationTurn,
+      ...m9EffectivePayload,
+    };
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: mentorMode,
+      provider: res.provider,
+      response_status: res.responseStatus,
+      validation_result: "BYPASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "NONE",
+      latency_ms: Date.now() - started,
+    });
+    return res;
+  }
+
+  const m10Scope = request.m9Mode
+    ? classifyM10GuidanceScope(minimizedQuestion, separated.effectiveRequest?.pendingTask?.missingSlots.includes("metricType"))
+    : null;
+  if (m10Scope) {
+    const governedMetric = m10Scope === "RANK_METRIC" || m10Scope === "HISTORICAL_MEANING" || m10Scope === "CHOICE_ORDER";
+    const reply = buildM10GuidanceReply(
+      m10Scope,
+      language,
+      separated.explicitPreferences.branchInterest?.split(",")[0],
+      minimizedQuestion,
+    );
+    const responseStatus = governedMetric ? "DETERMINISTIC" : "REVIEWED_EDUCATIONAL";
+    const nextConv = recordServerTurn(temporaryConversation, minimizedQuestion, reply, responseStatus);
+    sessionStore.saveTurn(request.sessionId, nextConv);
+    const res: MentorResponse = {
+      status: "ok",
+      responseStatus,
+      answerPolicy: governedMetric ? "GOVERNED_DETERMINISTIC" : "REVIEWED_EDUCATIONAL",
+      mentorMode,
+      explanationSource: governedMetric ? "DETERMINISTIC" : "REVIEWED_EDUCATIONAL",
+      evidenceCategories: governedMetric ? ["VERIFIED"] : ["GENERAL_GUIDANCE", "UNKNOWN"],
+      provider: "none",
+      route: "DETERMINISTIC",
+      contextOutcome: context.context_outcome,
+      language,
+      disclosure,
+      provenance,
+      reply,
+      contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeOfficialGuidance: governedMetric,
+        includeReset: nextConv.turnCount > 0,
+      }),
+      suggestedFollowUps: [],
+      officialEscalation: null,
+      conversationState: nextConv,
       ...m9EffectivePayload,
     };
     options.onEvent?.({

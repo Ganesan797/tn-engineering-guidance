@@ -50,7 +50,7 @@ export interface ActiveFilterContext {
 
 export type M9SlotOperation = "SET" | "REPLACE" | "CLEAR" | "KEEP" | "UNSPECIFIED";
 export type M9Intent = "EDUCATIONAL_EXPLORATION" | "COLLEGE_EVIDENCE" | "DIRECTORY_SEARCH" | "HISTORICAL_COMPARISON" | "CANONICAL_RULE" | "CLARIFICATION";
-export type M9PendingSlot = "district" | "branch" | "institutionType" | "cutoff" | "community" | "college" | "programme";
+export type M9PendingSlot = "district" | "branch" | "institutionType" | "cutoff" | "community" | "college" | "programme" | "metricType";
 export interface M9SearchState {
   readonly district?: string;
   /** Explicit multi-district scope retained separately; never coerced to one district. */
