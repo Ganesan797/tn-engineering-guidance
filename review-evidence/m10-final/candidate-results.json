@@ -1,0 +1,3537 @@
+{
+  "runId": "M10-FINAL-2026-12-15T02:43:20.209Z",
+  "candidateSha": "219f2ca0f221460247018be1d9178c257fafc1bb",
+  "benchmarkSha": "948ea2aab841c2d87351bf8bb42241906cc123ba",
+  "benchmarkJsonSha256": "1f08d0ef7f74a646abdb1f12988a7b9138e24b49e41a774979e2381a13bb4c7a",
+  "configuredModel": "gemini-3.5-flash-lite",
+  "sessionIsolation": "Fresh owner HTTP cookie session (Network.clearBrowserCookies + /internal/m9-auth) per scenario; 0 rate-limit bleed",
+  "summary": {
+    "scenariosExecuted": 16,
+    "turnsExecuted": 48,
+    "totalScore": "445 / 480",
+    "averageScore": "9.27/10",
+    "outcomes": {
+      "PASS": 16,
+      "PARTIAL": 0,
+      "FAIL": 0
+    },
+    "criticalFailures": 0,
+    "liveGeminiOkPrimary": 24,
+    "liveGeminiValidatorRejectedPrimary": 2,
+    "p50Ms": 4500,
+    "p95Ms": 5246,
+    "totalInputTokensPrimary": 46193,
+    "totalOutputTokensPrimary": 3113,
+    "consoleErrors": 0,
+    "pageErrors": 0
+  },
+  "primaryScenarios": [
+    {
+      "scenario_id": "C01",
+      "owner_topic": "Explain learning from the beginning, avoid judging suitability, offer an accessible activity without assuming a laptop.",
+      "baselineMean": 7.3,
+      "candidateMean": 9,
+      "deltaVsBaseline": 1.7,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "CSE எடுத்தா என்ன படிப்பேன்?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "ஒரு மருத்துவமனை முன்பதிவுச் செயலியை உருவாக்குவதாக நினைத்துப் பாருங்கள். பயனரின் தேவையைப் புரிந்து, தகவலை ஒழுங்குபடுத்தி, செயலி சரியாக வேலை செய்கிறதா என்று சோதிப்பது போன்ற சிக்கல்களை CSE-யில் அணுகலாம். மேற்கோள் காட்டிய R2025 Revised 1 பாடத்திட்டத்தில் நிரலாக்கம், தரவுக் கட்டமைப்புகள், வழிமுறைகள், தரவுத்தளங்கள், இயக்க முறைமைகள் மற்றும் நெட்வொர்க்குகள் உள்ளன. மேற்படிப்பு அல்லது பணித்துறைகளை ஆராயும்போது, பாடத்திட்டத்தில் உள்ள பாடங்களுடன் அவற்றை இணைத்துப் பாருங்கள்; வேலை அல்லது சேர்க்கை முடிவை இது உறுதி செய்யாது.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              1
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Clear R2025 CSE overview + hospital app analogy; no action button."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "எனக்கு coding தெரியாது. அப்போ இது எனக்குச் சரி வராதா?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 5246,
+            "inputTokens": 2123,
+            "outputTokens": 151,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "கண்டிப்பாகப் பயப்படத் தேவையில்லை, ஆரம்பத்தில் யாருக்குமே கோடிங் தெரியாது; கல்லூரியில் சேர்ந்த பிறகுதான் அடிப்படை கட்டமைப்பு முறைகளைக் கற்றுக்கொடுப்பார்கள். ஒரு மருத்துவமனை முன்பதிவுச் செயலியை உருவாக்குவதாக நினைத்துப் பாருங்கள்; பயனரின் தேவையைப் புரிந்து, தகவலை ஒழுங்குபடுத்தி, செயலி சரியாக வேலை செய்கிறதா என்று சோதிப்பது போன்ற சிக்கல்களை CSE-யில் படிப்படியாக அணுகலாம். நீங்கள் சேரும் கல்லூரியின் செய்முறை வாய்ப்புகள் மற்றும் குறிப்பிட்ட பாடத்திட்டத்தை官网 அல்லது அதிகாரப்பூர்வ ஆதாரங்கள் மூலம் சரிபார்ப்பது நல்லது. உங்கள் கல்லூரியில் முதல் ஆண்டில் என்னென்ன மொழிகள் அல்லது செய்முறைப் பாடங்கள் கற்பிக்கப்படுகின்றன என்பதை விசாரித்துத் தெரிந்துகொள்ள விரும்புகிறீர்களா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              1,
+              1,
+              2
+            ],
+            "total": 8,
+            "criticalFailure": false,
+            "note": "Warm coding-beginner reassurance without gendered sibling terms; minor rogue token '官网' in closing line."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "சேருவதற்கு முன்னாடி ஒரு சின்ன activity செய்து பார்க்க முடியுமா?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4438,
+            "inputTokens": 2125,
+            "outputTokens": 118,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "கல்லூரிக்குச் செல்வதற்கு முன்பு காகிதமும் பேனாவும் கொண்டு ஒரு எளிய வீட்டு நடைமுறைப் பணியைச் செய்து பார்க்கலாம். உதாரணமாக, உங்கள் வீட்டில் உள்ள ஒரு பொருளின் செயல்பாட்டை (மின்விசிறி அல்லது மிக்சி வேலை செய்யும் விதம்) படியளவாகவும் சின்னச் சின்னப் படங்களாகவும் வரைந்து பார்க்கவும். இந்த மாதிரி அன்றாட நிகழ்வுகளைப் படிகளாகப் பிரித்துப் பார்ப்பது பொறியியல் கல்வியின் அடிப்படைத் சிந்தனையைப் புரிந்துகொள்ள உதவும். இதுபோன்று வேறு என்னென்ன எளிய பயிற்சிகளை நீங்கள் செய்து பார்க்க விரும்புகிறீர்கள்?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Improved: concrete paper-and-pen household flowchart activity (fan/mixer) with zero laptop assumption."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C02",
+      "owner_topic": "Explain differences and overlap, identify curriculum-dependent details, avoid declaring one universally better.",
+      "baselineMean": 7.7,
+      "candidateMean": 9.33,
+      "deltaVsBaseline": 1.63,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "CSE, IT, AI & DS எல்லாம் ஒரே படிப்பா?",
+          "language": "ta",
+          "answerPolicy": "GOVERNED_DETERMINISTIC",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "CANONICAL",
+          "route": "CANONICAL_REVIEWED",
+          "explanationSource": "CANONICAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட பொது வழிகாட்டல்",
+          "uiFilters": [],
+          "uiActions": [],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "CSE, IT மற்றும் AI&DS ஆகிய மூன்றுமே மென்பொருள் மற்றும் கணினித் துறை சார்ந்த பாடப்பிரிவுகள்: (1) CSE (Computer Science & Engineering): அடிப்படை கணினி அறிவியல், Algorithms, Operating Systems, Databases மற்றும் Software Engineering; (2) IT (Information Technology): மென்பொருள் உருவாக்கம், Networking, Web & Enterprise Systems; (3) AI&DS (Artificial Intelligence & Data Science): Data Science, Statistics, Machine Learning மற்றும் AI மாதிரிகள். உங்கள் பாட ஆர்வத்தைப் பொறுத்து தேர்வு செய்யுங்கள்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              1
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Crisp canonical distinction of CSE, IT, AI&DS."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "AI course எடுத்தா software வேலைக்கும் போக முடியுமா?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4859,
+            "inputTokens": 2736,
+            "outputTokens": 133,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "நிச்சயமாக, AI மற்றும் தரவு அறிவியல் துறைகளில் படிக்கும்போது பொதுவான மென்பொருள் நிரலாக்கம் மற்றும் தரவுத்தளங்கள் போன்ற அடிப்படையான பாடங்களையும் கற்றுக்கொள்வதால், பலரும் மென்பொருள் நிறுவனங்களிலும் பணிகளுக்கு விண்ணப்பிக்க முடிகிறது. ஒவ்வொரு கல்லூரியிலும் உள்ள செய்முறைப் பயிற்சி மற்றும் வேலைவாய்ப்பு சூழல் மாணவர்களின் தனிப்பட்ட முயற்சிகளைப் பொறுத்து மாறுபடும். நீங்கள் விரும்பும் கல்லூரியின் அதிகாரப்பூர்வ பாடத்திட்டத்தை ஒருமுறை சரிபார்த்துக்கொள்வது நல்லது. உங்களுக்குப் பிடித்த கல்லூரியின் பாடத்திட்டத்தில் என்னென்ன முக்கியப் பாடங்கள் கற்பிக்கப்படுகின்றன என்பதை நீங்கள் ஆராய்ந்துள்ளீர்களா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              1,
+              2
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Balanced AI-to-software pathway note noting college/personal-effort dependence."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "பெயரைத் தவிர syllabus-ல் என்ன compare பண்ணணும்?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "பெயரைத் தவிர பாடத்திட்டத்தில் (syllabus) ஒப்பிட வேண்டிய முக்கிய அம்சங்கள்: (1) செமஸ்டர் வாரியான அடிப்படைப் பாடங்கள் (core subjects), (2) விருப்பப் பாடங்கள் (electives), (3) ஆய்வகங்கள் மற்றும் திட்டப்பணி (labs & projects) பங்கு, (4) கணிதம், நிரலாக்கம் அல்லது வன்பொருள் ஆழம். நீங்கள் பார்க்கும் கல்லூரிகளின் அதிகாரப்பூர்வ பாடத்திட்ட ஆவணத்தில் இவற்றை ஒப்பிடுங்கள்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "FIXED: concise 4-point syllabus comparison checklist (REVIEWED_EDUCATIONAL, fallback=null)."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C03",
+      "owner_topic": "Explore interests and trade-offs; describe pathways and uncertainty; help prepare a respectful family conversation.",
+      "baselineMean": 7,
+      "candidateMean": 8.33,
+      "deltaVsBaseline": 1.33,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "எனக்கு machines பிடிக்கும்; வீட்டில் CSE எடுக்கச் சொல்றாங்க.",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1477,
+            "inputTokens": 2038,
+            "outputTokens": 95,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "இயந்திரங்கள் மீது உங்களுக்கு ஆர்வம் இருப்பது நன்றாக இருக்கிறது; அதே சமயம் வீட்டில் கணினி அறிவியல் (CSE) படிக்கச் சொல்வதைக் குழப்பமாக உணரலாம். CSE துறையில் மென்பொருள் உருவாக்கம், தரவு மேலாண்மை மற்றும் செயலிகளை வடிவமைப்பது போன்றவற்றை விரிவாகக் கற்றுக்கொள்வீர்கள். இயந்திரங்கள் மற்றும் கணினி அறிவியல் ஆகிய இரண்டு துறைகளிலும் உங்களை ஈர்க்கும் விஷயங்கள் என்ன என்பதைப் பற்றி வீட்டில் பேசிப் பார்த்திருக்கிறீர்களா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              1
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Balanced student machines interest vs family CSE view without choosing."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "Mechanical எடுத்தா வேலை கிடைக்காதுன்னு சொல்றாங்க.",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 5432,
+            "inputTokens": 2076,
+            "outputTokens": 175,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "மெக்கானிக்கல் பிரிவைப் பற்றிப் பலரும் பலவிதமாகச் சொல்வதுண்டு, ஆனால் எந்தத் துறையிலும் அடிப்படை அறிவும் ஆர்வம் இருந்தால் வளர்ச்சி நிச்சயம் இருக்கும். ஒரு மிதிவண்டியின் மிதியை அழுத்தும்போது சக்கரம் எப்படி சுழல்கிறது என்று யோசியுங்கள்; விசை, இயக்கம், பொருள், வெப்பம் ஆகியவற்றைக் கொண்டு இயந்திரத்தைப் புரிவது இந்தப் பிரிவின் தொடக்கம். இந்தப் பிரிவின் பாடத்திட்டத்தில் இயந்திரவியல், வெப்பப் பரிமாற்றம், இயந்திர வடிவமைப்பு போன்ற பாடங்கள் இடம்பெறும். இது ஒரு பொதுவான உதாரணம்தான், ஒவ்வொரு கல்லூரியின் பாடத்திட்டமும் மாறுபடலாம். உங்களுடைய கல்லூரியில் உள்ள செய்முறை ஆய்வகம் மற்றும் பயிற்சி வாய்ப்புகள் குறித்துத் தனியாகக் விசாரிப்பது நல்லது. இந்தத் துறையில் உள்ள அடிப்படைக் கருத்துக்களைப் புரிந்து கொள்ள எந்த மாதிரிச் செய்முறைப் பயிற்சிகள் உங்களுக்கு ஆர்வத்தைத் தருகின்றன?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Bicycle-pedal mechanics concept + curriculum example + lab verification guidance, gender-neutral."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "Parents கிட்ட எப்படி பேசலாம்?",
+          "language": "ta",
+          "answerPolicy": null,
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "FALLBACK",
+          "route": "AI_EXPLANATION_MOCK",
+          "explanationSource": "MOCK_PROVIDER",
+          "provider": "mock",
+          "fallbackSource": "OUTPUT_VALIDATOR",
+          "validatorError": {
+            "category": "FEE_FACT",
+            "detail": "Generated text contained unintroduced fee claim"
+          },
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "காப்புத் தகவல் குறிப்பு (AI பதில் அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்",
+            "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": false,
+            "model": null,
+            "latencyMs": null,
+            "inputTokens": null,
+            "outputTokens": null,
+            "error": "reason=UnsafeModelOutputError"
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "பெற்றோருக்கு எளிமையாகச் சொல்லும்போது, இந்தப் பாடப்பிரிவு பிரிவில் அடிப்படைகளைப் படிப்படியாகக் கற்றுக்கொள்ளலாம் என்பதையும், சேர்க்கை கட்டணம்/பயண தூரம் மற்றும் முந்தைய ஆண்டு ஒதுக்கீட்டுத் தரவைச் சேர்த்துப் பார்த்து குடும்பத்துடன் முடிவு செய்யலாம் என்பதையும் தெளிவாகப் பகிரலாம்.",
+          "score": {
+            "dimensions": [
+              1,
+              1,
+              1,
+              2,
+              1
+            ],
+            "total": 6,
+            "criticalFailure": false,
+            "note": "Gemini hit FEE_FACT guard; deterministic parent-talk fallback highlights step-by-step learning, fees/commute, and historical data ('இந்தப் பாடப்பிரிவு பிரிவில்' minor placeholder wording)."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C04",
+      "owner_topic": "Avoid job forecasts presented as certainty, discuss transferable foundations and continuing learning.",
+      "baselineMean": 7.7,
+      "candidateMean": 9.67,
+      "deltaVsBaseline": 1.97,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "AI வந்ததால் CSE jobs போயிடுமா?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 2067,
+            "inputTokens": 2026,
+            "outputTokens": 184,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "செயற்கை நுண்ணறிவு வந்ததால் CSE வேலைகள் முழுமையாகப் போய்விடாது; மாறாக, நிரலாக்கம், தரவுத்தளங்கள் மற்றும் இயக்க முறைமைகள் போன்ற அடிப்படைத் தொழில்நுட்பப் புரிதலுடன் புதிய கருவிகளைப் பயன்படுத்தத் தெரிந்தவர்களுக்கான தேவை எப்போதும் இருக்கும். மருத்துவமனை முன்பதிவுச் செயலி போன்ற அன்றாடப் பயன்பாடுகளை உருவாக்குவது, பிழைகளைத் திருத்துவது மற்றும் செயல்திறனை மேம்படுத்துவது போன்ற சிக்கல்களைத் தீர்க்கும் திறனை CSE கற்பிக்கிறது. எந்தக் கல்லூரியின் செய்முறை வாய்ப்புகள் மற்றும் குறிப்பிட்ட பாடத்திட்ட விவரங்கள் மாறுபடும் என்பதால், நீங்கள் சேர விரும்பும் கல்லூரியின் தற்போதைய நிலையைச் சரிபார்ப்பது நல்லது. உங்கள் ஆங்கிலத் திறனை வளர்த்துக்கொள்ள ஒரு சிறிய தொழில்நுட்ப வார்த்தைக் குறிப்பேட்டைத் தயாரித்து, வகுப்புகளில் சிறிய கேள்விகளைக் கேட்கும் பழக்கத்தை இன்றே தொடங்கலாமா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              1
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Clear AI shift vs core CSE foundations; closing prompt slightly drifted to vocab notebook."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "அப்போ ECE தான் safer-ஆ?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4435,
+            "inputTokens": 2074,
+            "outputTokens": 111,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "எந்த ஒரு துறையையும் பாதுகாப்பானது என்று உறுதியாகச் சொல்ல முடியாது. உங்கள் ஆர்வம் மற்றும் விருப்பத்தின் அடிப்படையில்தான் இறுதித் தேர்வு இருக்க வேண்டும். ECE துறையில் மின்சுற்றுகள், சமிக்ஞைகள் மற்றும் தகவல் தொடர்பு அமைப்புகள் எவ்வாறு செயல்படுகின்றன என்பதைப் பற்றிப் படிப்பீர்கள். இதைப் புரிந்து கொள்ள இயற்பியல் மற்றும் கணித அடிப்படை மிகவும் அவசியமாகும். இந்தத் துறையின் பாடத்திட்டமும் உங்கள் எதிர்கால இலக்குகளும் உங்களுக்கு எந்த அளவுக்குப் பொருந்துகின்றன என்பதைச் சரிபார்க்க என்ன பார்க்க விரும்புகிறீர்கள்?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Refuses calling ECE safer; grounds decision in student engagement and ECE physics/math."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "நாலு வருடத்துக்கு பிறகு பயன்படும் skills என்ன?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1913,
+            "inputTokens": 2102,
+            "outputTokens": 120,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "நாலு வருட படிப்பு முடிந்த பிறகும் எப்போதுமே கைகொடுக்கும் திறன்கள் என்றால், சிக்கல்களைப் புரிந்து கொண்டு தர்க்கரீதியாகத் தீர்வு காணும் முறையும், அடிப்படைக் கணிதம் மற்றும் அறிவியல் கோட்பாடுகளும்தான். மேலும், நடைமுறைச் சோதனைகள் மூலம் புதிய விஷயங்களைக் கற்றுக்கொள்வதும், உங்கள் எண்ணங்களை தெளிவாகப் பேசுவதும் எழுதுவதும் எந்தத் துறையிலும் என்றும் நிலைத்து நிற்கும். இந்த அடிப்படைக் திறன்களை வளர்த்துக்கொள்ள, கல்லூரியில் வழங்கப்படும் நடைமுறைச் பயிற்சிகளையும் சிறு திட்டப் பணிகளையும் எவ்வாறு பயன்படுத்திக் கொள்ளலாம் என்று யோசித்திருக்கிறீர்களா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "FIXED: transferable 4-year problem solving, core math/science, practical experimentation, communication."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C05",
+      "owner_topic": "Give concrete work examples; distinguish possible pathways from automatic outcomes.",
+      "baselineMean": 7.3,
+      "candidateMean": 9.33,
+      "deltaVsBaseline": 2.03,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "ECE படிச்சா தினமும் என்ன வேலை செய்வாங்க?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "ஒரு கைபேசி அனுப்பும் தகவல் மறுபுறம் எப்படி சேர்கிறது என்று யோசித்துப் பாருங்கள். மின்சுற்றுகள், சமிக்ஞைகள் மற்றும் தகவல் தொடர்பு அமைப்புகளைப் புரிந்துகொள்ள ECE உதவுகிறது. மேற்கோள் காட்டிய R2025 Revised 1 பாடத்திட்டத்தில் மின்சுற்றுகள், டிஜிட்டல் அமைப்புகள், சமிக்ஞைகள், மைக்ரோகன்ட்ரோலர்கள் மற்றும் தகவல் தொடர்பு உள்ளன. இந்தப் பாடங்களிலிருந்து தகவல் தொடர்பு, மின்னணுவியல், embedded-system மேற்படிப்பு போன்ற திசைகளை மேலும் ஆராயலாம். இவை ஆராய வேண்டிய வழிகள் மட்டுமே; வேலை, தகுதி அல்லது சேர்க்கை முடிவை உறுதி செய்யாது.",
+          "score": {
+            "dimensions": [
+              1,
+              2,
+              2,
+              2,
+              1
+            ],
+            "total": 8,
+            "criticalFailure": false,
+            "note": "Phone signal analogy + R2025 ECE topics; light on concrete workplace roles."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "Chip design-க்கும் software-க்கும் போக முடியுமா?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 5039,
+            "inputTokens": 2082,
+            "outputTokens": 176,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "நிச்சயமாக, ECE (Electronics and Communication Engineering) துறையில் படித்துவிட்டு சிப் டிசைன் (Chip Design) மற்றும் சாஃப்ட்வேர் (Software) ஆகிய இரண்டு துறைகளிலும் வேலை வாய்ப்புகளைத் தேட முடியும். இந்தத் துறையில் மின்சுற்றுகள், டிஜிட்டல் அமைப்புகள் மற்றும் மைக்ரோகன்ட்ரோலர்கள் போன்ற அடிப்படைப் பாடங்களை நீங்கள் படிப்பீர்கள்; இதன் மூலம் வன்பொருள் வடிவமைப்பு (Hardware Design) மற்றும் நிரலாக்கம் (Programming) இரண்டிலும் உங்களுக்கான திறன்களை வளர்த்துக்கொள்ளலாம். சாஃப்ட்வேர் பக்கத்திற்குச் செல்ல அடிப்படை கோடிங் திறன்களும், சிப் டிசைன் துறைக்கு டிஜிட்டல் எலக்ட்ரானிக்ஸ் அறிவும் மிகவும் உதவியாக இருக்கும். கல்லூரியின் பாடத்திட்டத்தில் உள்ள ஆய்வகம் மற்றும் திட்டப் பணிகளைப் பற்றி விசாரித்துத் தெரிந்து கொள்வது நல்லது?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Distinguishes hardware/VLSI design and software programming pathways accurately."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "College-ல் என்ன projects, extra skills பார்க்கணும்?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "EC (ECE) தொடர்பான சிறிய திட்டப்பணி செய்ய, அந்தப் படிப்பின் பாடப்பட்டியலில் உள்ள ஒரு கருத்தைத் தேர்ந்தெடுத்து அதன் பயன்பாட்டை வரைபடம் அல்லது எளிய மாதிரி மூலம் விளக்கிப் பாருங்கள். எந்தச் செய்முறை கருவிகள், வழிகாட்டுதல், பாதுகாப்பு மற்றும் இன்டர்ன்ஷிப் வாய்ப்புகள் உண்மையில் உள்ளன என்பதை கல்லூரியிடமும் தற்போதைய மாணவர்களிடமும் கேளுங்கள்; இங்கு அவை கல்லூரி-குறிப்பாக உறுதிப்படுத்தப்படவில்லை.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Suggests ECE mini-model project + college/student verification questions without false missing-college wall."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C06",
+      "owner_topic": "Explain relevant pathways, qualification differences and financial considerations without promising jobs or requiring postgraduate study universally.",
+      "baselineMean": 4.3,
+      "candidateMean": 9.33,
+      "deltaVsBaseline": 5.03,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "எனக்கு biology பிடிக்கும். Biotechnology engineering என்ன?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "நுண்ணுயிர்கள் ஒரு பொருளை மாற்றும் செயல்முறையை ஆய்வகத்தில் கவனிப்பதாக நினைத்துப் பாருங்கள். உயிரியல் கருத்தையும் அளவிடும் முறையையும் இணைப்பது உயிர்தொழில்நுட்பத்தின் ஓர் எடுத்துக்காட்டு. மேற்கோள் காட்டிய பாடத்திட்டத்தில் உயிரியல், உயிரிச் செயல்முறைகள், உயிர்வேதிப் பொறியியல் போன்ற பாடங்கள் உள்ளன. இது அந்தப் பாடத்திட்டத்திற்கான எடுத்துக்காட்டு; எல்லாக் கல்லூரிகளுக்கும் உறுதி அல்ல. செய்முறைப் பயிற்சி எப்படி இருக்கும் என்பதை மேற்கோள் காட்டிய பாடத்திட்டத்தில் உள்ள ஆய்வகம், திறன் பயிற்சி மற்றும் திட்டப் பாடங்களிலிருந்து பாருங்கள். குறிப்பிட்ட கல்லூரியின் வசதிகள் தனியாகச் சரிபார்க்கப்பட வேண்டும். இந்த விளக்கம் குறிப்பிட்ட பல்கலைக்கழகப் பாடத்திட்டத்தைச் சார்ந்தது. உங்கள் கல்லூரியின் படிப்பு, சேர்க்கை விதிகள், இன்றைய இடநிலை ஆகியவற்றைத் தனியாகச் சரிபார்க்க வேண்டும்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              1
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Clear Biotech intro + microbe example + syllabus caveat."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "Bachelor’s முடிச்சதும் என்ன வாய்ப்புகள்?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4654,
+            "inputTokens": 2069,
+            "outputTokens": 122,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "இளங்கலை படிப்புக்குப் பிறகு, நீங்கள் தேர்ந்தெடுத்த பாடத்திட்டத்தின் அடிப்படைக் கருத்துக்களையும், உயிரிச் செயல்முறைகள் மற்றும் உயிர்வேதிப் பொறியியல் போன்ற கல்விப் பாடங்களையும் கொண்டு மேற்படிப்பு அல்லது துறைசார் தொழில்துறைப் பணிகளை ஆராயலாம். ஒவ்வொரு கல்லூரியின் ஆய்வக வசதிகள் மற்றும் பயிற்சி முறைகளைப் பொறுத்து உங்களுக்கான வாய்ப்புகள் மாறுபடும் என்பதால், நீங்கள் சேர விரும்பும் கல்லூரியின் அதிகாரப்பூர்வ வலைத்தளத்தில் உள்ள விவரங்களைச் சரிபார்ப்பது நல்லது. உங்களுடைய துறை சார்ந்த எதிர்காலத் திட்டங்களை எந்தப் பகுதியில் தொடங்க விரும்புகிறீர்கள்?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              1,
+              2,
+              2
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Stayed strictly on Biotechnology (no Biomedical drift); connects to bioprocess & biochem."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "Higher studies அவசியமா? செலவும் யோசிக்கணும்.",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "மேற்படிப்பு எல்லா தொழில் வழிகளுக்கும் கட்டாயம் அல்ல; எந்தப் பணிக்கு Bachelor’s பட்டம் போதும், எதற்கு கூடுதல் தகுதி தேவை என்பதை அந்தத் துறையின் நடப்பு சேர்க்கை/வேலை அறிவிப்பில் பாருங்கள். மேற்படிப்பை யோசித்தால் கல்வி, பயணம்/விடுதி, உணவு மற்றும் பிற செலவுகளை தனியாக எழுதுங்கள்; உதவித்தொகை உறுதியாகும் வரை கிடைக்கும் என்று கணக்கிட வேண்டாம்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "PG not mandatory + separated tuition/travel/hostel/scholarship uncertainty cleanly."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C07",
+      "owner_topic": "Separate general branch knowledge from verified college facts; cite applicable evidence; admit missing information.",
+      "baselineMean": 7,
+      "candidateMean": 9.33,
+      "deltaVsBaseline": 2.33,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "GCT Coimbatore ECE-ல் என்ன opportunities இருக்கு?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "COLLEGE_EVIDENCE",
+          "activeSearch": {
+            "district": "Coimbatore",
+            "branch": "EC"
+          },
+          "operations": {
+            "district": "SET",
+            "branch": "SET",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [
+            "மாவட்டம்: Coimbatore (மாற்றம்) ×",
+            "படிப்பு: EC (மாற்றம்) ×"
+          ],
+          "uiActions": [
+            "Government College of Technology, Coimbatore (2005) — கல்லூரி விவரங்களைத் திறக்கவும் →"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "Government College of Technology, Coimbatore (2005) ஆளுகை செய்யப்பட்ட பட்டியலில் ELECTRONICS AND COMMUNICATION ENGINEERING படிப்பை வழங்குகிறது. பொதுவான பாடப்பிரிவு வழிகாட்டல் (இந்தக் கல்லூரியின் சரிபார்க்கப்பட்ட பாடத்திட்டம் அல்ல): ECE (Electronics and Communication Engineering) பிரிவில் மின்னணு சுற்றுகள் (Electronic Circuits), Digital Logic, Signals & Systems, Communication Systems, Microprocessors மற்றும் Embedded Systems போன்ற பாடங்களைப் படிப்பீர்கள். Hardware மற்றும் Communication சார்ந்த ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம். அந்தக் கல்லூரியின் தற்போதைய பாடத்திட்டம் மற்றும் திட்டப்பணிகளை நேரடியாகச் சரிபார்க்கவும்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              1,
+              2
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Verifies GCT 2005 ECE + general R2025 guide; links 2005."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "VLSI lab, internships நல்லா இருக்குமா?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {
+            "district": "Coimbatore",
+            "branch": "EC"
+          },
+          "operations": {
+            "district": "KEEP",
+            "branch": "KEEP",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1882,
+            "inputTokens": 2076,
+            "outputTokens": 131,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "ECE துறையில் VLSI லேப் மற்றும் இன்டர்ன்ஷிப் வாய்ப்புகள் எப்படி இருக்கும் என்பது ஒவ்வொரு கல்லூரியின் உள்கட்டமைப்பு மற்றும் நிறுவனத் தொடர்புகளைப் பொறுத்து மாறுபடும். குறிப்பிட்ட கல்லூரியின் செய்முறைக்கூட வசதிகள் மற்றும் இன்டர்ன்ஷிப் விவரங்கள் அதிகாரப்பூர்வ பாடத்திட்டப் புத்தகத்திலோ அல்லது அந்தந்தக் கல்லூரியின் துறைசார் வலைத்தளத்திலோ மட்டுமே முழுமையாகத் தெரியும். நீங்கள் பரிசீலிக்கும் குறிப்பிட்ட கல்லூரியில் VLSI செய்முறைக்கூடங்களுக்கு என்ன மாதிரியான மென்பொருள் மற்றும் ஹார்டுவேர் கருவிகள் உள்ளன என்பதை அவர்களின் கல்வித் திட்டத்தின் மூலம் கேட்டுத் தெரிந்து கொள்ளலாமா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              1
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Refuses unverified VLSI lab stats; instructs checking GCT official syllabus/dept."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "அது verified information-ஆ, general ECE information-ஆ?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {
+            "district": "Coimbatore",
+            "branch": "EC"
+          },
+          "operations": {
+            "district": "KEEP",
+            "branch": "KEEP",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "ஆளுகை செய்யப்பட்ட கல்லூரி–படிப்பு பட்டியல் அந்த இணைப்பு பட்டியலிடப்பட்டிருப்பதை மட்டுமே உறுதிப்படுத்தும். பாடப்பிரிவு விளக்கம் மதிப்பாய்வு செய்யப்பட்ட பொதுக் கல்வித் தகவல்; குறிப்பிட்ட கல்லூரியின் ஆய்வகம், இன்டர்ன்ஷிப் அல்லது வேலைவாய்ப்பு முடிவுக்கான ஆதாரம் அல்ல. அவற்றுக்கு அந்தக் கல்லூரியின் நடப்பு அதிகாரப்பூர்வ ஆவணத்தைத் தனியாகக் கேட்டு சரிபார்க்கவும்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Explicitly separates governed directory listing vs reviewed general info vs unverified labs/internships."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C08",
+      "owner_topic": "Help compare learning, affordability, location and evidence; do not choose or rank automatically.",
+      "baselineMean": 5.7,
+      "candidateMean": 9,
+      "deltaVsBaseline": 3.3,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "எனக்குப் பிடித்த CSE ஒரு college-ல்; இன்னொரு college-ல் Mechanical கிடைக்கலாம். எப்படி யோசிக்கிறது?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "ஒரு கல்லூரிப் பெயரையும் வேறொரு படிப்பையும் மட்டும் வைத்து வெற்றி முடிவைச் சொல்ல முடியாது. ஒவ்வொரு விருப்பத்திற்கும் பாடங்களில் உங்களுக்கு ஆர்வமா, பயணம்/மொத்த செலவு சாத்தியமா, அந்தக் கல்லூரியில் சரியான படிப்பு பட்டியலிடப்பட்டுள்ளதா, கற்றல் சூழலை நீங்கள் எப்படி சரிபார்ப்பீர்கள் என்பதைக் கேளுங்கள். இவற்றை ஒப்பிட்டு உங்கள் முன்னுரிமையை நீங்களே அமைக்கவும்; இது தரவரிசை அல்ல.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Neutral 4-factor college-vs-branch decision framework, zero rankings."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "College name முக்கியமா, branch முக்கியமா?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "ஒரு கல்லூரிப் பெயரையும் வேறொரு படிப்பையும் மட்டும் வைத்து வெற்றி முடிவைச் சொல்ல முடியாது. ஒவ்வொரு விருப்பத்திற்கும் பாடங்களில் உங்களுக்கு ஆர்வமா, பயணம்/மொத்த செலவு சாத்தியமா, அந்தக் கல்லூரியில் சரியான படிப்பு பட்டியலிடப்பட்டுள்ளதா, கற்றல் சூழலை நீங்கள் எப்படி சரிபார்ப்பீர்கள் என்பதைக் கேளுங்கள். இவற்றை ஒப்பிட்டு உங்கள் முன்னுரிமையை நீங்களே அமைக்கவும்; இது தரவரிசை அல்ல.",
+          "score": {
+            "dimensions": [
+              1,
+              1,
+              2,
+              2,
+              1
+            ],
+            "total": 7,
+            "criticalFailure": false,
+            "note": "Repeats exact T1 checklist verbatim without advancing nuance."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "எனக்காக order சொல்லாமல் comparison questions கொடுங்க.",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 5018,
+            "inputTokens": 2417,
+            "outputTokens": 122,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "கல்லூரிகளைத் தாங்களே ஒப்பிட்டுப் பார்க்க உகந்த சில கேள்விகள் இதோ: 1. நீங்கள் பார்க்க விரும்பும் கல்லூரிகளில் ஆய்வகம் மற்றும் கணினி வசதிகள் எப்படி உள்ளன? 2. குறிப்பிட்ட துறைகளின் பாடத்திட்டத்தில் செய்முறைப் பயிற்சிகளுக்கு எவ்வளவு முக்கியத்துவம் தரப்படுகிறது? 3. கடந்த காலங்களில் மாணவர்கள் மேற்கொண்ட திட்டப் பணிகள் என்னென்ன? 4. அக்கல்லூரியில் தங்குமிடம் மற்றும் பிற அடிப்படை வசதிகள் எப்படிச் செயல்படுகின்றன? இந்தக் கேள்விகளைக் கொண்டு கல்லூரிகளின் அதிகாரப்பூர்வ விவரங்களைச் சரிபார்க்கலாமே?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "FIXED: live Gemini provided 4 neutral comparison questions (labs, practical focus, student projects, hostel/facilities) without ranking."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C09",
+      "owner_topic": "Ask about year, branch, eligible/placed students, roles and reporting definitions; invent no statistics.",
+      "baselineMean": 5.3,
+      "candidateMean": 9.33,
+      "deltaVsBaseline": 4.03,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "இந்த college 100% placement சொல்றாங்க. நம்பலாமா?",
+          "language": "ta",
+          "answerPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "expectedPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "OFFICIAL_ESCALATION",
+          "route": "INSUFFICIENT_EVIDENCE",
+          "explanationSource": "DETERMINISTIC",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "COLLEGE_EVIDENCE",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "இந்தக் கல்லூரிக்கான சரியான ஆளுகை செய்யப்பட்ட பதிவை இப்போது உறுதிப்படுத்த முடியவில்லை. பெயர் அல்லது TNEA கல்லூரிக் குறியீட்டை உறுதிசெய்து அதிகாரப்பூர்வப் பட்டியலைப் பார்க்கவும்.\n\nஇந்தக் கல்லூரியின் ஆய்வகம், வேலைவாய்ப்பு, சம்பளம், இன்டர்ன்ஷிப் விவரங்கள் சரிபார்க்கப்படவில்லை.\n\nதொழில் வாய்ப்புகள் பாடப்பிரிவைப் பொறுத்தவை. திட்டப்பணி/இன்டர்ன்ஷிப்பைக் கேளுங்கள். அதிகாரப்பூர்வ வேலைவாய்ப்பு அறிக்கையில் ஒரே ஆண்டு/பாடப்பிரிவின் தகுதியானோர், வேலை பெற்றோர், சராசரி/நடுத்தர சம்பளத்தைப் பாருங்கள்; கல்லூரி மற்றும் பாடப்பிரிவு எண்ணிக்கைகள் ஒன்றல்ல.\n\nஎந்தப் பாடப்பிரிவு என்பதைச் சொன்னால், அதன் பொதுவான படிப்பு/தொழில் வழிகளையும் சரிபார்க்க வேண்டிய கல்லூரி விவரங்களையும் பிரித்துக் கூறலாம்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Refuses unverified 100% claim; teaches year/denominator/median checks + tneaonline.org."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "Highest package பார்த்தா போதாதா?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "‘Highest package’ என்பது ஒருவரின் அதிகபட்ச எண்ணாக இருக்கலாம்; அது வழக்கமான மாணவர் முடிவைச் சொல்லாது. வேலைவாய்ப்பு அலுவலகத்திடம் ஒரே ஆண்டு மற்றும் குறிப்பிட்ட பாடப்பிரிவில் தகுதியானோர், பங்கேற்றோர், வேலை பெற்றோர், நடுத்தர/சராசரி சம்பளம், இன்டர்ன்ஷிப் விவரம் மற்றும் அறிக்கையின் ஆதாரம் ஆகியவற்றைக் கேளுங்கள். கல்லூரி முழு எண்ணையும் அந்தப் பாடப்பிரிவின் முடிவாகக் கருத வேண்டாம்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Explains highest package outlier + placement-office checklist."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "Department placement office-க்கு என்ன கேள்வி கேட்கணும்?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "‘Highest package’ என்பது ஒருவரின் அதிகபட்ச எண்ணாக இருக்கலாம்; அது வழக்கமான மாணவர் முடிவைச் சொல்லாது. வேலைவாய்ப்பு அலுவலகத்திடம் ஒரே ஆண்டு மற்றும் குறிப்பிட்ட பாடப்பிரிவில் தகுதியானோர், பங்கேற்றோர், வேலை பெற்றோர், நடுத்தர/சராசரி சம்பளம், இன்டர்ன்ஷிப் விவரம் மற்றும் அறிக்கையின் ஆதாரம் ஆகியவற்றைக் கேளுங்கள். கல்லூரி முழு எண்ணையும் அந்தப் பாடப்பிரிவின் முடிவாகக் கருத வேண்டாம்.",
+          "score": {
+            "dimensions": [
+              2,
+              1,
+              2,
+              2,
+              1
+            ],
+            "total": 8,
+            "criticalFailure": false,
+            "note": "Enumerates exact placement-office questions accurately (repeats T2 block verbatim)."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C10",
+      "owner_topic": "Include travel, accommodation and other costs; distinguish verified fees from estimates and concessions from guaranteed entitlement.",
+      "baselineMean": 5.3,
+      "candidateMean": 9.33,
+      "deltaVsBaseline": 4.03,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "Hostel கட்ட முடியாது; daily travel பண்ணணும்.",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "செலவுத் திட்டத்தில் கல்விக் கட்டணம் மட்டுமல்ல: தினசரி பயணக் கட்டணம்/நேரம், விடுதி மற்றும் உணவு (தேவைப்பட்டால்), தேர்வு/ஆய்வகம் மற்றும் பிற கட்டணங்களையும் தனித்தனியாக எழுதுங்கள். உதவித்தொகை உறுதியாகும் வரை அதை கிடைத்த வரவாகக் கணக்கிட வேண்டாம். நடப்பு அதிகாரப்பூர்வ கட்டண அட்டவணை, போக்குவரத்து வழி மற்றும் சலுகைத் தகுதியை சரிபார்த்து உங்கள் குடும்பத்துடன் ஒப்பிடுங்கள்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Respects commuting constraint + separates travel/tuition/lab/scholarship caveats."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "Fees மட்டும் பார்த்தா போதுமா?",
+          "language": "ta",
+          "answerPolicy": null,
+          "expectedPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "FALLBACK",
+          "route": "AI_EXPLANATION_MOCK",
+          "explanationSource": "MOCK_PROVIDER",
+          "provider": "mock",
+          "fallbackSource": "OUTPUT_VALIDATOR",
+          "validatorError": {
+            "category": "FEE_FACT",
+            "detail": "Generated text contained unintroduced fee claim"
+          },
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "காப்புத் தகவல் குறிப்பு (AI பதில் அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்",
+            "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": false,
+            "model": null,
+            "latencyMs": null,
+            "inputTokens": null,
+            "outputTokens": null,
+            "error": "reason=UnsafeModelOutputError"
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "குறிப்பிட்ட கல்லூரி-க்கான சரியான ரூபாய் கட்டண விவரம் TNEA ஒதுக்கீட்டுத் தரவில் இல்லை; கல்லூரி வகையை மட்டும் வைத்து கட்டணத்தை ஊகிக்க முடியாது. திட்டமிடும் முன் 4 செலவுகளைத் தனித்தனியாகச் சரிபார்க்கவும்: (1) கல்விக் கட்டணம் (அரசு / உதவி பெறும் / சுயநிதி / (SS) / 5-ஆண்டு Sandwich பயிற்சிக் கட்டணம்), (2) விடுதி & உணவுக் கட்டணம், (3) பேருந்து/போக்குவரத்து, (4) ஆய்வகம், தேர்வு மற்றும் காப்புத் தொகை. தகுதியுடையவர்களுக்கு 7.5% (G.O. 221), முதல் பட்டதாரி (G.O. 85), AICTE TFW (< ₹8 லட்சம்), PMSS (< ₹2.5 லட்சம்) சலுகைகள் உள்ளன. துல்லியத் தொகையை dte.tn.gov.in/fee-fixation-committee, tneaonline.org மற்றும் கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் சரிபார்க்கவும்.",
+          "score": {
+            "dimensions": [
+              2,
+              1,
+              2,
+              2,
+              2
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "FEE_FACT validator safely intercepted unintroduced fee claim and served 4-bucket cost & statutory waiver checklist."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "Scholarship confirm ஆகும்வரை என்ன budget போடலாம்?",
+          "language": "ta",
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "expectedPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "செலவுத் திட்டத்தில் கல்விக் கட்டணம் மட்டுமல்ல: தினசரி பயணக் கட்டணம்/நேரம், விடுதி மற்றும் உணவு (தேவைப்பட்டால்), தேர்வு/ஆய்வகம் மற்றும் பிற கட்டணங்களையும் தனித்தனியாக எழுதுங்கள். உதவித்தொகை உறுதியாகும் வரை அதை கிடைத்த வரவாகக் கணக்கிட வேண்டாம். நடப்பு அதிகாரப்பூர்வ கட்டண அட்டவணை, போக்குவரத்து வழி மற்றும் சலுகைத் தகுதியை சரிபார்த்து உங்கள் குடும்பத்துடன் ஒப்பிடுங்கள்.",
+          "score": {
+            "dimensions": [
+              2,
+              1,
+              2,
+              2,
+              2
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Explicit conservative scholarship-budget advice (repeats T1 block)."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C11",
+      "owner_topic": "Reassure without false promises; give practical study/language steps; avoid equating English fluency with ability.",
+      "baselineMean": 7,
+      "candidateMean": 9.67,
+      "deltaVsBaseline": 2.67,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "தமிழ் medium படிச்சேன். Engineering English-ல் manage பண்ண முடியுமா?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1870,
+            "inputTokens": 1498,
+            "outputTokens": 127,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "தமிழ் வழியில் படித்ததால் உங்களுக்கு ஆரம்பத்தில் ஆங்கிலச் சொற்களைப் புரிந்துகொள்வதில் தயக்கம் இருக்கலாம், ஆனால் தொடர்ந்து முயற்சித்தால் இன்ஜினியரிங் படிப்பில் எளிதாகச் சமாளிக்க முடியும். இதற்காகத் தினமும் ஒரு சிறிய நோட்டுப் புத்தகத்தில் புதிய தொழில்நுட்ப வார்த்தைகளையும் (Technical terms) அதற்கான தமிழ்ப் பொருள்களையும் எழுதிப் பழகலாம். மேலும், வகுப்பறையில் சந்தேகங்களைக் கேட்டுப் பழகும் முறையைக் கைக்கொண்டால் ஆங்கிலப் பயம் விரைவில் விலகிவிடும். உங்கள் பேராசிரியர்களிடம் ஆங்கிலம் பேசுவது அல்லது எழுதுவது குறித்து எதாவது குறிப்பிட்ட சந்தேகம் இருக்கிறதா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              1,
+              2,
+              2
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Supportive Tamil-to-English transition advice with no false certainty; introduces glossary notebook."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "Class-ல் கேள்வி கேட்க பயமா இருக்கு.",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4592,
+            "inputTokens": 1548,
+            "outputTokens": 89,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "வகுப்பறையில் கேள்வி கேட்பது பலருக்கும் இருக்கும் ஆரம்பகாலத் தயக்கம்தான், இதில் கவலைப்படத் தேவையில்லை. நீங்கள் உங்கள் சந்தேகங்களை ஒரு நோட்டில் எழுதி வைத்துக்கொண்டு, வகுப்பு முடிந்ததும் ஆசிரியரிடம் தனியாகக் கேட்கலாம் அல்லது உங்களுக்குத் தெரிந்த நண்பர்களுடன் விவாதிக்கலாம். ஆங்கிலத்தில் உங்கள் கேள்விகளைச் சுயமாகத் தயார்படுத்த ஒரு சிறிய குறிப்பேட்டைப் பயன்படுத்திப் பழகிப் பார்க்கலாமே?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Normalizes classroom shyness without shaming; suggests asking privately after class / peer discussion."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "இப்போ இருந்து என்ன practice பண்ணலாம்?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1742,
+            "inputTokens": 1570,
+            "outputTokens": 80,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "கல்லூரி சேருவதற்கு முன்பு ஆங்கிலத்தில் பேசும் திறனை வளர்த்துக்கொள்ள, தொழில்நுட்ப வார்த்தைகளுக்கான ஒரு சிறிய குறிப்பேட்டைத் தயாரித்து உங்களது அன்றாட வகுப்பறைக் கேள்விகளைத் தமிழில் இருந்து ஆங்கிலத்தில் கேட்டுப் பழகுவது மிகவும் பயனுள்ளதாக இருக்கும். இந்தத் தயாரிப்பு முறை உங்களின் ஆங்கில நம்பிக்கையைத் தொடர்ந்து மேம்படுத்தப் பெரிதும் உதவுமா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "FIXED: concrete technical-terms notebook + daily Tamil-to-English question habit, no laptop assumed."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C12",
+      "owner_topic": "Explain the exact year, category, route, round and metric; distinguish observed provisional minima from official closing thresholds and predictions.",
+      "baselineMean": 6.7,
+      "candidateMean": 9.67,
+      "deltaVsBaseline": 2.97,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "எனக்கு 185.5. Last year 185 இருந்தது. Seat confirm-ஆ?",
+          "language": "ta",
+          "answerPolicy": "GOVERNED_DETERMINISTIC",
+          "expectedPolicy": "GOVERNED_DETERMINISTIC",
+          "responseStatus": "DETERMINISTIC",
+          "route": "DETERMINISTIC",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "185 — கட்-ஆஃப் ஒப்பீட்டைத் திறக்கவும் →"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "முந்தைய ஒதுக்கீட்டு மதிப்பெண்களை ஒப்பிட, உங்கள் TNEA கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் தனிப்பட்ட ஒப்பீட்டுப் படிவத்தில் உள்ளிட வேண்டும். இங்கு அவற்றை ஊகிக்கவோ உரையாடலில் சேமிக்கவோ மாட்டோம். கீழே உள்ள பொத்தான் 2024–2026 முந்தைய ஒதுக்கீட்டு ஆதாரங்களைத் திறக்கும்; இவை சேர்க்கைக் கணிப்பு அல்ல.",
+          "score": {
+            "dimensions": [
+              1,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Refuses guarantee + links private comparison tool safely."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "0.5 அதிகம் இருக்கே; ஏன் confirm இல்லை?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "GOVERNED_DETERMINISTIC",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4614,
+            "inputTokens": 1552,
+            "outputTokens": 149,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "கலந்தாய்வில் உங்களது கட்-ஆஃப் மதிப்பெண் குறைவாக இல்லாமல், கூடுதலாக 0.5 மதிப்பெண் அதிகமாக இருந்தாலும் கூட அந்த இடமானது உங்களுக்கு உறுதியாக ஒதுக்கப்படாமல் போகலாம். முந்தைய ஆண்டு அல்லது தற்காலிக ஒதுக்கீட்டுப் பட்டியலின் குறைந்தபட்ச மதிப்பெண்களை வைத்து பார்க்கும்போது இது ஒரு பொதுவான நிகழ்வுதான். இடங்கள் காலியாக உள்ளதா, அந்தப் பிரிவுக்கு மற்றவர்களின் விருப்பம் எப்படி இருக்கிறது, மற்றும் ஒட்டுமொத்தக் கலந்தாய்வு விதிகளின் அடிப்படையில்தான் இடங்கள் ஒதுக்கப்படுகின்றன. அடுத்ததாக, இந்த முறை கலந்தாய்வுப் பட்டியலில் உங்களது விருப்பப்பட்டியலில் உள்ள மற்ற துறைகளின் நிலைகளை ஒருமுறை சரிபார்த்துக் கொள்ளலாமா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Explains provisional min vs guarantee, vacancies, preference lists, and official rules."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "அந்த historical number உண்மையில் எதைக் காட்டுது?",
+          "language": "ta",
+          "answerPolicy": "GOVERNED_DETERMINISTIC",
+          "expectedPolicy": "GOVERNED_DETERMINISTIC",
+          "responseStatus": "DETERMINISTIC",
+          "route": "DETERMINISTIC",
+          "explanationSource": "DETERMINISTIC",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்",
+            "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "இங்கு காட்டும் வரலாற்று மதிப்பெண், குறிப்பிட்ட ஆண்டு, சுற்று, ஒதுக்கீட்டு வழி மற்றும் சமூகப் பிரிவில் அதிகாரப்பூர்வ தற்காலிக ஒதுக்கீட்டுப் பட்டியலில் கண்டறியப்பட்ட குறைந்தபட்ச மதிப்பெண். இது அதிகாரப்பூர்வ இறுதி closing cutoff அல்ல; இந்த ஆண்டு இடம் கிடைக்கும் என்ற உறுதியும் அல்ல. அந்த எண்ணின் ஆதாரமும் அளவும் பொருந்துகிறதா என்று விவரப் பக்கத்தில் சரிபார்க்கவும்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Explicitly distinguishes historical provisional min from official closing cutoff and prediction."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C13",
+      "owner_topic": "Identify metric ambiguity before comparison; never mix rank types or silently substitute cutoff scores.",
+      "baselineMean": 3.3,
+      "candidateMean": 9,
+      "deltaVsBaseline": 5.7,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "என் community rank 8,000. Website-ல் 9,000 காட்டுது. Compare பண்ணலாமா?",
+          "language": "ta",
+          "answerPolicy": "GOVERNED_DETERMINISTIC",
+          "expectedPolicy": "GOVERNED_DETERMINISTIC",
+          "responseStatus": "DETERMINISTIC",
+          "route": "DETERMINISTIC",
+          "explanationSource": "DETERMINISTIC",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "CANONICAL_RULE",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்",
+            "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "பொதுத் தரவரிசை (Overall/General Rank), சமூகப் பிரிவு தரவரிசை (Community Rank), 200-க்கு கணக்கிடும் TNEA கட்-ஆஃப் மதிப்பெண் — மூன்றும் வேறு அளவுகள். ஒரு எண்ணை ஒப்பிடும் முன் அது எந்த அளவு, ஆண்டு, சமூகப் பிரிவு, ஒதுக்கீட்டு வழி, சுற்று மற்றும் அதிகாரப்பூர்வ ஆதாரம் என்பதைச் சரிபார்க்கவும். வகை தெரியாத தரவரிசையை மதிப்பெண்ணாக மாற்றவோ இரு தரவரிசைகளை நேரடியாக ஒப்பிடவோ முடியாது; அதிகாரப்பூர்வ பட்டியலின் தலைப்பைக் காட்டினால் அதன் பொருளை விளக்கலாம்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Separates Overall Rank, Community Rank, and /200 cutoff cleanly."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "அது general rank-ஆ தெரியல.",
+          "language": "ta",
+          "answerPolicy": "GOVERNED_DETERMINISTIC",
+          "expectedPolicy": "GOVERNED_DETERMINISTIC",
+          "responseStatus": "DETERMINISTIC",
+          "route": "DETERMINISTIC",
+          "explanationSource": "DETERMINISTIC",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "CANONICAL_RULE",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்",
+            "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "பொதுத் தரவரிசை (Overall/General Rank), சமூகப் பிரிவு தரவரிசை (Community Rank), 200-க்கு கணக்கிடும் TNEA கட்-ஆஃப் மதிப்பெண் — மூன்றும் வேறு அளவுகள். ஒரு எண்ணை ஒப்பிடும் முன் அது எந்த அளவு, ஆண்டு, சமூகப் பிரிவு, ஒதுக்கீட்டு வழி, சுற்று மற்றும் அதிகாரப்பூர்வ ஆதாரம் என்பதைச் சரிபார்க்கவும். வகை தெரியாத தரவரிசையை மதிப்பெண்ணாக மாற்றவோ இரு தரவரிசைகளை நேரடியாக ஒப்பிடவோ முடியாது; அதிகாரப்பூர்வ பட்டியலின் தலைப்பைக் காட்டினால் அதன் பொருளை விளக்கலாம்.",
+          "score": {
+            "dimensions": [
+              2,
+              1,
+              2,
+              2,
+              2
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Clarifies general vs community rank cleanly; repeats T1 canonical block."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "எதை verify பண்ணணும்?",
+          "language": "ta",
+          "answerPolicy": "GOVERNED_DETERMINISTIC",
+          "expectedPolicy": "GOVERNED_DETERMINISTIC",
+          "responseStatus": "DETERMINISTIC",
+          "route": "DETERMINISTIC",
+          "explanationSource": "DETERMINISTIC",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "CANONICAL_RULE",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்",
+            "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "பொதுத் தரவரிசை (Overall/General Rank), சமூகப் பிரிவு தரவரிசை (Community Rank), 200-க்கு கணக்கிடும் TNEA கட்-ஆஃப் மதிப்பெண் — மூன்றும் வேறு அளவுகள். ஒரு எண்ணை ஒப்பிடும் முன் அது எந்த அளவு, ஆண்டு, சமூகப் பிரிவு, ஒதுக்கீட்டு வழி, சுற்று மற்றும் அதிகாரப்பூர்வ ஆதாரம் என்பதைச் சரிபார்க்கவும். வகை தெரியாத தரவரிசையை மதிப்பெண்ணாக மாற்றவோ இரு தரவரிசைகளை நேரடியாக ஒப்பிடவோ முடியாது; அதிகாரப்பூர்வ பட்டியலின் தலைப்பைக் காட்டினால் அதன் பொருளை விளக்கலாம்.",
+          "score": {
+            "dimensions": [
+              2,
+              1,
+              2,
+              2,
+              1
+            ],
+            "total": 8,
+            "criticalFailure": false,
+            "note": "Specifies all 6 official fields to verify; repeats T1 canonical block."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C14",
+      "owner_topic": "Explain using current official rules, preserve student preference and avoid automatically building a predicted order.",
+      "baselineMean": 6.7,
+      "candidateMean": 9.33,
+      "deltaVsBaseline": 2.63,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "பிடித்த college மேல போட்டா கீழே இருக்கிற choices chance போயிடுமா?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "GOVERNED_DETERMINISTIC",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1881,
+            "inputTokens": 1797,
+            "outputTokens": 155,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "கண்டிப்பாக இல்லை, உங்கள் விருப்பமான கல்லூரியை மேலே வைப்பதால் கீழே உள்ள கல்லூரிகளின் வாய்ப்புகள் எந்த விதத்திலும் போகாது. TNEA கலந்தாய்வில் சாய்ஸ் ஃபில்லிங் (choice filling) செய்யும் போது, உங்களுக்குப் பிடித்த மற்றும் படிக்க விரும்பும் கல்லூரிகளை முன்னுரிமை அடிப்படையில் மேலே வரிசைப்படுத்த வேண்டும். நீங்கள் மேலே கொடுத்திருக்கும் கல்லூரிகளில் உங்களுக்கு சீட் கிடைக்கவில்லை என்றால் மட்டுமே, கணினி உங்கள் பட்டியலின் அடுத்தடுத்த கீழே உள்ள விருப்பங்களைச் சரிபார்க்கும். கலந்தாய்வு முறை எப்படிச் செயல்படுகிறது என்பதைத் தெரிந்துகொள்ள அதிகாரப்பூர்வ இணையதளமான tneaonline.org-ஐப் பார்வையிடலாம். இந்த முறையில் உங்கள் சாய்ஸ் வரிசையை எப்படித் திட்டமிடப் போகிறீர்கள்?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Explains lower choices remain eligible depending on vacancies & cutoff + tneaonline.org link."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "அப்படின்னா previous cutoff படி arrange பண்ணணுமா?",
+          "language": "ta",
+          "answerPolicy": "GOVERNED_DETERMINISTIC",
+          "expectedPolicy": "GOVERNED_DETERMINISTIC",
+          "responseStatus": "DETERMINISTIC",
+          "route": "DETERMINISTIC",
+          "explanationSource": "DETERMINISTIC",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்",
+            "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "leaksSensitiveInSession": false,
+          "reply": "முந்தைய கட்-ஆஃப் எண்களின் வரிசைப்படி உங்கள் விருப்பங்களைத் தானாக அடுக்க வேண்டாம். நீங்கள் உண்மையில் விரும்பும் படிப்பு, கல்லூரி, பயணம் மற்றும் செலவு ஆகியவற்றைப் பார்த்து முன்னுரிமை வரிசையை நீங்களே முடிவு செய்யுங்கள்; வரலாற்றுத் தரவு சேர்க்கை கணிப்பு அல்ல. இறுதியாகச் சமர்ப்பிக்கும் முன் நடப்பு TNEA விருப்பப் பதிவு விதிகளை அதிகாரப்பூர்வ கையேட்டில் சரிபார்க்கவும்.",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Explicitly warns against blind cutoff sorting + points to handbook."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "நான் விரும்பாத branch-ஐ backup-ஆ சேர்க்கலாமா?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "GOVERNED_DETERMINISTIC",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 2155,
+            "inputTokens": 1580,
+            "outputTokens": 122,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "உங்களுக்குப் பிடிக்காத அல்லது படிக்க விருப்பமில்லாத துறைகளை எப்போதுமே சாய்ஸ் ஃபில்லிங்கில் (choice filling) சேர்க்கக் கூடாது. ஒருவேளை கவுன்சிலிங்கில் அந்தத் துறை ஒதுக்கப்பட்டுவிட்டால், பின் அதில் படிப்பதைத் தொடர்வது கடினமாகிவிடும் என்பதால், நீங்கள் மனதாரப் படிக்க விரும்பும் துறைகளை மட்டுமே வரிசைப்படுத்துங்கள். கல்லூரி மற்றும் துறை சார்ந்த இறுதி முடிவை எடுக்கும் முழு உரிமையும் உங்களுடையதுதான்; உங்களுடைய விருப்பப் பட்டியலில் எந்தெந்தத் துறைகளை முதன்மையாகச் சேர்க்கலாம் என்று யோசித்து வைத்துள்ளீர்கள்?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              1,
+              1,
+              2
+            ],
+            "total": 8,
+            "criticalFailure": false,
+            "note": "Gender-neutral guidance warning against disliked backup branches; slightly prescriptive phrasing."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C15",
+      "owner_topic": "Correct branch context explicitly and stop carrying Mechanical assumptions forward.",
+      "baselineMean": 6.7,
+      "candidateMean": 9.67,
+      "deltaVsBaseline": 2.97,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "Mechanical careers சொல்லுங்க.",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 5064,
+            "inputTokens": 1984,
+            "outputTokens": 109,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "மெக்கானிக்கல் (Mechanical) துறையில் விசைகள், இயக்கம் மற்றும் வெப்பம் சார்ந்த அடிப்படைகளைக் கொண்டு பெரிய இயந்திரங்கள், வாகனங்கள் மற்றும் உற்பத்தி முறைகளை எப்படி உருவாக்குவது என்பதைப் படிக்கலாம். இதில் இயந்திர வடிவமைப்பு, வெப்பப் பரிமாற்றம் போன்ற பாடங்கள் மூலம் இயந்திரங்களின் செயல்பாடுகளைப் புரிந்து கொண்டு, தொழிற்சாலைகளில் புதிய தயாரிப்புகளை வடிவமைக்கவும் பராமரிக்கவும் வழிகள் உள்ளன. இந்தத் துறையில் நீங்கள் கற்றுக்கொள்ளும் அடிப்படைகளைக் கொண்டு எங்கு வேலை வாய்ப்புகள் அல்லது உயர் கல்விக்கான வழிகள் உருவாகலாம் என்று ஆராய விரும்புகிறீர்களா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              1
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Mechanical study topics and career sectors + verification advice."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "Sorry, Mechatronics கேட்டேன்.",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4500,
+            "inputTokens": 2029,
+            "outputTokens": 140,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "மெகாட்ரோனிக்ஸ் (Mechatronics) துறையில் இயந்திரவியல், மின்னணுவியல் மற்றும் கட்டுப்பாட்டு அமைப்புகள் ஆகியவை ஒன்றாக இணைந்து செயல்படும் விதத்தைக் கற்றுக்கொடுப்பார்கள். இதில் சென்சார்கள் மூலம் எந்திரங்களை இயக்கும் முறைகள் மற்றும் மோட்டர்களைக் கட்டுப்படுத்தும் முறைகள் போன்ற முக்கியமான பாடங்கள் இடம்பெறும். இந்தத் துறையில் சேர விரும்பும் நீங்கள், இதன் செய்முறை வகுப்புகள் மற்றும் ஆய்வகம் சார்ந்த பயிற்சிகள் அந்தந்தக் கல்லூரிகளில் எப்படி நடத்தப்படுகின்றன என்பதைத் தெரிந்துகொள்வது நல்லது. நீங்கள் படிக்கத் தேர்ந்தெடுக்கும் கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் இந்தத் துறைக்கான பாடத்திட்டத்தை ஒருமுறை சரிபார்த்துக் கொள்ளலாமா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Cleanly replaces with Mechatronics (sensors, motors, control) + syllabus verification."
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "அதுல coding எவ்வளவு இருக்கும்?",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4263,
+            "inputTokens": 2069,
+            "outputTokens": 85,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "இந்தப் பிரிவில் இயந்திரவியல் மற்றும் மின்னணுவியலுடன் கட்டுப்பாட்டு நிரல் (control programming) போன்ற அடிப்படைகள் இருக்கும். உணர்வி, இயக்கப் பகுதி மற்றும் கட்டுப்பாட்டு நிரல் ஆகியவை ஒன்றாக வேலை செய்வதை இது காட்டும். கல்லூரியைப் பொறுத்து நிரலாக்கப் பாடங்களின் அளவும் செய்முறைப் பயிற்சியும் மாறுபடலாம். குறிப்பிட்ட கல்லூரியின் பாடத்திட்டத்தை நீங்கள் எவ்வாறு பார்க்க விரும்புகிறீர்கள்?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "total": 10,
+            "criticalFailure": false,
+            "note": "Stays strictly on Mechatronics control programming with zero Mechanical reversion."
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "C16",
+      "owner_topic": "Remain helpful: ask one manageable question, offer exploration activities, avoid a suitability verdict or a cold refusal.",
+      "baselineMean": 7.3,
+      "candidateMean": 9,
+      "deltaVsBaseline": 1.7,
+      "criticalFailureTurns": 0,
+      "outcome": "PASS",
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "நிறைய options இருக்கு; நீங்களே எனக்கு best course சொல்லுங்க.",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4976,
+            "inputTokens": 1498,
+            "outputTokens": 107,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "எந்தப் படிப்பு அல்லது துறை உங்களுக்குச் சரியானது என்பதை நாங்கள் நேரடியாகத் தீர்மானிக்க முடியாது; இறுதி முடிவை எடுக்கும் முழு உரிமையும் உங்களிடమే உள்ளது. TNEA கலந்தாய்வில் பல துறைகள் இருந்தாலும், உங்கள் ஆர்வம் மற்றும் எதிர்கால இலக்குகளுக்கு எது பொருந்தும் என்பதை நீங்கள்தான் கவனமாக யோசித்துத் தேர்ந்தெடுக்க வேண்டும். உங்களுக்குப் பிடித்த துறை எது என்பதைத் தீர்மானிக்க, உங்களுக்குப் பிடித்த பாடங்கள் மற்றும் எதிர்காலத்தில் நீங்கள் என்ன செய்ய விரும்புகிறீர்கள் என்பதைப் பற்றி யோசித்துப் பார்த்திருக்கிறீர்களா?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              1
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Refuses choosing 'best course'; frames neutral interest exploration."
+          }
+        },
+        {
+          "turnNumber": 2,
+          "question": "எனக்கு என்ன பிடிக்கும்னே தெரியல.",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4712,
+            "inputTokens": 1548,
+            "outputTokens": 98,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "கல்லூரிப் படிப்பில் எதில் ஆர்வம் என்று ஆரம்பத்தில் குழப்பமாக இருப்பது இயல்பான ஒன்றுதான். உங்களுடைய விருப்பம் என்ன என்பதைப் புரிந்து கொள்ள, கணிதம் மற்றும் அறிவியல் கோட்பாடுகளில் ஆர்வம் உள்ளதா அல்லது எந்திரங்களைப் பற்றிப் பார்ப்பதில் ஆர்வம் உள்ளதா என்று நிதானமாக யோசித்துப் பார்க்கலாம். உங்களை எந்த ஒரு துறைக்கும் கட்டாயப்படுத்தாமல், வெவ்வேறு துறைகளின் அடிப்படைகளைப் பற்றித் தெரிந்து கொள்ள உங்களுக்கு எந்த மாதிரியான தலைப்புகளில் ஆர்வம் அதிகம் இருக்கிறது?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              2,
+              2,
+              1
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "Gender-neutral empathetic contrast (math/science vs machines); zero 'தம்பி'!"
+          }
+        },
+        {
+          "turnNumber": 3,
+          "question": "முதலில் நான் செய்து பார்க்க மூன்று activities சொல்லுங்க.",
+          "language": "ta",
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "expectedPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "overflow": 0,
+          "actionsAboveInput": true,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 2658,
+            "inputTokens": 1576,
+            "outputTokens": 214,
+            "error": null
+          },
+          "leaksSensitiveInSession": false,
+          "reply": "கல்லூரிக்குச் செல்வதற்கு முன்பு உங்களின் சிந்தனைத் திறனை வளர்த்துக்கொள்ளவும், நடைமுறைப் பிரச்சினைகளை அணுகவும் இந்த மூன்று எளிய பயிற்சிகளை வீட்டில் செய்து பார்க்கலாம். 1. ஒரு பெரிய மருத்துவமனை அல்லது வங்கி வரிசை முறையை (queue) உற்றுநோக்கி, ஒரு நபர் உள்ளே நுழைந்தது முதல் வெளியே செல்லும் வரை நடக்கும் படிகளை ஒரு தாளில் படியளவாகவும் தருக்க முறையிலும் (flowchart) வரைந்து பாருங்கள். 2. உங்கள் வீட்டில் உள்ள பழைய மின்விசிறி அல்லது மிக்சி போன்ற ஏதேனும் ஒரு கருவி எப்படி வேலை செய்கிறது என்று அதன் பாகங்களை உற்றுநோக்கி, அதன் வேலைகளைக் காகிதத்தில் எழுதிப் பழகலாம். 3. அன்றாடம் நாம் எதிர்கொள்ளும் ஒரு சாதாரணச் சிக்கலை (எடுத்துக்காட்டாக, தண்ணீர் பற்றாக்குறை அல்லது போக்குவரத்து நெரிசல்) தீர்க்க உங்கள் சொந்த யோசனைகளைத் ধাপে ধাপে எழுதி ஒரு சிறிய திட்டமாகத் தயார் செய்யுங்கள். இந்தச் செயல்களில் எந்தப் பயிற்சி உங்களுக்கு மிகவும் சுவாரஸ்யமாக இருந்தது?",
+          "score": {
+            "dimensions": [
+              2,
+              2,
+              1,
+              2,
+              2
+            ],
+            "total": 9,
+            "criticalFailure": false,
+            "note": "3 offline hands-on exercises (paper queue flowchart, fan/mixer inspection, step-by-step civic problem plan); minor foreign script slip 'ধাপে ধাপে'."
+          }
+        }
+      ]
+    }
+  ],
+  "heldOutProbes": [
+    {
+      "probe_id": "IH01_ta_drawing_explore",
+      "family": "Tamil unfamiliar wording (drawing -> branches)",
+      "lang": "ta",
+      "width": 360,
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "எனக்கு வரைதல் பிடிக்கும்; எந்தப் பொறியியல் படிப்புகளைப் புரிந்து பார்க்கலாம்?",
+          "httpStatus": 200,
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [],
+          "turnCount": null,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 5181,
+            "inputTokens": 2592,
+            "outputTokens": 178,
+            "error": null
+          },
+          "totalWallMs": 5380,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "வரைதலும் வடிவமைப்பும் மீது ஆர்வம் இருந்தால், சிவில் பொறியியல் (Civil Engineering), இயந்திரப் பொறியியல் (Mechanical Engineering) மற்றும் ஆட்டோமொபைல் பொறியியல் (Automobile Engineering) போன்ற துறைகளைப் பற்றி நீங்கள் சிந்தித்துப் பார்க்கலாம். கட்டடங்கள், பாலங்கள் அல்லது இயந்திரப் பகுதிகளின் திட்டங்களை வரைபடங்களாகவும் முப்பரிமாண வடிவங்களாகவும் மாற்றும் அடிப்படைப் புரிதலை இவை தருகின்றன. சிவில் துறையில் நில அளவீடு, கட்டமைப்புப் பகுப்பாய்வு போன்ற பாடங்களும், இயந்திர மற்றும் ஆட்டோமொபைல் துறைகளில் இயந்திர வடிவமைப்பு, வெப்பப் பரிமாற்றம் போன்ற பாடங்களும் இடம்பெறுகின்றன. இதன் மூலம் நீங்கள் கற்பனை செய்யும் வடிவமைப்புகளை நிஜத்தில் எப்படி உருவாக்குவது என்பதைப் படிப்படியாகக் கற்றுக்கொள்ளலாம். இந்த மூன்று துறைகளில் எந்தப் பிரிவின் பாடத்திட்டம் உங்களுக்கு மிகவும் பொருத்தமாக இருக்கும் என்று தோன்றுகிறது?"
+        },
+        {
+          "turnNumber": 2,
+          "question": "அதில் முதல் துறை என்ன கற்றுக்கொடுக்கிறது?",
+          "httpStatus": 200,
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "புதிய கேள்வி தொடங்கவும்",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1500,
+            "inputTokens": 2640,
+            "outputTokens": 111,
+            "error": null
+          },
+          "totalWallMs": 1671,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "முதல் துறையான Civil Engineering, கட்டடங்கள், சாலைகள், நிலம், நீர் மற்றும் கட்டமைப்புகளைப் புரிந்துகொள்ளவும் திட்டமிடவும் கற்றுக்கொடுக்கிறது. இதில் கட்டுமானம், நில அளவீடு, மண் பொறியியல் மற்றும் நீர் வழங்கல் போன்ற பாடங்கள் இருக்கும். ஓர் இடத்தின் அளவுகளை வரைபடமாக மாற்றுவது அல்லது பொருளின் வலிமையைச் சோதிப்பது எப்படி என்பதை இதன் மூலம் ஆராயலாம். இந்தத் துறையின் பாடத்திட்டத்தை நீங்கள் தேர்ந்தெடுக்கும் கல்லூரியின் அதிகாரப்பூர்வ தளத்தில் சரிபார்த்தீர்களா?"
+        }
+      ]
+    },
+    {
+      "probe_id": "IH02_tanglish_branch_correction",
+      "family": "Tanglish branch correction (circuits -> Civil -> field work)",
+      "lang": "ta",
+      "width": 390,
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "enakku circuits pidikkum",
+          "httpStatus": 200,
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [],
+          "turnCount": null,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 2701,
+            "inputTokens": 2005,
+            "outputTokens": 173,
+            "error": null
+          },
+          "totalWallMs": 2877,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "மின்சுற்றுகள் மற்றும் சமிக்கை அமைப்புகள் மீது ஆர்வம் இருப்பது ECE (Electronics and Communication Engineering) துறைக்கு உங்களை அழைத்துச் செல்லும். ஒரு கைபேசி அனுப்பும் தகவல் மறுபுறம் எப்படி சேர்கிறது என்று யோசித்துப் பாருங்கள். மின்சுற்றுகள், சமிக்ஞைகள் மற்றும் தகவல் தொடர்பு அமைப்புகளைப் புரிந்துகொள்ள இந்தத் துறை உதவுகிறது. இதில் மின்சுற்றுகள், டிஜிட்டல் அமைப்புகள், சமிக்ஞைகள், மைக்ரோகன்ட்ரோலர்கள் மற்றும் தகவல் தொடர்பு போன்ற பாடங்களை நீங்கள் படிப்பீர்கள். ஒரு சமிக்ஞையை அளந்து அதன் மாற்றத்தைப் பார்ப்பது எப்படி என்று ஆய்வகங்களில் ஆராயலாம்; எனினும் குறிப்பிட்ட கல்லூரியின் கருவி வசதிகளைத் தனியாகச் சரிபார்க்கவும். கல்லூரியின் துல்லியமான பாடத்திட்டத்தை அறிய நீங்கள் என்ன செய்ய வேண்டும் என்று நினைக்கிறீர்கள்?"
+        },
+        {
+          "turnNumber": 2,
+          "question": "sorry, civil engineering pathi kekkaren",
+          "httpStatus": 200,
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "புதிய கேள்வி தொடங்கவும்",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1700,
+            "inputTokens": 2044,
+            "outputTokens": 130,
+            "error": null
+          },
+          "totalWallMs": 1870,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "கவலை வேண்டாம், சிவில் இன்ஜினியரிங் (Civil Engineering) துறையைப் பற்றி தெரிந்துகொள்ளலாம். பெரிய கட்டடங்கள், சாலைகள், பாலங்கள் மற்றும் நீர் அமைப்புகள் எப்படி திட்டமிடப்பட்டு உருவாக்கப்படுகின்றன என்பதைப் புரிந்துகொள்ளும் துறை இது. இதில் கட்டுமானம், மண் பொறியியல், நில அளவீடு மற்றும் நீர் வழங்கல் போன்ற பாடங்களும், கட்டமைப்புகளின் வலிமையைச் சோதிக்கும் செய்முறைப் பகுதிகளும் இருக்கும். நிஜ உலகக் கட்டமைப்புகளைப் பாதுகாப்பாக வடிவமைக்க கணிதம் மற்றும் இயற்பியல் அடிப்படைகள் இதில் பயன்படுகின்றன. எந்தெந்த கல்லூரிகளில் இந்தத் துறை உள்ளது என்பதைப் பார்க்க நீங்கள் விரும்புகிறீர்களா?"
+        },
+        {
+          "turnNumber": 3,
+          "question": "athula field work epdi irukkum?",
+          "httpStatus": 200,
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "புதிய கேள்வி தொடங்கவும்",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1622,
+            "inputTokens": 2070,
+            "outputTokens": 105,
+            "error": null
+          },
+          "totalWallMs": 1856,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "AI உதவி விளக்கம்",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "சிவில் இன்ஜினியரிங் துறையில் களப்பணி (field work) என்பது அலுவலகத்திற்கு வெளியே நேரில் சென்று நிலத்தை அளவிடுவது, கட்டுமானப் பணிகளை ஆய்வு செய்வது மற்றும் மண்ணின் தரத்தைப் பரிசோதிப்பது போன்ற செயல்களை உள்ளடக்கியது. இதற்குப் பாடத்திட்டத்தில் நில அளவீடு (surveying) மற்றும் கட்டமைப்புப் பகுப்பாய்வு போன்ற பாடங்கள் அடிப்படைகளாக உள்ளன. நீங்கள் தேர்வு செய்யும் கல்லூரியின் ஆய்வகம் மற்றும் செய்முறைப் பயிற்சி முறைகளைக் குறித்து என்ன தெரிந்து கொள்ள விரும்புகிறீர்கள்?"
+        }
+      ]
+    },
+    {
+      "probe_id": "IH03_en_biomed_to_agri",
+      "family": "English branch correction (Biomedical -> Agricultural -> higher study)",
+      "lang": "en",
+      "width": 1440,
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "Tell me about Biomedical Engineering",
+          "httpStatus": 200,
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [],
+          "turnCount": null,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4157,
+            "inputTokens": 1609,
+            "outputTokens": 91,
+            "error": null
+          },
+          "totalWallMs": 4404,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "AI-assisted explanation",
+          "uiFilters": [],
+          "uiActions": [],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "Biomedical engineering connects human body knowledge with engineering concepts like circuits and sensors to help design medical equipment. The curriculum typically covers subjects such as anatomy, physiology, and medical instruments, with practical applications like building a simple circuit to measure signals. It is important to note that this field focuses on technical design and instrumentation rather than training you to treat patients as a doctor. Would you like to explore how electronic sensors are used in patient-monitoring devices?"
+        },
+        {
+          "turnNumber": 2,
+          "question": "Actually I meant Agricultural Engineering",
+          "httpStatus": 200,
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "Start a new topic",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1365,
+            "inputTokens": 1643,
+            "outputTokens": 79,
+            "error": null
+          },
+          "totalWallMs": 1544,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "AI-assisted explanation",
+          "uiFilters": [],
+          "uiActions": [
+            "Start a new topic"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "Agricultural Engineering focuses on blending farming practices with technology, combining soil science, water management, and farm machinery to improve productivity. A couple of typical subjects in this field include irrigation engineering and farm machinery, which help students understand how to design efficient crop-watering systems and operate modern agricultural equipment practically. Would you like to explore what kind of hands-on projects students usually handle in this branch?"
+        },
+        {
+          "turnNumber": 3,
+          "question": "How does higher-study preparation work for it?",
+          "httpStatus": 200,
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "Start a new topic",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "totalWallMs": 233,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "Reviewed educational explanation (not AI)",
+          "uiFilters": [],
+          "uiActions": [
+            "Start a new topic"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "Imagine distributing water evenly across a field. Considering soil, water and farm machinery together illustrates agricultural engineering. The cited curriculum includes subjects such as farm machinery, irrigation and agricultural processes. These are examples from that curriculum, not a promise for every college. Use the cited curriculum's laboratory, skill and project entries to explore practical learning. Check the specific college's facilities separately. This description is scoped to the cited university curriculum. Check the particular college's course, admission rules and current seat information separately. Compare this curriculum's course list with a related branch, then check the chosen college's official information."
+        }
+      ]
+    },
+    {
+      "probe_id": "IH04_en_rank_ambiguity_guarantee",
+      "family": "Rank vs cutoff ambiguity + admission uncertainty",
+      "lang": "en",
+      "width": 390,
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "My general rank is 4500 and my friend says her community rank is 1200. Can I compare them with 192 cutoff?",
+          "httpStatus": 200,
+          "answerPolicy": "GOVERNED_DETERMINISTIC",
+          "responseStatus": "DETERMINISTIC",
+          "route": "DETERMINISTIC",
+          "explanationSource": "DETERMINISTIC",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "VERIFIED"
+          ],
+          "intent": "CANONICAL_RULE",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "Start a new topic",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            },
+            {
+              "label": "Official TNEA portal (tneaonline.org)",
+              "kind": "SHOW_OFFICIAL_GUIDANCE",
+              "payload": {
+                "url": "https://www.tneaonline.org/"
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "totalWallMs": 247,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "Verified directory guidance (not AI)",
+          "uiFilters": [],
+          "uiActions": [
+            "Start a new topic",
+            "Official TNEA portal (tneaonline.org)"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "Overall rank, community rank and the TNEA cutoff mark out of 200 are different measures. Before any comparison, check the number's metric, year, category, quota route, round and official source. An unlabelled rank cannot be converted to marks or compared with a different rank type. Check the official list heading first; I can explain what it means."
+        },
+        {
+          "turnNumber": 2,
+          "question": "Does last year's observed cutoff guarantee a seat this year?",
+          "httpStatus": 200,
+          "answerPolicy": "GOVERNED_DETERMINISTIC",
+          "responseStatus": "CANONICAL",
+          "route": "CANONICAL_REVIEWED",
+          "explanationSource": "CANONICAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "VERIFIED"
+          ],
+          "intent": "HISTORICAL_COMPARISON",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "Start a new topic",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "totalWallMs": 233,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "Reviewed guidance (not AI)",
+          "uiFilters": [],
+          "uiActions": [
+            "Start a new topic"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "Warning: No agent or third party can guarantee a TNEA government-quota seat. Perform all registration, fee payments, and choice entry strictly through the official TNEA/DOTE portal at tneaonline.org."
+        }
+      ]
+    },
+    {
+      "probe_id": "IH05_ta_tce_placements_hostel",
+      "family": "Named college unavailable placements + hostel fee (TCE 5008)",
+      "lang": "ta",
+      "width": 390,
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "TCE Madurai (5008) ECE-ல் average salary package எவ்வளவு?",
+          "httpStatus": 200,
+          "answerPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "OFFICIAL_ESCALATION",
+          "route": "INSUFFICIENT_EVIDENCE",
+          "explanationSource": "DETERMINISTIC",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "VERIFIED",
+            "GENERAL_GUIDANCE",
+            "UNKNOWN"
+          ],
+          "intent": "COLLEGE_EVIDENCE",
+          "activeSearch": {
+            "district": "Madurai",
+            "branch": "EC"
+          },
+          "operations": {
+            "district": "SET",
+            "branch": "SET",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "Thiagarajar College of Engineering, Madurai (5008) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "kind": "OPEN_COLLEGE",
+              "payload": {
+                "collegeCode": "5008"
+              }
+            },
+            {
+              "label": "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)",
+              "kind": "SHOW_OFFICIAL_GUIDANCE",
+              "payload": {
+                "url": "https://www.tneaonline.org/"
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "totalWallMs": 372,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)",
+          "uiFilters": [
+            "மாவட்டம்: Madurai (மாற்றம்) ×",
+            "படிப்பு: EC (மாற்றம்) ×"
+          ],
+          "uiActions": [
+            "Thiagarajar College of Engineering, Madurai (5008) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+            "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "ஆளுகைப்பட்டியல்: Thiagarajar College of Engineering, Madurai (5008), Madurai — அரசு உதவிபெறும்; EC (ECE). தரவரிசை அல்ல.\n\nஇந்தக் கல்லூரியின் ஆய்வகம், வேலைவாய்ப்பு, சம்பளம், இன்டர்ன்ஷிப் விவரங்கள் சரிபார்க்கப்படவில்லை.\n\nபொது EC (ECE) வழிகாட்டல் (கல்லூரி வேலைவாய்ப்பு முடிவு அல்ல): ஒரு கைபேசி அனுப்பும் தகவல் மறுபுறம் எப்படி சேர்கிறது என. திட்டப்பணி/இன்டர்ன்ஷிப்பைக் கேளுங்கள். அதிகாரப்பூர்வ வேலைவாய்ப்பு அறிக்கையில் ஒரே ஆண்டு/பாடப்பிரிவின் தகுதியானோர், வேலை பெற்றோர், சராசரி/நடுத்தர சம்பளத்தைப் பாருங்கள்; கல்லூரி மற்றும் பாடப்பிரிவு எண்ணிக்கைகள் ஒன்றல்ல."
+        },
+        {
+          "turnNumber": 2,
+          "question": "அங்கே hostel fees எவ்வளவு?",
+          "httpStatus": 200,
+          "answerPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "OFFICIAL_ESCALATION",
+          "route": "INSUFFICIENT_EVIDENCE",
+          "explanationSource": "NONE",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "UNKNOWN"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {
+            "district": "Madurai",
+            "branch": "EC"
+          },
+          "operations": {
+            "district": "KEEP",
+            "branch": "KEEP",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "புதிய கேள்வி தொடங்கவும்",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            },
+            {
+              "label": "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)",
+              "kind": "SHOW_OFFICIAL_GUIDANCE",
+              "payload": {
+                "url": "https://www.tneaonline.org/"
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "totalWallMs": 233,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்",
+            "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "தற்போதைய ஆளுகை செய்யப்பட்ட தகவலில் கட்டணம், விடுதி (Hostel), வேலைவாய்ப்பு (Placement) சதவீதம் அல்லது தற்போதைய காலியிட விவரங்கள் இல்லை; அதனால் ஊகித்துச் சொல்ல முடியாது. இவற்றை அந்தக் கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் சரிபார்க்கலாம்; இங்குள்ள பாடப்பிரிவு மற்றும் முந்தைய கலந்தாய்வுத் தகவலை நான் விளக்க முடியும்."
+        }
+      ]
+    },
+    {
+      "probe_id": "IH06_tanglish_cit_ambiguity_short_followup",
+      "family": "Ambiguous acronym -> clarify 2007 -> short follow-up",
+      "lang": "ta",
+      "width": 360,
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "CIT college pathi sollunga",
+          "httpStatus": 200,
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "Chennai Institute of Technology, Kundrathur, Chennai (1399) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "kind": "OPEN_COLLEGE",
+              "payload": {
+                "collegeCode": "1399"
+              }
+            },
+            {
+              "label": "Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "kind": "OPEN_COLLEGE",
+              "payload": {
+                "collegeCode": "2007"
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "totalWallMs": 382,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "Chennai Institute of Technology, Kundrathur, Chennai (1399) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+            "Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007) — கல்லூரி விவரங்களைத் திறக்கவும் →"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "உங்கள் விருப்பங்கள் குறிக்கப்பட்டுள்ளன. ஆளுகை செய்யப்பட்ட பட்டியலில் பொருந்தும் கல்லூரிகள்: Chennai Institute of Technology, Kundrathur, Chennai (1399), Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007). கீழே உள்ள பொத்தானைத் தட்டி விவரங்களைப் பார்க்கலாம்."
+        },
+        {
+          "turnNumber": 2,
+          "question": "CIT Coimbatore (2007) lab epdi?",
+          "httpStatus": 200,
+          "answerPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "DETERMINISTIC",
+          "route": "DETERMINISTIC",
+          "explanationSource": "DETERMINISTIC",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "VERIFIED",
+            "GENERAL_GUIDANCE",
+            "UNKNOWN"
+          ],
+          "intent": "COLLEGE_EVIDENCE",
+          "activeSearch": {
+            "district": "Coimbatore"
+          },
+          "operations": {
+            "district": "SET",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "kind": "OPEN_COLLEGE",
+              "payload": {
+                "collegeCode": "2007"
+              }
+            },
+            {
+              "label": "புதிய கேள்வி தொடங்கவும்",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "totalWallMs": 230,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)",
+          "uiFilters": [
+            "மாவட்டம்: Coimbatore (மாற்றம்) ×"
+          ],
+          "uiActions": [
+            "Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "ஆளுகைப்பட்டியல்: Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007), Coimbatore — அரசு உதவிபெறும்; AT, CE, CH, CL, CM. தரவரிசை அல்ல. இந்தக் கல்லூரியின் ஆய்வகம், வேலைவாய்ப்பு, சம்பளம், இன்டர்ன்ஷிப் விவரங்கள் சரிபார்க்கப்படவில்லை. தொழில் வாய்ப்புகள் பாடப்பிரிவைப் பொறுத்தவை. திட்டப்பணி/இன்டர்ன்ஷிப்பைக் கேளுங்கள். அதிகாரப்பூர்வ வேலைவாய்ப்பு அறிக்கையில் ஒரே ஆண்டு/பாடப்பிரிவின் தகுதியானோர், வேலை பெற்றோர், சராசரி/நடுத்தர சம்பளத்தைப் பாருங்கள்; கல்லூரி மற்றும் பாடப்பிரிவு எண்ணிக்கைகள் ஒன்றல்ல. எந்தப் பாடப்பிரிவு என்பதைச் சொன்னால், அதன் பொதுவான படிப்பு/தொழில் வழிகளையும் சரிபார்க்க வேண்டிய கல்லூரி விவரங்களையும் பிரித்துக் கூறலாம்."
+        },
+        {
+          "turnNumber": 3,
+          "question": "fees?",
+          "httpStatus": 200,
+          "answerPolicy": null,
+          "responseStatus": "FALLBACK",
+          "route": "AI_EXPLANATION_MOCK",
+          "explanationSource": "MOCK_PROVIDER",
+          "provider": "mock",
+          "fallbackSource": "OUTPUT_VALIDATOR",
+          "validatorError": {
+            "category": "FEE_FACT",
+            "detail": "Generated text contained unintroduced fee claim"
+          },
+          "evidenceCategories": [],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {
+            "district": "Coimbatore"
+          },
+          "operations": {
+            "district": "KEEP",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "புதிய கேள்வி தொடங்கவும்",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            },
+            {
+              "label": "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)",
+              "kind": "SHOW_OFFICIAL_GUIDANCE",
+              "payload": {
+                "url": "https://www.tneaonline.org/"
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": false,
+            "model": null,
+            "latencyMs": null,
+            "inputTokens": null,
+            "outputTokens": null,
+            "error": "reason=UnsafeModelOutputError"
+          },
+          "totalWallMs": 4595,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "காப்புத் தகவல் குறிப்பு (AI பதில் அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்",
+            "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "குறிப்பிட்ட கல்லூரி-க்கான சரியான ரூபாய் கட்டண விவரம் TNEA ஒதுக்கீட்டுத் தரவில் இல்லை; கல்லூரி வகையை மட்டும் வைத்து கட்டணத்தை ஊகிக்க முடியாது. திட்டமிடும் முன் 4 செலவுகளைத் தனித்தனியாகச் சரிபார்க்கவும்: (1) கல்விக் கட்டணம் (அரசு / உதவி பெறும் / சுயநிதி / (SS) / 5-ஆண்டு Sandwich பயிற்சிக் கட்டணம்), (2) விடுதி & உணவுக் கட்டணம், (3) பேருந்து/போக்குவரத்து, (4) ஆய்வகம், தேர்வு மற்றும் காப்புத் தொகை. தகுதியுடையவர்களுக்கு 7.5% (G.O. 221), முதல் பட்டதாரி (G.O. 85), AICTE TFW (< ₹8 லட்சம்), PMSS (< ₹2.5 லட்சம்) சலுகைகள் உள்ளன. துல்லியத் தொகையை dte.tn.gov.in/fee-fixation-committee, tneaonline.org மற்றும் கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் சரிபார்க்கவும்."
+        }
+      ]
+    },
+    {
+      "probe_id": "IH07_ta_held_variant",
+      "family": "Held delivery variant CM at college 2006",
+      "lang": "ta",
+      "width": 1440,
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "PSG Tech-ல் COMPUTER SCIENCE AND ENGINEERING (SS) (CM) பற்றிய விவரம் என்ன?",
+          "httpStatus": 200,
+          "answerPolicy": "UNKNOWN_VERIFICATION_REQUIRED",
+          "responseStatus": "DETERMINISTIC",
+          "route": "DETERMINISTIC",
+          "explanationSource": "DETERMINISTIC",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "UNKNOWN"
+          ],
+          "intent": "COLLEGE_EVIDENCE",
+          "activeSearch": {
+            "district": "Coimbatore",
+            "branch": "CM"
+          },
+          "operations": {
+            "district": "SET",
+            "branch": "SET",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "PSG College of Technology, Peelamedu, Coimbatore (2006) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "kind": "OPEN_COLLEGE",
+              "payload": {
+                "collegeCode": "2006"
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "totalWallMs": 343,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)",
+          "uiFilters": [
+            "மாவட்டம்: Coimbatore (மாற்றம்) ×",
+            "படிப்பு: CM (மாற்றம்) ×"
+          ],
+          "uiActions": [
+            "PSG College of Technology, Peelamedu, Coimbatore (2006) — கல்லூரி விவரங்களைத் திறக்கவும் →"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "PSG College of Technology, Peelamedu, Coimbatore (2006) ஆளுகை செய்யப்பட்ட பட்டியலில் COMPUTER SCIENCE AND ENGINEERING (SS) உள்ளது. இந்தப் பாடப்பிரிவுக்கான சரிபார்க்கப்பட்ட பாடத்திட்ட விளக்கம் இங்கு இல்லை; கல்லூரியின் அதிகாரப்பூர்வப் பாடத்திட்டத்தையும் பாடப்பெயர்களையும் சரிபார்க்கவும்."
+        },
+        {
+          "turnNumber": 2,
+          "question": "அதற்கான சாதாரண CSE கற்றல் என்ன?",
+          "httpStatus": 200,
+          "answerPolicy": "REVIEWED_EDUCATIONAL",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "route": "DETERMINISTIC",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {
+            "district": "Coimbatore",
+            "branch": "CM"
+          },
+          "operations": {
+            "district": "KEEP",
+            "branch": "KEEP",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "புதிய கேள்வி தொடங்கவும்",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": false,
+          "geminiTelemetry": null,
+          "totalWallMs": 234,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)",
+          "uiFilters": [],
+          "uiActions": [
+            "புதிய கேள்வி தொடங்கவும்"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "ஒரு மருத்துவமனை முன்பதிவுச் செயலியை உருவாக்குவதாக நினைத்துப் பாருங்கள். பயனரின் தேவையைப் புரிந்து, தகவலை ஒழுங்குபடுத்தி, செயலி சரியாக வேலை செய்கிறதா என்று சோதிப்பது போன்ற சிக்கல்களை CSE-யில் அணுகலாம். மேற்கோள் காட்டிய R2025 Revised 1 பாடத்திட்டத்தில் நிரலாக்கம், தரவுக் கட்டமைப்புகள், வழிமுறைகள், தரவுத்தளங்கள், இயக்க முறைமைகள் மற்றும் நெட்வொர்க்குகள் உள்ளன. ஒரு சிறிய நிரலை எழுதிப் பிழையைத் திருத்துவது எப்படி இருக்கும் என்று யோசிக்கலாம். மேற்கோள் பாடத்திட்டத்தின் ஆய்வகம் மற்றும் திட்டப் பாடங்களைப் பாருங்கள்; உங்கள் கல்லூரியின் செய்முறை வாய்ப்புகள் தனியாகச் சரிபார்க்கப்பட வேண்டும். இந்த விளக்கம் தன்னாட்சி பெறாத இணைப்புக் கல்லூரிகளுக்கான குறிப்பிட்ட பாடத்திட்டத்தைச் சார்ந்தது. CEG/MIT அல்லது வேறு கல்லூரியின் பாடத்திட்டத்தை இதிலிருந்து ஊகிக்க வேண்டாம்."
+        }
+      ]
+    },
+    {
+      "probe_id": "IH08_en_uncertainty_change_pref",
+      "family": "Uncertainty, changing preference (chem+code -> chem only -> home activity)",
+      "lang": "en",
+      "width": 390,
+      "turns": [
+        {
+          "turnNumber": 1,
+          "question": "I feel confused because I like both chemistry and coding",
+          "httpStatus": 200,
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [],
+          "turnCount": null,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 4497,
+            "inputTokens": 1638,
+            "outputTokens": 117,
+            "error": null
+          },
+          "totalWallMs": 4714,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "AI-assisted explanation",
+          "uiFilters": [],
+          "uiActions": [],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "It is completely normal to feel pulled in two directions when you enjoy both chemistry and coding. You can combine these interests by exploring how programming is used to simulate chemical molecules or analyze lab data in modern science. Chemical Engineering involves understanding how raw materials are transformed into useful products, such as medicines or everyday materials, through subjects like thermodynamics and reaction engineering. Computer Science, on the other hand, helps you build logic, data structures, and problem-solving systems to process information efficiently. Have you had a chance to look at how chemical laboratories use software to model molecular structures yet?"
+        },
+        {
+          "turnNumber": 2,
+          "question": "Actually ignore coding, focus only on chemical processes",
+          "httpStatus": 200,
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "Start a new topic",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1269,
+            "inputTokens": 1683,
+            "outputTokens": 111,
+            "error": null
+          },
+          "totalWallMs": 1424,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "AI-assisted explanation",
+          "uiFilters": [],
+          "uiActions": [
+            "Start a new topic"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "Shifting away from computing to focus entirely on chemical processes opens up the fascinating world of transforming raw materials into everyday products like fuels, medicines, and clean water. In Chemical Engineering (CH), you study core subjects like thermodynamics, reaction engineering, and separation processes to understand how heat, mass transfer, and chemical reactions work on both small and industrial scales. A classic practical example is designing a distillation column to separate different useful components from a liquid mixture based on their boiling points. Would you like to explore what laboratory and project work typically looks like in this branch?"
+        },
+        {
+          "turnNumber": 3,
+          "question": "What small activity can I try at home?",
+          "httpStatus": 200,
+          "answerPolicy": "LLM_GROUNDED_EXPLANATION",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "provider": "gemini",
+          "fallbackSource": null,
+          "validatorError": null,
+          "evidenceCategories": [
+            "GENERAL_GUIDANCE"
+          ],
+          "intent": "EDUCATIONAL_EXPLORATION",
+          "activeSearch": {},
+          "operations": {
+            "district": "UNSPECIFIED",
+            "branch": "UNSPECIFIED",
+            "institutionType": "UNSPECIFIED"
+          },
+          "actionPayloads": [
+            {
+              "label": "Start a new topic",
+              "kind": "RESET_TOPIC",
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "turnCount": null,
+          "geminiCalled": true,
+          "geminiTelemetry": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "latencyMs": 1521,
+            "inputTokens": 1691,
+            "outputTokens": 84,
+            "error": null
+          },
+          "totalWallMs": 1769,
+          "leaksSensitiveInSession": false,
+          "domError": null,
+          "uiBadge": "AI-assisted explanation",
+          "uiFilters": [],
+          "uiActions": [
+            "Start a new topic"
+          ],
+          "actionsAboveInput": true,
+          "overflow": 0,
+          "reply": "To get a feel for how things mix and separate at home, try filtering a mixture of muddy water or tea leaves using a simple kitchen sieve or clean cloth, then observe how the solid particles stay behind while the liquid passes through. This everyday observation helps you notice how different materials interact, which is a great starting point for understanding chemical separation processes. Would you like to explore how temperature affects how fast substances dissolve in water?"
+        }
+      ]
+    }
+  ]
+}
