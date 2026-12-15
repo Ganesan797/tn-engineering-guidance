@@ -1,5 +1,9 @@
 # TN Engineering Guidance — Project Status
 
+## Current candidate — M10-T03 conversation quality corrections (2026-12-15)
+
+From product `origin/main = 32bb2eb6a8167ec2c7654c0a79df77003b7555b0`, frozen M10 benchmark `948ea2aab841c2d87351bf8bb42241906cc123ba`, and the accessible T02 evaluation trace at `68b6232f0fbe4c8a8239900c8e392b460e2a8c10`, branch `codex/m10-t03-conversation-corrections` implements bounded fixes for conceptual versus college-fact routing, non-sensitive educational branch corrections, and rank versus cutoff interpretation. The latest T02 report lists **15 critical turn IDs across 10 scenarios**; the earlier “14” count was superseded. All 16 frozen conversations (48 turns) were replayed with an injected provider; [sanitized per-turn route/state comparison](review-evidence/m10-t03/candidate-replay.json) is engineering evidence, not a live Gemini quality score. Fresh multilingual held-outs and the affected Mentor tests pass. M10-T04 independent scoring and owner acceptance remain pending. No benchmark prompts, production dataset, access control, deployment or student choice authority changed.
+
 ## Current execution — GQ-05B Conversation Correctness (2026-12-14)
 
 **Source:** verified main `3564bf1c0823765f50225522fca70f7882cd49f5`, with GQ-04 and GQ-04B merged and deployed on the existing restricted Render pilot according to Antigravity's version/auth checks. Antigravity GQ-05 exploratory journeys returned `HOLD_WITH_BOUNDED_FIX` even though clean-clone typecheck and 500/500 tests passed. Its owner-only Gemini check was local, not authenticated against Render. The Antigravity local report commit `fbba7fa` has not been pushed or incorporated.

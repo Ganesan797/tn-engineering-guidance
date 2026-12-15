@@ -34,7 +34,7 @@ const COLLEGE_COMPARISON = /\b(?:compare|comparison|difference|versus|vs\.?|whic
 // Reviewed branch profiles introduce subjects but do not establish complete
 // employment or postgraduate pathways. Keep these follow-ups in the grounded
 // explanation path instead of replaying the introductory profile.
-const CAREER_DEPTH = /\b(?:career\s+paths?|job\s+paths?|bachelor.?s|after\s+graduat\w*|higher\s+stud(?:y|ies)|postgraduat\w*)\b|பட்டம்\s*முடிச்ச|பட்டம்\s*முடித்த|மேற்படிப்பு|வேலை\s*வாய்ப்புகள்|தொழில்\s*வழிகள்/i;
+const CAREER_DEPTH = /\bbachelor.?s\b|பட்டம்\s*முடிச்ச|பட்டம்\s*முடித்த/i;
 
 /** Select one answer authority before any provider invocation. */
 export function selectM9AnswerPolicy(input: M9AnswerPolicyInput): M9AnswerPolicy {

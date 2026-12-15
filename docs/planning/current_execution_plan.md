@@ -1,5 +1,9 @@
 # Current execution plan
 
+## M10-T03 candidate — student conversation quality (2026-12-15)
+
+The frozen [M10 16-conversation benchmark](m10_student_conversation_benchmark_v1.json) and [T02 baseline report](m10_t02_baseline_evaluation_report_v1.md) govern this isolated correction. `P0-01` separates educational and practical questions from unavailable institution facts; `P0-02` retains an explicit reviewed branch topic across follow-ups and corrections without changing search filters; `P0-03` explains overall/community rank, cutoff marks and provisional historical observations without cross-metric comparison. The T02 baseline was 307/480 (6.40/10); the current trace identifies 15 critical turn IDs, not 14. The candidate replays all 48 original turns using an injected provider and records [per-turn route/state changes](../../review-evidence/m10-t03/candidate-replay.json). A comparable answer-quality score requires independent M10-T04 evaluation; no live Gemini result or M10 acceptance is claimed. Preserve governed admission facts, request-scoped sensitive inputs, M8 behavior and student-controlled choice order. Next: finish candidate verification, then independent T04 testing; no merge or deployment in T03.
+
 ## Active execution — GQ-05B Conversational Correctness (2026-12-14)
 
 **Current verified base:** `origin/main = 3564bf1c0823765f50225522fca70f7882cd49f5`; GQ-04/04B already merged. Antigravity GQ-05 local owner-authorized browser/provider scenarios found five generic language, context and response defects. Engineering 500/500 PASS and deployed SHA/auth checks do not establish student experience acceptance; authenticated owner-only Render Mentor conversations remain untested.

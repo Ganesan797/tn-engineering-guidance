@@ -59,7 +59,9 @@ export function resolveM9EffectiveRequest(input: {
   const collegeEvidence = !conceptualScope && collegeEvidenceQuestion(q, Boolean(detected.branch));
   const namedColleges = detectM9NamedCollegeCodes(q);
   const ambiguousCollegeReference = compare && hasAmbiguousM9CollegeMention(q);
-  const searchQualified = !conceptualScope && (explicitSearchPhrase(q) || collegeEvidence || compare || Boolean(input.explicitPreferences?.location?.trim()));
+  const searchQualified = !conceptualScope && (explicitSearchPhrase(q) || collegeEvidence || compare ||
+    (detected.districts.length > 0 && Boolean(detected.branch) && !educationalQuestion(q)) ||
+    Boolean(input.explicitPreferences?.location?.trim()));
   const type = detected.type === "CONSTITUENT" ? "UNIVERSITY" : detected.type;
   // The shared extractor already excludes negated occurrences and returns only a positive replacement.
   const positiveType = type ?? undefined;
@@ -126,6 +128,7 @@ export function resolveM9EffectiveRequest(input: {
     : ambiguous ? "CLARIFICATION"
     : compare ? "HISTORICAL_COMPARISON"
     : collegeEvidence ? "COLLEGE_EVIDENCE"
+    : filterMention && !educationalQuestion(q) ? "DIRECTORY_SEARCH"
     : educational ? "EDUCATIONAL_EXPLORATION"
     : filterMention ? "DIRECTORY_SEARCH"
     : "EDUCATIONAL_EXPLORATION";

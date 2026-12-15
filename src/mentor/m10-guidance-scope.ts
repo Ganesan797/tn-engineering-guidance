@@ -22,6 +22,7 @@ export function classifyM10GuidanceScope(question: string, pendingRankMetric = f
   const q = question.trim();
   if (!q) return null;
   const namedCollege = detectM9NamedCollegeCodes(q).length > 0;
+  const unresolvedCollege = !namedCollege && /\b(?:at|in)\s+(?:[\p{L}]+\s+){0,4}(?:college|institute|university)\b/iu.test(q);
   if (RANK.test(q) || (pendingRankMetric && VERIFICATION.test(q))) return "RANK_METRIC";
   if ((/\b(?:arrang|order|sort|preference|choice)\w*\b|வரிசை|அடுக்க|ஒழுங்கு/i.test(q) &&
        /\b(?:cut[- ]?off|historical|previous|past)\b|கட்\s*ஆஃப்|முந்தைய/i.test(q))) return "CHOICE_ORDER";
@@ -32,9 +33,9 @@ export function classifyM10GuidanceScope(question: string, pendingRankMetric = f
   if (/\b(?:college|branch|course)\b|கல்லூரி|பாடப்பிரிவு/i.test(q) &&
       /\b(?:versus|vs|trade[- ]?off|how\s+(?:should|do)\s+i\s+(?:think|choose)|what\s+matters)\b|எப்படி\s*யோசிக்க|எதை\s*ஒப்பிட|முக்கியமா/i.test(q)) return "COLLEGE_BRANCH_TRADEOFF";
   if (/\b(?:highest\s+package|placement\s+(?:report|office|percentage|rate|advertis)|placed\s+students|\d+(?:\.\d+)?%\s+placed|salary\s+metric)\b|வேலைவாய்ப்பு\s*(?:அறிக்கை|சதவீதம்)|பிளேஸ்மென்ட்/i.test(q) &&
-      !(namedCollege && EXACT_FACT.test(q))) return "PLACEMENT_REPORT";
+      !unresolvedCollege && !(namedCollege && EXACT_FACT.test(q))) return "PLACEMENT_REPORT";
   if (/\b(?:budget|afford\w*|commut\w*|daily\s+travel|fees?\s+alone|total\s+cost|cost\s+plan)\b|செலவுத்?\s*திட்டம்|செலவு|பயணம்/i.test(q) &&
-      !(namedCollege && EXACT_FACT.test(q))) return "COST_PLANNING";
+      !unresolvedCollege && !(namedCollege && EXACT_FACT.test(q))) return "COST_PLANNING";
   if (/\b(?:projects?|extra\s+skills?|practical\s+work)\b|திட்டப்பணி|கூடுதல்\s*திறன்/i.test(q) &&
       /\b(?:what|which|how|learn|explore|college)\b|என்ன|எப்படி|பார்க்க/i.test(q)) return "PROJECT_EXPLORATION";
   return null;
