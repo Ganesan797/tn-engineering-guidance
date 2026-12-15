@@ -1,5 +1,22 @@
 # TN Engineering Guidance — Project Status
 
+## Integrated Milestone — M10 Final Engineering Acceptance & Owner-Only Pilot Rollout (2026-12-15)
+
+- **Integrated candidate:** `codex/m10-t03-conversation-corrections` (`219f2ca0f221460247018be1d9178c257fafc1bb`), fast-forwarded onto `main` from `32bb2eb6a8167ec2c7654c0a79df77003b7555b0` alongside frozen benchmark `948ea2aab841c2d87351bf8bb42241906cc123ba` (`0` benchmark changes).
+- **Final M10 evaluation results (`eval/m10-final-acceptance`, `84b533d`):**
+  - Primary benchmark (`C01`–`C16`, `48` turns with fresh isolated owner cookie sessions and live `gemini-3.5-flash-lite`): **`16 PASS / 0 PARTIAL / 0 FAIL`**, quality score **`445 / 480 = 9.27 / 10`** (up from `6.40/10` T02 baseline and `8.71/10` T04 pre-fix), **`0` critical failures**.
+  - Four prior blockers (`C02-T3`, `C08-T3`, `IH03-T3`, `IH07-T2`): **ALL RESOLVED**.
+  - Educational outcomes (`C01` no-laptop paper activity, `C04` 4-year transferable skills, `C11` Tamil-to-English practice routine, gender-neutral Tamil) & held-out probes (`IH01`–`IH08`, `8 PASS / 0 FAIL`): **PASS**.
+  - Live Gemini telemetry (`gemini-3.5-flash-lite`): `24` primary OK calls (`p50=4,500ms`, `46,193` in / `3,113` out tokens) + `2` strict `FEE_FACT` catches (`C03-T3`, `C10-T2`); `10` held-out OK calls + `1` `FEE_FACT` catch (`IH06-T3`). Mobile responsive Chrome checks (`360px`/`390px`/`1440px`): `0` overflow, `0` console/page errors, `0` privacy leaks.
+  - Evidence preserved in [M10 Final Conversation Acceptance Report](docs/planning/m10_final_conversation_acceptance_report_v1.md) and [sanitized trace](review-evidence/m10-final/candidate-results.json).
+- **Documented non-critical limitations (retained without reopening M10):**
+  - Occasional rogue foreign-script tokens in live Tamil LLM replies (`C01-T2` `"官网"`, `C16-T3` `"ধাপে ধাপে"`).
+  - Minor Tamil wording imperfections (e.g., `"இந்தப் பாடப்பிரிவு பிரிவில்"` fallback phrase on `C03-T3`).
+  - Repeated deterministic/reviewed paragraphs across consecutive follow-up turns (`C08-T2`, `C09-T3`, `C10-T3`, `C13-T2/T3`).
+  - Strict `FEE_FACT` validator fallback behavior intercepting borderline LLM mentions (`C03-T3`, `C10-T2`, `IH06-T3`).
+  - Synthetic owner-only evaluation does not establish actual student comprehension or usability.
+- **Deployment & authorization status:** Deployed only to the existing restricted Render pilot (`https://tn-guidance-pilot.onrender.com/`). Owner-only authentication remains enforced; **public Gemini access and real-student AI use remain DISABLED / NOT AUTHORIZED**. **Final owner walkthrough on the Render pilot is PENDING** (required for final M10 closure). No M11 or new milestone started.
+
 ## Current candidate — M10-T03 conversation quality corrections (2026-12-15)
 
 From product `origin/main = 32bb2eb6a8167ec2c7654c0a79df77003b7555b0`, frozen M10 benchmark `948ea2aab841c2d87351bf8bb42241906cc123ba`, and the accessible T02 evaluation trace at `68b6232f0fbe4c8a8239900c8e392b460e2a8c10`, branch `codex/m10-t03-conversation-corrections` implements bounded fixes for conceptual versus college-fact routing, non-sensitive educational branch corrections, and rank versus cutoff interpretation. The latest T02 report lists **15 critical turn IDs across 10 scenarios**; the earlier “14” count was superseded. All 16 frozen conversations (48 turns) were replayed with an injected provider; [sanitized per-turn route/state comparison](review-evidence/m10-t03/candidate-replay.json) is engineering evidence, not a live Gemini quality score. Fresh multilingual held-outs and the affected Mentor tests pass. M10-T04 independent scoring and owner acceptance remain pending. No benchmark prompts, production dataset, access control, deployment or student choice authority changed.
