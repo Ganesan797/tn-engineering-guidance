@@ -215,3 +215,31 @@ test("GQ: Chennai government queries list CEG, ACTech, MIT with deterministic in
   assert.equal(maduraiEngGovt.route, "DETERMINISTIC");
   assert.match(maduraiEngGovt.reply, /\(5010\)/, "Madurai government engineering colleges must include AURC Madurai (5010)");
 });
+
+test("GQ: cutoff preview picks colleges around student cutoff strictly High to Low with choice-list disclaimer", async () => {
+  const store = new MentorSessionStore();
+  let providerCalls = 0;
+  const spy = { name: "capture", async explain() { providerCalls += 1; return { reply: "Should not run" }; } };
+
+  const chennai185Ta = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "gq-chn-185-ta", question: "185 BC, chennai, CSE", language: "ta" },
+    { env: mockEnv, sessionStore: store, explanationProvider: spy }
+  );
+  assert.equal(providerCalls, 0);
+  assert.equal(chennai185Ta.route, "DETERMINISTIC");
+  const marksChennaiTa = [...chennai185Ta.reply.matchAll(/2026 R1 (\d+\.\d+)/g)].map((m) => Number(m[1]));
+  assert.deepEqual(marksChennaiTa, [189.0, 178.0, 174.5, 172.0, 171.5]);
+  assert.match(chennai185Ta.reply, /அதிகம் → குறைவு/);
+  assert.match(chennai185Ta.reply, /முழுப் பட்டியல்/);
+
+  const cbe185En = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "gq-cbe-185-en", question: "185 BC, coimbatore, CSE", language: "en" },
+    { env: mockEnv, sessionStore: store, explanationProvider: spy }
+  );
+  assert.equal(providerCalls, 0);
+  assert.equal(cbe185En.route, "DETERMINISTIC");
+  const marksCbeEn = [...cbe185En.reply.matchAll(/2026 R1 min (\d+\.\d+)/g)].map((m) => Number(m[1]));
+  assert.deepEqual(marksCbeEn, [189.5, 187.0, 181.5, 179.0, 175.5]);
+  assert.match(cbe185En.reply, /high to low/i);
+  assert.match(cbe185En.reply, /full deterministic comparison list/i);
+});

@@ -744,18 +744,7 @@ export function buildM9DeterministicCollegePreview(
     return { lines: [], directoryMatches: [], groundedNumbers: [], includesChennaiUnivAsGovt: false };
   }
 
-  candidates.sort((a, b) => {
-    if (studentCutoff !== null) {
-      const aAvail = a.observedMin !== null;
-      const bAvail = b.observedMin !== null;
-      if (aAvail !== bAvail) return aAvail ? -1 : 1;
-      if (a.observedMin !== null && b.observedMin !== null) {
-        const aInWindow = a.observedMin <= studentCutoff + 2;
-        const bInWindow = b.observedMin <= studentCutoff + 2;
-        if (aInWindow !== bInWindow) return aInWindow ? -1 : 1;
-        if (b.observedMin !== a.observedMin) return b.observedMin - a.observedMin;
-      }
-    }
+  const compareNeutralFallback = (a: CandidateRow, b: CandidateRow): number => {
     const tierA = signal.type === "GOVERNMENT" && a.metaType === "GOVERNMENT" ? 0 : 1;
     const tierB = signal.type === "GOVERNMENT" && b.metaType === "GOVERNMENT" ? 0 : 1;
     if (tierA !== tierB) return tierA - tierB;
@@ -763,9 +752,55 @@ export function buildM9DeterministicCollegePreview(
     const sapB = b.code === "3" ? 1 : 0;
     if (sapA !== sapB) return sapA - sapB;
     return parseInt(a.code, 10) - parseInt(b.code, 10);
-  });
+  };
 
-  const picked = candidates.slice(0, 5);
+  const PREVIEW_LIMIT = 5;
+  let picked: CandidateRow[];
+  if (studentCutoff !== null) {
+    const withCutoff = candidates.filter((c) => c.observedMin !== null);
+    const withoutCutoff = candidates.filter((c) => c.observedMin === null).sort(compareNeutralFallback);
+    const closeAbove = withCutoff
+      .filter((c) => c.observedMin! > studentCutoff && c.observedMin! <= studentCutoff + 5)
+      .sort((a, b) => (a.observedMin! - b.observedMin!) || compareNeutralFallback(a, b));
+    const farAbove = withCutoff
+      .filter((c) => c.observedMin! > studentCutoff + 5)
+      .sort((a, b) => (a.observedMin! - b.observedMin!) || compareNeutralFallback(a, b));
+    const atOrBelow = withCutoff
+      .filter((c) => c.observedMin! <= studentCutoff)
+      .sort((a, b) => (b.observedMin! - a.observedMin!) || compareNeutralFallback(a, b));
+
+    const selected = new Set<CandidateRow>();
+    const desiredAbove = Math.min(closeAbove.length, Math.max(2, PREVIEW_LIMIT - atOrBelow.length));
+    for (const row of closeAbove.slice(0, desiredAbove)) selected.add(row);
+    for (const row of atOrBelow) {
+      if (selected.size >= PREVIEW_LIMIT) break;
+      selected.add(row);
+    }
+    for (const row of [...closeAbove.slice(desiredAbove), ...farAbove, ...withoutCutoff]) {
+      if (selected.size >= PREVIEW_LIMIT) break;
+      selected.add(row);
+    }
+
+    picked = [...selected].sort((a, b) => {
+      const aAvail = a.observedMin !== null;
+      const bAvail = b.observedMin !== null;
+      if (aAvail !== bAvail) return aAvail ? -1 : 1;
+      if (a.observedMin !== null && b.observedMin !== null && b.observedMin !== a.observedMin) {
+        return b.observedMin - a.observedMin;
+      }
+      return compareNeutralFallback(a, b);
+    });
+  } else {
+    picked = [...candidates].sort((a, b) => {
+      const aAvail = a.observedMin !== null;
+      const bAvail = b.observedMin !== null;
+      if (aAvail !== bAvail) return aAvail ? -1 : 1;
+      if (a.observedMin !== null && b.observedMin !== null && b.observedMin !== a.observedMin) {
+        return b.observedMin - a.observedMin;
+      }
+      return compareNeutralFallback(a, b);
+    }).slice(0, PREVIEW_LIMIT);
+  }
   const groundedNumbers = new Set<number>();
   if (studentCutoff !== null) groundedNumbers.add(studentCutoff);
 
@@ -863,19 +898,19 @@ export function buildM9CutoffHandoffReply(
   const preview = buildM9DeterministicCollegePreview(signal, language);
   const previewBlock = preview.lines.length > 0
     ? (ta
-        ? `\n\n${signal.cutoff !== null ? "2026 சுற்று-1 முந்தைய ஒதுக்கீட்டு பதிவுகள் (உத்தரவாதம் / தரவரிசை அல்ல):" : "பொருந்தும் கல்லூரிகள் (மாதிரி):"}`
-        : `\n\n${signal.cutoff !== null ? "Sample 2026 Round 1 past allotment minimums (not a ranking or guarantee):" : "Matching governed colleges:"}`) +
+        ? `\n\n${signal.cutoff !== null ? "உங்கள் கட்-ஆஃப் மதிப்பெண்ணுக்கு அருகிலுள்ள 2026 சுற்று-1 மாதிரிப் பட்டியல் (அதிகம் → குறைவு; இது தரவரிசை அல்லது சேர்க்கை உத்தரவாதம் அல்ல):" : "பொருந்தும் கல்லூரிகள் (மாதிரி):"}`
+        : `\n\n${signal.cutoff !== null ? "Sample 2026 Round 1 colleges around your cutoff (high to low — not a ranking or admission guarantee):" : "Matching governed colleges:"}`) +
       `\n${preview.lines.join("\n")}`
     : "";
 
   if (ta) {
     return signal.cutoff === null || signal.community === null
       ? `முந்தைய ஒதுக்கீட்டு மதிப்பெண்களை ஒப்பிட, உங்கள் TNEA கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் கீழே உள்ள படிவத்தில் உள்ளிடவும்.${previewBlock}${mismatchNote}`
-      : `சூப்பர்! ${scopeLine} 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவைப் பார்க்கலாம் (மதிப்பெண்/பிரிவு AI-க்கு அனுப்பப்படாது).${previewBlock}${mismatchNote}\n\nமுழுப் பட்டியலையும் விருப்பப் பட்டியலையும் கீழே உள்ள பொத்தானில் பாருங்கள்.`;
+      : `சூப்பர்! ${scopeLine} 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவைப் பார்க்கலாம் (மதிப்பெண்/பிரிவு AI-க்கு அனுப்பப்படாது).${previewBlock}${mismatchNote}\n\nசரியான மற்றும் முழுமையான விருப்பப் பட்டியல் (Choice List) தயாரிக்க, பிற கல்லூரிகளையும் சுற்றுகளையும் கீழே உள்ள முழுப் பட்டியல் பொத்தானில் சரிபார்க்கவும்.`;
   }
   return signal.cutoff === null || signal.community === null
     ? `To compare full past allotment observations, enter your cutoff mark and community in the private comparison form below (neither is saved here).${previewBlock}${mismatchNote}`
-    : `Here are past 2026 Round 1 observations ${scopeLine} (marks/community stay out of AI):${previewBlock}${mismatchNote}\n\nOpen the button below for full deterministic comparison and your shortlist.`;
+    : `Here are past 2026 Round 1 observations ${scopeLine} (marks/community stay out of AI):${previewBlock}${mismatchNote}\n\nTo prepare a proper choice list across all colleges and rounds, check the full deterministic comparison list below.`;
 }
 
 export function proposeM9HandoffActions(
