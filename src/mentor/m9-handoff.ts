@@ -1,5 +1,11 @@
 import { APPROVED_BRANCH_COPY, isReleasedBranchCopy } from "../m4/branch-copy.ts";
-import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
+import {
+  COHORT_300_METADATA,
+  CHENNAI_PUBLIC_UNIV_CAMPUS_CODES,
+  matchesCollegeDistrictFilter,
+  matchesCollegeTypeFilter,
+} from "../m5/cohort-metadata.ts";
+import { compareOffering } from "../m5/comparison-engine.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import type { CommunityCategory } from "../m5/types.ts";
@@ -577,8 +583,8 @@ function findPublicAlternativeType(
   branch: string | null
 ): "UNIVERSITY" | "CONSTITUENT" | null {
   if (!requestedType || !district || requestedType !== "GOVERNMENT") return null;
-  const matchingDistrict = Object.entries(COHORT_300_METADATA).filter(
-    ([, meta]) => meta.district.trim().toLowerCase() === district.trim().toLowerCase()
+  const matchingDistrict = Object.entries(COHORT_300_METADATA).filter(([, meta]) =>
+    matchesCollegeDistrictFilter(meta, district)
   );
   const offersBranch = (code: string): boolean => {
     if (!branch) return true;
@@ -595,6 +601,198 @@ function findPublicAlternativeType(
     return "CONSTITUENT";
   }
   return null;
+}
+
+export interface M9DeterministicCollegePreview {
+  readonly lines: readonly string[];
+  readonly directoryMatches: readonly M9DirectoryCollegeSummary[];
+  readonly groundedNumbers: readonly number[];
+  readonly includesChennaiUnivAsGovt: boolean;
+}
+
+const PREVIEW_BRANCH_PRIORITY = ["CS", "IT", "EC", "EE", "ME", "CE", "CH", "BT", "AD", "AM", "AE", "AR"] as const;
+
+function previewTypeTag(metaType: string, language: SupportedLanguage): string {
+  const ta = language === "ta";
+  switch (metaType.toUpperCase()) {
+    case "GOVERNMENT":
+      return ta ? "அரசு" : "Govt";
+    case "AIDED":
+      return ta ? "அரசு உதவி" : "Govt Aided";
+    case "UNIVERSITY":
+      return ta ? "அண்ணா பல்கலை" : "Anna Univ";
+    case "CONSTITUENT":
+      return ta ? "உறுப்புக் கல்லூரி" : "Constituent";
+    default:
+      return ta ? "சுயநிதி" : "Private";
+  }
+}
+
+function previewCollegeShortName(name: string): string {
+  return name
+    .split(",")[0]
+    .replace(/\s*\([^)]*autonom[^)]*\)/gi, "")
+    .trim();
+}
+
+/**
+ * Computes a neutral, deterministic sample of up to 5 governed colleges (with
+ * 2026 Round 1 observed minimums when applicable) for immediate clarity in chat.
+ * Never ranks, recommends, or stores student marks.
+ */
+export function buildM9DeterministicCollegePreview(
+  signal: M9Stage3HandoffSignal,
+  language: SupportedLanguage
+): M9DeterministicCollegePreview {
+  const ta = language === "ta";
+  const hasSearchContext =
+    signal.districts.length > 0 ||
+    signal.type !== null ||
+    signal.branch !== null ||
+    (signal.cutoff !== null && signal.community !== null);
+  if (!hasSearchContext || signal.hasAmbiguousCollegeMention) {
+    return { lines: [], directoryMatches: [], groundedNumbers: [], includesChennaiUnivAsGovt: false };
+  }
+
+  const parsedCutoff = signal.cutoff !== null ? Number(signal.cutoff) : null;
+  const studentCutoff = parsedCutoff !== null && Number.isFinite(parsedCutoff) ? parsedCutoff : null;
+  const community = signal.community ?? "OC";
+  const quota = signal.quota ?? "GENERAL_ACADEMIC";
+  const hasChennaiDistrict = signal.districts.some((d) => d.trim().toLowerCase() === "chennai");
+
+  const allowAltPublicForDistrict =
+    signal.type === "GOVERNMENT" &&
+    signal.districts.length === 1 &&
+    !hasChennaiDistrict &&
+    findPublicAlternativeType(signal.districts[0], signal.type, signal.branch) !== null;
+
+  interface CandidateRow {
+    readonly code: string;
+    readonly name: string;
+    readonly shortName: string;
+    readonly district: string;
+    readonly metaType: string;
+    readonly branchCode: string;
+    readonly matchingBranches: readonly string[];
+    readonly observedMin: number | null;
+  }
+
+  const candidates: CandidateRow[] = [];
+  let includesChennaiUnivAsGovt = false;
+
+  for (const [collegeCode, meta] of Object.entries(COHORT_300_METADATA)) {
+    if (signal.explicitCollegeCodes.length > 0 && !signal.explicitCollegeCodes.includes(collegeCode)) continue;
+    if (signal.districts.length > 0 && !signal.districts.some((d) => matchesCollegeDistrictFilter(meta, d, signal.type ?? ""))) {
+      continue;
+    }
+    const metaType = meta.type.toUpperCase();
+    if (signal.type) {
+      const matched = hasChennaiDistrict
+        ? matchesCollegeTypeFilter(meta, metaType, signal.type, "Chennai")
+        : allowAltPublicForDistrict
+          ? metaType === "GOVERNMENT" || metaType === "UNIVERSITY" || metaType === "CONSTITUENT"
+          : metaType === signal.type;
+      if (!matched) continue;
+    }
+
+    const offered = OFFERINGS_BY_COLLEGE.get(collegeCode);
+    if (!offered || offered.size === 0) continue;
+    if (signal.branch && !offered.has(signal.branch)) continue;
+
+    const chosenBranch =
+      signal.branch ??
+      PREVIEW_BRANCH_PRIORITY.find((b) => offered.has(b)) ??
+      [...offered][0];
+    if (!chosenBranch) continue;
+
+    let observedMin: number | null = null;
+    if (signal.cutoff !== null || signal.community !== null) {
+      const cmp = compareOffering({
+        studentCutoff,
+        year: 2026,
+        stage: "PROVISIONAL_ALLOTMENT",
+        round: "ROUND_1",
+        quota,
+        community,
+        collegeCode,
+        programmeCode: chosenBranch,
+        metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+      });
+      if ((cmp.status === "AVAILABLE" || cmp.status === "STUDENT_CUTOFF_MISSING") && cmp.historicalMin !== null) {
+        observedMin = cmp.historicalMin;
+      }
+    }
+
+    if (signal.type === "GOVERNMENT" && hasChennaiDistrict && CHENNAI_PUBLIC_UNIV_CAMPUS_CODES.has(collegeCode)) {
+      includesChennaiUnivAsGovt = true;
+    }
+
+    candidates.push({
+      code: meta.code,
+      name: meta.name,
+      shortName: previewCollegeShortName(meta.name),
+      district: meta.district,
+      metaType,
+      branchCode: chosenBranch,
+      matchingBranches: signal.branch ? [signal.branch] : [...offered].slice(0, 5),
+      observedMin,
+    });
+  }
+
+  if (candidates.length === 0) {
+    return { lines: [], directoryMatches: [], groundedNumbers: [], includesChennaiUnivAsGovt: false };
+  }
+
+  candidates.sort((a, b) => {
+    if (studentCutoff !== null) {
+      const aAvail = a.observedMin !== null;
+      const bAvail = b.observedMin !== null;
+      if (aAvail !== bAvail) return aAvail ? -1 : 1;
+      if (a.observedMin !== null && b.observedMin !== null) {
+        const aInWindow = a.observedMin <= studentCutoff + 2;
+        const bInWindow = b.observedMin <= studentCutoff + 2;
+        if (aInWindow !== bInWindow) return aInWindow ? -1 : 1;
+        if (b.observedMin !== a.observedMin) return b.observedMin - a.observedMin;
+      }
+    }
+    const tierA = signal.type === "GOVERNMENT" && a.metaType === "GOVERNMENT" ? 0 : 1;
+    const tierB = signal.type === "GOVERNMENT" && b.metaType === "GOVERNMENT" ? 0 : 1;
+    if (tierA !== tierB) return tierA - tierB;
+    const sapA = a.code === "3" ? 1 : 0;
+    const sapB = b.code === "3" ? 1 : 0;
+    if (sapA !== sapB) return sapA - sapB;
+    return parseInt(a.code, 10) - parseInt(b.code, 10);
+  });
+
+  const picked = candidates.slice(0, 5);
+  const groundedNumbers = new Set<number>();
+  if (studentCutoff !== null) groundedNumbers.add(studentCutoff);
+
+  const lines = picked.map((row) => {
+    const typeLabel = previewTypeTag(row.metaType, language);
+    if (row.observedMin !== null) {
+      groundedNumbers.add(row.observedMin);
+      return ta
+        ? `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: 2026 R1 ${row.observedMin.toFixed(2)} (${community})`
+        : `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: 2026 R1 min ${row.observedMin.toFixed(2)} (${community})`;
+    }
+    return `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.matchingBranches.slice(0, 3).join(", ")}`;
+  });
+
+  const directoryMatches: M9DirectoryCollegeSummary[] = picked.map((row) => ({
+    college_code: row.code,
+    college_name: row.name,
+    district: row.district,
+    institution_type: row.metaType,
+    matching_branches: row.matchingBranches,
+  }));
+
+  return {
+    lines,
+    directoryMatches,
+    groundedNumbers: [...groundedNumbers],
+    includesChennaiUnivAsGovt,
+  };
 }
 
 export function buildM9CutoffHandoffReply(
@@ -656,19 +854,27 @@ export function buildM9CutoffHandoffReply(
         const branchText = signal.branch ? formatM9BranchLabel(signal.branch, language) : "";
         const altLabel = formatTypeLabel(altType, language);
         return ta
-          ? `\n\nகுறிப்பு: ${distLabel} மாவட்டத்தில் ஆளுகை செய்யப்பட்ட அரசுக் கல்லூரி${branchText ? `களில் ${branchText}` : ""} பட்டியலில் இல்லை; ${altLabel} தனியாக வகைப்படுத்தப்பட்டுள்ளது. விரும்பினால் கீழே உள்ள தனி பொத்தான் வழியாகப் பார்க்கலாம்.`
-          : `\n\nNote: Governed Government colleges in ${distLabel}${branchText ? ` do not list ${branchText}` : " are not listed"}; ${altLabel} institutions are classified separately. Your Government filter is preserved unless you choose the separate option below.`;
+          ? `\n\nகுறிப்பு: ${distLabel} மாவட்டத்தில் தனி அரசுப் பொறியியல் கல்லூரி${branchText ? `களில் ${branchText}` : ""} இல்லை; ${altLabel} (CEG, ACT, MIT) தனியாக வகைப்படுத்தப்பட்டாலும் அரசு வளாகங்களாகக் கீழே காட்டப்படுகின்றன.`
+          : `\n\nNote: Pure Government colleges in ${distLabel}${branchText ? ` do not list ${branchText}` : " are not listed"}; ${altLabel} are classified separately under DOTE while your Government filter is preserved.`;
       })()
+    : "";
+
+  const preview = buildM9DeterministicCollegePreview(signal, language);
+  const previewBlock = preview.lines.length > 0
+    ? (ta
+        ? `\n\n${signal.cutoff !== null ? "2026 சுற்று-1 முந்தைய ஒதுக்கீட்டு பதிவுகள் (உத்தரவாதம் / தரவரிசை அல்ல):" : "பொருந்தும் கல்லூரிகள் (மாதிரி):"}`
+        : `\n\n${signal.cutoff !== null ? "Sample 2026 Round 1 past allotment minimums (not a ranking or guarantee):" : "Matching governed colleges:"}`) +
+      `\n${preview.lines.join("\n")}`
     : "";
 
   if (ta) {
     return signal.cutoff === null || signal.community === null
-      ? `முந்தைய ஒதுக்கீட்டு மதிப்பெண்களை ஒப்பிட, உங்கள் TNEA கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் தனிப்பட்ட ஒப்பீட்டுப் படிவத்தில் உள்ளிட வேண்டும். இங்கு அவற்றை ஊகிக்கவோ உரையாடலில் சேமிக்கவோ மாட்டோம். கீழே உள்ள பொத்தான் 2024–2026 முந்தைய ஒதுக்கீட்டு ஆதாரங்களைத் திறக்கும்; இவை சேர்க்கைக் கணிப்பு அல்ல.`
-      : `சூப்பர்! ${scopeLine} 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவை ஒப்பிட்டுப் பார்க்கலாம். உங்கள் மதிப்பெண்ணும் பிரிவும் AI-க்கு அனுப்பப்படாமல் தனிப்பட்ட ஒப்பீட்டுப் படிவத்தில் மட்டுமே பயன்படும்; இறுதி விருப்ப வரிசை உங்கள் கையில்தான் உள்ளது.${mismatchNote}`;
+      ? `முந்தைய ஒதுக்கீட்டு மதிப்பெண்களை ஒப்பிட, உங்கள் TNEA கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் கீழே உள்ள படிவத்தில் உள்ளிடவும்.${previewBlock}${mismatchNote}`
+      : `சூப்பர்! ${scopeLine} 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவைப் பார்க்கலாம் (மதிப்பெண்/பிரிவு AI-க்கு அனுப்பப்படாது).${previewBlock}${mismatchNote}\n\nமுழுப் பட்டியலையும் விருப்பப் பட்டியலையும் கீழே உள்ள பொத்தானில் பாருங்கள்.`;
   }
   return signal.cutoff === null || signal.community === null
-    ? "To compare historical provisional allotment observations, enter your TNEA cutoff mark and community in the private comparison form below. I won’t guess or retain either value in this conversation. Historical observations are not an admission prediction."
-    : `Great — let’s compare 2024–2026 provisional allotment observations ${scopeLine}. Your marks and community stay out of AI and go only to the private deterministic comparison form; you control your shortlist order.${mismatchNote}`;
+    ? `To compare full past allotment observations, enter your cutoff mark and community in the private comparison form below (neither is saved here).${previewBlock}${mismatchNote}`
+    : `Here are past 2026 Round 1 observations ${scopeLine} (marks/community stay out of AI):${previewBlock}${mismatchNote}\n\nOpen the button below for full deterministic comparison and your shortlist.`;
 }
 
 export function proposeM9HandoffActions(
@@ -928,9 +1134,7 @@ export function buildM9DirectoryGrounding(input: {
     for (const [collegeCode, meta] of Object.entries(COHORT_300_METADATA)) {
       if (explicitlyNamedColleges.length > 0 && !explicitlyNamedColleges.includes(collegeCode)) continue;
       if (signal.districts.length > 0) {
-        const distMatch = signal.districts.some(
-          (d) => d.toLowerCase() === meta.district.trim().toLowerCase()
-        );
+        const distMatch = signal.districts.some((d) => matchesCollegeDistrictFilter(meta, d, signal.type ?? ""));
         if (!distMatch) continue;
       }
       const metaType = meta.type.toUpperCase();

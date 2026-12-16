@@ -379,7 +379,8 @@ test("stage 4 marks-free college exploration supports official DOTE categories, 
   assert.ok(htmlTa.includes("அண்ணாமலைப் பல்கலைக்கழகம்"), "Must list Tamil Annamalai category");
   assert.ok(htmlTa.includes("அண்ணா பல்கலைக்கழக உறுப்புக் கல்லூரிகள்"), "Must list Tamil Constituent category");
   assert.ok(htmlTa.includes("சுயநிதிப் பொறியியல் கல்லூரிகள்"), "Must list Tamil Self-Financing category");
-  assert.ok(htmlTa.includes("குறிப்பிட்ட கல்லூரி (DOTE வகை வாரியாக)"), "Must have Tamil college selection label");
+  assert.ok(htmlTa.includes("குறிப்பிட்ட கல்லூரி"), "Must have Tamil college selection label");
+  assert.ok(!htmlTa.includes("DOTE வகைப்பாடு"), "Main filter label must stay clean without DOTE jargon");
 
   // 3. Specific college selection filters results directly to that college
   const gctOnly = render("lang=en&view=colleges&college=2005");
@@ -470,4 +471,12 @@ test("Batch 2A: six core branches (CB, AL, VL, CA, CY, GI) show bilingual R2025 
     assert.match(en, /https:\/\/cac\.annauniv\.edu\/aidetails\/afug_2025_fu/, `${code} cites R2025 CAC PDF`);
     assert.doesNotMatch(en, /<h3>Simple explanation<\/h3>|<h3>Typical subjects<\/h3>/, `${code} must not expose 5-part headers as its own`);
   }
+});
+
+test("Chennai Government filter includes Anna University campuses CEG, ACTech, and MIT", () => {
+  const html = render("lang=en&view=colleges&district=Chennai&type=GOVERNMENT");
+  assert.ok(html.includes("CEG Campus"), "Must include CEG (1)");
+  assert.ok(html.includes("ACT Campus"), "Must include ACTech (2)");
+  assert.ok(html.includes("MIT Campus"), "Must include MIT Chromepet (4)");
+  assert.ok(!html.includes("Saveetha Engineering College"), "Must exclude self-financing colleges");
 });

@@ -1116,9 +1116,9 @@ test("TNEA Historical Evidence & Round Exploration: No cutoff-to-round inference
   assert.ok(htmlDefault.includes("Counselling Rounds vs Observed Allotment Marks"), "Must explain rounds vs observed allotment marks in English");
   assert.ok(!htmlDefault.includes("historical closing cutoffs"), "Must not call derived provisional marks historical closing cutoffs");
   assert.ok(!htmlDefault.includes("College Closing Cutoffs"), "Must not call derived provisional marks closing cutoffs");
-  assert.ok(htmlDefault.includes("2026 (300 Colleges · 2,627/2,628 Offerings)"), "2026 year option must disclose 2,627/2,628 offerings");
-  assert.ok(htmlDefault.includes("2025 (298/300 Colleges · 2,526/2,628 Offerings)"), "2025 year option must disclose 298/300 colleges and 2,526/2,628 offerings");
-  assert.ok(htmlDefault.includes("2024 (296/300 Colleges · 2,420/2,628 Offerings)"), "2024 year option must disclose 296/300 colleges and 2,420/2,628 offerings");
+  assert.ok(htmlDefault.includes('<option value="2026" selected>2026</option>'), "2026 year option must be clean and selectable");
+  assert.ok(htmlDefault.includes('<option value="2025" >2025</option>') || htmlDefault.includes('<option value="2025">2025</option>'), "2025 year option must be clean and selectable");
+  assert.ok(htmlDefault.includes('<option value="2024" >2024</option>') || htmlDefault.includes('<option value="2024">2024</option>'), "2024 year option must be clean and selectable");
   const html2024 = renderM5GuidancePage(new URLSearchParams({ lang: "en", year: "2024" }), { year: 2024 });
   assert.ok(html2024.includes('<option value="2024" selected>'), "Year 2024 must be selectable");
   const htmlTa = renderM5GuidancePage(new URLSearchParams({ lang: "ta" }));
@@ -1230,4 +1230,19 @@ test("Milestone M8: Choice Order Auditor panel renders informational warnings on
   assert.ok(html.includes('class="choice-auditor-panel screen-only"'), "Must render screen-only auditor panel");
   assert.ok(html.includes("Duplicate College–Branch Entry Detected"), "Must surface duplicate entry notice");
   assert.ok(html.includes("2007"), "Must surface look-alike code 2007 for 1399");
+});
+
+test("M5 clean pre-search layout & Chennai Government listing include CEG, ACTech, SAP, and MIT", () => {
+  const stage1 = renderM5GuidancePage(new URLSearchParams({ lang: "en" }));
+  assert.ok(stage1.includes('class="m5-extra-options"'), "Secondary Quota/Round/Year controls must be tucked under More options");
+  assert.ok(!stage1.includes('label for="m5-toolbar-type">College Category (DOTE)'), "Must omit DOTE jargon from type filter label");
+
+  const chennaiGovt = renderM5GuidancePage(
+    new URLSearchParams({ lang: "en", searched: "1", district: "Chennai", type: "GOVERNMENT" }),
+    { studentCutoff: 197, community: "BC", communitySelected: true, round: "ROUND_1", year: 2026 }
+  );
+  assert.ok(chennaiGovt.includes("College of Engineering Guindy"), "Must include CEG (1)");
+  assert.ok(chennaiGovt.includes("Alagappa College of Technology"), "Must include ACTech (2)");
+  assert.ok(chennaiGovt.includes("Madras Institute of Technology"), "Must include MIT (4)");
+  assert.ok(!chennaiGovt.includes("College Category (DOTE):"), "Toolbar label must be clean College Type");
 });

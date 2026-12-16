@@ -43,7 +43,11 @@ export function getApprovedParentReuseForHeldVariant(
   return { parent: mapping.parent, variantKind: mapping.variantKind, parentCopy };
 }
 import { renderSiteHeader, renderSiteBottomNav, renderIndependenceFooter, SITE_SHELL_CSS, GOOGLE_FONTS_HTML, SHARED_FONT_FAMILY } from "./site-shell.ts";
-import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
+import {
+  COHORT_300_METADATA,
+  matchesCollegeDistrictFilter,
+  matchesCollegeTypeFilter,
+} from "../m5/cohort-metadata.ts";
 import { getCollegeDoteCategory } from "./m5-guidance-view.ts";
 
 
@@ -230,23 +234,14 @@ export function renderGovernedPilot(params: URLSearchParams, input: PilotInput =
  const matching=items.filter(i => {
   if (branch && i.programme !== branch) return false;
   if (college && college !== "all" && i.college !== college) return false;
-  if (district) {
-   const itemDist = (i.district ?? "").toLowerCase();
-   if (!itemDist || itemDist !== district.toLowerCase()) return false;
+  if (district && !matchesCollegeDistrictFilter({ code: i.college, district: i.district }, district, type)) {
+   return false;
   }
   if (type) {
-   const itemType = i.type;
    const cat = getDoteCategoryForItem(i).key;
    const hasVerifiedType = (usesApprovedDirectory && !!COHORT_300_METADATA[i.college]) || !!i.type;
    if (!hasVerifiedType) return false;
-   const isMatch = (
-    type === itemType ||
-    type === cat ||
-    (type === "PRIVATE" && (itemType === "PRIVATE" || cat === "SFC")) ||
-    (type === "SFC" && (itemType === "PRIVATE" || cat === "SFC")) ||
-    (type === "UNIVERSITY" && (itemType === "UNIVERSITY" || cat === "ANNA_UNIV_DEPT" || cat === "CONSTITUENT" || cat === "ANNAMALAI"))
-   );
-   if (!isMatch) return false;
+   if (!matchesCollegeTypeFilter({ code: i.college, type: i.type }, cat, type, district)) return false;
   }
   const meta = usesApprovedDirectory ? COHORT_300_METADATA[i.college] : undefined;
   const distText = i.district ?? "";
@@ -312,16 +307,8 @@ export function renderGovernedPilot(params: URLSearchParams, input: PilotInput =
    }
   }
   const collegesList = [...uniqueCols.values()].filter(c => {
-   if (district && c.district.toLowerCase() !== district.toLowerCase()) return false;
-   if (type) {
-    const isMatch = (
-     type === c.catKey ||
-     (type === "PRIVATE" && c.catKey === "SFC") ||
-     (type === "SFC" && c.catKey === "SFC") ||
-     (type === "UNIVERSITY" && (c.catKey === "ANNA_UNIV_DEPT" || c.catKey === "CONSTITUENT" || c.catKey === "ANNAMALAI"))
-    );
-    if (!isMatch) return false;
-   }
+   if (district && !matchesCollegeDistrictFilter(c, district, type)) return false;
+   if (type && !matchesCollegeTypeFilter({ code: c.code, type: c.catKey }, c.catKey, type, district)) return false;
    return true;
   });
   let html = `<option value="">${t("அனைத்துக் கல்லூரிகள் / குறிப்பிட்ட கல்லூரியைத் தேர்வு செய்க", "All Colleges / Select a College")}</option>`;
@@ -385,9 +372,9 @@ export function renderGovernedPilot(params: URLSearchParams, input: PilotInput =
   ? `<p class="supporting filter-note">${filterSummary} · ${t("தற்போது சில கல்லூரிகளுக்கு மட்டுமே மாவட்டம் மற்றும் வகை அதிகாரப்பூர்வமாகச் சரிபார்க்கப்பட்டுள்ளன. பெயர் அல்லது குறியீடு தேடலையும் பயன்படுத்தலாம்.","District and college type are currently verified for a subset of colleges. You can also search by name or code.")}</p>`
   : "";
  const collegeDropdown = usesApprovedDirectory
-  ? `<div class="filter-full"><label for="college-select">${t("குறிப்பிட்ட கல்லூரி (DOTE வகை வாரியாக)","Specific college (by DOTE Category)")}</label><select id="college-select" name="college" aria-label="${t("குறிப்பிட்ட கல்லூரி (DOTE வகை வாரியாக)","Specific college (by DOTE Category)")}">${renderDirectoryCollegeOptions()}</select></div>`
+  ? `<details class="filter-full filter-college-drawer"${college && college !== "all" ? " open" : ""} style="margin-top:.25rem;"><summary style="font-size:.86rem;font-weight:650;color:#0f766e;cursor:pointer;min-height:36px;display:inline-flex;align-items:center;">${t("குறிப்பிட்ட கல்லூரியைத் தேர்வு செய்ய (விருப்பம்)","Pick a specific college (optional)")}</summary><div style="margin-top:.35rem;"><label for="college-select">${t("குறிப்பிட்ட கல்லூரி","Specific college")}</label><select id="college-select" name="college" class="light-select" style="width:100%;" onchange="this.form.submit()" aria-label="${t("குறிப்பிட்ட கல்லூரி","Specific college")}">${renderDirectoryCollegeOptions()}</select></div></details>`
   : "";
- const filterForm=()=>`<form method="get" action="${route}" class="card filters filter-form-light">${hidden("lang",lang)}${hidden("view","colleges")}${hidden("searched","1")}${branch?hidden("branch",branch):""}${validPicks.map(p=>hidden("pick",p)).join("")}<div class="filter-search"><label for="college-search">${t("கல்லூரி / படிப்பு தேடல் (பெயர், குறியீடு அல்லது சுருக்கம்)","Search college or programme (name, code, or acronym)")}</label><div class="search-row"><input id="college-search" name="q" type="search" aria-label="${t("கல்லூரி / படிப்பு தேடல் (பெயர், குறியீடு அல்லது சுருக்கம்)","Search college or programme (name, code, or acronym)")}" value="${esc(search)}" placeholder="${t("எ.கா. CEG, PSG, GCT, CSE","e.g. CEG, PSG, GCT, CSE")}"><button type="submit" class="search-submit" aria-label="${t("கல்லூரிகளைத் தேடு","Search colleges")}">${t("தேடு","Search")}</button></div></div><div class="filter-grid" style="margin: 0.5rem 0;"><div><label for="type-filter">${t("கல்லூரி வகை (DOTE வகைப்பாடு)","College category (DOTE Classification)")}</label><select id="type-filter" name="type" class="light-select" aria-label="${t("கல்லூரி வகை (DOTE வகைப்பாடு)","College category (DOTE Classification)")}"><option value="">${t("அனைத்து வகைகள் (DOTE வகைப்பாடு)","All Categories (DOTE Classification)")}</option><option value="GOVERNMENT"${type==="GOVERNMENT"?" selected":""}>${t("அரசுப் பொறியியல் கல்லூரிகள்","Government Engineering Colleges")}</option><option value="AIDED"${type==="AIDED"?" selected":""}>${t("அரசு உதவிபெறும் பொறியியல் கல்லூரிகள்","Government Aided Engineering Colleges")}</option><option value="ANNA_UNIV_DEPT"${type==="ANNA_UNIV_DEPT"?" selected":""}>${t("அண்ணா பல்கலைக்கழகத் துறைக் கல்லூரிகள்","Anna University Department Colleges")}</option><option value="ANNAMALAI"${type==="ANNAMALAI"?" selected":""}>${t("அண்ணாமலைப் பல்கலைக்கழகம்","Annamalai University")}</option><option value="CONSTITUENT"${type==="CONSTITUENT"?" selected":""}>${t("அண்ணா பல்கலைக்கழக உறுப்புக் கல்லூரிகள்","Anna University Constituent Colleges")}</option><option value="CENTRAL_GOVT"${type==="CENTRAL_GOVT"?" selected":""}>${t("மத்திய அரசு பொறியியல் கல்லூரிகள்","Central Government Colleges")}</option><option value="SFC"${type==="SFC"||type==="PRIVATE"?" selected":""}>${t("சுயநிதிப் பொறியியல் கல்லூரிகள்","Self Financing Engineering Colleges")}</option>${type==="UNIVERSITY"?`<option value="UNIVERSITY" selected>${t("பல்கலைக்கழகத் துறை / உறுப்புக் கல்லூரி","University Department / Constituent College")}</option>`:""}${type==="PRIVATE"?`<option value="PRIVATE" selected>${t("சுயநிதிப் பொறியியல் கல்லூரி","Self Financing Engineering College")}</option>`:""}</select></div><div><label for="district-filter">${t("மாவட்டம்","District")}</label><select id="district-filter" name="district" class="light-select" aria-label="${t("மாவட்டம்","District")}"><option value="">${t("அனைத்து மாவட்டங்கள்","All districts")}</option>${districtLabels.map(d=>`<option value="${esc(d)}"${d.toLowerCase()===district.trim().toLowerCase()?" selected":""}>${esc(d)}</option>`).join("")}</select></div>${collegeDropdown}</div><div class="filter-actions"><button type="submit" class="btn-filter-apply" aria-label="${t("வடிகட்டிகளைப் பயன்படுத்து","Apply filters")}">${t("வடிகட்டிகளைப் பயன்படுத்து","Apply filters")}</button>${search||district||type||college?clearFilters():""}</div></form>`;
+ const filterForm=()=>`<form method="get" action="${route}" class="card filters filter-form-light">${hidden("lang",lang)}${hidden("view","colleges")}${hidden("searched","1")}${branch?hidden("branch",branch):""}${validPicks.map(p=>hidden("pick",p)).join("")}<div class="filter-search"><label for="college-search">${t("கல்லூரி அல்லது படிப்பு தேடல்","Search college or programme")}</label><div class="search-row"><input id="college-search" name="q" type="search" aria-label="${t("கல்லூரி அல்லது படிப்பு தேடல்","Search college or programme")}" value="${esc(search)}" placeholder="${t("எ.கா. CEG, PSG, GCT, CSE","e.g. CEG, PSG, GCT, CSE")}"><button type="submit" class="search-submit" aria-label="${t("கல்லூரிகளைத் தேடு","Search colleges")}">${t("தேடு","Search")}</button></div></div><div class="filter-grid" style="margin: 0.5rem 0;"><div><label for="type-filter">${t("கல்லூரி வகை","College type")}</label><select id="type-filter" name="type" class="light-select" onchange="this.form.submit()" aria-label="${t("கல்லூரி வகை","College type")}"><option value="">${t("அனைத்து வகைகள்","All types")}</option><option value="GOVERNMENT"${type==="GOVERNMENT"?" selected":""}>${t("அரசு","Government")}</option><option value="AIDED"${type==="AIDED"?" selected":""}>${t("அரசு உதவிபெறும்","Govt Aided")}</option><option value="ANNA_UNIV_DEPT"${type==="ANNA_UNIV_DEPT"?" selected":""}>${t("அண்ணா பல்கலை.","Anna Univ Dept")}</option><option value="ANNAMALAI"${type==="ANNAMALAI"?" selected":""}>${t("அண்ணாமலைப் பல்கலை","Annamalai Univ")}</option><option value="CONSTITUENT"${type==="CONSTITUENT"?" selected":""}>${t("உறுப்புக் கல்லூரி","Constituent")}</option><option value="CENTRAL_GOVT"${type==="CENTRAL_GOVT"?" selected":""}>${t("மத்திய அரசு","Central Govt")}</option><option value="SFC"${type==="SFC"||type==="PRIVATE"?" selected":""}>${t("தனியார் / சுயநிதி","Private / Self-Financing")}</option>${type==="UNIVERSITY"?`<option value="UNIVERSITY" selected>${t("பல்கலைக்கழக வளாகம்","University")}</option>`:""}${type==="PRIVATE"?`<option value="PRIVATE" selected>${t("தனியார் / சுயநிதி","Private / Self-Financing")}</option>`:""}</select></div><div><label for="district-filter">${t("மாவட்டம்","District")}</label><select id="district-filter" name="district" class="light-select" onchange="this.form.submit()" aria-label="${t("மாவட்டம்","District")}"><option value="">${t("அனைத்து மாவட்டங்கள்","All districts")}</option>${districtLabels.map(d=>`<option value="${esc(d)}"${d.toLowerCase()===district.trim().toLowerCase()?" selected":""}>${esc(d)}</option>`).join("")}</select></div>${collegeDropdown}</div>${search||district||type||college?`<div class="filter-actions">${clearFilters()}</div>`:""}</form>`;
  const releasedProfileIds = new Set([
   ...items.filter(i=>i.profile).map(i=>i.programme),
   ...(usesApprovedDirectory ? APPROVED_BRANCH_COPY.filter(isReleasedBranchCopy).map(p=>p.id) : []),

@@ -1,3 +1,7 @@
+import {
+  matchesCollegeDistrictFilter,
+  matchesCollegeTypeFilter,
+} from "../m5/cohort-metadata.ts";
 import { auditChoiceOrder } from "../m5/choice-auditor.ts";
 import { resolveMentorConfig } from "../mentor/policy.ts";
 import {
@@ -456,13 +460,9 @@ export function renderM5GuidancePage(
   const filteredColleges = allColleges.filter((c) => {
     if (typeFilter !== "all") {
       const doteCat = getCollegeDoteCategory(c).key;
-      if (typeFilter === "UNIVERSITY") {
-        if (doteCat !== "ANNA_UNIV_DEPT" && doteCat !== "ANNAMALAI") return false;
-      } else if (doteCat !== typeFilter) {
-        return false;
-      }
+      if (!matchesCollegeTypeFilter(c, doteCat, typeFilter, districtFilter)) return false;
     }
-    if (districtFilter && c.district.toLowerCase() !== districtFilter.toLowerCase()) return false;
+    if (districtFilter && !matchesCollegeDistrictFilter(c, districtFilter, typeFilter)) return false;
     if (branchFilter) {
       const colOfferings = governedOfferings.filter((o) => o.collegeCode === c.code);
       const hasBranch = colOfferings.some((o) => o.programmeCode.toUpperCase() === branchFilter);
@@ -521,18 +521,13 @@ export function renderM5GuidancePage(
       aliases: [],
     };
 
-    // Filter by type (aligned with official DOTE categories from https://dte.tn.gov.in/)
     if (typeFilter !== "all") {
       const doteCat = getCollegeDoteCategory(college).key;
-      if (typeFilter === "UNIVERSITY") {
-        if (doteCat !== "ANNA_UNIV_DEPT" && doteCat !== "ANNAMALAI") continue;
-      } else if (doteCat !== typeFilter) {
-        continue;
-      }
+      if (!matchesCollegeTypeFilter(college, doteCat, typeFilter, districtFilter)) continue;
     }
 
     // Filter by district
-    if (districtFilter && college.district.toLowerCase() !== districtFilter.toLowerCase()) continue;
+    if (districtFilter && !matchesCollegeDistrictFilter(college, districtFilter, typeFilter)) continue;
 
     // Filter by specific college
     if (collegeFilter && collegeFilter !== "all" && off.collegeCode !== collegeFilter) continue;
@@ -2449,18 +2444,16 @@ function renderComparisonTab(
           </div>
 
           <div class="form-group">
-            <label for="quota-select">${esc(copy.quotaLabel)}</label>
-            <select id="quota-select" name="quota" aria-label="${esc(copy.quotaLabel)}" onchange="var w=document.getElementById('quota-75-warning');if(w)w.hidden=(this.value!=='GOVT_SCHOOL_7_5');">
-              <option value="GENERAL_ACADEMIC" ${quota === "GENERAL_ACADEMIC" ? "selected" : ""}>${t("பொது (General)", "General Academic")}</option>
-              <option value="GOVT_SCHOOL_7_5" ${quota === "GOVT_SCHOOL_7_5" ? "selected" : ""}>${t("7.5% அரசுப் பள்ளி", "7.5% Govt School")}</option>
+            <label for="district-select">${t("மாவட்டம்", "District")}</label>
+            <select id="district-select" name="district" aria-label="${t("மாவட்டம்", "District")}">
+              <option value="" ${!districtFilter ? "selected" : ""}>${t("அனைத்து மாவட்டங்கள்", "All Districts")}</option>
+              ${allDistricts
+                .map(
+                  (d) =>
+                    `<option value="${esc(d)}" ${districtFilter.toLowerCase() === d.toLowerCase() ? "selected" : ""}>${esc(d)}</option>`
+                )
+                .join("")}
             </select>
-          </div>
-
-          <div id="quota-75-warning" class="quota-75-warning" role="note" ${quota === "GOVT_SCHOOL_7_5" ? "" : "hidden"} style="grid-column: 1 / -1; padding: 0.5rem 0.7rem; background: #fffbeb; border: 1px solid #f59e0b; border-left: 3px solid #d97706; border-radius: 6px; font-size: 0.8rem; color: #78350f; line-height: 1.4;">
-            ${t(
-              `<strong>7.5% ஒதுக்கீடு:</strong> ஒப்பீட்டிற்கு மட்டுமே; 6–12 அரசுப் பள்ளிச் சான்றிதழ் சரிபார்ப்பே தகுதியைத் தீர்மானிக்கும்.`,
-              `<strong>7.5% Quota:</strong> For comparison only; Std 6–12 Govt school verification determines eligibility.`
-            )}
           </div>
 
           <div class="form-group" style="grid-column: 1 / -1;">
@@ -2475,20 +2468,7 @@ function renderComparisonTab(
             </div>
           </div>
 
-          <div class="form-group">
-            <label for="district-select">${t("மாவட்டம்", "District")}</label>
-            <select id="district-select" name="district" aria-label="${t("மாவட்டம்", "District")}">
-              <option value="" ${!districtFilter ? "selected" : ""}>${t("அனைத்து மாவட்டங்கள்", "All Districts")}</option>
-              ${allDistricts
-                .map(
-                  (d) =>
-                    `<option value="${esc(d)}" ${districtFilter.toLowerCase() === d.toLowerCase() ? "selected" : ""}>${esc(d)}</option>`
-                )
-                .join("")}
-            </select>
-          </div>
-
-          <div class="form-group">
+          <div class="form-group" style="grid-column: 1 / -1;">
             <label for="branch-select">${t("துறை (Department)", "Department")}</label>
             <select id="branch-select" name="branch" aria-label="${t("துறை (Department / Branch)", "Branch / Department")}">
               <option value="" ${!branchFilter ? "selected" : ""}>${t("அனைத்துத் துறைகள்", "All Programmes")}</option>
@@ -2501,38 +2481,47 @@ function renderComparisonTab(
             </select>
           </div>
 
-          <div class="form-group">
-            <label for="round-select">${esc(copy.roundLabel)}</label>
-            <input type="hidden" name="round_explicit" id="round-explicit-input" value="${roundExplicit ? "1" : "0"}">
-            <select id="round-select" name="round" aria-label="${esc(copy.roundLabel)}" onchange="var el=document.getElementById('round-explicit-input'); if(el) el.value='1';">
-              <option value="ROUND_1" ${round === "ROUND_1" ? "selected" : ""}>${esc(copy.roundName("ROUND_1"))} (${t("இயல்புநிலை", "Default")})</option>
-              <option value="ROUND_2" ${round === "ROUND_2" ? "selected" : ""}>${esc(copy.roundName("ROUND_2"))}</option>
-              <option value="ROUND_3" ${round === "ROUND_3" ? "selected" : ""}>${esc(copy.roundName("ROUND_3"))}</option>
-              <option value="ALL" ${round === "ALL" ? "selected" : ""}>${esc(copy.roundName("ALL"))}</option>
-            </select>
-          </div>
+          <details class="m5-extra-options" ${quota === "GOVT_SCHOOL_7_5" || roundExplicit ? "open" : ""} style="grid-column: 1 / -1; margin-top: 0.15rem; padding: 0.45rem 0.7rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+            <summary style="cursor: pointer; font-size: 0.85rem; font-weight: 650; color: #0f766e; min-height: 36px; display: inline-flex; align-items: center;">
+              ⚙️ ${t("மேலும் தேர்வுகள் (ஒதுக்கீடு, சுற்று, ஆண்டு)", "More options (Quota, Round, Year)")}
+            </summary>
+            <div class="compact-search-grid" style="margin-top: 0.55rem;">
+              <div class="form-group">
+                <label for="quota-select">${esc(copy.quotaLabel)}</label>
+                <select id="quota-select" name="quota" aria-label="${esc(copy.quotaLabel)}" onchange="var w=document.getElementById('quota-75-warning');if(w)w.hidden=(this.value!=='GOVT_SCHOOL_7_5');">
+                  <option value="GENERAL_ACADEMIC" ${quota === "GENERAL_ACADEMIC" ? "selected" : ""}>${t("பொது (General)", "General Academic")}</option>
+                  <option value="GOVT_SCHOOL_7_5" ${quota === "GOVT_SCHOOL_7_5" ? "selected" : ""}>${t("7.5% அரசுப் பள்ளி", "7.5% Govt School")}</option>
+                </select>
+              </div>
 
-          <div class="form-group">
-            <label for="year-select">${t("ஆண்டு", "Year")}</label>
-            <select id="year-select" name="year" aria-label="${t("கலந்தாய்வு ஆண்டு", "Counselling Year")}">
-              ${HISTORICAL_OBSERVATIONS.getAvailableYears()
-                .map((yr) => {
-                  const cov = HISTORICAL_OBSERVATIONS.getYearCoverageSummary(yr);
-                  const totalColleges = Object.keys(COHORT_300_METADATA).length || 300;
-                  const collegeText =
-                    cov.collegeCount >= totalColleges
-                      ? String(cov.collegeCount)
-                      : `${cov.collegeCount}/${totalColleges}`;
-                  const offText = `${cov.offeringCount.toLocaleString("en-US")}/${cov.totalOfferings.toLocaleString("en-US")}`;
-                  const label = t(
-                    `${yr} (${collegeText} கல்லூரிகள் · ${offText} படிப்புகள்)`,
-                    `${yr} (${collegeText} Colleges · ${offText} Offerings)`
-                  );
-                  return `<option value="${yr}" ${year === yr ? "selected" : ""}>${esc(label)}</option>`;
-                })
-                .join("")}
-            </select>
-          </div>
+              <div class="form-group">
+                <label for="round-select">${esc(copy.roundLabel)}</label>
+                <input type="hidden" name="round_explicit" id="round-explicit-input" value="${roundExplicit ? "1" : "0"}">
+                <select id="round-select" name="round" aria-label="${esc(copy.roundLabel)}" onchange="var el=document.getElementById('round-explicit-input'); if(el) el.value='1';">
+                  <option value="ROUND_1" ${round === "ROUND_1" ? "selected" : ""}>${esc(copy.roundName("ROUND_1"))} (${t("இயல்புநிலை", "Default")})</option>
+                  <option value="ROUND_2" ${round === "ROUND_2" ? "selected" : ""}>${esc(copy.roundName("ROUND_2"))}</option>
+                  <option value="ROUND_3" ${round === "ROUND_3" ? "selected" : ""}>${esc(copy.roundName("ROUND_3"))}</option>
+                  <option value="ALL" ${round === "ALL" ? "selected" : ""}>${esc(copy.roundName("ALL"))}</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="year-select">${t("ஆண்டு", "Year")}</label>
+                <select id="year-select" name="year" aria-label="${t("கலந்தாய்வு ஆண்டு", "Counselling Year")}">
+                  ${HISTORICAL_OBSERVATIONS.getAvailableYears()
+                    .map((yr) => `<option value="${yr}" ${year === yr ? "selected" : ""}>${yr}</option>`)
+                    .join("")}
+                </select>
+              </div>
+
+              <div id="quota-75-warning" class="quota-75-warning" role="note" ${quota === "GOVT_SCHOOL_7_5" ? "" : "hidden"} style="grid-column: 1 / -1; padding: 0.5rem 0.7rem; background: #fffbeb; border: 1px solid #f59e0b; border-left: 3px solid #d97706; border-radius: 6px; font-size: 0.8rem; color: #78350f; line-height: 1.4;">
+                ${t(
+                  `<strong>7.5% ஒதுக்கீடு:</strong> ஒப்பீட்டிற்கு மட்டுமே; 6–12 அரசுப் பள்ளிச் சான்றிதழ் சரிபார்ப்பே தகுதியைத் தீர்மானிக்கும்.`,
+                  `<strong>7.5% Quota:</strong> For comparison only; Std 6–12 Govt school verification determines eligibility.`
+                )}
+              </div>
+            </div>
+          </details>
         </div>
 
         <div class="compact-search-actions">
@@ -3041,15 +3030,15 @@ function renderComparisonTab(
             <input type="hidden" name="quota" value="${quota}">
             <div class="m5-refine-fields">
               <div class="refine-field">
-                <label for="m5-toolbar-type">${t("கல்லூரி வகை (DOTE):", "College Category (DOTE):")}</label>
+                <label for="m5-toolbar-type">${t("கல்லூரி வகை:", "College Type:")}</label>
                 <select id="m5-toolbar-type" name="type" onchange="this.form.submit()">
-                  <option value="all" ${typeFilter === "all" ? "selected" : ""}>${t("அனைத்து வகைகள் (All)", "All Categories")}</option>
-                  <option value="GOVERNMENT" ${typeFilter === "GOVERNMENT" ? "selected" : ""}>${t("அரசு (Government)", "Government")}</option>
-                  <option value="AIDED" ${typeFilter === "AIDED" ? "selected" : ""}>${t("அரசு உதவிபெறும் (Govt Aided)", "Govt Aided")}</option>
-                  <option value="ANNA_UNIV_DEPT" ${typeFilter === "ANNA_UNIV_DEPT" ? "selected" : ""}>${t("அண்ணா பல்கலை வளாகம்", "Anna Univ Dept")}</option>
+                  <option value="all" ${typeFilter === "all" ? "selected" : ""}>${t("அனைத்து வகைகள்", "All Types")}</option>
+                  <option value="GOVERNMENT" ${typeFilter === "GOVERNMENT" ? "selected" : ""}>${t("அரசு", "Government")}</option>
+                  <option value="AIDED" ${typeFilter === "AIDED" ? "selected" : ""}>${t("அரசு உதவிபெறும்", "Govt Aided")}</option>
+                  <option value="ANNA_UNIV_DEPT" ${typeFilter === "ANNA_UNIV_DEPT" ? "selected" : ""}>${t("அண்ணா பல்கலை.", "Anna Univ")}</option>
                   <option value="ANNAMALAI" ${typeFilter === "ANNAMALAI" ? "selected" : ""}>${t("அண்ணாமலைப் பல்கலை", "Annamalai Univ")}</option>
-                  <option value="CONSTITUENT" ${typeFilter === "CONSTITUENT" ? "selected" : ""}>${t("உறுப்புக் கல்லூரி (Constituent)", "Constituent")}</option>
-                  <option value="SFC" ${typeFilter === "SFC" ? "selected" : ""}>${t("சுயநிதி தன்னாட்சி (SFC)", "Autonomous SFC")}</option>
+                  <option value="CONSTITUENT" ${typeFilter === "CONSTITUENT" ? "selected" : ""}>${t("உறுப்புக் கல்லூரி", "Constituent")}</option>
+                  <option value="SFC" ${typeFilter === "SFC" ? "selected" : ""}>${t("தனியார் / சுயநிதி", "Private (SFC)")}</option>
                 </select>
               </div>
               <div class="refine-field">

@@ -436,3 +436,54 @@ export const COHORT_300_METADATA: Record<string, CollegeMeta> = {
   ...COHORT_200_METADATA,
   ...COHORT_100_ADDITIONS_METADATA,
 };
+
+/** Anna University Chennai-area public university campuses expected under Chennai public/government searches. */
+export const CHENNAI_PUBLIC_UNIV_CAMPUS_CODES = new Set(["1", "2", "3", "4"]);
+
+export function matchesCollegeDistrictFilter(
+  college: { readonly code: string; readonly district?: string | null },
+  districtFilter: string,
+  typeFilter = ""
+): boolean {
+  const target = districtFilter.trim().toLowerCase();
+  if (!target) return true;
+  if ((college.district ?? "").trim().toLowerCase() === target) return true;
+  // MIT (4, Chromepet) sits in Greater Chennai and students asking for Chennai
+  // government/public colleges expect CEG (1), ACT (2), SAP (3), and MIT (4) together.
+  if (
+    target === "chennai" &&
+    typeFilter.trim().toUpperCase() === "GOVERNMENT" &&
+    CHENNAI_PUBLIC_UNIV_CAMPUS_CODES.has(college.code)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function matchesCollegeTypeFilter(
+  college: { readonly code: string; readonly type?: string | null },
+  doteCategoryKey: string,
+  typeFilter: string,
+  districtFilter = ""
+): boolean {
+  const normalizedFilter = typeFilter.trim().toUpperCase();
+  if (!normalizedFilter || normalizedFilter === "ALL") return true;
+  if (normalizedFilter === "UNIVERSITY") {
+    return (
+      doteCategoryKey === "ANNA_UNIV_DEPT" ||
+      doteCategoryKey === "ANNAMALAI" ||
+      college.type?.toUpperCase() === "UNIVERSITY"
+    );
+  }
+  if (normalizedFilter === "PRIVATE" || normalizedFilter === "SFC") {
+    return doteCategoryKey === "SFC" || college.type?.toUpperCase() === "SFC" || college.type?.toUpperCase() === "PRIVATE";
+  }
+  if (normalizedFilter === "GOVERNMENT") {
+    if (doteCategoryKey === "GOVERNMENT" || college.type?.toUpperCase() === "GOVERNMENT") return true;
+    if (districtFilter.trim().toLowerCase() === "chennai" && CHENNAI_PUBLIC_UNIV_CAMPUS_CODES.has(college.code)) {
+      return true;
+    }
+    return false;
+  }
+  return doteCategoryKey === normalizedFilter || college.type?.toUpperCase() === normalizedFilter;
+}

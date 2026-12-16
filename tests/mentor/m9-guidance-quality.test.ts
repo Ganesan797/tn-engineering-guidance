@@ -155,3 +155,31 @@ test("GQ: pending-task expiry drops the task from restored session state", () =>
   const expired = store.restoreState({ m9Mode: true, sessionId: "gq-expiry", nextTopicId: "GENERAL_ENGINEERING_AWARENESS", currentWorkspaceRevision: "gq", now: now + 5_001 });
   assert.equal(expired.m9PendingTask, undefined);
 });
+
+test("GQ: Chennai government queries list CEG, ACTech, MIT with deterministic in-chat preview and 0 Gemini calls", async () => {
+  const store = new MentorSessionStore();
+  let providerCalls = 0;
+  const spy = { name: "capture", async explain() { providerCalls += 1; return { reply: "Should not run" }; } };
+
+  const cutoffReply = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "gq-chn-cutoff", question: "197 BC Chennai govt colleges", language: "en" },
+    { env: mockEnv, sessionStore: store, explanationProvider: spy }
+  );
+  assert.equal(providerCalls, 0);
+  assert.equal(cutoffReply.route, "DETERMINISTIC");
+  assert.match(cutoffReply.reply, /College of Engineering Guindy.*\(1\)/);
+  assert.match(cutoffReply.reply, /Alagappa College of Technology.*\(2\)/);
+  assert.match(cutoffReply.reply, /Madras Institute of Technology.*\(4\)/);
+  assert.match(cutoffReply.reply, /2026 R1 min/);
+  assert.doesNotMatch(cutoffReply.reply, /\b(?:qualify|secure|best options)\b/i);
+
+  const dirReply = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "gq-chn-dir", question: "சென்னை அரசு பொறியியல் கல்லூரிகள் என்ன?", language: "ta" },
+    { env: mockEnv, sessionStore: store, explanationProvider: spy }
+  );
+  assert.equal(providerCalls, 0);
+  assert.equal(dirReply.responseStatus, "DETERMINISTIC");
+  assert.match(dirReply.reply, /\(1\)/);
+  assert.match(dirReply.reply, /\(2\)/);
+  assert.match(dirReply.reply, /\(4\)/);
+});

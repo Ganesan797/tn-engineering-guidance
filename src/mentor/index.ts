@@ -7,6 +7,7 @@ import { resolveM9EffectiveRequest } from "./m9-request-resolver.ts";
 import {
   buildM9CutoffHandoffReply,
   buildM9CollegeClarification,
+  buildM9DeterministicCollegePreview,
   buildM9DirectoryGrounding,
   detectM9ExplicitProgrammeCodes,
   detectM9NamedCollegeCodes,
@@ -1400,6 +1401,10 @@ export async function explainWithMentorAsync(
         asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|career|jobs?|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி/i.test(String(request.question ?? "")),
       })
     : null;
+  const directorySearchPreview =
+    request.m9Mode && m9Handoff && m9AnswerPolicy === "GOVERNED_DETERMINISTIC" && separated.effectiveRequest?.intent === "DIRECTORY_SEARCH"
+      ? buildM9DeterministicCollegePreview(m9Handoff, language)
+      : null;
   const selectedAnswerText = m9PracticalGuidance?.reply ?? (m9AnswerPolicy === "CLARIFICATION"
     ? m9CollegeClarification ?? (/\b(?:where do i start|where should i start|i don.t know where to begin|i.m not sure what to ask)\b|எங்கிருந்து தொடங்க|என்ன கேட்கணும்.*தெரியல|எனக்கு எது பிடிக்கும்.*தெரிய/i.test(minimizedQuestion)
       ? language === "ta"
@@ -1409,9 +1414,13 @@ export async function explainWithMentorAsync(
         ? "எந்தப் பாடப்பிரிவு அல்லது கல்லூரியைப் பற்றி அறிய விரும்புகிறீர்கள்?"
         : "Which branch or college would you like to explore?")
     : m9AnswerPolicy === "GOVERNED_DETERMINISTIC" && separated.effectiveRequest?.intent === "DIRECTORY_SEARCH"
-      ? language === "ta"
-        ? "நீங்கள் கேட்ட வடிகட்டலுடன் ஆளுகை செய்யப்பட்ட கல்லூரிப் பட்டியலை கீழே உள்ள பொத்தான் வழியாகப் பாருங்கள். இது கல்லூரி தரவரிசை அல்ல."
-        : "Use the button below to browse the governed college directory with your requested filters. This is not a college ranking."
+      ? directorySearchPreview && directorySearchPreview.lines.length > 0
+        ? (language === "ta"
+            ? `பொருந்தும் கல்லூரிகள் (மாதிரி):\n${directorySearchPreview.lines.join("\n")}\n\nமுழுப் பட்டியலையும் விருப்பப் பட்டியலையும் கீழே உள்ள பொத்தான் வழியாகப் பார்க்கலாம். இது கல்லூரி தரவரிசை அல்ல.`
+            : `Matching governed colleges:\n${directorySearchPreview.lines.join("\n")}\n\nOpen the button below to view the full list and filters. This is not a college ranking.`)
+        : language === "ta"
+          ? "நீங்கள் கேட்ட வடிகட்டலுடன் ஆளுகை செய்யப்பட்ட கல்லூரிப் பட்டியலை கீழே உள்ள பொத்தான் வழியாகப் பாருங்கள். இது கல்லூரி தரவரிசை அல்ல."
+          : "Use the button below to browse the governed college directory with your requested filters. This is not a college ranking."
       : vettedFallbackReply(true));
   if (selectedKnowledgeAnswer) {
     activeProvider = {
@@ -1419,6 +1428,10 @@ export async function explainWithMentorAsync(
       async explain() { return { reply: selectedAnswerText }; },
     };
   }
+  const validationPayload =
+    directorySearchPreview && directorySearchPreview.directoryMatches.length > 0
+      ? { ...llmPayload, directory_matches: directorySearchPreview.directoryMatches }
+      : llmPayload;
 
   try {
     const result = await activeProvider.explain({ payload: llmPayload, groundingPacket });
@@ -1449,7 +1462,17 @@ export async function explainWithMentorAsync(
       // Keep strict factual and safety validation on every path, while scoping
       // approved branch-overview disclaimer wording and LLM-only style checks
       // away from deterministic/reviewed educational responses.
-      reply = validateLlmReply(result.reply, llmPayload, groundedApprovedSnippets);
+      const validatedText = validateLlmReply(
+        result.reply,
+        validationPayload,
+        groundedApprovedSnippets,
+        directorySearchPreview?.groundedNumbers ?? []
+      );
+      // Preserve clean line breaks for deterministic college-preview bullet lists after passing strict validation.
+      reply =
+        directorySearchPreview && directorySearchPreview.lines.length > 0
+          ? result.reply.trim()
+          : validatedText;
       if (!selectedKnowledgeAnswer) {
         const maxQuestions = explicitMultiQuestionRequest ? 5 : 1;
         if (request.m9Mode && (reply.match(/[?？]/g) ?? []).length > maxQuestions) {

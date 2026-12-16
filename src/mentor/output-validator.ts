@@ -167,7 +167,8 @@ function getAllGovernedDistricts(): string[] {
 export function validateLlmReply(
   rawText: string,
   payload?: LlmContextPayload,
-  groundedEvidenceSnippets: readonly string[] = []
+  groundedEvidenceSnippets: readonly string[] = [],
+  extraAllowedNumbers: readonly number[] = []
 ): string {
   const cleaned = rawText.replace(/\s+/g, " ").trim();
   if (!cleaned) {
@@ -497,7 +498,7 @@ export function validateLlmReply(
     const allowedRounds = new Set<string>();
     const allowedCommunities = new Set<string>();
     const allowedQuotas = new Set<string>();
-    const allowedMarks: number[] = [];
+    const allowedMarks: number[] = [...extraAllowedNumbers.filter((n) => Number.isFinite(n))];
 
     for (const off of payload.selected_offerings) {
       const normalized = String(parseInt(off.college_code, 10));
