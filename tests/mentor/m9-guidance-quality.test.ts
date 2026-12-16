@@ -182,4 +182,19 @@ test("GQ: Chennai government queries list CEG, ACTech, MIT with deterministic in
   assert.match(dirReply.reply, /\(1\)/);
   assert.match(dirReply.reply, /\(2\)/);
   assert.match(dirReply.reply, /\(4\)/);
+
+  const maduraiGovt = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "gq-mdu-govt", question: "175 BC Madurai govt colleges", language: "en" },
+    { env: mockEnv, sessionStore: store, explanationProvider: spy }
+  );
+  assert.equal(providerCalls, 0);
+  assert.match(maduraiGovt.reply, /\(5010\)/, "Madurai govt query must include AURC Madurai (5010)");
+
+  const cbeGovt = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "gq-cbe-govt", question: "Coimbatore government colleges", language: "en" },
+    { env: mockEnv, sessionStore: store, explanationProvider: spy }
+  );
+  assert.equal(providerCalls, 0);
+  assert.match(cbeGovt.reply, /\(2005\)/, "Coimbatore govt query must include GCT (2005)");
+  assert.match(cbeGovt.reply, /\(2025\)/, "Coimbatore govt query must include AURC Coimbatore (2025)");
 });

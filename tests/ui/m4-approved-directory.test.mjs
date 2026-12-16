@@ -479,4 +479,7 @@ test("Chennai Government filter includes Anna University campuses CEG, ACTech, a
   assert.ok(html.includes("ACT Campus"), "Must include ACTech (2)");
   assert.ok(html.includes("MIT Campus"), "Must include MIT Chromepet (4)");
   assert.ok(!html.includes("Saveetha Engineering College"), "Must exclude self-financing colleges");
+
+  const nagapattinamGovt = render("lang=en&view=colleges&district=Nagapattinam&type=GOVERNMENT");
+  assert.ok(nagapattinamGovt.includes("3018"), "Nagapattinam Government filter must include constituent/university UCE Thirukkuvalai (3018)");
 });

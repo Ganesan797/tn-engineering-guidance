@@ -480,8 +480,18 @@ export function matchesCollegeTypeFilter(
   }
   if (normalizedFilter === "GOVERNMENT") {
     if (doteCategoryKey === "GOVERNMENT" || college.type?.toUpperCase() === "GOVERNMENT") return true;
-    if (districtFilter.trim().toLowerCase() === "chennai" && CHENNAI_PUBLIC_UNIV_CAMPUS_CODES.has(college.code)) {
-      return true;
+    // Across all Tamil Nadu districts, when a student filters government colleges in a district,
+    // include public University campuses (Anna Univ / Annamalai Univ) and Constituent campuses.
+    if (districtFilter.trim() !== "") {
+      const upperType = college.type?.toUpperCase() ?? "";
+      return (
+        doteCategoryKey === "ANNA_UNIV_DEPT" ||
+        doteCategoryKey === "ANNAMALAI" ||
+        doteCategoryKey === "CONSTITUENT" ||
+        upperType === "UNIVERSITY" ||
+        upperType === "CONSTITUENT" ||
+        CHENNAI_PUBLIC_UNIV_CAMPUS_CODES.has(college.code)
+      );
     }
     return false;
   }

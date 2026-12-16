@@ -1245,4 +1245,17 @@ test("M5 clean pre-search layout & Chennai Government listing include CEG, ACTec
   assert.ok(chennaiGovt.includes("Alagappa College of Technology"), "Must include ACTech (2)");
   assert.ok(chennaiGovt.includes("Madras Institute of Technology"), "Must include MIT (4)");
   assert.ok(!chennaiGovt.includes("College Category (DOTE):"), "Toolbar label must be clean College Type");
+
+  const cbeGovt = renderM5GuidancePage(
+    new URLSearchParams({ lang: "en", searched: "1", district: "Coimbatore", type: "GOVERNMENT" }),
+    { studentCutoff: 185, community: "BC", communitySelected: true, round: "ROUND_1", year: 2026 }
+  );
+  assert.ok(cbeGovt.includes("Government College of Technology"), "Coimbatore Govt must include GCT (2005)");
+  assert.ok(cbeGovt.includes("Anna University Regional Campus, Coimbatore"), "Coimbatore Govt must include AURC Coimbatore (2025)");
+
+  const maduraiGovt = renderM5GuidancePage(
+    new URLSearchParams({ lang: "en", searched: "1", district: "Madurai", type: "GOVERNMENT" }),
+    { studentCutoff: 175, community: "BC", communitySelected: true, round: "ROUND_1", year: 2026 }
+  );
+  assert.ok(maduraiGovt.includes("Anna University Regional Campus, Madurai"), "Madurai Govt must include AURC Madurai (5010)");
 });

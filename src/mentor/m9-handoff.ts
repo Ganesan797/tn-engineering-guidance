@@ -687,11 +687,12 @@ export function buildM9DeterministicCollegePreview(
     }
     const metaType = meta.type.toUpperCase();
     if (signal.type) {
-      const matched = hasChennaiDistrict
-        ? matchesCollegeTypeFilter(meta, metaType, signal.type, "Chennai")
-        : allowAltPublicForDistrict
-          ? metaType === "GOVERNMENT" || metaType === "UNIVERSITY" || metaType === "CONSTITUENT"
-          : metaType === signal.type;
+      const matched =
+        signal.districts.length > 0
+          ? matchesCollegeTypeFilter(meta, metaType, signal.type, signal.districts[0])
+          : allowAltPublicForDistrict
+            ? metaType === "GOVERNMENT" || metaType === "UNIVERSITY" || metaType === "CONSTITUENT"
+            : metaType === signal.type;
       if (!matched) continue;
     }
 
@@ -854,7 +855,7 @@ export function buildM9CutoffHandoffReply(
         const branchText = signal.branch ? formatM9BranchLabel(signal.branch, language) : "";
         const altLabel = formatTypeLabel(altType, language);
         return ta
-          ? `\n\nகுறிப்பு: ${distLabel} மாவட்டத்தில் தனி அரசுப் பொறியியல் கல்லூரி${branchText ? `களில் ${branchText}` : ""} இல்லை; ${altLabel} (CEG, ACT, MIT) தனியாக வகைப்படுத்தப்பட்டாலும் அரசு வளாகங்களாகக் கீழே காட்டப்படுகின்றன.`
+          ? `\n\nகுறிப்பு: ${distLabel} மாவட்டத்தில் தனி அரசுப் பொறியியல் கல்லூரி${branchText ? `களில் ${branchText}` : ""} இல்லை; ${altLabel} தனியாக வகைப்படுத்தப்பட்டாலும் அரசு வளாகங்களாகக் கீழே காட்டப்படுகின்றன.`
           : `\n\nNote: Pure Government colleges in ${distLabel}${branchText ? ` do not list ${branchText}` : " are not listed"}; ${altLabel} are classified separately under DOTE while your Government filter is preserved.`;
       })()
     : "";
