@@ -17,7 +17,7 @@ function explicitSearchPhrase(question: string): boolean {
 }
 
 function educationalQuestion(question: string): boolean {
-  return /\b(?:careers?|job|study|learn|branch|field|difference|skills?|higher study|interest|interested|prefer|design|machines?|electronics|engineering|what is engineering)\b|வேலை|படிக்க|கற்க|பிரிவின்|துறை|வித்தியாசம்|ஆர்வம்|பிடிக்கும்|விருப்பம்|பொறியியல் என்றால்/i.test(question);
+  return /\b(?:careers?|job|study|learn|branch|field|difference|skills?|higher study|interest|interested|prefer|design|machines?|electronics|engineering(?!\s+colleges?\b)|what is engineering)\b|வேலை|படிக்க|கற்க|பிரிவின்|துறை|வித்தியாசம்|ஆர்வம்|பிடிக்கும்|விருப்பம்|பொறியியல் என்றால்/i.test(question);
 }
 
 function compareQuestion(question: string): boolean {

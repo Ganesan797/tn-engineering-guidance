@@ -197,4 +197,21 @@ test("GQ: Chennai government queries list CEG, ACTech, MIT with deterministic in
   assert.equal(providerCalls, 0);
   assert.match(cbeGovt.reply, /\(2005\)/, "Coimbatore govt query must include GCT (2005)");
   assert.match(cbeGovt.reply, /\(2025\)/, "Coimbatore govt query must include AURC Coimbatore (2025)");
+
+  const trichyEngGovt = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "gq-try-eng-govt", question: "Trichy government engineering colleges", language: "en" },
+    { env: mockEnv, sessionStore: store, explanationProvider: spy }
+  );
+  assert.equal(providerCalls, 0);
+  assert.equal(trichyEngGovt.route, "DETERMINISTIC");
+  assert.match(trichyEngGovt.reply, /\(2615\)/, "Trichy government engineering colleges must include GCE Srirangam (2615)");
+  assert.match(trichyEngGovt.reply, /\(3011\)/, "Trichy government engineering colleges must include UCE BIT (3011)");
+
+  const maduraiEngGovt = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "gq-mdu-eng-govt", question: "Madurai government engineering colleges", language: "en" },
+    { env: mockEnv, sessionStore: store, explanationProvider: spy }
+  );
+  assert.equal(providerCalls, 0);
+  assert.equal(maduraiEngGovt.route, "DETERMINISTIC");
+  assert.match(maduraiEngGovt.reply, /\(5010\)/, "Madurai government engineering colleges must include AURC Madurai (5010)");
 });
