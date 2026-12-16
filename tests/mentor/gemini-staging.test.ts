@@ -194,3 +194,62 @@ test("Task 1.4 & Staging Adapter: Single pinned model (no discovery cascade), 15
   assert.equal(fallbackOn404.route, "AI_EXPLANATION_MOCK");
   assert.equal(fallbackOn404.provider, "mock");
 });
+
+test("Daily Gemini cap blocks requests cleanly after limit and falls back deterministically", async () => {
+  let fetchCalls = 0;
+  let nowMs = Date.UTC(2026, 11, 16, 10, 0, 0);
+  const capped = new GeminiStagingMentorProvider({
+    apiKey: "test-staging-key",
+    maxDailyRequests: 2,
+    nowFn: () => nowMs,
+    fetchImpl: (async () => {
+      fetchCalls += 1;
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: "This is historical Round 1 OC minimum mark 200.00 for Computer Science and Engineering (CS) at College of Engineering Guindy (1).",
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch,
+  });
+
+  const ask = () =>
+    explainWithMentorAsync(
+      {
+        intent: "EXPLAIN_CUTOFF_RECORD",
+        question: "Explain this record",
+        contextIds: ["1~CS"],
+        year: 2026,
+        round: "ROUND_1",
+        community: "OC",
+        language: "en",
+      },
+      { env: STAGING_ENV, geminiProvider: capped }
+    );
+
+  const r1 = await ask();
+  const r2 = await ask();
+  const r3 = await ask();
+  assert.equal(r1.provider, "gemini");
+  assert.equal(r2.provider, "gemini");
+  assert.equal(r3.status, "ok");
+  assert.equal(r3.responseStatus, "FALLBACK");
+  assert.equal(r3.provider, "mock");
+  assert.equal(fetchCalls, 2, "3rd call must be blocked before external Gemini fetch");
+
+  // Rolls over cleanly on next UTC day
+  nowMs += 24 * 60 * 60 * 1000;
+  const r4 = await ask();
+  assert.equal(r4.provider, "gemini");
+  assert.equal(fetchCalls, 3);
+});

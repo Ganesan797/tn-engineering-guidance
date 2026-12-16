@@ -150,3 +150,67 @@ test("M9-01 owner chat is usable at 360px, 390px and 1440px in Chrome", async (t
     } finally { chrome.kill(); }
   });
 });
+
+test("M9 open pilot preview on Render removes key prompt while retaining query-token rejection and override", async () => {
+  await withServer(
+    {
+      M9_OWNER_ENABLED: "1",
+      MENTOR_QA_ENABLED: "1",
+      MENTOR_OWNER_QA_SECRET: "ignored-during-open-preview",
+      RENDER: "true",
+    },
+    async (base) => {
+      const homeTa = await (await fetch(`${base}/?lang=ta`)).text();
+      assert.ok(homeTa.includes('href="/m5-guidance?tab=ai&lang=ta"'));
+      assert.ok(homeTa.includes("சோதனை முன்னோட்டம்"));
+      assert.ok(!homeTa.includes("உரிமையாளர் சோதனை · முன்னோட்டம்"));
+
+      const homeEn = await (await fetch(`${base}/?lang=en`)).text();
+      assert.ok(homeEn.includes('href="/m5-guidance?tab=ai&lang=en"'));
+      assert.ok(homeEn.includes("Pilot preview"));
+
+      const authRedirect = await fetch(`${base}/internal/m9-auth?lang=en`, { redirect: "manual" });
+      assert.equal(authRedirect.status, 303);
+      assert.equal(authRedirect.headers.get("location"), "/m5-guidance?tab=ai&lang=en");
+
+      const aiPage = await fetch(`${base}/m5-guidance?tab=ai&lang=en`);
+      assert.equal(aiPage.status, 200);
+      assert.ok((await aiPage.text()).includes('id="mentor-ai-q"'));
+
+      const postM9 = await fetch(`${base}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(question),
+      });
+      assert.equal(postM9.status, 200);
+      const postBody = (await postM9.json()) as { status: string; reply: string };
+      assert.equal(postBody.status, "ok");
+      assert.ok(postBody.reply.length > 0);
+
+      assert.equal((await fetch(`${base}/m5-guidance?tab=ai&qa_token=secret`)).status, 403);
+    }
+  );
+
+  await withServer(
+    {
+      M9_OWNER_ENABLED: "1",
+      MENTOR_QA_ENABLED: "1",
+      MENTOR_OWNER_QA_SECRET: "lock-it-again",
+      RENDER: "true",
+      M9_PUBLIC_PREVIEW_ENABLED: "0",
+    },
+    async (base) => {
+      assert.equal((await fetch(`${base}/m5-guidance?tab=ai&lang=en`)).status, 403);
+      assert.equal(
+        (await fetch(`${base}${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(question),
+        })).status,
+        401
+      );
+      const lockedHome = await (await fetch(`${base}/?lang=en`)).text();
+      assert.ok(lockedHome.includes('href="/internal/m9-auth"'));
+    }
+  );
+});

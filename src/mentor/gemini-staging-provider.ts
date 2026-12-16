@@ -17,6 +17,7 @@ export interface GeminiStagingOptions {
   readonly apiKey: string;
   readonly model?: string;
   readonly maxRpm?: number;
+  readonly maxDailyRequests?: number;
   readonly timeoutMs?: number;
   readonly fetchImpl?: typeof fetch;
   readonly nowFn?: () => number;
@@ -24,6 +25,7 @@ export interface GeminiStagingOptions {
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_MAX_RPM = 15;
+const DEFAULT_MAX_DAILY_REQUESTS = 200;
 const DEFAULT_TIMEOUT_MS = 25000;
 const MAX_TRANSIENT_RETRIES = 2;
 
@@ -31,6 +33,42 @@ export class StagingRateLimitError extends Error {
   constructor(message = "Staging 15 RPM rate limit reached") {
     super(message);
     this.name = "StagingRateLimitError";
+  }
+}
+
+export class StagingDailyLimitError extends Error {
+  constructor(message = "Daily live Gemini preview quota reached (rate_limit)") {
+    super(message);
+    this.name = "StagingDailyLimitError";
+  }
+}
+
+/**
+ * Tracks a UTC daily call ceiling for live Gemini requests so open preview
+ * sessions fall back deterministically once the daily budget is reached.
+ */
+export class DailyQuotaLimiter {
+  private readonly maxDailyRequests: number;
+  private readonly nowFn: () => number;
+  private currentDayKey = "";
+  private count = 0;
+
+  constructor(maxDailyRequests = DEFAULT_MAX_DAILY_REQUESTS, nowFn = () => Date.now()) {
+    this.maxDailyRequests = maxDailyRequests;
+    this.nowFn = nowFn;
+  }
+
+  public tryAcquire(): boolean {
+    const dayKey = new Date(this.nowFn()).toISOString().slice(0, 10);
+    if (dayKey !== this.currentDayKey) {
+      this.currentDayKey = dayKey;
+      this.count = 0;
+    }
+    if (this.count >= this.maxDailyRequests) {
+      return false;
+    }
+    this.count += 1;
+    return true;
   }
 }
 
@@ -128,6 +166,7 @@ export class GeminiStagingMentorProvider implements LlmExplanationProvider {
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
   private readonly limiter: SlidingWindowRateLimiter;
+  private readonly dailyLimiter: DailyQuotaLimiter;
   private readonly retryDelayMs: number;
   private useThinkingBudgetZero: boolean;
 
@@ -139,6 +178,10 @@ export class GeminiStagingMentorProvider implements LlmExplanationProvider {
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
     this.retryDelayMs = options.fetchImpl ? 10 : 1200;
     this.limiter = new SlidingWindowRateLimiter(options.maxRpm ?? DEFAULT_MAX_RPM, 60_000, options.nowFn);
+    this.dailyLimiter = new DailyQuotaLimiter(
+      options.maxDailyRequests ?? DEFAULT_MAX_DAILY_REQUESTS,
+      options.nowFn
+    );
   }
 
   private buildRequestBody(payload: LlmContextPayload, includeThinkingZero: boolean): string {
@@ -175,6 +218,9 @@ export class GeminiStagingMentorProvider implements LlmExplanationProvider {
   }
 
   public async explainWithContract(payload: LlmContextPayload): Promise<LlmProviderResult> {
+    if (!this.dailyLimiter.tryAcquire()) {
+      throw new StagingDailyLimitError();
+    }
     if (!this.limiter.tryAcquire()) {
       throw new StagingRateLimitError();
     }
@@ -291,11 +337,16 @@ export function createAuthorizedGeminiProvider(
   const apiKey = env.GEMINI_API_KEY?.trim() ?? "";
   const configuredModel =
     env.MENTOR_STAGING_MODEL?.trim() || env.MENTOR_GEMINI_MODEL?.trim() || undefined;
-  if (!sharedGeminiProvider || sharedGeminiKey !== `${apiKey}|${configuredModel ?? ""}`) {
-    sharedGeminiKey = `${apiKey}|${configuredModel ?? ""}`;
+  const rawDailyLimit = Number(env.MENTOR_GEMINI_DAILY_LIMIT ?? "");
+  const maxDailyRequests =
+    Number.isInteger(rawDailyLimit) && rawDailyLimit >= 1 ? rawDailyLimit : DEFAULT_MAX_DAILY_REQUESTS;
+  const cacheKey = `${apiKey}|${configuredModel ?? ""}|${maxDailyRequests}`;
+  if (!sharedGeminiProvider || sharedGeminiKey !== cacheKey) {
+    sharedGeminiKey = cacheKey;
     sharedGeminiProvider = new GeminiStagingMentorProvider({
       apiKey,
       model: configuredModel,
+      maxDailyRequests,
     });
   }
   return new GeminiMentorProvider(sharedGeminiProvider);

@@ -34,6 +34,7 @@ export interface StudentEntryOptions {
   readonly section?: string;
   readonly review?: boolean;
   readonly ownerPreview?: boolean;
+  readonly openAiPreview?: boolean;
   readonly maths?: string;
   readonly physics?: string;
   readonly chemistry?: string;
@@ -313,13 +314,17 @@ export function renderStudentEntryPage(
         </div>
       </section>`;
 
+      const aiHref = options.openAiPreview ? `/m5-guidance?tab=ai&lang=${language}` : "/internal/m9-auth";
+      const aiBadge = options.openAiPreview
+        ? (ta ? "சோதனை முன்னோட்டம்" : "Pilot preview")
+        : (ta ? "உரிமையாளர் சோதனை · முன்னோட்டம்" : "Owner preview · Restricted testing");
       const aiQuestionSection = `<section class="home-ai-secondary" aria-label="${ta ? "கூடுதல் கேள்வி உதவி" : "Optional question help"}">
         <p class="home-ai-secondary-label">${ta ? "ஒரு கேள்வி இருக்கிறதா?" : "Have a question?"}</p>
-        <a class="home-ai-card" href="/internal/m9-auth">
+        <a class="home-ai-card" href="${aiHref}">
           <div class="home-ai-body">
             <div class="home-ai-head">
               ${sparkleIcon}
-              <span class="home-ai-badge">${ta ? "உரிமையாளர் சோதனை · முன்னோட்டம்" : "Owner preview · Restricted testing"}</span>
+              <span class="home-ai-badge">${aiBadge}</span>
             </div>
             <strong class="home-ai-title">${ta ? "AI வழிகாட்டல்" : "AI Guidance"}</strong>
             <span class="home-ai-sub">${ta ? "விருப்பமாக ஒரு கேள்வியைக் கேட்டு ஆராயுங்கள்" : "Optionally ask a question and explore further."}</span>

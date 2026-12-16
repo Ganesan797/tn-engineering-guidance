@@ -204,7 +204,17 @@ function constantTimeEqual(a, b) {
   return timingSafeEqual(bufA, bufB);
 }
 
+function isM9OpenPreview() {
+  if (process.env.M9_OWNER_ENABLED !== "1" || process.env.MENTOR_QA_ENABLED !== "1") return false;
+  const flag = (process.env.M9_PUBLIC_PREVIEW_ENABLED ?? "").trim();
+  if (flag === "1") return true;
+  if (flag === "0") return false;
+  // Open on Render pilot deployment for invited peer testing unless explicitly locked via M9_PUBLIC_PREVIEW_ENABLED=0
+  return process.env.RENDER === "true";
+}
+
 function checkOwnerQaAccess(request, url) {
+  if (isM9OpenPreview()) return { authorized: true, setCookie: null };
   const secret = (process.env.MENTOR_OWNER_QA_SECRET ?? "").trim();
   if (!secret) return { authorized: true, setCookie: null };
   const headerToken = String(request.headers["x-mentor-qa-token"] ?? "").trim();
@@ -232,8 +242,10 @@ function checkOwnerQaAccess(request, url) {
 }
 
 function checkM9OwnerAccess(request, url) {
-  if (process.env.M9_OWNER_ENABLED !== "1" || process.env.MENTOR_QA_ENABLED !== "1" || !(process.env.MENTOR_OWNER_QA_SECRET ?? "").trim()) return false;
+  if (process.env.M9_OWNER_ENABLED !== "1" || process.env.MENTOR_QA_ENABLED !== "1") return false;
   if (url.searchParams.has("qa_token")) return false;
+  if (isM9OpenPreview()) return true;
+  if (!(process.env.MENTOR_OWNER_QA_SECRET ?? "").trim()) return false;
   const secret = process.env.MENTOR_OWNER_QA_SECRET.trim();
   const headerToken = String(request.headers["x-mentor-qa-token"] ?? "").trim();
   const cookieMatch = String(request.headers.cookie ?? "").match(/(?:^|;\s*)m9_owner_auth=([^;]+)/);
@@ -251,6 +263,11 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/internal/m9-auth") {
     const authLang = url.searchParams.get("lang") === "en" ? "en" : "ta";
     if (url.searchParams.has("qa_token")) { send(response, 403, '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Access denied</title><main style="max-width:30rem;margin:4rem auto;font:1rem system-ui;padding:1rem"><h1>Access denied</h1><p>Query tokens are not accepted. Use the <a href="/internal/m9-auth">owner sign-in form</a>.</p></main></html>'); return; }
+    if (isM9OpenPreview()) {
+      response.writeHead(303, { Location: `/m5-guidance?tab=ai&lang=${authLang}`, "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" });
+      response.end();
+      return;
+    }
     const available = process.env.M9_OWNER_ENABLED === "1" && process.env.MENTOR_QA_ENABLED === "1" && Boolean((process.env.MENTOR_OWNER_QA_SECRET ?? "").trim());
     if (!available) {
       if (request.method === "GET") {
@@ -565,6 +582,7 @@ const server = createServer(async (request, response) => {
       section: url.searchParams.get("section") ?? undefined,
       review: url.searchParams.get("review") === "1",
       ownerPreview: ownerDirectory !== null,
+      openAiPreview: isM9OpenPreview(),
     }));
     return;
   }
@@ -590,6 +608,7 @@ const server = createServer(async (request, response) => {
       chemistry: values.chemistry ?? undefined,
       review: url.searchParams.get("review") === "1",
       ownerPreview: ownerDirectory !== null,
+      openAiPreview: isM9OpenPreview(),
     }));
     return;
   }
