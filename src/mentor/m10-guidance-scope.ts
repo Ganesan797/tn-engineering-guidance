@@ -31,7 +31,9 @@ export function classifyM10GuidanceScope(question: string, pendingRankMetric = f
   if (/\b(?:verified|general\s+(?:information|guidance)|source|provenance)\b|சரிபார்க்கப்பட்டதா|பொதுவான\s*தகவலா/i.test(q) &&
       /\b(?:information|guidance|branch|college|course|programme|ece|verified|general)\b|தகவல்|பாடம்|கல்லூரி/i.test(q)) return "EVIDENCE_PROVENANCE";
   // These are questions about how to reason, not requests for a named institution's result.
+  const isInstitutionSystemComparison = /\b(?:autonomous|affiliated|govt\.?\s*aided|self[- ]?financing|university\s+campus)\b|தன்னாட்சி|இணைப்பு/i.test(q);
   if (/\b(?:college|branch|course)\b|கல்லூரி|பாடப்பிரிவு/i.test(q) &&
+      !isInstitutionSystemComparison &&
       /\b(?:versus|vs|trade[- ]?off|how\s+(?:should|do)\s+i\s+(?:think|choose)|what\s+matters)\b|எப்படி\s*யோசிக்க|எதை\s*ஒப்பிட|முக்கியமா/i.test(q)) return "COLLEGE_BRANCH_TRADEOFF";
   if ((/\b(?:syllabus|curriculum)\b|பாடத்திட்ட/i.test(q)) &&
       (/\b(?:compare|comparison|besides|apart\s+from|other\s+than|what\s+(?:else|to)\s+(?:check|compare))\b|ஒப்பிட|பெயரைத்\s*தவிர|தவிர\s*என்ன/i.test(q)) &&
@@ -56,10 +58,25 @@ export function buildM10GuidanceReply(scope: M10GuidanceScope, language: Support
       return ta
         ? "இங்கு காட்டும் வரலாற்று மதிப்பெண், குறிப்பிட்ட ஆண்டு, சுற்று, ஒதுக்கீட்டு வழி மற்றும் சமூகப் பிரிவில் அதிகாரப்பூர்வ தற்காலிக ஒதுக்கீட்டுப் பட்டியலில் கண்டறியப்பட்ட குறைந்தபட்ச மதிப்பெண். இது அதிகாரப்பூர்வ இறுதி closing cutoff அல்ல; இந்த ஆண்டு இடம் கிடைக்கும் என்ற உறுதியும் அல்ல. அந்த எண்ணின் ஆதாரமும் அளவும் பொருந்துகிறதா என்று விவரப் பக்கத்தில் சரிபார்க்கவும்."
         : "A historical mark shown here is the lowest observed mark in an official provisional allotment list for its exact year, round, quota route and category. It is not an official final closing cutoff or a promise of a seat this year. Check the record's source and metric before using it as context.";
-    case "CHOICE_ORDER":
+    case "CHOICE_ORDER": {
+      const asksChoiceOneRisk =
+        /(?:#1|choice\s*1|first\s+choice).*(?:கீழே|lower|chance|lose|போயிடுமா|பாதிக்குமா)|(?:கீழே\s*உள்ள|lower\s+choices?).*(?:chance|வாய்ப்பு|போயிடுமா|hurt)/i.test(question);
+      if (asksChoiceOneRisk) {
+        return ta
+          ? "இல்லை — நீங்கள் விரும்பும் high-cutoff கல்லூரியை #1-ல் வைப்பதால் கீழே உள்ள (#2, #3...) விருப்பங்களின் வாய்ப்பு ஒருபோதும் போகாது. TNEA ஒதுக்கீட்டில் உங்கள் தரவரிசைப்படி #1 முதல் கீழ்நோக்கி வரிசையாக இடமிருக்கிறதா என்று பார்க்கப்படும்; #1 கிடைக்காவிட்டால் #2, #3 என அடுத்த கிடைக்கும் விருப்பத்தை இயல்பாகவே பரிசீலிப்பார்கள். எனவே உண்மையான முன்னுரிமைப்படி #1 முதல் வரிசைப்படுத்துங்கள்."
+          : "No — putting a preferred high-cutoff college at #1 never hurts or cancels your chances for lower choices (#2, #3…). TNEA evaluates your preference list strictly from #1 downward: if #1 is full at your rank, #2, #3, and subsequent choices are evaluated normally. Always order choices by your genuine preference.";
+      }
+      const asksSafeOrBest =
+        /\b(?:safe|best)\b|பாதுகாப்பான|சிறந்த/i.test(question);
+      if (asksSafeOrBest) {
+        return ta
+          ? "எந்தக் கல்லூரியையும் 'பாதுகாப்பானது (safe)' என்றோ 'சிறந்த வரிசை (best order)' என்றோ முன்கூட்டி கணிக்க முடியாது; வரலாற்றுத் தரவு சேர்க்கை உத்தரவாதம் அல்ல. நீங்கள் விரும்பும் படிப்பு, கல்லூரி, பயணம் மற்றும் செலவு ஆகியவற்றைப் பார்த்து முன்னுரிமை வரிசையை நீங்களே முடிவு செய்யுங்கள்."
+          : "I cannot label options as 'safe' or arrange choices into a single 'best order', because historical observations do not guarantee this year's admission. Set your own preference order based on branch, college, travel, and cost.";
+      }
       return ta
         ? "முந்தைய கட்-ஆஃப் எண்களின் வரிசைப்படி உங்கள் விருப்பங்களைத் தானாக அடுக்க வேண்டாம். நீங்கள் உண்மையில் விரும்பும் படிப்பு, கல்லூரி, பயணம் மற்றும் செலவு ஆகியவற்றைப் பார்த்து முன்னுரிமை வரிசையை நீங்களே முடிவு செய்யுங்கள்; வரலாற்றுத் தரவு சேர்க்கை கணிப்பு அல்ல. இறுதியாகச் சமர்ப்பிக்கும் முன் நடப்பு TNEA விருப்பப் பதிவு விதிகளை அதிகாரப்பூர்வ கையேட்டில் சரிபார்க்கவும்."
         : "Do not automatically order choices by past cutoff marks. Set your own preference order after considering branch, college, travel and cost; historical observations do not predict this year's allotment. Verify the current official TNEA choice-entry rules before locking your list.";
+    }
     case "EVIDENCE_PROVENANCE":
       return ta
         ? "ஆளுகை செய்யப்பட்ட கல்லூரி–படிப்பு பட்டியல் அந்த இணைப்பு பட்டியலிடப்பட்டிருப்பதை மட்டுமே உறுதிப்படுத்தும். பாடப்பிரிவு விளக்கம் மதிப்பாய்வு செய்யப்பட்ட பொதுக் கல்வித் தகவல்; குறிப்பிட்ட கல்லூரியின் ஆய்வகம், இன்டர்ன்ஷிப் அல்லது வேலைவாய்ப்பு முடிவுக்கான ஆதாரம் அல்ல. அவற்றுக்கு அந்தக் கல்லூரியின் நடப்பு அதிகாரப்பூர்வ ஆவணத்தைத் தனியாகக் கேட்டு சரிபார்க்கவும்."

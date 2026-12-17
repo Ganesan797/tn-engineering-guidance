@@ -216,6 +216,32 @@ export function routeMentorRequest(
     };
   }
 
+  // 4b. Day-scholar / daily bus commute preference without a named unverified college -> DETERMINISTIC commute guidance
+  const hasDayScholarCommuteIntent =
+    (/(?:hostel\s*(?:fee|fees)|விடுதி(?:\s*கட்டணம்)?).*(?:கட்ட\s*முடியாது|முடியாது|cannot|can't|avoid|no\s+hostel)/i.test(question) ||
+      /(?:daily\s*(?:bus|commute|travel)|day\s*scholar|தினமும்\s*(?:பஸ்|பேருந்து|வந்து\s*போக)|வீட்டிலிருந்து\s*(?:வந்து|சென்று))/i.test(question)) &&
+    !resolveCollegeForBranchList(question, context).meta;
+  if (hasDayScholarCommuteIntent) {
+    return {
+      route: "DETERMINISTIC",
+      deterministicReason: "HISTORICAL_EXPLORATION",
+      canonicalAnswer: ta
+        ? "விடுதிக் கட்டணம் இன்றி தினசரி பேருந்து வழியாகச் சென்று வர, முதலில் உங்கள் வீடு அல்லது அருகிலுள்ள மாவட்டத்தை 'கல்லூரிகள்' அல்லது 'கட்-ஆஃப் ஒப்பீடு' பக்கத்தில் தேர்வு செய்யுங்கள். அங்கிருந்து ஒவ்வொரு கல்லூரியின் சரியான இருப்பிடம், கல்வி/பேருந்து கட்டணங்கள் மற்றும் கல்லூரிப் பேருந்து வழித்தடங்களை அந்தக் கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் தனியாகச் சரிபார்த்துப் பட்டியலிடுங்கள்."
+        : "To avoid hostel expenses and commute daily by bus, start by filtering your home or nearby district in the Colleges or Comparison tab. Then verify each college's exact location, bus routes, and separate tuition/transport charges directly from the college's official website before setting your choice order.",
+    };
+  }
+
+  // 4c. TN State welfare schemes (Tamil Pudhalvan / Pudhumai Penn) -> honest scheme-verification notice
+  if (/(?:tamil\s*pudhalvan|pudhumai\s*penn|தமிழ்\s*புதல்வன்|புதுமைப்\s*பெண்)/i.test(question)) {
+    return {
+      route: "INSUFFICIENT_EVIDENCE",
+      insufficientReason: "UNSUPPORTED_FACT_DOMAIN",
+      canonicalAnswer: ta
+        ? "தமிழ் புதல்வன் மற்றும் புதுமைப் பெண் போன்ற அரசின் மாத உதவித்தொகைத் திட்டங்களின் தனிப்பட்ட தகுதி, Std 6–12 பள்ளிச் சான்று மற்றும் கல்லூரிப் பொருத்தம் ஆகியவற்றை இந்த வழிகாட்டி உறுதிப்படுத்தாது. நடப்புத் திட்ட விதிகளையும் உங்கள் தகுதியையும் அரசின் அதிகாரப்பூர்வ அறிவிப்பு மற்றும் சேரும் கல்லூரியின் உதவித்தொகைப் பிரிவு மூலம் சரிபார்க்கவும்."
+        : "Individual eligibility and institution coverage for Tamil Nadu monthly assistance schemes such as Tamil Pudhalvan and Pudhumai Penn (including Std 6–12 school verification rules) cannot be verified by this pilot. Check current Tamil Nadu Government guidelines and confirm directly with the college's scholarship nodal officer.",
+    };
+  }
+
   // 5. Canonical FAQ Registry (Upward Movement, 7.5% Act 14/2021 scope, CSE/IT/AI&DS, First Graduate, Documents)
   // Note: college-specific hostel/placement/fee questions still route to INSUFFICIENT_EVIDENCE unless asking general 7.5% rules.
   const faqMatch = matchCanonicalFaq(question, lang);

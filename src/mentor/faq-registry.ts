@@ -7,8 +7,11 @@ export type CanonicalFaqId =
   | "CSE_IT_AIDS_DIFFERENCE"
   | "FIRST_GRADUATE"
   | "AICTE_TFW_AND_PMSS"
+  | "TFC_ONLINE_VERIFICATION"
   | "TFC_FEE_REPORTING"
   | "REQUIRED_DOCUMENTS"
+  | "ROUND_TRANSITION"
+  | "AUTONOMOUS_VS_AFFILIATED"
   | "INSTITUTION_TYPES";
 
 export interface CanonicalFaqMatch {
@@ -79,8 +82,8 @@ const FAQ_RULES: readonly FaqRule[] = [
     ],
     getAnswer: (lang) =>
       lang === "ta"
-        ? "CSE, IT மற்றும் AI&DS ஆகிய மூன்றுமே மென்பொருள் மற்றும் கணினித் துறை சார்ந்த பாடப்பிரிவுகள்: (1) CSE (Computer Science & Engineering): அடிப்படை கணினி அறிவியல், Algorithms, Operating Systems, Databases மற்றும் Software Engineering; (2) IT (Information Technology): மென்பொருள் உருவாக்கம், Networking, Web & Enterprise Systems; (3) AI&DS (Artificial Intelligence & Data Science): Data Science, Statistics, Machine Learning மற்றும் AI மாதிரிகள். உங்கள் பாட ஆர்வத்தைப் பொறுத்து தேர்வு செய்யுங்கள்."
-        : "CSE, IT, and AI&DS all belong to the computing stream: (1) CSE focuses on core computer science, algorithms, operating systems, databases, and software engineering; (2) IT emphasizes software applications, enterprise systems, networking, and web technologies; (3) AI&DS centers on data science, statistics, machine learning, and AI pipelines. Choose based on your syllabus interest.",
+        ? "CSE, IT மற்றும் AI&DS ஆகிய மூன்றுமே மென்பொருள் மற்றும் கணினித் துறை சார்ந்த பாடப்பிரிவுகள்: (1) CSE (Computer Science & Engineering): அடிப்படை கணினி அறிவியல், Algorithms, Operating Systems, Databases மற்றும் Software Engineering; (2) IT (Information Technology): மென்பொருள் உருவாக்கம், Networking, Web & Enterprise Systems; (3) AI&DS (Artificial Intelligence & Data Science): Data Science, Statistics, Machine Learning மற்றும் AI மாதிரிகள். CSBS போன்ற பிற கணினிப் பிரிவுகளுக்கு அந்தக் கல்லூரியின் பாடத்திட்டத்தையும் உங்கள் ஆர்வத்தையும் ஒப்பிட்டுத் தேர்வு செய்யுங்கள்."
+        : "CSE, IT, and AI&DS all belong to the computing stream: (1) CSE focuses on core computer science, algorithms, operating systems, databases, and software engineering; (2) IT emphasizes software applications, enterprise systems, networking, and web technologies; (3) AI&DS centers on data science, statistics, machine learning, and AI pipelines. For specializations like CSBS, compare the official college syllabus and choose based on your interest.",
   },
   {
     id: "FIRST_GRADUATE",
@@ -103,6 +106,17 @@ const FAQ_RULES: readonly FaqRule[] = [
       lang === "ta"
         ? "TNEA 2026 தகவல் கையேடு (பக். 11–12): (1) AICTE TFW திட்டம் சுயநிதி மற்றும் உதவி பெறும் கல்லூரிகளின் (SS) பிரிவுகளில் (அதிகபட்சம் 5% இடங்கள்) குடும்ப ஆண்டு வருமானம் ₹8 லட்சத்திற்குக் கீழ் உள்ள மாணவர்களுக்குக் கல்விக் கட்டணத்திற்கு மட்டும் பொருந்தும் (விடுதி/பிற கட்டணங்கள் தனி; சேர்ந்த பிறகு கல்லூரி/துறை மாற்ற அனுமதி இல்லை). (2) Post Matric Scholarship (PMSS) தகுதியுடைய SC/SCA/ST மற்றும் மதம் மாறிய கிறிஸ்தவ மாணவர்களுக்கு குடும்ப வருமானம் ₹2,50,000-க்குக் கீழ் உள்ளபோது பொருந்தும். அதிகாரப்பூர்வ விதிகளை tneaonline.org-ல் சரிபார்க்கவும்."
         : "Per the TNEA 2026 Brochure (pp. 11–12): (1) AICTE Tuition Fee Waiver (TFW) applies in Self-Financing colleges and (SS) Aided courses (up to 5% intake) for parental income < Rs. 8.0 lakhs and covers tuition fee only (other fees payable; no college/course change allowed). (2) Post Matric Scholarship (PMSS) supports eligible SC/SCA/ST and converted Christian students with parental income < Rs. 2,50,000. Verify exact eligibility on tneaonline.org.",
+  },
+  {
+    id: "TFC_ONLINE_VERIFICATION",
+    patterns: [
+      /(?:tfc|facilitation\s*cent(?:re|er)|டிஎஃப்சி).*(?:online|ஆன்லைன்|நேரில|நேர்ல|போகணுமா|visit|in[- ]?person)/i,
+      /(?:online|ஆன்லைன்|நேரில|நேர்ல).*(?:tfc|facilitation\s*cent(?:re|er)|டிஎஃப்சி)/i,
+    ],
+    getAnswer: (lang) =>
+      lang === "ta"
+        ? "TNEA விண்ணப்பப் பதிவு, சான்றிதழ் பதிவேற்றம், தரவரிசைப் பட்டியல் மற்றும் விருப்பப் பதிவு (Choice Filling & Locking) அனைத்தும் tneaonline.org வழியாக ஆன்லைனிலேயே நடைபெறும். நேரில் TFC (TNEA Facilitation Centre) மையத்திற்குச் செல்ல வேண்டியது குறிப்பிட்ட ஆவணச் சரிபார்ப்பு/உதவி தேவைப்படும்போது அல்லது 'Accept & Upward' இடத்தைத் தக்கவைக்க அசல் சான்றிதழ்களுடன் அறிக்கை செய்ய அறிவிக்கப்படும்போது மட்டுமே. உங்கள் TNEA போர்ட்டல் அறிவிப்பையும் அருகிலுள்ள TFC விவரங்களையும் tneaonline.org-ல் சரிபார்க்கவும்."
+        : "TNEA registration, certificate upload, rank lists, choice filling, and choice locking all happen online through tneaonline.org. You need to visit a TFC (TNEA Facilitation Centre) in person only when specifically scheduled for verification/support or when reporting with original certificates for 'Accept & Upward'. Always check your portal login and nearest TFC notices on tneaonline.org.",
   },
   {
     id: "TFC_FEE_REPORTING",
@@ -128,15 +142,37 @@ const FAQ_RULES: readonly FaqRule[] = [
         : "Common documents required for TNEA counselling and verification include: (1) Class 10 & Class 12 mark sheets, (2) Transfer Certificate (TC), (3) Community Certificate (if applicable), (4) Nativity Certificate (if applicable), (5) 7.5% Govt School bonafide / First Graduate Certificate (if applicable), and (6) TNEA application & allotment order. When in-person verification or Accept & Upward reporting is required, original certificates are verified at designated TFC (TNEA Facilitation Centre) centres; check your nearest TFC and official checklist on tneaonline.org.",
   },
   {
-    id: "INSTITUTION_TYPES",
+    id: "ROUND_TRANSITION",
     patterns: [
-      /(?:govt\.?\s*aided|aided|self[\s-]*financing|sfc)\b.*(?:difference|diff|வேறுபாடு|வித்தியாசம்|என்ன)/i,
-      /(?:உதவி\s*பெறும்|சுயநிதி).*(?:வேறுபாடு|வித்தியாசம்|என்ன|difference)/i,
+      /(?:round\s*1|ரவுண்ட்\s*1|முதல்\s*சுற்று).*(?:round\s*2|ரவுண்ட்\s*2|இரண்டாம்\s*சுற்று|அடுத்த\s*சுற்று)/i,
+      /(?:round\s*2|ரவுண்ட்\s*2|இரண்டாம்\s*சுற்று).*(?:மாற|shift|move|change|switch|participate|join)/i,
     ],
     getAnswer: (lang) =>
       lang === "ta"
-        ? "TNEA-வில் கல்லூரி வகைகள்: (1) அரசு / பல்கலைக்கழகக் கல்லூரிகள் (Government / University): அரசால் அல்லது அண்ணா பல்கலைக்கழகத்தால் நேரடியாக நடத்தப்படுபவை; (2) அரசு உதவி பெறும் கல்லூரிகள் (Govt Aided): அரசு நிதியுதவியுடன் Aided பிரிவுகளையும், சில இடங்களில் Self-Financing (SFC) பிரிவுகளையும் கொண்டவை; (3) சுயநிதி கல்லூரிகள் (Self-Financing / SFC): தனியார் அறக்கட்டளைகளால் நடத்தப்படுபவை. ஒவ்வொரு கல்லூரி மற்றும் பிரிவின் சரியான கல்வி/விடுதி கட்டணங்களை அதிகாரப்பூர்வ DOTE / tneaonline.org மற்றும் கல்லூரி இணையதளத்தில் சரிபார்க்கவும்."
-        : "TNEA institution types: (1) Government / University colleges are run directly by the State Government or Anna University; (2) Government Aided colleges receive state aid for Aided branches and may also offer Self-Financing (SFC) branches; (3) Self-Financing (SFC) colleges are privately managed. Always verify exact tuition and hostel fees on the official DOTE / tneaonline.org portal and the college's official website.",
+        ? "Round 1-ல் தற்காலிக இடம் ஒதுக்கப்பட்டால், அதே சுற்றில் 'Accept & Join' (கல்லூரியில் சேர), 'Accept & Upward' (அந்த சுற்றின் மேல் விருப்பத்திற்கு நகர), அல்லது அதிகாரப்பூர்வ விதிகளின் கீழ் 'Decline & Move to Next Round' போன்ற உரிய விருப்பத்தைத் தேர்வு செய்ய வேண்டும் — ஒரு சுற்றில் இடத்தை உறுதி செய்து சேர்ந்த பிறகு அடுத்த சுற்றிற்குச் செல்ல முடியாது. நடப்பு ஆண்டு Round 1 → Round 2 விதிகள் மற்றும் காலக்கெடுவை tneaonline.org தகவல் கையேட்டில் உறுதிப்படுத்தவும்."
+        : "When provisionally allotted a seat in Round 1, you must choose an official confirmation option within the portal deadline (such as 'Accept & Join', 'Accept & Upward' within that round, or 'Decline & Move to Next Round' as permitted under current rules) — once you accept and join a seat, you cannot move to Round 2. Verify exact Round 1 to Round 2 eligibility rules and deadlines in the current brochure on tneaonline.org.",
+  },
+  {
+    id: "AUTONOMOUS_VS_AFFILIATED",
+    patterns: [
+      /(?:autonomous|தன்னாட்சி).*(?:affiliated|anna\s*university|இணைப்பு|syllabus|exam|பாடத்திட்ட|தேர்வு)/i,
+      /(?:affiliated|anna\s*university\s*affiliated|இணைப்பு).*(?:autonomous|தன்னாட்சி)/i,
+    ],
+    getAnswer: (lang) =>
+      lang === "ta"
+        ? "தன்னாட்சி (Autonomous) கல்லூரிகளுக்கும் அண்ணா பல்கலைக்கழக இணைப்புப் பெற்ற (Affiliated) கல்லூரிகளுக்கும் பட்டம் (Degree) அண்ணா பல்கலைக்கழகத்தால் வழங்கப்பட்டாலும் முக்கிய வேறுபாடுகள் உள்ளன: (1) பாடத்திட்டம் (Syllabus): இணைப்புக் கல்லூரிகள் அண்ணா பல்கலைக்கழகத்தின் பொதுவான பாடத்திட்டத்தைப் பின்பற்றும்; தன்னாட்சி கல்லூரிகள் தொழில்துறை தேவைக்கேற்ப பாடத்திட்டத்தை மாற்றியமைக்கும் உரிமை கொண்டவை; (2) தேர்வு (Exams): இணைப்புக் கல்லூரிகளில் பல்கலைக்கழகப் பொது செமஸ்டர் தேர்வுகள் நடைபெறும்; தன்னாட்சி கல்லூரிகள் கல்லூரி அளவில் வினாத்தாள் மற்றும் மதிப்பீட்டு முறைகளை நடத்தும். குறிப்பிட்ட கல்லூரியின் நடப்பு பாடத்திட்டத்தை அதன் அதிகாரப்பூர்வ இணையதளத்தில் சரிபார்க்கவும்."
+        : "Both Autonomous and Affiliated colleges award Anna University degrees, but differ in curriculum and assessment: (1) Syllabus: Affiliated colleges follow Anna University's uniform syllabus, whereas Autonomous colleges frame and update their own syllabus within university/UGC norms; (2) Exams: Affiliated colleges take centralized Anna University semester exams, whereas Autonomous colleges set internal question papers and conduct exams locally. Check each college's official syllabus document before deciding.",
+  },
+  {
+    id: "INSTITUTION_TYPES",
+    patterns: [
+      /(?:govt\.?\s*aided|aided|self[\s-]*financing|sfc|university\s*campus|autonomous\s*private)\b.*(?:difference|diff|வேறுபாடு|வித்தியாசம்)/i,
+      /(?:உதவி\s*பெறும்|சுயநிதி|அரசு.*(?:உதவி|சுயநிதி|பல்கலை|தன்னாட்சி)).*(?:வேறுபாடு|வித்தியாசம்|difference|\bvs\b|versus)/i,
+    ],
+    getAnswer: (lang) =>
+      lang === "ta"
+        ? "TNEA-வில் கல்லூரி வகைகள்: (1) அரசு / பல்கலைக்கழக வளாகக் கல்லூரிகள் (Government / Anna Univ & Constituent): அரசால் அல்லது பல்கலைக்கழகத்தால் நேரடியாக நடத்தப்படுபவை; (2) அரசு உதவி பெறும் கல்லூரிகள் (Govt Aided): அரசு நிதியுதவியுடன் Aided பிரிவுகளையும், சில கல்லூரிகளில் Self-Financing (SS) பிரிவுகளையும் கொண்டவை; (3) சுயநிதி கல்லூரிகள் (Self-Financing / Autonomous Private): தனியார் அறக்கட்டளைகளால் நடத்தப்படுபவை — இதில் தன்னாட்சி (Autonomous) என்பது பாடத்திட்ட/தேர்வு சுயாட்சியைக் குறிக்கும், கல்லூரி வகையை அல்ல. ஒவ்வொரு கல்லூரி மற்றும் பிரிவின் சரியான கட்டணத்தை DOTE / tneaonline.org மற்றும் கல்லூரி இணையதளத்தில் சரிபார்க்கவும்."
+        : "TNEA institution categories: (1) Government & University/Constituent campuses are directly run by the State Government or Anna/Annamalai University; (2) Government-Aided colleges receive state aid for Aided programmes and may also run Self-Financing (SS) streams; (3) Self-Financing (Private) colleges are trust-managed — 'Autonomous' is an academic/exam status granted to eligible colleges, not a separate TNEA ownership type. Verify exact fees per stream on DOTE / tneaonline.org and each college's official site.",
   },
 ];
 
@@ -149,7 +185,17 @@ const CONCESSION_IDS = new Set<CanonicalFaqId>([
 export function matchCanonicalFaq(question: string, lang: SupportedLanguage): CanonicalFaqMatch | null {
   const normalized = question.trim();
   if (!normalized) return null;
+  const isCodingAnxietyOnly =
+    /(?:coding.*(?:தெரியாது|பயம்|சமாளிக்க|manage)|(?:no|zero|don't\s+know|new\s+to)\s+coding|நிரலாக்கம்\s*தெரியாது)/i.test(normalized) &&
+    !/\b(?:difference|differ|compare|comparison|scope|same|vs|versus)\b|ஒரே\s*படிப்பா|வித்தியாசம்|வேறுபாடு|அதிக\s*scope/i.test(normalized);
   const matched = FAQ_RULES.filter((rule) => {
+    if (
+      rule.id === "CSE_IT_AIDS_DIFFERENCE" &&
+      (isCodingAnxietyOnly ||
+        !/\b(?:difference|differ|compare|comparison|better|scope|same|vs|versus)\b|ஒரே\s*படிப்பா|வித்தியாசம்|வேறுபாடு|அதிக\s*scope|எது\s*(?:சிறந்தது|நல்லது)/i.test(normalized))
+    ) {
+      return false;
+    }
     if (
       rule.id === "UPWARD_MOVEMENT" &&
       !/\bupward\s+movement\b|மேல்நோக்கிய|அப்வேர்ட்/i.test(normalized) &&

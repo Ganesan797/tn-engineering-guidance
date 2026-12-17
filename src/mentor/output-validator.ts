@@ -164,15 +164,29 @@ function getAllGovernedDistricts(): string[] {
  * 3) Entity fidelity: any cited college code must belong to supplied selected_offerings
  * 4) Numeric fidelity: any cited mark/decimal/3-digit score must match supplied observed_marks or canonical constants
  */
+const STRAY_NON_TAMIL_LATIN_SCRIPT_RE =
+  /[\u4E00-\u9FFF\u3400-\u4DBF\u0400-\u04FF\u0980-\u09FF\u0900-\u097F\u0600-\u06FF]/u;
+const MIXED_TAMIL_LATIN_CORRUPTION_RE =
+  /[\u0B80-\u0BFF][a-z]|[\u0B80-\u0BFF]{2,}\s+(?:cent|tion|ment|ance|ence)(?=[\s.,!?]|$)/u;
+
 export function validateLlmReply(
   rawText: string,
   payload?: LlmContextPayload,
   groundedEvidenceSnippets: readonly string[] = [],
   extraAllowedNumbers: readonly number[] = []
 ): string {
-  const cleaned = rawText.replace(/\s+/g, " ").trim();
+  const cleaned = rawText
+    .replace(new RegExp(STRAY_NON_TAMIL_LATIN_SCRIPT_RE.source, "gu"), "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!cleaned) {
     throw new UnsafeModelOutputError("Empty model reply", "OTHER_VALIDATOR_ERROR");
+  }
+  if (MIXED_TAMIL_LATIN_CORRUPTION_RE.test(cleaned)) {
+    throw new UnsafeModelOutputError(
+      "Generated text contained mixed Tamil-Latin subword corruption",
+      "OTHER_VALIDATOR_ERROR"
+    );
   }
   if (UNSAFE_OUTPUT_PATTERNS.some((re) => re.test(cleaned))) {
     throw new UnsafeModelOutputError(

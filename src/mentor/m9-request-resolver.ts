@@ -21,6 +21,10 @@ function educationalQuestion(question: string): boolean {
 }
 
 function compareQuestion(question: string): boolean {
+  const isRoundTransitionOnly =
+    /(?:round\s*1|ரவுண்ட்\s*1|முதல்\s*சுற்று).*(?:round\s*2|ரவுண்ட்\s*2|இரண்டாம்\s*சுற்று)|(?:round\s*2|ரவுண்ட்\s*2|இரண்டாம்\s*சுற்று).*(?:மாற|shift|move|change|switch)/i.test(question) &&
+    !/\b(?:cut[\s-]?off|marks?|rank|OC|BCM?|MBC|SCA?|ST)\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை/i.test(question);
+  if (isRoundTransitionOnly) return false;
   return /\b(?:cut[\s-]?off|marks?|rank|round|allotment|historical|past\s+admission|previous[- ]year)\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை|சுற்று|ஒதுக்கீடு|வரலாற்று/i.test(question) ||
     (/\b(?:compare|comparison)\b/i.test(question) && /\b(?:cutoff|cut-off|marks?|rank|round|allotment|historical|previous[- ]year)\b/i.test(question)) ||
     (/(?:\b\d{2,3}(?:\.\d{1,2})?\b[\s\S]*\b(?:OC|BCM?|MBC|SCA?|ST)\b|\b(?:OC|BCM?|MBC|SCA?|ST)\b[\s\S]*\b\d{2,3}(?:\.\d{1,2})?\b)/i.test(question)) ||
@@ -71,11 +75,12 @@ export function resolveM9EffectiveRequest(input: {
   const requestedDistricts = detected.districts.length
     ? detected.districts
     : explicitDistricts;
-  const anyType = /\b(?:any|all)\s+(?:college\s+)?types?\b|எல்லா வகை(?:யான)? கல்லூரி|எந்த வகை கல்லூரி/i.test(q);
+  const anyType = /\b(?:any|all)\s+(?:types?\s+of\s+)?(?:college\s+)?(?:types?|colleges?)\b|(?:எல்லா|அனைத்து)\s*(?:type|வகை(?:யான)?)\s*(?:colleges?|கல்லூரி)|எந்த\s*வகை\s*கல்லூரி/i.test(q);
   const anyDistrict = /\b(?:anywhere|any district|no district preference)\b|எந்த மாவட்டமாக இருந்தாலும்/i.test(q);
   const anyBranch = /\b(?:any branch|all branches|no branch preference)\b|எந்தப் பிரிவாக இருந்தாலும்/i.test(q);
   const useSearchTerms = !conceptualScope && (searchQualified || !educational);
-  const clearType = useSearchTerms && (anyType || (negated.institutionType && !positiveType));
+  const negatedFull = hasNegatedM9SearchFilter(q);
+  const clearType = useSearchTerms && (anyType || ((negated.institutionType || negatedFull.institutionType) && !positiveType));
   const clearDistrict = useSearchTerms && (anyDistrict || (negated.district && requestedDistricts.length === 0));
   const clearBranch = useSearchTerms && (anyBranch || (negated.branch && !positiveBranch));
   const searchDistricts = useSearchTerms ? requestedDistricts : [];
@@ -121,7 +126,7 @@ export function resolveM9EffectiveRequest(input: {
   };
   const clearOperation = clearType || clearDistrict || clearBranch;
   const filterMention = searchDistricts.length > 0 || searchBranch || searchType || clearOperation;
-  const correction = /\b(?:actually|instead|rather|correction|change|switch|not|don't|without|avoid|vendaam|vendam|venam)\b|பதிலாக|மாற்று|வேண்டாம்/i.test(q);
+  const correction = /\b(?:actually|instead|rather|correction|change|switch|not|don't|didn't|without|avoid|vendaam|vendam|venam)\b|பதிலாக|மாற்று|வேண்டாம்|சொல்லவே\s*இல்ல(?:ை)?|கேட்கவில்லை|கேக்கல/i.test(q);
   const unknownLocation = searchQualified && !detected.districts.length &&
     /\b(?:in|near|around|district(?:\s+of)?)\s+[A-Z][\p{L}-]+/iu.test(q);
   const ambiguous = ambiguousCollegeReference || unknownLocation || (correction && !filterMention && Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType));

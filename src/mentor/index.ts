@@ -545,17 +545,35 @@ function handleNonExplanationOrLimit(
     return res;
   }
 
+  const rawQuestionForScope = String(request.question ?? minimizedQuestion);
   const m10Scope = request.m9Mode
     ? classifyM10GuidanceScope(minimizedQuestion, separated.effectiveRequest?.pendingTask?.missingSlots.includes("metricType"))
     : null;
   if (m10Scope) {
     const governedMetric = m10Scope === "RANK_METRIC" || m10Scope === "HISTORICAL_MEANING" || m10Scope === "CHOICE_ORDER";
-    const reply = buildM10GuidanceReply(
+    let reply = buildM10GuidanceReply(
       m10Scope,
       language,
       separated.explicitPreferences.branchInterest?.split(",")[0],
-      minimizedQuestion,
+      rawQuestionForScope,
     );
+    let choiceExtraActions: ReturnType<typeof proposeM9HandoffActions> = [];
+    if (m10Scope === "CHOICE_ORDER") {
+      const m9ChoiceHandoff = detectM9Stage3Handoff(
+        rawQuestionForScope,
+        m9HandoffPreferences(separated),
+        separated.effectiveRequest
+      );
+      if (m9ChoiceHandoff.cutoff !== null && m9ChoiceHandoff.community !== null) {
+        const preview = buildM9DeterministicCollegePreview(m9ChoiceHandoff, language);
+        if (preview.lines.length > 0) {
+          reply += language === "ta"
+            ? `\n\nஉங்கள் கட்-ஆஃப் மதிப்பெண்ணுக்கு அருகிலுள்ள 2026 சுற்று-1 மாதிரிப் பட்டியல் (அதிகம் → குறைவு; இது தரவரிசை அல்லது சேர்க்கை உத்தரவாதம் அல்ல):\n${preview.lines.join("\n")}\n\nசரியான மற்றும் முழுமையான விருப்பப் பட்டியல் (Choice List) தயாரிக்க, பிற கல்லூரிகளையும் சுற்றுகளையும் கீழே உள்ள முழுப் பட்டியல் பொத்தானில் சரிபார்க்கவும்.`
+            : `\n\nSample 2026 Round 1 colleges around your cutoff (high to low — not a ranking or admission guarantee):\n${preview.lines.join("\n")}\n\nTo prepare a proper choice list across all colleges and rounds, check the full deterministic comparison list below.`;
+        }
+        choiceExtraActions = proposeM9HandoffActions(m9ChoiceHandoff, language);
+      }
+    }
     const responseStatus = governedMetric ? "DETERMINISTIC" : "REVIEWED_EDUCATIONAL";
     const nextConv = recordServerTurn(temporaryConversation, minimizedQuestion, reply, responseStatus);
     sessionStore.saveTurn(request.sessionId, nextConv);
@@ -578,6 +596,7 @@ function handleNonExplanationOrLimit(
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
         includeOfficialGuidance: governedMetric,
         includeReset: nextConv.turnCount > 0,
+        ...(choiceExtraActions.length > 0 ? { extraActions: choiceExtraActions } : {}),
       }),
       suggestedFollowUps: [],
       officialEscalation: null,
@@ -612,20 +631,34 @@ function handleNonExplanationOrLimit(
     const m9HandoffEarly = request.m9Mode
       ? detectM9Stage3Handoff(minimizedQuestion, m9HandoffPreferences(separated), separated.effectiveRequest)
       : null;
+    const rawEarlyQuestion = String(request.question ?? minimizedQuestion);
+    const isSystemOrGeneralCollegeQuery =
+      /\b(?:autonomous|affiliated|govt\.?\s*aided|self[- ]?financing|university\s+campus)\b|தன்னாட்சி|இணைப்பு|tamil\s*pudhalvan|pudhumai\s*penn|தமிழ்\s*புதல்வன்|புதுமைப்\s*பெண்/i.test(rawEarlyQuestion) ||
+      /(?:hostel\s*(?:fee|fees)|விடுதி(?:\s*கட்டணம்)?).*(?:கட்ட\s*முடியாது|முடியாது|cannot|can't|avoid|no\s+hostel)|(?:daily\s*(?:bus|commute|travel)|day\s*scholar|தினமும்\s*(?:பஸ்|பேருந்து|வந்து\s*போக)|வீட்டிலிருந்து)/i.test(rawEarlyQuestion);
+    const unresolvedCollegeMention =
+      m9HandoffEarly &&
+      m9HandoffEarly.explicitCollegeCodes.length === 0 &&
+      !isSystemOrGeneralCollegeQuery &&
+      /\b(?:college|institute|university|campus)\b|கல்லூரி|பல்கலைக்கழக/i.test(minimizedQuestion);
     const m9EarlyGrounding = request.m9Mode && m9HandoffEarly && context.selected_evidence.length === 0
       ? buildM9DirectoryGrounding({ signal: m9HandoffEarly, question: minimizedQuestion, language })
       : null;
-    const m9EarlyPractical = request.m9Mode && m9HandoffEarly
+    const allowEarlyPractical =
+      request.m9Mode &&
+      m9HandoffEarly &&
+      !isSystemOrGeneralCollegeQuery &&
+      (m9HandoffEarly.explicitCollegeCodes.length > 0 ||
+        (routed.route === "INSUFFICIENT_EVIDENCE" && routed.insufficientReason === "UNSUPPORTED_FACT_DOMAIN"));
+    const m9EarlyPractical = allowEarlyPractical
       ? buildM9PracticalGuidance({
-          question: String(request.question ?? minimizedQuestion),
+          question: rawEarlyQuestion,
           language,
           colleges: (m9EarlyGrounding?.directoryMatches ?? []).filter((college) =>
             m9HandoffEarly.explicitCollegeCodes.includes(college.college_code)
           ),
           branchOverviews: m9EarlyGrounding?.branchOverviews ?? [],
-          hasUnresolvedCollegeReference: m9HandoffEarly.explicitCollegeCodes.length === 0 &&
-            /\b(?:college|institute|university|campus)\b|கல்லூரி|பல்கலைக்கழக/i.test(minimizedQuestion),
-          asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|career|jobs?|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி/i.test(String(request.question ?? "")),
+          hasUnresolvedCollegeReference: Boolean(unresolvedCollegeMention),
+          asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|career|jobs?|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி/i.test(rawEarlyQuestion),
         })
       : null;
     const replyText = m9EarlyPractical?.reply ?? routed.canonicalAnswer ?? "";
@@ -1065,7 +1098,11 @@ export async function explainWithMentorAsync(
     const handoffPacket = buildMentorGroundingPacket(separated, context, {
       retrievalStatus: "NOT_INVOKED",
     });
-    const handoffReply = buildM9CutoffHandoffReply(m9Handoff, language);
+    const handoffReply = buildM9CutoffHandoffReply(
+      m9Handoff,
+      language,
+      String(request.question ?? minimizedQuestion)
+    );
     const nextConv = recordServerTurn(
       temporaryConversation,
       "[cutoff-comparison-handoff]",
@@ -1377,6 +1414,7 @@ export async function explainWithMentorAsync(
             m9Handoff.explicitCollegeCodes.includes(entry.college_code) && entry.matching_branches.includes(m9Handoff.branch!)
           )),
         hasUnresolvedInstitutionReference: (m9Handoff?.explicitCollegeCodes.length ?? 0) === 0 &&
+          !/\b(?:autonomous|affiliated|govt\.?\s*aided|self[- ]?financing|university\s+campus)\b|தன்னாட்சி|இணைப்பு/i.test(minimizedQuestion) &&
           /\b(?:college|institute|university|campus)\b|கல்லூரி|பல்கலைக்கழக/i.test(minimizedQuestion) &&
           /\b(?:offer|list|have|syllabus|curriculum|placement|fees?|labs?)\b|உள்ளதா|இருக்கிறதா/i.test(minimizedQuestion),
         hasAmbiguousInstitutionReference: hasAmbiguousM9CollegeMention(minimizedQuestion),
@@ -1397,6 +1435,7 @@ export async function explainWithMentorAsync(
         branchOverviews: llmPayload.branch_overviews ?? [],
         requestedBranchCodes: requestedM9Branches,
         hasUnresolvedCollegeReference: m9Handoff.explicitCollegeCodes.length === 0 &&
+          !/\b(?:autonomous|affiliated|govt\.?\s*aided|self[- ]?financing|university\s+campus)\b|தன்னாட்சி|இணைப்பு/i.test(minimizedQuestion) &&
           /\b(?:college|institute|university|campus)\b|கல்லூரி|பல்கலைக்கழக/i.test(minimizedQuestion),
         asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|career|jobs?|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி/i.test(String(request.question ?? "")),
       })

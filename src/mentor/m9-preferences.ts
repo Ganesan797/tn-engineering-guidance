@@ -9,10 +9,16 @@ const concepts = {
   constraints: [["commute from home", /commut|near home|travel|வீட்டிலிருந்து|பயண/i], ["budget to check", /budget|afford|செலவு|கட்டணம்/i], ["family responsibilities", /family respons|குடும்பப் பொறுப்பு/i], ["government colleges", /\bgovt\.?\s*(?:college|clg)|government\s*college|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?கல்லூரி/i]],
 } as const;
 
+const SCHOOL_HISTORY_RE = /(?:private|govt\.?|government|aided|self[- ]?financing)\s*schools?|(?:அரசுப்?|தனியார்|உதவி\s*பெறும்)\s*பள்ளி(?:கள்|யில்|களில்)?/gi;
+const CLEAR_GOVT_CONSTRAINT_RE =
+  /\b(?:any|all)\s+(?:types?\s+of\s+)?(?:college\s+)?(?:types?|colleges?)\b|(?:எல்லா|அனைத்து)\s*(?:type|வகை(?:யான)?)\s*(?:colleges?|கல்லூரி)|எந்த\s*வகை\s*கல்லூரி|\b(?:not|no|never|don't|didn't|did\s+not|without|avoid)\b[^.;,!?]{0,28}\b(?:govt\.?|government)\b|\b(?:govt\.?|government)\s*(?:college|clg)?[^.;,!?]{0,28}(?:சொல்லவே\s*இல்ல(?:ை)?|சொல்லல|கேட்கவில்லை|கேக்கல|வேண்டாம்|இல்லை|இல்ல|not|vendaam)|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?கல்லூரி[^.;,!?]{0,24}(?:வேண்டாம்|இல்லை|இல்ல|சொல்லவே\s*இல்ல(?:ை)?|கேட்கவில்லை|கேக்கல)/i;
+
 export function updateM9Preferences(prior: StudentPreferenceContext, question: string, edited?: StudentPreferenceContext): StudentPreferenceContext {
   const result: Record<string, string> = {};
+  const clearGovt = !edited && CLEAR_GOVT_CONSTRAINT_RE.test(question);
   for (const [field, choices] of Object.entries(concepts)) {
-    const input = edited ? String(edited[field as keyof StudentPreferenceContext] ?? "") : question;
+    const rawInput = edited ? String(edited[field as keyof StudentPreferenceContext] ?? "") : question;
+    const input = field === "constraints" && !edited ? rawInput.replace(SCHOOL_HISTORY_RE, " ") : rawInput;
     // In a correction, the discarded preference must not be read as a fresh interest.
     const interestInput = field === "interests" && !edited
       ? (() => {
@@ -22,10 +28,24 @@ export function updateM9Preferences(prior: StudentPreferenceContext, question: s
           return input.split(/\binstead of\b/i)[0];
         })()
       : input;
-    const labels = choices.filter(([label, re]) => (re.test(interestInput) || interestInput.includes(label)) && !(field === "interests" && label === "computing" && /new to coding|no coding|coding தெரியாது|நிரலாக்கம் தெரியாது/i.test(interestInput))).map(([label]) => label);
+    const labels = choices
+      .filter(([label, re]) => (re.test(interestInput) || interestInput.includes(label)) && !(field === "interests" && label === "computing" && /new to coding|no coding|coding தெரியாது|நிரலாக்கம் தெரியாது/i.test(interestInput)))
+      .map(([label]) => label)
+      .filter((label) => !(field === "constraints" && clearGovt && label === "government colleges"));
     const replace = edited || /instead|actually|correction|rather|பதிலாக|திருத்த/i.test(input);
-    if (edited || labels.length) result[field] = !replace && field === "interests" ? [...new Set([...(prior.interests ?? "").split(", ").filter(Boolean), ...labels])].join(", ") : labels.join(", ");
-    else if (prior[field as keyof StudentPreferenceContext]) result[field] = String(prior[field as keyof StudentPreferenceContext]);
+    if (edited || labels.length) {
+      result[field] = !replace && field === "interests" ? [...new Set([...(prior.interests ?? "").split(", ").filter(Boolean), ...labels])].join(", ") : labels.join(", ");
+    } else if (prior[field as keyof StudentPreferenceContext]) {
+      if (field === "constraints" && clearGovt) {
+        const remaining = String(prior.constraints)
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => Boolean(s) && s !== "government colleges");
+        if (remaining.length > 0) result[field] = remaining.join(", ");
+      } else {
+        result[field] = String(prior[field as keyof StudentPreferenceContext]);
+      }
+    }
   }
   return result;
 }
