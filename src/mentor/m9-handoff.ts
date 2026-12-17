@@ -190,11 +190,18 @@ function isNegatedOccurrence(question: string, index: number, length: number): b
   let latestCue = -1;
   while ((cue = positiveCue.exec(before)) !== null) latestCue = Math.max(latestCue, cue.index + cue[0].length);
   if (latestCue >= 0) before = before.slice(latestCue);
-  const after = question.slice(index + length, index + length + 32);
+  const after = question.slice(index + length, index + length + 48);
   const afterClause = after.split(/[;,.!?]|\b(?:but|however|instead)\b/i, 1)[0] ?? "";
-  return /\b(?:not|no|never|don't|didn't|without|avoid|exclude|vendaam|vendam|venam)\b|வேண்டாம்|இல்லாமல்|தவிர/i.test(before) ||
+  return /\b(?:not|no|never|don't|didn't|did\s+not|without|avoid|exclude|vendaam|vendam|venam)\b|வேண்டாம்|இல்லாமல்|தவிர|சொல்லவே\s*இல்ல(?:ை)?|கேட்கவில்லை|கேக்கல/i.test(before) ||
     /^\s*(?:is\s+)?(?:not|no|வேண்டாம்|இல்லை|vendaam|vendam|venam)\b/i.test(afterClause) ||
-    /\b(?:not|no|don't|didn't|without|vendaam|vendam|venam)\b|வேண்டாம்|இல்லை\s*$/i.test(afterClause);
+    /\b(?:not|no|don't|didn't|did\s+not|without|vendaam|vendam|venam)\b|வேண்டாம்|தேவையில்லை|(?:சொல்லவே\s*இல்ல(?:ை)?|சொல்லல|கேட்கவில்லை|கேக்கல|இல்லை|இல்ல)(?=$|[\s,;.!?-])|\bஇல்ல$/iu.test(afterClause);
+}
+
+function stripSchoolHistoryMentions(question: string): string {
+  return question.replace(
+    /(?:private|govt\.?|government|aided|self[- ]?financing)\s*schools?|(?:அரசுப்?|தனியார்|உதவி\s*பெறும்)\s*பள்ளி(?:கள்|யில்|களில்)?/gi,
+    " "
+  );
 }
 
 function firstPositiveMatch(question: string, pattern: RegExp): RegExpExecArray | null {
@@ -227,12 +234,13 @@ export function hasNegatedM9SearchFilter(question: string): { district: boolean;
     });
   const branch = BRANCH_RULES.some((item) => hasNegatedMatch(question, item.pattern)) ||
     [...VALID_BRANCHES].some((code) => code.length >= 3 && hasNegatedMatch(question, new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, "iu")));
+  const typeText = stripSchoolHistoryMentions(question);
   const institutionType = [
     /\b(?:govt\.?\s*)?aided\b|அரசு\s*உதவி/i,
     /\b(?:university|constituent)\s+(?:college|dept|department)?\b|பல்கலைக்கழக\s*கல்லூரி/i,
     /\b(?:self[- ]financing|private|sfc)\b|சுயநிதி|தனியார்/i,
     /\b(?:govt\.?|government)\b|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?(?:கல்லூரி|$)/i,
-  ].some((pattern) => hasNegatedMatch(question, pattern));
+  ].some((pattern) => hasNegatedMatch(typeText, pattern));
   return { district, branch, institutionType };
 }
 
@@ -418,10 +426,11 @@ function extractInstitutionType(
   question: string,
   preferences?: StudentPreferenceContext
 ): M9Stage3HandoffSignal["type"] {
-  if (firstPositiveMatch(question, /\b(?:govt\.?\s*)?aided\b|அரசு\s*உதவி/i)) return "AIDED";
-  if (firstPositiveMatch(question, /\b(?:university|constituent)\s+(?:college|dept|department)?\b|பல்கலைக்கழக\s*கல்லூரி/i)) return "UNIVERSITY";
-  if (firstPositiveMatch(question, /\b(?:self[- ]financing|private|sfc)\b|சுயநிதி|தனியார்/i)) return "SFC";
-  if (firstPositiveMatch(question, /\b(?:govt\.?|government)\b|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?(?:கல்லூரி|$)/i)) return "GOVERNMENT";
+  const cleaned = stripSchoolHistoryMentions(question);
+  if (firstPositiveMatch(cleaned, /\b(?:govt\.?\s*)?aided\b|அரசு\s*உதவி/i)) return "AIDED";
+  if (firstPositiveMatch(cleaned, /\b(?:university|constituent)\s+(?:college|dept|department)?\b|பல்கலைக்கழக\s*கல்லூரி/i)) return "UNIVERSITY";
+  if (firstPositiveMatch(cleaned, /\b(?:self[- ]financing|private|sfc)\b|சுயநிதி|தனியார்/i)) return "SFC";
+  if (firstPositiveMatch(cleaned, /\b(?:govt\.?|government)\b|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?(?:கல்லூரி|$)/i)) return "GOVERNMENT";
   if ((preferences?.constraints ?? "").includes("government colleges")) return "GOVERNMENT";
   return null;
 }
@@ -833,7 +842,8 @@ export function buildM9DeterministicCollegePreview(
 
 export function buildM9CutoffHandoffReply(
   signal: M9Stage3HandoffSignal,
-  language: SupportedLanguage
+  language: SupportedLanguage,
+  question = ""
 ): string {
   const ta = language === "ta";
   if (signal.isCutoffOrCommunityQuery && signal.hasAmbiguousCollegeMention) {
@@ -903,13 +913,34 @@ export function buildM9CutoffHandoffReply(
       `\n${preview.lines.join("\n")}`
     : "";
 
+  const qText = question.trim();
+  let conceptualIntro = "";
+  if (qText && (signal.cutoff === null || signal.community === null)) {
+    const asksConfirm = /\b(?:confirm|guarantee|sure)\b|confirm-?ஆ|உறுதி(?:யா)?/i.test(qText);
+    const asksSmallDiff = /(?:0\.5|0\.25|half|small|decimal|tie).{0,28}(?:mark|மதிப்பெண்|difference|வித்தியாச)|competition|போட்டி/i.test(qText);
+    const asksAltDegree = /\b(?:other\s+degree|another\s+degree|b\.?sc|diploma|polytechnic)\b|வேற\s*(?:degree|படிப்பு|டிகிரி)|இன்ஜினியரிங்\s*படிக்கலாமா/i.test(qText);
+    if (asksConfirm) {
+      conceptualIntro = ta
+        ? "முந்தைய ஆண்டு கட்-ஆஃப் மதிப்பெண்ணுக்குச் சமமாகவோ சற்று அதிகமாகவோ இருந்தாலும், இந்த ஆண்டு இடம் உறுதியாகக் கிடைக்கும் (confirm) என்று சொல்ல முடியாது. ஒவ்வொரு ஆண்டும் விண்ணப்பதாரர்களின் எண்ணிக்கை, மதிப்பெண் அடர்த்தி, இடஒதுக்கீடு மற்றும் விருப்ப வரிசையைப் பொறுத்து கட்-ஆஃப் மாறும்.\n\n"
+        : "Even if your cutoff matches or exceeds a previous year's minimum mark, it never confirms or guarantees a seat this year—allotment shifts with applicant density, community reservation, seat availability, and choice order.\n\n";
+    } else if (asksSmallDiff) {
+      conceptualIntro = ta
+        ? "ஆம் — TNEA-வில் குறிப்பாக 170–195 போன்ற நெருக்கமான மதிப்பெண் பகுதிகளில், 0.25 அல்லது 0.5 மதிப்பெண் வித்தியாசத்திலும் நூற்றுக்கணக்கான தரவரிசை (Rank) மாறக்கூடும்; அதனால் கடந்த ஆண்டு தரவரிசையும் காலியிடமும் பொறுத்து கல்லூரிகள் மாறுவது இயல்பு.\n\n"
+        : "Yes — especially in dense score bands (such as 170–195), even a 0.25 or 0.5 mark difference can shift ranks across hundreds of applicants, changing which colleges allot each round.\n\n";
+    } else if (asksAltDegree) {
+      conceptualIntro = ta
+        ? "பொறியியல் படிக்கலாமா அல்லது B.Sc. / டிப்ளமோ போன்ற பிற படிப்பைத் தேர்ந்தெடுக்கலாமா என்பது உங்கள் பாட ஆர்வம், 4 ஆண்டு மொத்தச் செலவு மற்றும் நீண்டகால இலக்கைப் பொறுத்தது; எந்த மதிப்பெண்ணிலும் ஒரே 'சிறந்த' பாதை இல்லை. உங்கள் ஆர்வமும் செலவும் ஒத்துப்போனால், பிற பட்டப்படிப்புகளுடன் ஒப்பிட்டுப் பிறகு கலந்தாய்வின் அனைத்து சுற்று விருப்பங்களையும் பார்க்கலாம்.\n\n"
+        : "Whether to pursue engineering or another degree (such as B.Sc. or diploma pathways) depends on your subject interest, 4-year total cost, and personal goals—there is no single rule tied to one cutoff score. Compare course content and cost across pathways while checking past TNEA observations.\n\n";
+    }
+  }
+
   if (ta) {
     return signal.cutoff === null || signal.community === null
-      ? `முந்தைய ஒதுக்கீட்டு மதிப்பெண்களை ஒப்பிட, உங்கள் TNEA கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் கீழே உள்ள படிவத்தில் உள்ளிடவும்.${previewBlock}${mismatchNote}`
+      ? `${conceptualIntro}முந்தைய ஒதுக்கீட்டு மதிப்பெண்களை ஒப்பிட, உங்கள் TNEA கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் கீழே உள்ள படிவத்தில் உள்ளிடவும்.${previewBlock}${mismatchNote}`
       : `சூப்பர்! ${scopeLine} 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவைப் பார்க்கலாம் (மதிப்பெண்/பிரிவு AI-க்கு அனுப்பப்படாது).${previewBlock}${mismatchNote}\n\nசரியான மற்றும் முழுமையான விருப்பப் பட்டியல் (Choice List) தயாரிக்க, பிற கல்லூரிகளையும் சுற்றுகளையும் கீழே உள்ள முழுப் பட்டியல் பொத்தானில் சரிபார்க்கவும்.`;
   }
   return signal.cutoff === null || signal.community === null
-    ? `To compare full past allotment observations, enter your cutoff mark and community in the private comparison form below (neither is saved here).${previewBlock}${mismatchNote}`
+    ? `${conceptualIntro}To compare full past allotment observations, enter your cutoff mark and community in the private comparison form below (neither is saved here).${previewBlock}${mismatchNote}`
     : `Here are past 2026 Round 1 observations ${scopeLine} (marks/community stay out of AI):${previewBlock}${mismatchNote}\n\nTo prepare a proper choice list across all colleges and rounds, check the full deterministic comparison list below.`;
 }
 
