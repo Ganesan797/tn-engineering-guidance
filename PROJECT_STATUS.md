@@ -1,5 +1,9 @@
 # TN Engineering Guidance — Project Status
 
+## Current planning — M7 Wave 2 feedback follow-up (2026-12-18)
+
+Five qualitative student accounts `S01`–`S05` are recorded in the [Wave 2 report](docs/planning/m7_wave_2_5student_feedback_report_v1.md), separate from Wave 1. The owner assigns **P0 to every correction task SF-01–SF-06** and requires sequential, individually authorized execution; the [single implementation plan](docs/planning/m7_wave_2_implementation_plan_v1.md) is prepared for review. `SF-01..SF-06 = PLANNED`; `WAVE_2_IMPLEMENTATION_AUTHORIZED = NO`; implementation SHAs and owner decisions are pending. M10's 16/16 engineering result and integrated product remain intact; the recorded final owner walkthrough/closure decision is still pending, so this plan does not infer M10 owner acceptance. Wave 1 formal student-validation work remains `IN_PROGRESS`; five Wave 2 accounts are feedback, not a new validation pass. Current pilot access/build, the provider used in the reported interactions, participant consent and AI authorization are unverified by those accounts. Commit `0486fb6` changes peer-access code after the M10 status snapshot; its deployment and permission implications need separate verification. `PUBLICATION = NOT_AUTHORIZED`; `ONEDRIVE_PRIVACY_STATUS = OPEN`; provider/minors/privacy requirements remain open. No deployment or access change follows from planning.
+
 ## Integrated Milestone — M10 Final Engineering Acceptance & Owner-Only Pilot Rollout (2026-12-15)
 
 - **Integrated candidate:** `codex/m10-t03-conversation-corrections` (`219f2ca0f221460247018be1d9178c257fafc1bb`), fast-forwarded onto `main` from `32bb2eb6a8167ec2c7654c0a79df77003b7555b0` alongside frozen benchmark `948ea2aab841c2d87351bf8bb42241906cc123ba` (`0` benchmark changes).

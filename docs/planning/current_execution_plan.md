@@ -1,5 +1,9 @@
 # Current execution plan
 
+## Current planning — M7 Wave 2 student feedback follow-up (2026-12-18)
+
+At verified `origin/main = 1272fd0ed3af0182a6d7c168ac75dfb7c508a7b7`, the five [Wave 2 student accounts](m7_wave_2_5student_feedback_report_v1.md) are qualitative feedback, not formal validation of a corrected build. The owner's latest direction makes **SF-01–SF-06 all P0** and sequential: conversational continuity → college metadata and verification (SF-02a then SF-02b) → navigation/content simplification → response performance → actual Tamil video/visual learning → integrated validation and closure. The [consolidated task tracker](m7_wave_2_implementation_plan_v1.md) records separate scope, student outcome, dependencies, evidence and owner gates. All tasks are `PLANNED`; none starts automatically; `WAVE_2_IMPLEMENTATION_AUTHORIZED = NO`. M10 engineering acceptance is preserved, while its recorded final owner walkthrough/closure remains pending. Pilot access/build and provider/consent facts for the reported AI interactions are not established by feedback; later peer-access code commit `0486fb6` does not itself establish deployment or student AI authorization. `PUBLICATION = NOT_AUTHORIZED`; `ONEDRIVE_PRIVACY_STATUS = OPEN`. Next: owner reviews the plan and separately authorizes SF-01.
+
 ## Current execution — M10 Final Integration & Owner Walkthrough Gate (2026-12-15)
 
 - **Integrated state:** Approved candidate `219f2ca0f221460247018be1d9178c257fafc1bb` (`codex/m10-t03-conversation-corrections`) and final M10 acceptance evidence (`84b533d`, preserving frozen benchmark `948ea2aab841c2d87351bf8bb42241906cc123ba` untouched) integrated into `main` from `32bb2eb6a8167ec2c7654c0a79df77003b7555b0`.
