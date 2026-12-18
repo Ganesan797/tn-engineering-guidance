@@ -4,6 +4,7 @@ import {
   resolveBoundedContext,
 } from "./context-resolver.ts";
 import { resolveM9EffectiveRequest } from "./m9-request-resolver.ts";
+import { detectReviewedOffer, offeredReplyKind, reviewedOfferQuestion } from "./offered-question.ts";
 import {
   buildM9CutoffHandoffReply,
   buildM9CollegeClarification,
@@ -496,6 +497,23 @@ function handleNonExplanationOrLimit(
     return res;
   }
 
+  const shortReply = request.m9Mode ? offeredReplyKind(minimizedQuestion) : "OTHER";
+  if (shortReply !== "OTHER") {
+    const reply = shortReply === "ACCEPT"
+      ? language === "ta" ? "எந்தத் தலைப்பைப் பற்றி அறிய விரும்புகிறீர்கள்?" : "Which topic would you like to know about?"
+      : language === "ta" ? "சரி. அடுத்து எதைப் பற்றி அறிய விரும்புகிறீர்கள்?" : "Okay. What would you like to explore next?";
+    const nextConv = recordServerTurn(temporaryConversation, minimizedQuestion, reply, "CLARIFICATION_REQUIRED");
+    sessionStore.saveTurn(request.sessionId, nextConv);
+    return {
+      status: "ok", responseStatus: "CLARIFICATION_REQUIRED", answerPolicy: "CLARIFICATION",
+      mentorMode, provider: "none", route: "DETERMINISTIC", explanationSource: "DETERMINISTIC",
+      contextOutcome: context.context_outcome, language, disclosure, provenance, reply,
+      contextCount: context.selected_evidence.length, provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, { includeReset: true }),
+      suggestedFollowUps: [], officialEscalation: null, conversationState: nextConv, ...m9EffectivePayload,
+    };
+  }
+
   if (request.m9Mode && separated.effectiveRequest?.clarification) {
     const collegeClarification = buildM9CollegeClarification(
       minimizedQuestion,
@@ -934,7 +952,7 @@ export function explainWithMentor(
  * the exact same context resolution, server session store, routing, grounding packet,
  * prose validator, action validator, and status/escalation construction.
  */
-export async function explainWithMentorAsync(
+async function explainWithMentorCore(
   request: MentorRequest,
   options: ExplainWithMentorOptions = {}
 ): Promise<MentorResponse> {
@@ -1727,4 +1745,29 @@ export async function explainWithMentorAsync(
     });
     return res;
   }
+}
+
+/** Resolve one reviewed, non-sensitive offer before normal intent routing. */
+export async function explainWithMentorAsync(
+  request: MentorRequest,
+  options: ExplainWithMentorOptions = {}
+): Promise<MentorResponse> {
+  const store = options.sessionStore ?? defaultMentorSessionStore;
+  const pending = request.m9Mode && request.sessionId && !request.resetTopic
+    ? store.pendingOffer(request.sessionId) : null;
+  const offer = pending?.page === request.activePage ? pending : null;
+  const kind = request.m9Mode ? offeredReplyKind(request.question ?? "") : "OTHER";
+  if (request.sessionId && request.m9Mode) store.setPendingOffer(request.sessionId, null);
+  const resolvedRequest = kind === "ACCEPT" && offer
+    ? { ...request, question: reviewedOfferQuestion(offer.topic, request.language === "ta" ? "ta" : "en") }
+    : request;
+  const response = await explainWithMentorCore(resolvedRequest, options);
+  if (request.m9Mode && request.sessionId && !request.resetTopic && kind !== "DECLINE" &&
+      !(offer && kind === "OTHER") && response.status === "ok" &&
+      response.responseStatus !== "FALLBACK") {
+    const nextOffer = detectReviewedOffer(response.reply);
+    if (!(offer && kind === "ACCEPT" && nextOffer?.topic === offer.topic))
+      store.setPendingOffer(request.sessionId, nextOffer ? { ...nextOffer, page: request.activePage } : null);
+  }
+  return response;
 }

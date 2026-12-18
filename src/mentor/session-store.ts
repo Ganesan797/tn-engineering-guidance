@@ -7,12 +7,14 @@ import {
   type M9SearchState,
   type M9PendingTask,
 } from "./types.ts";
+import type { PendingOffer } from "./offered-question.ts";
 
 export interface ServerSessionRecord {
   readonly maxTurns?: number;
   readonly preferences?: TemporaryConversationState["preferences"];
   readonly m9Search?: M9SearchState;
   readonly m9PendingTask?: M9PendingTask;
+  readonly pendingOffer?: PendingOffer;
   readonly sessionId: string;
   readonly topicId: MentorTopicId;
   readonly turnCount: number;
@@ -165,6 +167,18 @@ export class MentorSessionStore {
 
   public clearSession(sessionId: string): void {
     this.sessions.delete(sessionId);
+  }
+
+  public pendingOffer(sessionId: string, now = Date.now()): PendingOffer | null {
+    this.prune(now);
+    const offer = this.sessions.get(sessionId)?.pendingOffer;
+    return offer && offer.expiresAt > now ? offer : null;
+  }
+
+  public setPendingOffer(sessionId: string, offer: PendingOffer | null): void {
+    const current = this.sessions.get(sessionId);
+    if (!current) return;
+    this.sessions.set(sessionId, { ...current, pendingOffer: offer ?? undefined });
   }
 
   public m9Snapshot(sessionId: string, now = Date.now()) {

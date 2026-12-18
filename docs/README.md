@@ -1,6 +1,6 @@
 # Documentation guide
 
-**Current planning (2026-12-18):** [M7 Wave 2 five-student feedback](planning/m7_wave_2_5student_feedback_report_v1.md) and the [single P0 sequential implementation plan](planning/m7_wave_2_implementation_plan_v1.md) are prepared for owner review. SF-01–SF-06 are `PLANNED`, not implementation-authorized. See [Project Status](../PROJECT_STATUS.md) for the later integrated M10 engineering state and separate owner, pilot-access and student-AI gates; older snapshots below are preserved as historical records.
+**Current planning (2026-12-18):** [M7 Wave 2 five-student feedback](planning/m7_wave_2_5student_feedback_report_v1.md) and the [single P0 sequential implementation plan](planning/m7_wave_2_implementation_plan_v1.md) record the Wave 2 follow-up. SF-01 is separately owner-authorized and in progress; SF-02–SF-06 remain `PLANNED` and not authorized. See [Project Status](../PROJECT_STATUS.md) for the later integrated M10 engineering state and separate owner, pilot-access and student-AI gates; older snapshots below are preserved as historical records.
 
 **Current baseline (2026-12-10):** See [Project Status](../PROJECT_STATUS.md) (`main` at `8e0873dd07afa55e9380696717aed8d74aeae0ea`) for the current integrated state (UX Modernization, M7 Mobile UX Cleanup, Batch 1 + 2A branch explanations, and M8-T09A + U1–U6 fee/concession/TFC Mentor guidance).
 
