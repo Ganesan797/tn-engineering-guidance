@@ -3,6 +3,8 @@
 **Status:** Feedback recorded; fixes proposed, not implemented or accepted here.
 **Review baseline:** `1272fd0ed3af0182a6d7c168ac75dfb7c508a7b7` (main). The participants' exact build is unknown.
 
+**2026-12-18 owner priority update:** All feedback correction tasks **SF-01–SF-06 are P0** and will be considered sequentially, one task at a time, under the [Wave 2 implementation plan](m7_wave_2_implementation_plan_v1.md). The P1/P2 labels and two-track framing below remain the original report snapshot, not current authorization. No task has been authorized or implemented by this update. The five accounts remain qualitative feedback; the reported AI interactions do not establish provider, deployed build, consent arrangement or authorized student AI use.
+
 ## Evidence and limits
 
 Ganesan supplied five accounts, two annotated college-detail screenshots and Antigravity's summary. This is a consolidated, anonymized interpretation, not a copy of its local draft. Keep this set separate from [Wave 1](m7_wave_1_feedback_and_action_report_v1.md) (four students and a teacher). Wave 2 is a tracking label; formal pilot status, overlap with Wave 1, dates of individual sessions, consent, access mode and live provider use are not established. Do not count these as authenticated Gemini tests or infer authorization from feedback. Reconcile access with the [owner-only pilot plan](current_execution_plan.md) before further student AI testing. No participant identifiers, transcripts or screenshots included.
