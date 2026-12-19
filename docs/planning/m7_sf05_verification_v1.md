@@ -1,10 +1,10 @@
 # M7 Wave 2 — SF-05 Verification & Closure Record V1
 
-**Status:** `VERIFIED` (`OWNER_DESIGN_REVIEW = ACCEPTED`; frozen homepage design & orientation video; awaiting final owner closure acceptance on `feat/m7-sf05-orientation-video`).
-**Branch:** `feat/m7-sf05-orientation-video` (branched from accepted `SF-04` handover `9049c3cfc36f4c7e3e632f10ced2ee404e7973c4`).
-**Execution Owner:** `Antigravity` (with owner review & approval of `Sulafat` narration, animation clips, and simplified homepage card design).
+**Status:** `OWNER_ACCEPTED` (`ACCEPT_WITH_DOCUMENTED_LIMITATIONS`, 2026-12-19; SF-05 implementation **frozen** at accepted candidate `1de566e1e458060bd20452fc2eca58d8ab7b8da1` on `feat/m7-sf05-orientation-video`; main integration conditionally authorized pending full integration verification).
+**Accepted Implementation SHA:** `1de566e1e458060bd20452fc2eca58d8ab7b8da1` (branch `feat/m7-sf05-orientation-video`, branched from accepted `SF-04` handover `9049c3cfc36f4c7e3e632f10ced2ee404e7973c4`).
+**Execution Owner:** `Antigravity` (with owner review & approval of `Sulafat` narration, animation clips, simplified homepage card design, and final `OWNER_ACCEPTED` decision).
 **Website Recording Baseline:** `9049c3cfc36f4c7e3e632f10ced2ee404e7973c4` (`SF-01..SF-04` preserved unchanged).
-**Boundaries:** No merge into `main`, no deployment, no public publication, and **SF-06 remains `PLANNED / NOT_AUTHORIZED`**.
+**Boundaries:** No deployment, no public publication (`PUBLICATION = NOT_AUTHORIZED`), no automatic student validation acceptance, and **SF-06 remains `PLANNED / NOT_AUTHORIZED`** without separate authorization.
 
 ---
 
@@ -64,4 +64,12 @@
   3. **Offline Mentor demo disclosure:** `S09` shows authorized `MOCK_ONLY` / reviewed deterministic responses, not live Gemini output (disclosed on screen and in transcripts).
   4. **Pre-existing tablet header wrap:** At `768px`, the shared navigation header from `site-shell.ts` wraps links vertically (pre-existing, out of scope for SF-05).
   5. **Large binary in Git:** `22.62 MiB` master MP4 is stored in `data/assets/` for pilot self-containment; revisit external object storage/CDN before public scale.
-  6. **Carried-forward SF-06 gates:** SF-02 live URL check/student revalidation, SF-03/SF-04 manual owner walkthroughs, SF-04 live Gemini latency/`22s` timeout check, and Wave 2 student revalidation remain under **SF-06**.
+  6. **Carried-forward SF-06 gates:** SF-02 live URL check/student revalidation, SF-03/SF-04 manual owner walkthroughs, SF-04 live Gemini latency/`22s` timeout check, SF-05 physical-device video/VTT playback & media rights review, and Wave 2 student revalidation remain under **SF-06**.
+
+## 4. Owner Acceptance Record (2026-12-19)
+
+- **Owner Decision:** `OWNER_ACCEPTED` (`ACCEPT_WITH_DOCUMENTED_LIMITATIONS`)
+- **Accepted Implementation SHA:** `1de566e1e458060bd20452fc2eca58d8ab7b8da1` (frozen; no further refinements)
+- **Engineering Acceptance Basis:** `FULL_REGRESSION = 540/540 PASS`, `TYPECHECK = PASS`, responsive homepage verification (`360/390/768/1440px`, `0` overflow, `0` MP4 requests on load), optional playback & accessibility (`preload="none"`, `ta`/`en` WebVTT, allowlisted `/assets/transcript-ta|en.txt` without drawer clutter), and `MEDIA_STORAGE = PASS_FOR_PILOT`.
+- **Main Integration:** Conditionally authorized via clean fast-forward from `1272fd0ed3af0182a6d7c168ac75dfb7c508a7b7` after full integration verification passes.
+- **Explicit Restrictions:** No deployment, no public publication, no automatic student validation acceptance, and **SF-06 remains `PLANNED / NOT_AUTHORIZED`**.
