@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { readFileSync, createReadStream, statSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 
 // Suppress Node's ExperimentalWarning for Type Stripping when launched directly via --experimental-strip-types
@@ -314,20 +314,74 @@ const server = createServer(async (request, response) => {
     response.end(payload);
     return;
   }
-  if (request.method === "GET" && (url.pathname === "/assets/tnea-hero.jpg" || url.pathname === "/assets/tnea-hero-portrait.jpg")) {
-    const fileName = url.pathname === "/assets/tnea-hero-portrait.jpg" ? "tnea-hero-portrait.jpg" : "tnea-hero.jpg";
-    const assetPath = new URL(`data/assets/${fileName}`, root);
+  if (request.method === "GET" && (url.pathname === "/assets/tnea-hero.jpg" || url.pathname === "/assets/tnea-hero-portrait.jpg" || url.pathname === "/assets/orientation-poster.jpg" || url.pathname === "/assets/subtitles-ta.vtt" || url.pathname === "/assets/subtitles-en.vtt" || url.pathname === "/assets/transcript-ta.txt" || url.pathname === "/assets/transcript-en.txt")) {
+    const assetMap = {
+      "/assets/tnea-hero.jpg": { file: "tnea-hero.jpg", type: "image/jpeg" },
+      "/assets/tnea-hero-portrait.jpg": { file: "tnea-hero-portrait.jpg", type: "image/jpeg" },
+      "/assets/orientation-poster.jpg": { file: "orientation-poster.jpg", type: "image/jpeg" },
+      "/assets/subtitles-ta.vtt": { file: "subtitles-ta.vtt", type: "text/vtt; charset=utf-8" },
+      "/assets/subtitles-en.vtt": { file: "subtitles-en.vtt", type: "text/vtt; charset=utf-8" },
+      "/assets/transcript-ta.txt": { file: "transcript-ta.txt", type: "text/plain; charset=utf-8" },
+      "/assets/transcript-en.txt": { file: "transcript-en.txt", type: "text/plain; charset=utf-8" },
+    };
+    const meta = assetMap[url.pathname];
+    const assetPath = new URL(`data/assets/${meta.file}`, root);
     try {
       const data = readFileSync(assetPath);
       response.writeHead(200, {
-        "Content-Type": "image/jpeg",
+        "Content-Type": meta.type,
         "Content-Length": data.byteLength,
         "Cache-Control": "public, max-age=604800, immutable",
       });
       response.end(data);
       return;
     } catch {
-      send(response, 404, "<!doctype html><title>Not found</title><h1>Image not found</h1>");
+      send(response, 404, "<!doctype html><title>Not found</title><h1>Asset not found</h1>");
+      return;
+    }
+  }
+  if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/assets/tn-guidance-orientation-master.mp4") {
+    const videoPath = new URL("data/assets/tn-guidance-orientation-master.mp4", root);
+    try {
+      const size = statSync(videoPath).size;
+      const rangeHeader = String(request.headers.range ?? "");
+      if (rangeHeader) {
+        const match = rangeHeader.match(/^bytes=(\d*)-(\d*)$/);
+        if (!match) {
+          response.writeHead(416, { "Content-Range": `bytes */${size}` });
+          response.end();
+          return;
+        }
+        const start = match[1] ? Number(match[1]) : 0;
+        const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+        if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= size) {
+          response.writeHead(416, { "Content-Range": `bytes */${size}` });
+          response.end();
+          return;
+        }
+        const chunkLength = end - start + 1;
+        response.writeHead(206, {
+          "Content-Type": "video/mp4",
+          "Accept-Ranges": "bytes",
+          "Content-Range": `bytes ${start}-${end}/${size}`,
+          "Content-Length": chunkLength,
+          "Cache-Control": "public, max-age=604800",
+        });
+        if (request.method === "HEAD") { response.end(); return; }
+        createReadStream(videoPath, { start, end }).pipe(response);
+        return;
+      }
+      response.writeHead(200, {
+        "Content-Type": "video/mp4",
+        "Accept-Ranges": "bytes",
+        "Content-Length": size,
+        "Cache-Control": "public, max-age=604800",
+      });
+      if (request.method === "HEAD") { response.end(); return; }
+      createReadStream(videoPath).pipe(response);
+      return;
+    } catch {
+      send(response, 404, "<!doctype html><title>Not found</title><h1>Video not found</h1>");
       return;
     }
   }
