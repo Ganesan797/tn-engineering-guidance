@@ -119,6 +119,10 @@ export function renderStudentEntryPage(
 .home-video-card{background:#FFFFFF;border:1px solid #DDE7E4;border-radius:18px;overflow:hidden;box-shadow:0 10px 26px rgba(15,44,89,0.08)}
 .home-video-frame{position:relative;aspect-ratio:16/9;background:#0F172A;overflow:hidden}
 .home-video-el{width:100%;height:100%;display:block;object-fit:cover;background:#0F172A}
+.home-video-el.has-ext-captions:not(:fullscreen)::-webkit-media-text-track-container,.home-video-el.has-ext-captions:not(:fullscreen)::-webkit-media-text-track-display{opacity:0!important;pointer-events:none!important}
+.home-video-el::cue{background:rgba(15,23,42,0.86);color:#FFFFFF;font-family:'Noto Sans Tamil','Mukta Malar','Plus Jakarta Sans',sans-serif;font-size:0.92em;font-weight:600;line-height:1.35}
+.home-video-caption{display:none;background:#0F172A;color:#FFFFFF;font-size:0.88rem;font-weight:600;line-height:1.45;padding:9px 14px;text-align:center;border-top:1px solid rgba(255,255,255,0.12)}
+.home-video-caption.is-active{display:block}
 .home-video-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(15,23,42,0.08) 0%,rgba(15,23,42,0.34) 100%);border:none;cursor:pointer;padding:0;transition:background .18s ease}
 .home-video-play:hover,.home-video-play:focus-visible{background:linear-gradient(180deg,rgba(15,23,42,0.16) 0%,rgba(15,23,42,0.46) 100%);outline:3px solid #0F766E;outline-offset:-3px}
 .home-video-play-circle{width:68px;height:68px;border-radius:9999px;background:rgba(15,118,110,0.94);border:3px solid #FFFFFF;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 10px 28px rgba(0,0,0,0.32);transition:transform .16s ease}
@@ -325,11 +329,12 @@ export function renderStudentEntryPage(
               <span class="home-video-play-circle" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M8 5.5v13l11-6.5L8 5.5z"/></svg></span>
             </button>
           </div>
+          <div id="orientation-caption" class="home-video-caption" aria-live="polite" aria-atomic="true"></div>
           <div class="home-video-meta">
             <span class="home-video-meta-title">${ta ? "அறிமுகக் காணொளி" : "Quick orientation video"}</span>
           </div>
         </div>
-        <script>(function(){var v=document.getElementById('orientation-video'),b=document.getElementById('orientation-play-btn');if(!v||!b)return;v.removeAttribute('controls');var showNative=function(){b.classList.add('is-hidden');v.setAttribute('controls','');};v.addEventListener('play',showNative);v.addEventListener('playing',showNative);})();</script>
+        <script>(function(){var v=document.getElementById('orientation-video'),b=document.getElementById('orientation-play-btn'),c=document.getElementById('orientation-caption');if(!v||!b)return;v.removeAttribute('controls');var showNative=function(){b.classList.add('is-hidden');v.setAttribute('controls','');};v.addEventListener('play',showNative);v.addEventListener('playing',showNative);if(!c||!v.textTracks)return;var isFs=function(){return Boolean(document.fullscreenElement||document.webkitFullscreenElement||v.webkitDisplayingFullscreen);};var sync=function(){if(isFs()){v.classList.remove('has-ext-captions');c.classList.remove('is-active');c.textContent='';return;}v.classList.add('has-ext-captions');var txt='';for(var i=0;i<v.textTracks.length;i++){var tr=v.textTracks[i];if(tr.mode==='showing'&&tr.activeCues&&tr.activeCues.length){var parts=[];for(var j=0;j<tr.activeCues.length;j++){if(tr.activeCues[j].text)parts.push(tr.activeCues[j].text);}txt=parts.join(' ');break;}}if(txt&&(!v.paused||v.currentTime>0)){c.textContent=txt;c.classList.add('is-active');}else{c.textContent='';c.classList.remove('is-active');}};var bind=function(){for(var i=0;i<v.textTracks.length;i++){v.textTracks[i].addEventListener('cuechange',sync);}};v.classList.add('has-ext-captions');v.textTracks.addEventListener('change',sync);v.textTracks.addEventListener('addtrack',bind);v.addEventListener('play',sync);v.addEventListener('seeked',sync);v.addEventListener('ended',function(){c.textContent='';c.classList.remove('is-active');});document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);v.addEventListener('webkitbeginfullscreen',sync);v.addEventListener('webkitendfullscreen',sync);bind();sync();})();</script>
       </div>`;
 
       const pathsSection = `<section class="home-paths-section" aria-label="${ta ? "அறிமுகக் காணொளி மற்றும் முக்கிய வழிகாட்டல் தேர்வுகள்" : "Orientation video and main guidance paths"}">
