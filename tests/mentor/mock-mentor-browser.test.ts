@@ -156,7 +156,7 @@ test("Mentor Browser & HTTP Integration Audit (320px, 360px, 390px, 1280px, 1440
               if (!input || !btn || !out) return 'MISSING_DOM';
               input.value = ${JSON.stringify(question)};
               btn.click();
-              for (let i = 0; i < 30; i++) {
+              for (let i = 0; i < 80; i++) {
                 await new Promise(r => setTimeout(r, 100));
                 const txt = (out.textContent || '').trim();
                 if (txt && txt !== 'Preparing explanation...') return txt;

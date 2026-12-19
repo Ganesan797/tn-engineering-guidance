@@ -127,9 +127,14 @@ export function renderStudentEntryPage(
 .home-path-desc{font-size:0.94rem;color:#475569;margin:0 0 12px;line-height:1.55}
 .home-path-cta{font-size:0.92rem;font-weight:750;color:#0F766E;min-height:44px;display:inline-flex;align-items:center}
 .home-path-item--alt .home-path-cta{color:#C2410C}
-.home-quiet-links{max-width:920px;margin:0 auto;padding:8px 24px 28px;display:flex;flex-wrap:wrap;gap:14px 18px;align-items:center;font-size:0.88rem;color:#64748B}
-.home-quiet-links a{color:#0F2C59;font-weight:650;text-decoration:none;border-bottom:1px solid #CBD5E1;padding:6px 0;min-height:44px;display:inline-flex;align-items:center}
-.home-quiet-links a:hover{color:#0F766E;border-bottom-color:#0F766E}
+.home-quiet-links{max-width:920px;margin:0 auto;padding:10px 24px 28px;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;font-size:0.88rem;color:#475569}
+.home-topic-heading{font-size:0.86rem;font-weight:750;color:#0F2C59;margin-right:4px}
+.home-quiet-links a{color:#0F2C59;font-weight:650;text-decoration:none;border:1px solid #CBD5E1;background:#FFFFFF;border-radius:9999px;padding:6px 14px;min-height:44px;display:inline-flex;align-items:center;transition:border-color .15s ease,background .15s ease}
+.home-quiet-links a:hover,.home-quiet-links a:focus-visible{color:#0F766E;border-color:#0F766E;background:#F0FDFA}
+.topic-tool-links{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;margin:.75rem 0 1rem;padding:.75rem .9rem;background:#FAF6EE;border:1px solid #E7E2D8;border-radius:12px}
+.topic-tool-label{font-size:.82rem;font-weight:750;color:#0F2C59;margin-right:4px}
+.topic-tool-links a{display:inline-flex;align-items:center;min-height:44px;padding:4px 12px;border-radius:9999px;background:#FFFFFF;border:1px solid #CBD5E1;color:#0F2C59;font-size:.84rem;font-weight:650;text-decoration:none}
+.topic-tool-links a:hover,.topic-tool-links a:focus-visible{border-color:#0F766E;background:#F0FDFA;color:#0F766E}
 @media(max-width:639px){
   .home-hero-band{padding:16px 14px 18px}
   .home-hero-top{gap:12px;margin-bottom:14px;align-items:flex-start}
@@ -148,14 +153,14 @@ export function renderStudentEntryPage(
   .home-ask-btn{min-height:44px;width:100%;padding:0 16px;font-size:0.9rem}
   .home-ask-chips{padding:8px 2px 2px;gap:6px}
   .home-ask-chip{font-size:0.78rem;padding:4px 11px;min-height:36px}
-  .home-ask-chip:nth-child(n+3){display:none}
   .home-start-hint{margin-top:10px;font-size:0.84rem}
   .home-paths-section{padding:16px 14px 10px}
   .home-paths-grid{grid-template-columns:1fr;gap:10px}
   .home-path-item{padding:14px 0 6px}
   .home-path-title{font-size:1.1rem}
   .home-path-desc{font-size:0.86rem;margin-bottom:6px}
-  .home-quiet-links{padding:4px 14px 18px;gap:8px 16px;font-size:0.84rem}
+  .home-quiet-links{padding:6px 14px 18px;gap:8px;font-size:0.82rem}
+  .home-quiet-links a{padding:6px 12px;font-size:0.82rem}
 }
 .home-doors{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:1.25rem}
 @media(min-width:860px){.home-doors{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-bottom:1.5rem;align-items:stretch}}
@@ -267,14 +272,10 @@ export function renderStudentEntryPage(
         ? [
             "என் கட்-ஆஃப் கணக்கிடு",
             "கோவையில் CSE படிப்புகள்",
-            "7.5% இட ஒதுக்கீடு",
-            "விருப்ப வரிசை எப்படி?",
           ]
         : [
             "Calculate my cutoff",
             "CSE in Coimbatore",
-            "7.5% Govt School Quota",
-            "How to order choices?",
           ];
 
       const sparkleIcon = `<span class="home-ai-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2ZM19 16L20.1 18.9L23 20L20.1 21.1L19 24L17.9 21.1L15 20L17.9 18.9L19 16Z"/></svg></span>`;
@@ -358,21 +359,23 @@ export function renderStudentEntryPage(
         </div>
       </section>`;
 
-      const quietLinks = `<nav class="home-quiet-links" aria-label="${ta ? "கூடுதல் வழிகாட்டிகள்" : "More TNEA Guides"}">
-        <span>${ta ? "கூடுதல் வழிகாட்டிகள்:" : "More guides:"}</span>
+      const quietLinks = `<nav class="home-quiet-links home-topic-index" aria-label="${ta ? "நேரடித் தலைப்புகள்" : "Direct Topic Access"}">
+        <span class="home-topic-heading">${ta ? "நேரடித் தலைப்புகள்:" : "Jump to a topic:"}</span>
+        <a href="/colleges?view=branches&amp;lang=${language}">${ta ? "பொறியியல் பிரிவுகள்" : "Engineering Branches"}</a>
+        <a href="${entryHref("personal", language)}">${ta ? "கட்-ஆஃப் கணக்கீடு" : "Cutoff Calculator"}</a>
+        <a href="/colleges?lang=${language}">${ta ? "கல்லூரிகள் பட்டியல்" : "Colleges Directory"}</a>
         <a href="${entryHref("counselling", language)}">${ta ? "கலந்தாய்வு விதிகள் &amp; 7.5% ஒதுக்கீடு" : "Counselling Rules &amp; 7.5% Quota"}</a>
         <a href="/journey/questions?lang=${language}">${ta ? "பொதுவான சந்தேகங்கள் (FAQs)" : "Common Questions (FAQs)"}</a>
-        <a href="/colleges?lang=${language}">${ta ? "கல்லூரிகள் பட்டியல்" : "Colleges Directory"}</a>
       </nav>`;
 
       return shell(`${heroSection}${pathsSection}${aiQuestionSection}${searchSection}${quietLinks}${ownerEntry}`, "guide", "home");
     }
-    const directions = `<nav aria-label="${message("entry.next")}"><h2>${message("entry.next")}</h2><ul>${route !== "beginner" ? `<li>${link("beginner", "entry.beginner")}</li>` : ""}${route !== "personal" ? `<li>${link("personal", "entry.personal")}</li>` : ""}<li>${link("home", "entry.return")}</li></ul></nav>`;
+    const directions = `<nav aria-label="${message("entry.next")}"><h2>${message("entry.next")}</h2><ul>${route !== "beginner" ? `<li>${link("beginner", "entry.beginner")}</li>` : ""}${route !== "personal" ? `<li>${link("personal", "entry.personal")}</li>` : ""}<li><a href="/colleges?view=branches&amp;lang=${language}">${language === "ta" ? "பொறியியல் பிரிவுகளை ஆராய்க" : "Explore engineering branches"}</a></li><li><a href="/colleges?lang=${language}">${language === "ta" ? "கல்லூரிகள் பட்டியல்" : "Browse colleges"}</a></li><li><a href="${entryHref("counselling", language)}">${message("entry.counselling")}</a></li><li><a href="/internal/m9-auth?lang=${language}">${language === "ta" ? "AI வழிகாட்டல்" : "AI Mentor"}</a></li><li>${link("home", "entry.return")}</li></ul></nav>`;
     if (route === "beginner") {
       const index = AWARENESS_GROUPS.indexOf(section);
-      const groupNav = `<p class="notice">${language === "ta" ? "அறிமுகப் பகுதி" : "Introduction section"} ${index + 1} / ${AWARENESS_GROUPS.length}</p><details><summary>${language === "ta" ? "பொருளடக்கம் — வேறு பகுதியைப் பார்க்க" : "Contents — jump to another section"}</summary><nav class="group-nav" aria-label="${message("entry.next")}">${AWARENESS_GROUPS.map((group) => `<a href="${sectionHref(group.key)}"${group.key === section.key ? ' aria-current="page"' : ""}>${message(`entry.group.${group.key}`)}</a>`).join("")}</nav></details>`;
+      const groupNav = `<p class="notice">${language === "ta" ? "அறிமுகப் பகுதி" : "Introduction section"} ${index + 1} / ${AWARENESS_GROUPS.length}</p><nav class="group-nav" aria-label="${language === "ta" ? "அறிமுகத் தலைப்புகள் — நேரடியாகச் செல்ல" : "Topic index — jump directly"}">${AWARENESS_GROUPS.map((group) => `<a href="${sectionHref(group.key)}"${group.key === section.key ? ' aria-current="page"' : ""}>${message(`entry.group.${group.key}`)}</a>`).join("")}</nav><nav class="topic-tool-links" aria-label="${language === "ta" ? "நேரடி வழிகாட்டல் இணைப்புகள்" : "Direct topic shortcuts"}"><span class="topic-tool-label">${language === "ta" ? "நேரடியாகத் திறக்க:" : "Jump straight to:"}</span><a href="/colleges?view=branches&amp;lang=${language}">${language === "ta" ? "துறைகள்" : "Branches"}</a><a href="${entryHref("personal", language)}">${language === "ta" ? "கட்-ஆஃப்" : "Cutoff"}</a><a href="/colleges?lang=${language}">${language === "ta" ? "கல்லூரிகள்" : "Colleges"}</a><a href="${entryHref("counselling", language)}">${language === "ta" ? "கலந்தாய்வு" : "Counselling"}</a><a href="/internal/m9-auth?lang=${language}">${language === "ta" ? "AI வழிகாட்டி" : "AI Mentor"}</a></nav>`;
       const modules = section.ids.map((id) => module(pack.items.find((item) => item.id === id)!)).join("");
-      const steps = `<nav class="steps">${index > 0 ? `<a href="${sectionHref(AWARENESS_GROUPS[index - 1].key)}">← ${message("entry.previous")}</a>` : ""}${index < 4 ? `<a href="${sectionHref(AWARENESS_GROUPS[index + 1].key)}">${message("entry.continue")} →</a>` : ""}</nav>`;
+      const steps = `<nav class="steps" aria-label="${language === "ta" ? "அடுத்த அல்லது முந்தைய படி" : "Step navigation"}">${index > 0 ? `<a href="${sectionHref(AWARENESS_GROUPS[index - 1].key)}">← ${message("entry.previous")}</a>` : `<a href="${entryHref("home", language)}">← ${message("entry.return")}</a>`}${index < 4 ? `<a href="${sectionHref(AWARENESS_GROUPS[index + 1].key)}">${message("entry.continue")} →</a>` : `<a href="${entryHref("home", language)}">${message("entry.return")}</a>`}</nav>`;
       const nextActions = section.key === "next" ? `<nav><a href="${sectionHref("engineering")}">${message("entry.group.engineering")}</a><p>${link("personal", "entry.personal")}</p><p>${link("counselling", "entry.counselling")}</p><a href="${escape(pack.items.find((item) => item.id === "AW-10")!.sources.find((source) => source.source_id === "SRC002")!.url)}">${message("entry.official")}</a></nav>` : "";
       const ownerProgrammeLink = options.ownerPreview && section.key === "engineering" ? `<aside class="home-review"><h2>${language === "ta" ? "உரிமையாளர் ஆய்வில் தொடருங்கள்" : "Continue in owner review"}</h2><p>${language === "ta" ? "பாடப்பிரிவுக் குறியீடுகளை இந்தப் பெரிய துறைகளுடன் இணைப்பதற்கான ஒப்புதல் இன்னும் இல்லை. உண்மையான 2026 பட்டியல் பெயர்கள் அனைத்தையும் தனியாகப் பார்க்கலாம்." : "Exact programme-code links to these broad study areas are not yet approved. You can browse every name in the real 2026 listing separately."}</p><a href="/internal/m4-pilot?lang=${language}&amp;view=branches">${language === "ta" ? "எல்லாப் படிப்புகளையும் பார்" : "Browse all programmes"}</a></aside>` : "";
       const cutoffWalkthrough = section.key === "admission" ? `<article class="module"><h2>${language === "ta" ? "கட்-ஆஃப் கணக்கீடு முறை (Cutoff Calculation)" : "TNEA Cutoff Calculation Formula"}</h2><p>${language === "ta" ? "பொறியியல் சேர்க்கையில் (TNEA), பொதுக் கலந்தாய்வு தரவரிசைக்கு 200 மதிப்பெண்களுக்கு கட்-ஆஃப் கணக்கிடப்படுகிறது." : "In Tamil Nadu Engineering Admissions (TNEA), academic merit cutoff is calculated on a 200-point scale for ranking."}</p><p class="formula"><strong>${language === "ta" ? "கட்-ஆஃப் = கணிதம் + (இயற்பியல் + வேதியியல்) / 2" : "Cutoff = Mathematics + (Physics + Chemistry) / 2"}</strong></p><p><strong>${language === "ta" ? "எடுத்துக்காட்டு:" : "Worked Example:"}</strong> ${language === "ta" ? "கணிதம் 90/100, இயற்பியல் 80/100, வேதியியல் 80/100 எனில்:<br>கட்-ஆஃப் = 90 + (80 + 80) / 2 = 90 + 80 = <strong>170 / 200</strong>." : "If marks are Maths 90/100, Physics 80/100, and Chemistry 80/100:<br>Cutoff = 90 + (80 + 80) / 2 = 90 + 80 = <strong>170 / 200</strong>."}</p><p class="notice">${language === "ta" ? "முக்கிய குறிப்பு: கட்-ஆஃப் மதிப்பு பொதுத் தரவரிசைக்கு (Merit Ranking) மட்டுமே பயன்படுகிறது. குறைந்தபட்ச கல்வித் தகுதி (Minimum Qualifying Marks) மற்றும் இடஒதுக்கீட்டு விதிகள் தனித்தனியாகக் கணக்கிடப்படும்." : "Important: The cutoff score is used for merit ranking only, while minimum qualifying eligibility and category rules are governed separately."}</p><p><a class="action" href="/personal?lang=${language}"><strong>${language === "ta" ? "உங்கள் மதிப்பெண்களுக்குக் கணக்கிட — கட்-ஆஃப் கால்குலேட்டர் →" : "Calculate for your subject marks — Cutoff Calculator →"}</strong></a></p></article>` : "";
@@ -453,7 +456,8 @@ export function renderStudentEntryPage(
       const cutoffLead = `<p style="margin:0 0 1rem;color:#475569;">${ta ? "உங்கள் +2 கணிதம், இயற்பியல், வேதியியல் மதிப்பெண்களிலிருந்து 200-க்கு TNEA கட்-ஆஃப் கணக்கிடுங்கள்." : "Calculate your 200-mark TNEA academic cutoff from your Class 12 Maths, Physics, and Chemistry marks."}</p>`;
       if (calculatedCutoff !== null) {
         const recalcToggle = `<details class="calc-recalculate-details"><summary>${ta ? "↺ வேறு மதிப்பெண்களை உள்ளிட்டுக் கணக்கிட" : "↺ Recalculate with different marks"}</summary>${formBlock}</details>`;
-        return shell(`<h1>${pageHeading}</h1>${cutoffLead}${resultBlock}${recalcToggle}${clientScript}`, "cutoff", "cutoff");
+        const returnNav = `<nav class="steps" aria-label="${ta ? "திரும்பிச் செல்ல" : "Return navigation"}"><a href="${entryHref("home", language)}">← ${message("entry.return")}</a><a href="/colleges?view=branches&amp;lang=${language}">${ta ? "பொறியியல் பிரிவுகளை ஆராய்க →" : "Explore Branches →"}</a></nav>`;
+        return shell(`<h1>${pageHeading}</h1>${cutoffLead}${resultBlock}${recalcToggle}${returnNav}${clientScript}`, "cutoff", "cutoff");
       }
       return shell(`<h1>${pageHeading}</h1>${cutoffLead}${resultBlock}${formBlock}${clientScript}<details class="card"><summary>${ta ? "முழுமையான தகுதி மற்றும் விதி சரிபார்ப்பு வேண்டுமா?" : "Need full eligibility &amp; rule verification?"}</summary>${journeyCard}</details><details><summary>${message("entry.next")}</summary>${directions}</details>`, "cutoff", "cutoff");
     }
