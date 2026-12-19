@@ -6,12 +6,20 @@
  * Cohort 121: Combined catalogue covering 121 unique institutions (55 public/premier + 66 autonomous private).
  */
 
+import {
+  normalizeCanonicalDistrictKey,
+  formatCanonicalDistrictDisplay,
+} from "../m4/approved-college-fields.ts";
+
+export { normalizeCanonicalDistrictKey, formatCanonicalDistrictDisplay };
+
 export interface CollegeMeta {
   code: string;
   name: string;
   type: "GOVERNMENT" | "UNIVERSITY" | "AIDED" | "CONSTITUENT" | "SFC";
   district: string;
   aliases: readonly string[];
+  districtHeld?: boolean;
 }
 
 export const COHORT_55_CODES: readonly string[] = Object.freeze([
@@ -80,14 +88,14 @@ export const COHORT_55_METADATA: Record<string, CollegeMeta> = {
   "1516": { code: "1516", name: "Thanthai Periyar Government Institute of Technology, Vellore", type: "GOVERNMENT", district: "Vellore", aliases: ["TPGIT", "TPGIT Vellore"] },
   "2005": { code: "2005", name: "Government College of Technology, Coimbatore", type: "GOVERNMENT", district: "Coimbatore", aliases: ["GCT", "GCT Coimbatore"] },
   "2369": { code: "2369", name: "Government College of Engineering, Dharmapuri", type: "GOVERNMENT", district: "Dharmapuri", aliases: ["GCED", "GCE Dharmapuri"] },
-  "2603": { code: "2603", name: "Government College of Engineering, Salem", type: "GOVERNMENT", district: "Salem", aliases: ["GCES", "GCE Salem"] },
-  "2615": { code: "2615", name: "Government College of Engineering, Srirangam, Tiruchirappalli", type: "GOVERNMENT", district: "Tiruchirappalli", aliases: ["GCE Srirangam", "GCE Trichy", "GCET"] },
+  "2603": { code: "2603", name: "Government College of Engineering (Autonomous), Bargur", type: "GOVERNMENT", district: "Krishnagiri", aliases: ["GCE Bargur", "GCEB", "Bargur"] },
+  "2615": { code: "2615", name: "Government College of Engineering (Autonomous), Karuppur, Salem", type: "GOVERNMENT", district: "Salem", aliases: ["GCES", "GCE Salem", "Karuppur"] },
   "2709": { code: "2709", name: "Government College of Engineering, Erode (IRTT)", type: "GOVERNMENT", district: "Erode", aliases: ["IRTT", "GCE Erode", "IRT Tech"] },
   "3464": { code: "3464", name: "Government College of Engineering, Thanjavur", type: "GOVERNMENT", district: "Thanjavur", aliases: ["GCET", "GCE Thanjavur"] },
-  "3465": { code: "3465", name: "Government College of Engineering, Gandharvakottai", type: "GOVERNMENT", district: "Pudukkottai", aliases: ["GCE Gandharvakottai", "GCE Pudukkottai"] },
+  "3465": { code: "3465", name: "Government College of Engineering, Srirangam, Tiruchirappalli", type: "GOVERNMENT", district: "Tiruchirappalli", aliases: ["GCE Srirangam", "GCE Trichy", "Srirangam"] },
   "4974": { code: "4974", name: "Government College of Engineering, Tirunelveli", type: "GOVERNMENT", district: "Tirunelveli", aliases: ["GCETLY", "GCE Tirunelveli", "GCE Nellai"] },
   "5009": { code: "5009", name: "Government College of Engineering, Bodinayakkanur", type: "GOVERNMENT", district: "Theni", aliases: ["GCE Bodinayakkanur", "GCE Bodi", "GCE Theni"] },
-  "5901": { code: "5901", name: "Alagappa Chettiar Government College of Engineering and Technology, Karaikudi", type: "GOVERNMENT", district: "Sivaganga", aliases: ["ACGCET", "ACCET", "ACCET Karaikudi"] },
+  "5901": { code: "5901", name: "Alagappa Chettiar Government College of Engineering and Technology, Karaikudi", type: "GOVERNMENT", district: "Sivagangai", aliases: ["ACGCET", "ACCET", "ACCET Karaikudi"] },
 
   // 5 Univ Depts
   "1": { code: "1", name: "College of Engineering Guindy (CEG), Anna University, Chennai", type: "UNIVERSITY", district: "Chennai", aliases: ["CEG", "CEG Guindy", "Anna University Guindy"] },
@@ -105,29 +113,29 @@ export const COHORT_55_METADATA: Record<string, CollegeMeta> = {
   "1013": { code: "1013", name: "University College of Engineering, Villupuram", type: "CONSTITUENT", district: "Villupuram", aliases: ["UCEV", "UCE Villupuram"] },
   "1014": { code: "1014", name: "University College of Engineering, Tindivanam", type: "CONSTITUENT", district: "Villupuram", aliases: ["UCET", "UCE Tindivanam"] },
   "1015": { code: "1015", name: "University College of Engineering, Arni", type: "CONSTITUENT", district: "Tiruvannamalai", aliases: ["UCEA", "UCE Arni"] },
-  "1026": { code: "1026", name: "University College of Engineering, Kancheepuram", type: "CONSTITUENT", district: "Kancheepuram", aliases: ["UCEK", "UCE Kancheepuram", "UCE Kanchi"] },
+  "1026": { code: "1026", name: "University College of Engineering, Kancheepuram", type: "CONSTITUENT", district: "Kanchipuram", aliases: ["UCEK", "UCE Kancheepuram", "UCE Kanchi"] },
   "2025": { code: "2025", name: "Anna University Regional Campus, Coimbatore", type: "CONSTITUENT", district: "Coimbatore", aliases: ["AURCC", "AURC Coimbatore"] },
   "3011": { code: "3011", name: "University College of Engineering, Tiruchirappalli (BIT Campus)", type: "CONSTITUENT", district: "Tiruchirappalli", aliases: ["BIT", "BIT Campus", "BIT Trichy", "UCE Trichy", "UCE Tiruchirappalli"] },
   "3016": { code: "3016", name: "University College of Engineering, Ariyalur", type: "CONSTITUENT", district: "Ariyalur", aliases: ["UCE Ariyalur"] },
-  "3018": { code: "3018", name: "University College of Engineering, Nagercoil", type: "CONSTITUENT", district: "Kanyakumari", aliases: ["UCEN", "UCE Nagercoil"] },
+  "3018": { code: "3018", name: "University College of Engineering, Thirukkuvalai", type: "CONSTITUENT", district: "Nagapattinam", aliases: ["UCE Thirukkuvalai", "Thirukkuvalai"] },
   "3019": { code: "3019", name: "University College of Engineering, Panruti", type: "CONSTITUENT", district: "Cuddalore", aliases: ["UCE Panruti"] },
   "3021": { code: "3021", name: "University College of Engineering, Pattukkottai", type: "CONSTITUENT", district: "Thanjavur", aliases: ["UCE Pattukkottai"] },
   "4020": { code: "4020", name: "Anna University Regional Campus, Tirunelveli", type: "CONSTITUENT", district: "Tirunelveli", aliases: ["AURCT", "AURC Tirunelveli"] },
-  "4023": { code: "4023", name: "University College of Engineering, Ramanathapuram", type: "CONSTITUENT", district: "Ramanathapuram", aliases: ["UCER", "UCE Ramanathapuram", "UCE Ramnad"] },
-  "4024": { code: "4024", name: "University College of Engineering, Dindigul", type: "CONSTITUENT", district: "Dindigul", aliases: ["UCED", "UCE Dindigul"] },
+  "4023": { code: "4023", name: "University College of Engineering, Nagercoil", type: "CONSTITUENT", district: "Kanniyakumari", aliases: ["UCEN", "UCE Nagercoil"] },
+  "4024": { code: "4024", name: "University V.O.C. College of Engineering, Thoothukudi", type: "CONSTITUENT", district: "Thoothukudi", aliases: ["UCE Thoothukudi", "UCE Tuticorin", "VOC", "VOC College", "VOC Thoothukudi", "VOC Tuticorin"] },
   "5010": { code: "5010", name: "Anna University Regional Campus, Madurai", type: "CONSTITUENT", district: "Madurai", aliases: ["AURCM", "AURC Madurai"] },
-  "5017": { code: "5017", name: "University College of Engineering, Thirukkuvalai", type: "CONSTITUENT", district: "Nagapattinam", aliases: ["UCE Thirukkuvalai"] },
-  "5022": { code: "5022", name: "University College of Engineering, Thoothukudi", type: "CONSTITUENT", district: "Thoothukudi", aliases: ["UCE Thoothukudi", "UCE Tuticorin", "VOC", "VOC College", "VOC Thoothukudi", "VOC Tuticorin"] },
+  "5017": { code: "5017", name: "University College of Engineering, Ramanathapuram", type: "CONSTITUENT", district: "Ramanathapuram", aliases: ["UCER", "UCE Ramanathapuram", "UCE Ramnad"] },
+  "5022": { code: "5022", name: "University College of Engineering, Dindigul", type: "CONSTITUENT", district: "Dindigul", aliases: ["UCED", "UCE Dindigul"] },
 
   // 20 SFC
   "1113": { code: "1113", name: "R.M.K. Engineering College, Gummidipoondi, Tiruvallur", type: "SFC", district: "Tiruvallur", aliases: ["RMK", "RMKEC"] },
   "1120": { code: "1120", name: "Velammal Engineering College, Ambattur, Chennai", type: "SFC", district: "Chennai", aliases: ["VEC", "VEC Chennai"] },
-  "1211": { code: "1211", name: "Rajalakshmi Engineering College, Thandalam, Sriperumbudur", type: "SFC", district: "Kancheepuram", aliases: ["REC", "REC Chennai", "Rajalakshmi"] },
-  "1219": { code: "1219", name: "Sri Venkateswara College of Engineering, Pennalur, Sriperumbudur", type: "SFC", district: "Kancheepuram", aliases: ["SVCE", "SVCE Sriperumbudur"] },
+  "1211": { code: "1211", name: "Rajalakshmi Engineering College, Thandalam, Sriperumbudur", type: "SFC", district: "Kanchipuram", aliases: ["REC", "REC Chennai", "Rajalakshmi"] },
+  "1219": { code: "1219", name: "Sri Venkateswara College of Engineering, Pennalur, Sriperumbudur", type: "SFC", district: "Kanchipuram", aliases: ["SVCE", "SVCE Sriperumbudur"] },
   "1304": { code: "1304", name: "Easwari Engineering College, Ramapuram, Chennai", type: "SFC", district: "Chennai", aliases: ["EEC", "Easwari"] },
   "1317": { code: "1317", name: "St. Joseph's College of Engineering, OMR, Chennai", type: "SFC", district: "Chennai", aliases: ["SJCE", "St Josephs", "St Joseph"] },
   "1399": { code: "1399", name: "Chennai Institute of Technology, Kundrathur, Chennai", type: "SFC", district: "Chennai", aliases: ["CIT", "CIT Chennai", "CIT Kundrathur"] },
-  "1419": { code: "1419", name: "Sri Sai Ram Engineering College, West Tambaram, Chennai", type: "SFC", district: "Kancheepuram", aliases: ["SEC", "SSREC", "Sairam", "Sai Ram", "Sri Sai Ram"] },
+  "1419": { code: "1419", name: "Sri Sai Ram Engineering College, West Tambaram, Chennai", type: "SFC", district: "Kanchipuram", aliases: ["SEC", "SSREC", "Sairam", "Sai Ram", "Sri Sai Ram"] },
   "1422": { code: "1422", name: "SRM Valliammai Engineering College, Kattankulathur", type: "SFC", district: "Chengalpattu", aliases: ["SRMVEC", "Valliammai"] },
   "1450": { code: "1450", name: "Loyola-ICAM College of Engineering and Technology (LICET), Chennai", type: "SFC", district: "Chennai", aliases: ["LICET", "Loyola ICAM", "Loyola"] },
   "2377": { code: "2377", name: "PSG Institute of Technology and Applied Research, Neelambur, Coimbatore", type: "SFC", district: "Coimbatore", aliases: ["PSG", "PSG iTech", "PSGITECH", "PSG IT"] },
@@ -144,7 +152,7 @@ export const COHORT_55_METADATA: Record<string, CollegeMeta> = {
 
 export const COHORT_65_ADDITIONS_METADATA: Record<string, CollegeMeta> = {
   // --- Chennai & Northern Belt (19) ---
-  "1216": { code: "1216", name: "Saveetha Engineering College (Autonomous), Thandalam", type: "SFC", district: "Kancheepuram", aliases: ["SEC", "Saveetha", "SEC Chennai"] },
+  "1216": { code: "1216", name: "Saveetha Engineering College (Autonomous), Thandalam", type: "SFC", district: "Kanchipuram", aliases: ["SEC", "Saveetha", "SEC Chennai"] },
   "1112": { code: "1112", name: "R.M.D. Engineering College (Autonomous), Kavaraipettai", type: "SFC", district: "Tiruvallur", aliases: ["RMD", "RMD Chennai"] },
   "1128": { code: "1128", name: "R.M.K. College of Engineering and Technology (Autonomous), Puduvoyal", type: "SFC", district: "Tiruvallur", aliases: ["RMKCET", "RMK CET"] },
   "1210": { code: "1210", name: "Panimalar Engineering College (Autonomous), Poonamallee", type: "SFC", district: "Tiruvallur", aliases: ["Panimalar", "PEC"] },
@@ -154,7 +162,7 @@ export const COHORT_65_ADDITIONS_METADATA: Record<string, CollegeMeta> = {
   "1307": { code: "1307", name: "Jerusalem College of Engineering (Autonomous), Pallikkaranai", type: "SFC", district: "Chennai", aliases: ["Jerusalem", "JCE"] },
   "1118": { code: "1118", name: "Vel Tech Multi Tech Dr. Rangarajan Dr. Sakunthala Engineering College (Autonomous), Avadi", type: "SFC", district: "Tiruvallur", aliases: ["Vel Tech Multi Tech", "VTMT"] },
   "1122": { code: "1122", name: "Vel Tech High Tech Dr. Rangarajan Dr. Sakunthala Engineering College (Autonomous), Avadi", type: "SFC", district: "Tiruvallur", aliases: ["Vel Tech High Tech", "VTHT"] },
-  "1401": { code: "1401", name: "Adhiparasakthi Engineering College (Autonomous), Melmaruvathur", type: "SFC", district: "Kancheepuram", aliases: ["APEC", "Adhiparasakthi"] },
+  "1401": { code: "1401", name: "Adhiparasakthi Engineering College (Autonomous), Melmaruvathur", type: "SFC", district: "Kanchipuram", aliases: ["APEC", "Adhiparasakthi"], districtHeld: true },
   "1408": { code: "1408", name: "IFET College of Engineering (Autonomous), Villupuram", type: "SFC", district: "Villupuram", aliases: ["IFET"] },
   "1504": { code: "1504", name: "Arunai Engineering College (Autonomous), Tiruvannamalai", type: "SFC", district: "Tiruvannamalai", aliases: ["Arunai", "AEC"] },
   "1301": { code: "1301", name: "Mohamed Sathak A.J. College of Engineering (Autonomous), Siruseri", type: "SFC", district: "Chengalpattu", aliases: ["MSAJCE"] },
@@ -193,17 +201,17 @@ export const COHORT_65_ADDITIONS_METADATA: Record<string, CollegeMeta> = {
 
   // --- Madurai & Southern Belt (13) ---
   "5910": { code: "5910", name: "PSNA College of Engineering and Technology (Autonomous), Dindigul", type: "SFC", district: "Dindigul", aliases: ["PSNA", "PSNA Dindigul"] },
-  "5904": { code: "5904", name: "K.L.N. College of Engineering (Autonomous), Pottapalayam", type: "SFC", district: "Madurai", aliases: ["KLN", "KLNCE Madurai"] },
+  "5904": { code: "5904", name: "K.L.N. College of Engineering (Autonomous), Pottapalayam", type: "SFC", district: "Sivagangai", aliases: ["KLN", "KLNCE", "KLNCE Madurai", "Pottapalayam"] },
   "4917": { code: "4917", name: "Sethu Institute of Technology (Autonomous), Kariapatti", type: "SFC", district: "Virudhunagar", aliases: ["Sethu", "SIT Kariapatti"] },
   "4959": { code: "4959", name: "Kamaraj College of Engineering and Technology (Autonomous), Virudhunagar", type: "SFC", district: "Virudhunagar", aliases: ["Kamaraj", "KCET Virudhunagar"] },
   "4678": { code: "4678", name: "RAMCO Institute of Technology (Autonomous), Rajapalayam", type: "SFC", district: "Virudhunagar", aliases: ["RAMCO", "RIT Rajapalayam"] },
   "4955": { code: "4955", name: "Francis Xavier Engineering College (Autonomous), Tirunelveli", type: "SFC", district: "Tirunelveli", aliases: ["FX", "Francis Xavier", "FXEC Tirunelveli"] },
   "4964": { code: "4964", name: "PSN College of Engineering and Technology (Autonomous), Melathediyoor", type: "SFC", district: "Tirunelveli", aliases: ["PSNCET", "PSN Tirunelveli"] },
   "5907": { code: "5907", name: "Mohamed Sathak Engineering College (Autonomous), Kilakarai", type: "SFC", district: "Ramanathapuram", aliases: ["MSEC Kilakarai", "Mohamed Sathak Kilakarai"] },
-  "4967": { code: "4967", name: "St. Xavier's Catholic College of Engineering (Autonomous), Nagercoil", type: "SFC", district: "Kanyakumari", aliases: ["St Xavier Catholic", "SXCCE Nagercoil"] },
-  "5911": { code: "5911", name: "NPR College of Engineering and Technology (Autonomous), Natham", type: "SFC", district: "Dindigul", aliases: ["NPR", "NPR Natham"] },
+  "4967": { code: "4967", name: "S. Veerasamy Chettiar College of Engineering and Technology", type: "SFC", district: "", aliases: ["SVCCET", "Veerasamy Chettiar"], districtHeld: true },
+  "5911": { code: "5911", name: "P.T.R. College of Engineering and Technology, Madurai", type: "SFC", district: "Madurai", aliases: ["PTR", "PTRCET"] },
   "4970": { code: "4970", name: "Sree Sowdambika College of Engineering (Autonomous), Aruppukottai", type: "SFC", district: "Virudhunagar", aliases: ["Sowdambika Aruppukottai"] },
-  "4672": { code: "4672", name: "Stella Mary's College of Engineering (Autonomous), Kanyakumari", type: "SFC", district: "Kanyakumari", aliases: ["Stella Mary", "Stella Mary Kanyakumari"] },
+  "4672": { code: "4672", name: "Stella Mary's College of Engineering (Autonomous), Kanyakumari", type: "SFC", district: "Kanniyakumari", aliases: ["Stella Mary", "Stella Mary Kanyakumari"] },
   "4962": { code: "4962", name: "National Engineering College (Autonomous), Kovilpatti", type: "SFC", district: "Thoothukudi", aliases: ["NEC", "NEC Kovilpatti"] },
 
   // --- Trichy & Central Belt (9) ---
@@ -232,15 +240,15 @@ export const COHORT_79_ADDITIONS_METADATA: Record<string, CollegeMeta> = {
   "1110": { code: "1110", name: "Prathyusha Engineering College (Autonomous)", type: "SFC", district: "Tiruvallur", aliases: [] },
   "1111": { code: "1111", name: "Rajalakshmi Engineering College (Off Campus - Autonomous) Perungudi", type: "SFC", district: "Chennai", aliases: [] },
   "1126": { code: "1126", name: "J N N Institute of Engineering (Autonomous)", type: "SFC", district: "Tiruvallur", aliases: [] },
-  "1202": { code: "1202", name: "D M I College of Engineering (Autonomous)", type: "SFC", district: "Kancheepuram", aliases: [] },
-  "1207": { code: "1207", name: "Kings Engineering College (Autonomous)", type: "SFC", district: "Kancheepuram", aliases: [] },
-  "1218": { code: "1218", name: "Sri Muthukumaran Institute of Technology (Autonomous)", type: "SFC", district: "Kancheepuram", aliases: [] },
-  "1225": { code: "1225", name: "Loyola Institute of Technology (Autonomous)", type: "SFC", district: "Kancheepuram", aliases: [] },
+  "1202": { code: "1202", name: "D M I College of Engineering (Autonomous)", type: "SFC", district: "Kanchipuram", aliases: [] },
+  "1207": { code: "1207", name: "Kings Engineering College (Autonomous)", type: "SFC", district: "Kanchipuram", aliases: [] },
+  "1218": { code: "1218", name: "Sri Muthukumaran Institute of Technology (Autonomous)", type: "SFC", district: "Kanchipuram", aliases: [] },
+  "1225": { code: "1225", name: "Loyola Institute of Technology (Autonomous)", type: "SFC", district: "Kanchipuram", aliases: [] },
   "1306": { code: "1306", name: "Jeppiaar Engineering College (Autonomous)", type: "SFC", district: "Chengalpattu", aliases: [] },
   "1316": { code: "1316", name: "Agni College of Technology (Autonomous)", type: "SFC", district: "Chengalpattu", aliases: [] },
   "1321": { code: "1321", name: "Central Institute of Petrochemicals Engineering and Technology (CIPET), Chennai", type: "GOVERNMENT", district: "Chennai", aliases: ["CIPET"] },
-  "1405": { code: "1405", name: "Dhanalakshmi College of Engineering (Autonomous)", type: "SFC", district: "Kancheepuram", aliases: [] },
-  "1413": { code: "1413", name: "Sri Venkateswaraa College of Technology (Autonomous)", type: "SFC", district: "Kancheepuram", aliases: [] },
+  "1405": { code: "1405", name: "Dhanalakshmi College of Engineering (Autonomous)", type: "SFC", district: "Kanchipuram", aliases: [] },
+  "1413": { code: "1413", name: "Sri Venkateswaraa College of Technology (Autonomous)", type: "SFC", district: "Kanchipuram", aliases: [] },
   "1414": { code: "1414", name: "Prince Shri Venkateshwara Padmavathy Engineering College (Autonomous)", type: "SFC", district: "Chengalpattu", aliases: [] },
   "1430": { code: "1430", name: "Maha Bharathi Engineering College", type: "SFC", district: "Kallakurichi", aliases: [] },
   "1431": { code: "1431", name: "New Prince Shri Bhavani College of Engineering and Technology (Autonomous)", type: "SFC", district: "Chengalpattu", aliases: [] },
@@ -288,23 +296,23 @@ export const COHORT_79_ADDITIONS_METADATA: Record<string, CollegeMeta> = {
   "3843": { code: "3843", name: "M R K Institute of Technology (Autonomous)", type: "SFC", district: "Cuddalore", aliases: [] },
   "3920": { code: "3920", name: "Sudharsan Engineering College (Autonomous)", type: "SFC", district: "Pudukkottai", aliases: [] },
   "4669": { code: "4669", name: "Thamirabharani Engineering College (Autonomous)", type: "SFC", district: "Tirunelveli", aliases: [] },
-  "4670": { code: "4670", name: "Rohini College of Engineering & Technology (Autonomous)", type: "SFC", district: "Kanyakumari", aliases: [] },
+  "4670": { code: "4670", name: "Rohini College of Engineering & Technology (Autonomous)", type: "SFC", district: "Kanniyakumari", aliases: [] },
   "4680": { code: "4680", name: "AAA College of Engineering and Technology (Autonomous)", type: "SFC", district: "Virudhunagar", aliases: [] },
   "4941": { code: "4941", name: "Unnamalai Institute of Technology (Autonomous)", type: "SFC", district: "Thoothukudi", aliases: [] },
   "4949": { code: "4949", name: "PSN Institute of Technology and Science (Autonomous)", type: "SFC", district: "Tirunelveli", aliases: [] },
   "4965": { code: "4965", name: "P S R Engineering College (Autonomous)", type: "SFC", district: "Virudhunagar", aliases: ["PSR"] },
   "4968": { code: "4968", name: "Sardar Raja College of Engineering", type: "SFC", district: "Tenkasi", aliases: [] },
-  "4971": { code: "4971", name: "St. Xavier's Catholic College of Engineering (Autonomous)", type: "SFC", district: "Kanyakumari", aliases: [] },
-  "4994": { code: "4994", name: "J P College of Engineering", type: "SFC", district: "Tenkasi", aliases: [] },
-  "5012": { code: "5012", name: "Central Electrochemical Research Institute (CECRI), Karaikudi", type: "GOVERNMENT", district: "Sivaganga", aliases: ["CECRI"] },
-  "5502": { code: "5502", name: "Sri Raajaraajan College of Engineering & Technology (Autonomous)", type: "SFC", district: "Madurai", aliases: [] },
+  "4971": { code: "4971", name: "St. Xavier's Catholic College of Engineering (Autonomous)", type: "SFC", district: "Kanniyakumari", aliases: ["St Xavier Catholic", "SXCCE Nagercoil"] },
+  "4994": { code: "4994", name: "J P College of Engineering", type: "SFC", district: "Tenkasi", aliases: [], districtHeld: true },
+  "5012": { code: "5012", name: "Central Electrochemical Research Institute (CECRI), Karaikudi", type: "GOVERNMENT", district: "Sivagangai", aliases: ["CECRI"] },
+  "5502": { code: "5502", name: "Sri Raajaraajan College of Engineering & Technology (Autonomous)", type: "SFC", district: "Madurai", aliases: [], districtHeld: true },
   "5530": { code: "5530", name: "SSM Institute of Engineering and Technology (Autonomous)", type: "SFC", district: "Dindigul", aliases: [] },
-  "5832": { code: "5832", name: "N P R College of Engineering and Technology (Autonomous)", type: "SFC", district: "Dindigul", aliases: [] },
+  "5832": { code: "5832", name: "N P R College of Engineering and Technology (Autonomous)", type: "SFC", district: "Dindigul", aliases: ["NPR", "NPR Natham"] },
   "5865": { code: "5865", name: "Nadar Saraswathi College of Engineering and Technology", type: "SFC", district: "Theni", aliases: [] },
-  "5912": { code: "5912", name: "Pandian Saraswathi Yadav Engineering College (Autonomous)", type: "SFC", district: "Sivaganga", aliases: [] },
+  "5912": { code: "5912", name: "Pandian Saraswathi Yadav Engineering College (Autonomous)", type: "SFC", district: "Sivagangai", aliases: [] },
   "5913": { code: "5913", name: "R V S College of Engineering (Autonomous)", type: "SFC", district: "Dindigul", aliases: [] },
   "5914": { code: "5914", name: "Solamalai College of Engineering (Autonomous)", type: "SFC", district: "Madurai", aliases: [] },
-  "5919": { code: "5919", name: "St. Michael College of Engineering and Technology (Autonomous)", type: "SFC", district: "Sivaganga", aliases: [] },
+  "5919": { code: "5919", name: "St. Michael College of Engineering and Technology (Autonomous)", type: "SFC", district: "Sivagangai", aliases: [] },
   "5921": { code: "5921", name: "Syed Ammal Engineering College (Autonomous)", type: "SFC", district: "Ramanathapuram", aliases: [] },
   "5935": { code: "5935", name: "Fatima Michael College of Engineering and Technology (Autonomous)", type: "SFC", district: "Madurai", aliases: [] },
 };
@@ -330,21 +338,21 @@ export const COHORT_100_ADDITIONS_CODES = Object.freeze([
 export const COHORT_300_CODES = Object.freeze([...COHORT_200_CODES, ...COHORT_100_ADDITIONS_CODES] as const);
 
 export const COHORT_100_ADDITIONS_METADATA: Record<string, CollegeMeta> = {
-  "1115": { code: "1115", name: "SriRam Engineering College, Perumalpattu, Veppampattu R.S., Tiruvallur District, Chennai-602024.", type: "SFC", district: "Thiruvallur", aliases: [] },
+  "1115": { code: "1115", name: "SriRam Engineering College, Perumalpattu, Veppampattu R.S., Tiruvallur District, Chennai-602024.", type: "SFC", district: "Tiruvallur", aliases: [] },
   "1137": { code: "1137", name: "Annai Mira College of Engineering and Technology, Arappakkam Village, Arcot Road, Walaja Taluk, Vellore District-632517.", type: "SFC", district: "Ranipet", aliases: [] },
   "1140": { code: "1140", name: "Jeppiaar Institute of Technology (Autonomous), Jeppiaar Nagar, Kunnam Village,Sriperumbudur Taluk, Kanchipuram- 631604.", type: "SFC", district: "Kanchipuram", aliases: [] },
   "1217": { code: "1217", name: "Sree Sastha Institute of Engineering and Technology, Chennai-Bangalore Highway, Chembarambakkam, Thiruvallur District, Chennai-600123.", type: "SFC", district: "Tiruvallur", aliases: [] },
   "1226": { code: "1226", name: "P.T.Lee Chengalvaraya Naicker College of Engineering and Technology, Oovery, Veliyur Post, Kanchipuram District- 631502.", type: "SFC", district: "Kanchipuram", aliases: [] },
-  "1232": { code: "1232", name: "ARM College of Engineering and Technology, Sattamangalam,Maraimalainagar Post, Chengalpattu Taluk, Kanchipuram Dist-603209.", type: "SFC", district: "Chengalpet", aliases: [] },
+  "1232": { code: "1232", name: "ARM College of Engineering and Technology, Sattamangalam,Maraimalainagar Post, Chengalpattu Taluk, Kanchipuram Dist-603209.", type: "SFC", district: "Chengalpattu", aliases: [], districtHeld: true },
   "1233": { code: "1233", name: "Adhi College of Engineering and Technology (Autonomous), No. 6, Munu Adhi Nagar, Sankarapuram, Puliambakkam Post, Near Wallajabad Kancheepuram- 631605.", type: "SFC", district: "Kanchipuram", aliases: [] },
   "1238": { code: "1238", name: "GRT Institute of Engineering and Technology (Autonomous), GRT Mahalakshmi Nagar, Chennai- Tirupathi Highway, Tiruttani, Thiruvallur-631209.", type: "SFC", district: "Tiruvallur", aliases: [] },
   "1325": { code: "1325", name: "St. Joseph College of Engineering, Trinity Campus, Nemili B Beemanthangal Village, Sriperumbudur, Kancheepuram District, Chennai-602105.", type: "SFC", district: "Kanchipuram", aliases: [] },
-  "1412": { code: "1412", name: "Mailam Engineering College, Mailam, Tindivanam Taluk, Villupuram District-604304.", type: "SFC", district: "Viluppuram", aliases: [] },
+  "1412": { code: "1412", name: "Mailam Engineering College, Mailam, Tindivanam Taluk, Villupuram District-604304.", type: "SFC", district: "Villupuram", aliases: [] },
   "1420": { code: "1420", name: "Tagore Engineering College, Rathinamangalam, Vandalur, Kanchipuram, Chennai-600127.", type: "SFC", district: "Chengalpattu", aliases: [] },
-  "1421": { code: "1421", name: "V.R.S. College of Engineering and Technology, Arasur & Post, Ulundurpet Taluk, Villupuram District-607107.", type: "SFC", district: "Viluppuram", aliases: [] },
+  "1421": { code: "1421", name: "V.R.S. College of Engineering and Technology, Arasur & Post, Ulundurpet Taluk, Villupuram District-607107.", type: "SFC", district: "Villupuram", aliases: [] },
   "1423": { code: "1423", name: "Asan Memorial College of Engineering and Technology, Asan Nagar, 9th kilometer, Chengalpattu - Mahabalipuram Highway, Post Box No.6, Chengalpattu-603001.", type: "SFC", district: "Chengalpattu", aliases: [] },
   "1424": { code: "1424", name: "Dhaanish Ahmed College of Engineering (Autonomous), Dhaanish Nagar, Vanchuvancherry, Padappai(Near Tambaram), Sriperumbudur Taluk, Kancheepuram District- 601301.", type: "SFC", district: "Kanchipuram", aliases: [] },
-  "1434": { code: "1434", name: "Surya Group of Institutions, NH-45, GST Road, Vikiravandi, Villupuram-605652.", type: "SFC", district: "Viluppuram", aliases: [] },
+  "1434": { code: "1434", name: "Surya Group of Institutions, NH-45, GST Road, Vikiravandi, Villupuram-605652.", type: "SFC", district: "Villupuram", aliases: [] },
   "1442": { code: "1442", name: "Prince Dr. K. Vasudevan College of Engineering and Technology (Autonomous), Medavakkam-Mambakkam Road, Ponmar, Chennai-600127.", type: "SFC", district: "Chengalpattu", aliases: [] },
   "1501": { code: "1501", name: "Adhiparasakthi College of Engineering, G.B.Nagar, Kalavai, Arcot Taluk, Vellore District-632506.", type: "SFC", district: "Ranipet", aliases: [] },
   "1507": { code: "1507", name: "Ganadipathy Tulsi's Jain Engineering College, Chittoor- Cuddalore Road, Kaniyambadi, Vellore-632102.", type: "SFC", district: "Vellore", aliases: [] },
@@ -387,7 +395,7 @@ export const COHORT_100_ADDITIONS_METADATA: Record<string, CollegeMeta> = {
   "2777": { code: "2777", name: "HINDUSTHAN COLLEGE OF ENGINEERING, CHENNIMALAI ROAD, INGUR, PERUNDURAI, ERODE - 638052", type: "SFC", district: "Erode", aliases: [] },
   "3410": { code: "3410", name: "Krishnasamy College of Engineering and Technology, Nellikuppam Main Road, S.Kumarapuram, Cuddalore- 607109.", type: "SFC", district: "Cuddalore", aliases: [] },
   "3454": { code: "3454", name: "Sri Ramakrishna College of Engineering, Sri Saradha Nagar, NH - 45, Perambalur-621113.", type: "SFC", district: "Perambalur", aliases: [] },
-  "3477": { code: "3477", name: "SRI VIGNESH COLLEGE OF ENGINEERING AND TECHNOLOGY, TRICHY - CHENNAI TRUNK ROAD, KOOTHUR - POST, KOOTHUR, TIRUCHIRAPPALLI, TAMIL NADU, 621216", type: "SFC", district: "Trichirappalli", aliases: [] },
+  "3477": { code: "3477", name: "SRI VIGNESH COLLEGE OF ENGINEERING AND TECHNOLOGY, TRICHY - CHENNAI TRUNK ROAD, KOOTHUR - POST, KOOTHUR, TIRUCHIRAPPALLI, TAMIL NADU, 621216", type: "SFC", district: "Tiruchirappalli", aliases: [] },
   "3782": { code: "3782", name: "OASYS Institute of Technology, Tiruchirappalli-Thuraiyur Mani Road, Pulivalam P.O Musiri Taluk, Tiruchirappalli- 621006.", type: "SFC", district: "Tiruchirappalli", aliases: [] },
   "3804": { code: "3804", name: "Arasu Engineering College, Chennai Main Road, Thiruvisanallur - Village, Thiruvidaimaruthur - Taluk, Kumbakonam,Thanjavur-612501.", type: "SFC", district: "Thanjavur", aliases: [] },
   "3810": { code: "3810", name: "MAM College of Engineering, Trichy-Chennai Trunk Road, Siruganur, Tiruchirappalli-621105.", type: "SFC", district: "Tiruchirappalli", aliases: [] },
@@ -445,9 +453,9 @@ export function matchesCollegeDistrictFilter(
   districtFilter: string,
   typeFilter = ""
 ): boolean {
-  const target = districtFilter.trim().toLowerCase();
+  const target = normalizeCanonicalDistrictKey(districtFilter);
   if (!target) return true;
-  if ((college.district ?? "").trim().toLowerCase() === target) return true;
+  if (normalizeCanonicalDistrictKey(college.district ?? "") === target) return true;
   // MIT (4, Chromepet) sits in Greater Chennai and students asking for Chennai
   // government/public colleges expect CEG (1), ACT (2), SAP (3), and MIT (4) together.
   if (

@@ -204,7 +204,7 @@ test("GQ: Chennai government queries list CEG, ACTech, MIT with deterministic in
   );
   assert.equal(providerCalls, 0);
   assert.equal(trichyEngGovt.route, "DETERMINISTIC");
-  assert.match(trichyEngGovt.reply, /\(2615\)/, "Trichy government engineering colleges must include GCE Srirangam (2615)");
+  assert.match(trichyEngGovt.reply, /\(3465\)/, "Trichy government engineering colleges must include GCE Srirangam (3465)");
   assert.match(trichyEngGovt.reply, /\(3011\)/, "Trichy government engineering colleges must include UCE BIT (3011)");
 
   const maduraiEngGovt = await explainWithMentorAsync(

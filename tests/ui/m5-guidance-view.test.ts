@@ -46,7 +46,7 @@ test("M5 Governed Offerings Coverage: All 2,628 offerings listed; all unapproved
   assert.ok(html.includes("Not available for comparison"), "Must disclose lack of approved historical data for offerings without observations");
 
   // Check presence of offerings across benchmark and expanded autonomous cohort
-  assert.ok(html.includes("5022"), "Must include College 5022 (VOC College of Engineering)");
+  assert.ok(html.includes("5022"), "Must include College 5022 (UCE Dindigul)");
   assert.ok(html.includes("2005"), "Must include College 2005 (GCT Coimbatore)");
   assert.ok(html.includes("1216"), "Must include College 1216 (Rajalakshmi Engineering College)");
   assert.ok(html.includes("2764"), "Must include College 2764 (Bannari Amman Institute of Technology)");
@@ -273,7 +273,7 @@ test("M6-T03 Acronym & Search Polish: Students can instantly search by college a
   assert.ok(htmlBit.includes("(3011)"));
 
   const htmlVoc = renderM5GuidancePage(new URLSearchParams({ q: "VOC Thoothukudi" }));
-  assert.ok(htmlVoc.includes("(5022)"));
+  assert.ok(htmlVoc.includes("(4024)"));
 
   const htmlUcev = renderM5GuidancePage(new URLSearchParams({ q: "UCEV" }));
   assert.ok(htmlUcev.includes("(1013)"));

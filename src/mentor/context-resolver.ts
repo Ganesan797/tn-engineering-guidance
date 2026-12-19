@@ -1,4 +1,4 @@
-import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
+import { COHORT_300_METADATA, normalizeCanonicalDistrictKey } from "../m5/cohort-metadata.ts";
 import { compareOffering } from "../m5/comparison-engine.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type { AllotmentRoundOrAll, CommunityCategory, QuotaStream } from "../m5/types.ts";
@@ -41,7 +41,7 @@ function isFilteredOut(
 ): boolean {
   if (!filters) return false;
   if (filters.district && filters.district.trim()) {
-    if (collegeDistrict.trim().toLowerCase() !== filters.district.trim().toLowerCase()) {
+    if (normalizeCanonicalDistrictKey(collegeDistrict) !== normalizeCanonicalDistrictKey(filters.district)) {
       return true;
     }
   }

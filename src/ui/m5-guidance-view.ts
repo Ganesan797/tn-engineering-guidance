@@ -1,7 +1,17 @@
 import {
   matchesCollegeDistrictFilter,
   matchesCollegeTypeFilter,
+  normalizeCanonicalDistrictKey,
+  formatCanonicalDistrictDisplay,
 } from "../m5/cohort-metadata.ts";
+import { loadApprovedCollegeFields } from "../m4/approved-college-fields.ts";
+
+function resolveM5District(c: CollegeMeta): { readonly district: string | null; readonly held: boolean } {
+  const rec = loadApprovedCollegeFields().get(c.code);
+  if (c.districtHeld || rec?.districtHeld) return { district: null, held: true };
+  const dist = c.district.trim() || rec?.district || "";
+  return { district: dist || null, held: false };
+}
 import { auditChoiceOrder } from "../m5/choice-auditor.ts";
 import { resolveMentorConfig } from "../mentor/policy.ts";
 import {
@@ -227,7 +237,9 @@ export function matchesOfferingSearch(
 
   const aliasStr = (college.aliases ?? []).join(" ");
   const comboStr = `${college.code}~${off.programmeCode}`;
-  const directText = `${college.code} ${comboStr} ${college.name} ${aliasStr} ${off.programmeCode} ${off.programmeName} ${college.district}`.toLowerCase();
+  const recFields = loadApprovedCollegeFields().get(college.code);
+  const effectiveDist = college.districtHeld || recFields?.districtHeld ? "" : college.district;
+  const directText = `${college.code} ${comboStr} ${college.name} ${aliasStr} ${off.programmeCode} ${off.programmeName} ${effectiveDist}`.toLowerCase();
   if (directText.includes(q)) return true;
 
   const rawTokens = q.split(/[\s,+/~-]+/).filter(Boolean);
@@ -349,7 +361,9 @@ function renderCollegeOptions(colleges: CollegeMeta[], selectedCode: string, lan
     html += `<optgroup label="${esc(t(cat.ta, cat.en))} (${list.length})">`;
     for (const c of list) {
       const displayName = formatCollegeDropdownLabel(c);
-      html += `<option value="${esc(c.code)}" ${selectedCode === c.code ? "selected" : ""}>[${esc(c.code)}] ${esc(displayName)} — ${esc(c.district)}</option>`;
+      const distInfo = loadApprovedCollegeFields().get(c.code);
+      const distText = c.districtHeld || distInfo?.districtHeld ? "" : c.district;
+      html += `<option value="${esc(c.code)}" ${selectedCode === c.code ? "selected" : ""}>[${esc(c.code)}] ${esc(displayName)}${distText ? ` — ${esc(distText)}` : ""}</option>`;
     }
     html += `</optgroup>`;
   }
@@ -462,7 +476,8 @@ export function renderM5GuidancePage(
       const doteCat = getCollegeDoteCategory(c).key;
       if (!matchesCollegeTypeFilter(c, doteCat, typeFilter, districtFilter)) return false;
     }
-    if (districtFilter && !matchesCollegeDistrictFilter(c, districtFilter, typeFilter)) return false;
+    const distInfo = resolveM5District(c);
+    if (districtFilter && !matchesCollegeDistrictFilter({ code: c.code, district: distInfo.district }, districtFilter, typeFilter)) return false;
     if (branchFilter) {
       const colOfferings = governedOfferings.filter((o) => o.collegeCode === c.code);
       const hasBranch = colOfferings.some((o) => o.programmeCode.toUpperCase() === branchFilter);
@@ -476,18 +491,15 @@ export function renderM5GuidancePage(
     return true;
   });
 
-  // Build deterministic, sorted filter options from governed metadata with presentation-layer casing normalization
-  const normalizeDistrictDisplay = (raw: string): string =>
-    raw
-      .trim()
-      .toLowerCase()
-      .replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+  // Build deterministic, sorted filter options from governed metadata with canonical spelling normalization
   const districtMap = new Map<string, string>();
   for (const c of Object.values(COHORT_300_METADATA)) {
-    const key = c.district.trim().toLowerCase();
+    const distInfo = resolveM5District(c);
+    if (!distInfo.district) continue;
+    const key = normalizeCanonicalDistrictKey(distInfo.district);
     if (!key) continue;
     if (!districtMap.has(key)) {
-      districtMap.set(key, normalizeDistrictDisplay(c.district));
+      districtMap.set(key, formatCanonicalDistrictDisplay(distInfo.district));
     }
   }
   const allDistricts = Array.from(districtMap.values()).sort((a, b) => a.localeCompare(b));
@@ -527,7 +539,8 @@ export function renderM5GuidancePage(
     }
 
     // Filter by district
-    if (districtFilter && !matchesCollegeDistrictFilter(college, districtFilter, typeFilter)) continue;
+    const distInfo = resolveM5District(college);
+    if (districtFilter && !matchesCollegeDistrictFilter({ code: college.code, district: distInfo.district }, districtFilter, typeFilter)) continue;
 
     // Filter by specific college
     if (collegeFilter && collegeFilter !== "all" && off.collegeCode !== collegeFilter) continue;
@@ -2450,7 +2463,7 @@ function renderComparisonTab(
               ${allDistricts
                 .map(
                   (d) =>
-                    `<option value="${esc(d)}" ${districtFilter.toLowerCase() === d.toLowerCase() ? "selected" : ""}>${esc(d)}</option>`
+                    `<option value="${esc(d)}" ${normalizeCanonicalDistrictKey(districtFilter) === normalizeCanonicalDistrictKey(d) ? "selected" : ""}>${esc(d)}</option>`
                 )
                 .join("")}
             </select>
@@ -3118,17 +3131,32 @@ function renderComparisonTab(
           : collegeGroups
               .map((group) => {
                 const doteCat = getCollegeDoteCategory(group.college);
+                const fieldsRec = loadApprovedCollegeFields().get(group.college.code);
+                const distInfo = resolveM5District(group.college);
+                const districtLabel = distInfo.held
+                  ? t("மாவட்டம்: சரிபார்ப்பில்", "District: Under review")
+                  : distInfo.district ?? t("தெரியவில்லை", "Not known");
+                const webInfo = fieldsRec?.officialWebsite;
+                const webPill =
+                  webInfo?.status === "VERIFIED_BOOKLET_URL" && webInfo.href
+                    ? `<a href="${esc(webInfo.href)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;font-size:0.78rem;font-weight:700;color:#0f766e;text-decoration:none;padding:3px 9px;border-radius:9999px;background:#f0fdfa;border:1px solid #99e2da;">🌐 ${t("இணையதளம் ↗", "Official site ↗")}</a>`
+                    : "";
+                const profileLink = `<a href="/colleges?view=college&amp;college=${encodeURIComponent(group.college.code)}&amp;lang=${lang}" style="display:inline-flex;align-items:center;gap:4px;font-size:0.78rem;font-weight:700;color:#174ea6;text-decoration:none;padding:3px 9px;border-radius:9999px;background:#eff6ff;border:1px solid #bfdbfe;">${t("கல்லூரி விவரம் &amp; சரிபார்ப்பு →", "College profile &amp; verify →")}</a>`;
                 return `
                   <article class="college-group-card" id="college-card-${esc(group.college.code)}">
                     <div class="college-group-header">
                       <div class="college-group-top">
                         <span class="meta-chip chip-code"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><span>${t("குறியீடு: ", "Code: ")}<strong>${esc(group.college.code)}</strong></span></span>
-                        <span class="meta-chip chip-district"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span><span class="district-tag">· ${esc(group.college.district)}</span></span></span>
+                        <span class="meta-chip chip-district"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span><span class="district-tag">· ${esc(districtLabel)}</span></span></span>
                         <span class="type-pill ${doteCat.badgeClass}">${esc(t(doteCat.nameTa, doteCat.nameEn))}</span>
                       </div>
                       <div class="college-group-title-row">
                         <h3 class="college-group-title">${esc(group.college.name)} <span class="college-code">(${esc(group.college.code)})</span></h3>
                         <span class="college-offerings-badge">${group.offerings.length} ${t(group.offerings.length === 1 ? "படிப்பு" : "படிப்புகள்", group.offerings.length === 1 ? "course" : "courses")}</span>
+                      </div>
+                      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+                        ${webPill}
+                        ${profileLink}
                       </div>
                     </div>
 
@@ -3338,6 +3366,10 @@ function renderOfferingRow(
     sourceHtml = `<details class="source-details"><summary>${esc(shortTag)}</summary><div class="source-details-body">${esc(fullCitation)}</div></details>`;
   }
 
+  const fieldsRecRow = loadApprovedCollegeFields().get(college.code);
+  const effectiveRowDist = college.districtHeld || fieldsRecRow?.districtHeld
+    ? (lang === "en" ? "District: Under review" : "மாவட்டம்: சரிபார்ப்பில்")
+    : college.district;
   let firstColHtml = "";
   if (isGrouped) {
     firstColHtml = `
@@ -3345,7 +3377,7 @@ function renderOfferingRow(
         <span class="branch-pill">${esc(offering.programmeCode)}</span>
         <strong class="course-name-text">${esc(offering.programmeName)}</strong>
       </div>
-      <span class="district-tag sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;">· ${esc(college.district)}</span>
+      <span class="district-tag sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;">· ${esc(effectiveRowDist)}</span>
     `;
   } else {
     firstColHtml = `
@@ -3354,7 +3386,7 @@ function renderOfferingRow(
       <div class="offering-subrow">
         <span class="branch-pill">${esc(offering.programmeCode)}</span>
         <span>${esc(offering.programmeName)}</span>
-        <span class="district-tag">· ${esc(college.district)}</span>
+        <span class="district-tag">· ${esc(effectiveRowDist)}</span>
       </div>
     `;
   }

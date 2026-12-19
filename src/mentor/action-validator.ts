@@ -1,4 +1,4 @@
-import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
+import { COHORT_300_METADATA, normalizeCanonicalDistrictKey } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import {
@@ -60,8 +60,9 @@ function isValidFilterPayload(payload: Readonly<Record<string, string | boolean 
     if (typeof val !== "string" || !val.trim()) return false;
     const trimmed = val.trim();
     if (key === "district") {
-      const ok = Object.values(COHORT_300_METADATA).some(
-        (m) => m.district.toLowerCase() === trimmed.toLowerCase()
+      const normTrimmed = normalizeCanonicalDistrictKey(trimmed);
+      const ok = Boolean(normTrimmed) && Object.values(COHORT_300_METADATA).some(
+        (m) => normalizeCanonicalDistrictKey(m.district) === normTrimmed
       );
       if (!ok) return false;
     } else if (key === "branch") {

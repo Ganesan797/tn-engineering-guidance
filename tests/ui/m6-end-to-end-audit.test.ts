@@ -328,8 +328,8 @@ test("M7_PREP: H1, H3, H4, H5, M1-M7, L1-L3 student-facing readiness regressions
   assert.match(collegesHomeTa, /class="card scope-banner"/, "M2: Scope banner on /colleges");
   assert.match(collegesHomeTa, /கல்லூரி வகைகள்: அரசு, உதவி பெறும், சுயநிதி, தன்னாட்சி, \(SS\)/, "H5: College types beginner guide");
   assert.match(collegesHomeTa, /கல்லூரி, பாடப்பிரிவு, இடம் — எப்படி ஒப்பிட்டு யோசிப்பது\?/, "H5: Trade-offs beginner guide");
-  const collegesListTa = renderGovernedPilot(new URLSearchParams("lang=ta&view=colleges"), undefined, approvedDir);
-  assert.match(collegesListTa, /குறைந்த அளவு தரவு/, "Metadata transparency: sparse filter summary label");
+  const collegesListTa = renderGovernedPilot(new URLSearchParams("lang=ta&view=colleges&all=1"), undefined, approvedDir);
+  assert.match(collegesListTa, /மாவட்டம் 380\/389 கல்லூரிகளுக்கும்/, "Metadata transparency: approved district coverage count in results");
   const branchesTa = renderGovernedPilot(new URLSearchParams("lang=ta&view=branches"), undefined, approvedDir);
   assert.match(branchesTa, /விளக்கம் உள்ள பாடப்பிரிவுகள் \(41\)/, "M7 + Branch cleanup: Explained programmes group");
   assert.match(branchesTa, /சுயநிதிப் பிரிவு \(SS\) &amp; தமிழ் வழிப் பிரிவுகள்|சுயநிதிப் பிரிவு \(SS\) & தமிழ் வழிப் பிரிவுகள்/, "M7 + Branch cleanup: SS/Tamil variants group");
