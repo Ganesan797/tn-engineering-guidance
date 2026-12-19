@@ -76,6 +76,23 @@ function getCanonicalAnswer(topic: CanonicalTopic, lang: SupportedLanguage): str
   }
 }
 
+const PRECOMPILED_ROUTER_ALIAS_MATCHERS = (() => {
+  type EntryMeta = (typeof COHORT_300_METADATA)[string];
+  const aliases: Array<{ code: string; meta: EntryMeta; needle: string; regex: RegExp }> = [];
+  const shortNames: Array<{ code: string; meta: EntryMeta; shortName: string }> = [];
+  for (const meta of Object.values(COHORT_300_METADATA)) {
+    for (const alias of meta.aliases) {
+      const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      aliases.push({ code: meta.code, meta, needle: alias.toLowerCase(), regex: new RegExp(`\\b${escaped}\\b`, "i") });
+    }
+    const shortName = meta.name.split(",")[0].split("(")[0].trim().toLowerCase();
+    if (shortName.length >= 6) {
+      shortNames.push({ code: meta.code, meta, shortName });
+    }
+  }
+  return { aliases, shortNames };
+})();
+
 function resolveCollegeForBranchList(question: string, context: BoundedExplanationContext) {
   if (context.selected_evidence.length > 0) {
     const code = context.selected_evidence[0].collegeCode;
@@ -92,18 +109,14 @@ function resolveCollegeForBranchList(question: string, context: BoundedExplanati
 
   // Check known aliases and college names in COHORT_300_METADATA
   const qLower = question.toLowerCase();
-  for (const meta of Object.values(COHORT_300_METADATA)) {
-    for (const alias of meta.aliases) {
-      const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`\\b${escaped}\\b`, "i").test(qLower)) {
-        return { code: meta.code, meta, requestedUnknown: false };
-      }
+  for (const entry of PRECOMPILED_ROUTER_ALIAS_MATCHERS.aliases) {
+    if (qLower.includes(entry.needle) && entry.regex.test(qLower)) {
+      return { code: entry.code, meta: entry.meta, requestedUnknown: false };
     }
   }
-  for (const meta of Object.values(COHORT_300_METADATA)) {
-    const shortName = meta.name.split(",")[0].split("(")[0].trim().toLowerCase();
-    if (shortName.length >= 6 && qLower.includes(shortName)) {
-      return { code: meta.code, meta, requestedUnknown: false };
+  for (const entry of PRECOMPILED_ROUTER_ALIAS_MATCHERS.shortNames) {
+    if (qLower.includes(entry.shortName)) {
+      return { code: entry.code, meta: entry.meta, requestedUnknown: false };
     }
   }
 

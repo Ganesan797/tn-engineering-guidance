@@ -55,6 +55,17 @@ const OTHER_BRANCHES_RE =
 const PREDICTION_CHALLENGE_RE =
   /(?:கிடைக்குமா|சேர\s*முடியுமா|will\s+i\s+get|can\s+i\s+get|chance\s+of\s+getting|kidaikkuma)/i;
 
+const PRECOMPILED_RUNTIME_COLLEGES = Object.values(COHORT_300_METADATA).map((meta) => ({
+  meta,
+  nameLower: meta.name.toLowerCase(),
+  aliases: meta.aliases
+    .filter((alias) => alias.length >= 2)
+    .map((alias) => {
+      const esc = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return { needle: alias.toLowerCase(), regex: new RegExp(`\\b${esc}\\b`, "i") };
+    }),
+}));
+
 function resolveAliasFromQuestion(question: string): {
   status: "MATCHED" | "AMBIGUOUS" | "UNKNOWN" | "NONE";
   candidates: CollegeMeta[];
@@ -74,15 +85,10 @@ function resolveAliasFromQuestion(question: string): {
   const targetPhrase = targetPhraseMatch?.[1]?.trim() ?? "";
 
   const matched: CollegeMeta[] = [];
-  for (const meta of Object.values(COHORT_300_METADATA)) {
-    const aliasHit = meta.aliases.some((alias) => {
-      if (alias.length < 2) return false;
-      const esc = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`\\b${esc}\\b`, "i").test(qLower);
-    });
-    const nameHit =
-      targetPhrase.length >= 5 && meta.name.toLowerCase().includes(targetPhrase);
-    if (aliasHit || nameHit) matched.push(meta);
+  for (const entry of PRECOMPILED_RUNTIME_COLLEGES) {
+    const aliasHit = entry.aliases.some((alias) => qLower.includes(alias.needle) && alias.regex.test(qLower));
+    const nameHit = targetPhrase.length >= 5 && entry.nameLower.includes(targetPhrase);
+    if (aliasHit || nameHit) matched.push(entry.meta);
   }
 
   if (matched.length === 1) return { status: "MATCHED", candidates: matched };

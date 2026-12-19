@@ -1907,6 +1907,30 @@ export function renderM5GuidancePage(
       max-width: 100%;
       overflow-wrap: anywhere;
     }
+    .mentor-loading-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.88rem;
+      color: #0f766e;
+      font-weight: 650;
+      padding: 0.35rem 0;
+    }
+    .mentor-spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid #99e2da;
+      border-top-color: #0f766e;
+      border-radius: 50%;
+      flex-shrink: 0;
+      animation: mentor-spin 0.8s linear infinite;
+    }
+    @keyframes mentor-spin {
+      to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .mentor-spinner { animation: none; border-top-color: #0f766e; border-right-color: #0f766e; }
+    }
     .mentor-thread {
       display: flex;
       flex-direction: column;
@@ -3620,6 +3644,9 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const sendingLabel = esc(t("அனுப்புகிறது...", "Sending..."));
   const emptyMsg = esc(t("தயவுசெய்து உங்கள் கேள்வியை உள்ளிடவும்.", "Please enter your question first."));
   const loadingMsg = esc(t("விளக்கம் தயாராகிறது...", "Preparing explanation..."));
+  const slowMsg = esc(t("இன்னும் சில வினாடிகள் காத்திருக்கவும்...", "Still working — thanks for waiting..."));
+  const verySlowMsg = esc(t("தொடர்பு மெதுவாக உள்ளது; பதிலைச் சரிபார்க்கிறது...", "Taking longer than usual; still checking..."));
+  const timeoutMsg = esc(t("பதில் வர அதிக நேரம் ஆனது. உங்கள் கேள்வி பாதுகாக்கப்பட்டுள்ளது — மீண்டும் முயற்சிக்கவும்.", "The request took too long. Your question is kept below — please try again."));
   const errorMsg = esc(t("தற்போது விளக்கம் கிடைக்கவில்லை. கீழே உள்ள அதிகாரப்பூர்வத் தரவைப் பார்க்கவும்.", "Explanation unavailable right now. Please refer to the governed data on this page."));
   const retryLabel = esc(t("மீண்டும் முயற்சி", "Try again"));
   const guideLabel = esc(t("கலந்தாய்வு வழிகாட்டிக்குச் செல் →", "Go to Counselling Guide →"));
@@ -3635,8 +3662,12 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const resetJs =
     `(function(){` +
     `window.__mentorResetNext=true;` +
+    `if(window.__mentorAbort_${idPrefix}){try{window.__mentorAbort_${idPrefix}.abort('reset');}catch(e){}window.__mentorAbort_${idPrefix}=null;}` +
+    `(window.__mentorTimers_${idPrefix}||[]).forEach(function(t){clearTimeout(t);});window.__mentorTimers_${idPrefix}=[];` +
+    `window.__mentorLastReq_${idPrefix}=null;window.__mentorRetryReq_${idPrefix}=null;` +
     (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;if(window.__renderM9Discovery)window.__renderM9Discovery(null);if(window.__renderM9Filters)window.__renderM9Filters(null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp){if(typeof window.__m9QuickInit==='string')qp.innerHTML=window.__m9QuickInit;qp.style.display='flex';}document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
     `window.__mentorPending_${idPrefix}=false;` +
+    `document.querySelectorAll('#mentor-${idPrefix}-quick button').forEach(function(pb){pb.disabled=false;pb.removeAttribute('aria-disabled');pb.style.opacity='';});` +
     `var q=document.getElementById('${qId}');` +
     `var sub=document.getElementById('${submitId}');` +
     `var th=document.getElementById('${threadId}');` +
@@ -3646,7 +3677,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `if(q)q.value='';` +
     `if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}` +
     `if(th)th.innerHTML='';` +
-    `if(out)out.innerHTML='';` +
+    `if(out){out.innerHTML='';out.removeAttribute('aria-busy');}` +
     `if(act)act.innerHTML='';` +
     `if(turnEl)turnEl.textContent='${resetLabelDefault}';` +
     `})();`;
@@ -3661,34 +3692,49 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `var turnEl=document.getElementById('${turnId}');` +
     `var actBox=document.getElementById('${actionsId}');` +
     `if(!out)return;` +
-    `var txt=q?q.value.trim():'';` +
+    `var retrySnap=window.__mentorRetryReq_${idPrefix};window.__mentorRetryReq_${idPrefix}=null;` +
+    `var txt=retrySnap?retrySnap.question:(q?q.value.trim():'');` +
     `if(!txt){if(th){while(out.firstChild){if(out.firstChild.classList&&(out.firstChild.classList.contains('mentor-msg-user')||out.firstChild.classList.contains('mentor-msg-bot')))th.appendChild(out.firstChild);else out.removeChild(out.firstChild);}}out.textContent='${emptyMsg}';if(q)q.focus();return;}` +
+    `if(retrySnap&&q&&!q.value.trim()){q.value=txt;}` +
     `window.__mentorPending_${idPrefix}=true;` +
+    `function setQuickDisabled(dis){document.querySelectorAll('#mentor-${idPrefix}-quick button').forEach(function(pb){pb.disabled=dis;if(dis){pb.setAttribute('aria-disabled','true');pb.style.opacity='0.6';}else{pb.removeAttribute('aria-disabled');pb.style.opacity='';}});}` +
+    `function clearTimers(){(window.__mentorTimers_${idPrefix}||[]).forEach(function(t){clearTimeout(t);});window.__mentorTimers_${idPrefix}=[];}` +
+    `clearTimers();setQuickDisabled(true);` +
     `if(sub){sub.disabled=true;sub.textContent='${sendingLabel}';sub.setAttribute('aria-busy','true');}` +
     `if(th){while(out.firstChild){if(out.firstChild.classList&&(out.firstChild.classList.contains('mentor-msg-user')||out.firstChild.classList.contains('mentor-msg-bot')))th.appendChild(out.firstChild);else out.removeChild(out.firstChild);}}` +
-    `out.textContent='${loadingMsg}';` +
-    `var req=Object.assign({},${esc(JSON.stringify(payloadBase))},{question:txt,resetTopic:!!window.__mentorResetNext});` +
-    (idPrefix === "ai" ? `if(window.__m9Preferences)req.explicitPreferences=window.__m9Preferences;` : ``) +
+    `out.setAttribute('aria-busy','true');out.innerHTML='';` +
+    `var lb=document.createElement('span');lb.className='mentor-loading-box';` +
+    `var sp=document.createElement('span');sp.className='mentor-spinner';sp.setAttribute('aria-hidden','true');lb.appendChild(sp);` +
+    `var loadTxt=document.createElement('span');loadTxt.textContent='${loadingMsg}';lb.appendChild(loadTxt);out.appendChild(lb);` +
+    `window.__mentorTimers_${idPrefix}=[setTimeout(function(){if(window.__mentorPending_${idPrefix}&&loadTxt)loadTxt.textContent='${slowMsg}';},4500),setTimeout(function(){if(window.__mentorPending_${idPrefix}&&loadTxt)loadTxt.textContent='${verySlowMsg}';},9500)];` +
+    `var req=retrySnap?Object.assign({},retrySnap):Object.assign({},${esc(JSON.stringify(payloadBase))},{question:txt,resetTopic:!!window.__mentorResetNext});` +
+    (idPrefix === "ai" ? `if(!retrySnap&&window.__m9Preferences)req.explicitPreferences=window.__m9Preferences;` : ``) +
+    `window.__mentorLastReq_${idPrefix}=req;` +
+    `var ac=typeof AbortController!=='undefined'?new AbortController():null;window.__mentorAbort_${idPrefix}=ac;` +
+    `var timedOut=false;` +
+    `var timeoutId=ac?setTimeout(function(){timedOut=true;try{ac.abort('timeout');}catch(e){}},22000):null;` +
     `function showRecovery(msgText){` +
-    `out.innerHTML='';` +
-    `var box=document.createElement('p');box.className='mentor-status-msg';` +
+    `clearTimers();if(timeoutId)clearTimeout(timeoutId);out.removeAttribute('aria-busy');out.innerHTML='';` +
+    `var box=document.createElement('p');box.className='mentor-status-msg';box.setAttribute('role','alert');` +
     `var p=document.createElement('span');p.textContent=msgText+' ';box.appendChild(p);` +
-    `var rb=document.createElement('button');rb.type='button';rb.className='btn-action';rb.style.cssText='font-size:0.78rem;padding:0.25rem 0.6rem;min-height:36px;margin-right:6px;border:1px solid #0f766e;color:#0f766e;background:#fff;';rb.textContent='${retryLabel}';` +
-    `rb.onclick=function(){if(sub&&!sub.disabled)sub.click();};box.appendChild(rb);` +
+    `var rb=document.createElement('button');rb.type='button';rb.className='btn-action';rb.style.cssText='font-size:0.78rem;padding:0.25rem 0.6rem;min-height:44px;margin-right:6px;border:1px solid #0f766e;color:#0f766e;background:#fff;';rb.textContent='${retryLabel}';` +
+    `rb.onclick=function(){if(sub&&!sub.disabled){window.__mentorRetryReq_${idPrefix}=window.__mentorLastReq_${idPrefix};sub.click();}};box.appendChild(rb);` +
     `var gl=document.createElement('a');gl.href='?tab=counselling&lang=${lang}&shortlist=${esc(shortlistIds.join(","))}';gl.style.cssText='font-size:0.8rem;font-weight:700;color:#0f766e;';gl.textContent='${guideLabel}';box.appendChild(gl);` +
     `out.appendChild(box);` +
     `}` +
     (idPrefix === "ai" ? `var epoch=window.__m9Epoch||0;Promise.resolve(window.__m9ResetPromise).then(function(){return ` : ``) +
-    `fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req)})` +
+    `fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req),signal:ac?ac.signal:undefined})` +
     (idPrefix === "ai" ? `;})` : ``) +
-    `.then(function(r){window.__mentorResetNext=false;return r.json().then(function(j){return{ok:r.ok,data:j};}).catch(function(){return{ok:false,data:null};});})` +
+    `.then(function(r){return r.json().then(function(j){return{ok:r.ok,data:j};}).catch(function(){return{ok:false,data:null};});})` +
     `.then(function(res){` +
     (idPrefix === "ai" ? `if(epoch!==(window.__m9Epoch||0))return;` : ``) +
-    `window.__mentorPending_${idPrefix}=false;` +
+    `clearTimers();if(timeoutId)clearTimeout(timeoutId);window.__mentorAbort_${idPrefix}=null;` +
+    `window.__mentorPending_${idPrefix}=false;setQuickDisabled(false);out.removeAttribute('aria-busy');` +
     `if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}` +
     `var d=res.data;` +
     (idPrefix === "ai" ? `if(d&&d.conversationState&&d.conversationState.preferences){var prefs=d.conversationState.preferences;window.__m9Preferences=null;document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value=prefs[e.getAttribute('data-m9-pref')]||'';});}` : ``) +
     `if(!res.ok||!d||d.status==='error'||typeof d.reply!=='string'){showRecovery((d&&typeof d.reply==='string'&&d.reply)||'${errorMsg}');return;}` +
+    `window.__mentorResetNext=false;window.__mentorLastReq_${idPrefix}=null;` +
     `out.innerHTML='';` +
     (idPrefix === "ai" ? `if(d.conversationState){if((window.__m9LastTurn||0)>0&&d.conversationState.turnCount===1&&!req.resetTopic){if(th)th.innerHTML='';var expired=document.createElement('p');expired.textContent='${esc(t("முந்தைய உரையாடல் காலாவதியானது. புதிய உரையாடல் தொடங்கியது.", "Your previous session expired. A new conversation has started."))}';out.appendChild(expired);}window.__m9LastTurn=d.conversationState.turnCount;}` : ``) +
     `if(q)q.value='';` +
@@ -3752,10 +3798,12 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `}` +
     `}` +
     `};actBox.appendChild(b);});}` +
-    `}).catch(function(){` +
-    `window.__mentorPending_${idPrefix}=false;` +
+    `}).catch(function(err){` +
+    `clearTimers();if(timeoutId)clearTimeout(timeoutId);` +
+    `if(err&&(err==='reset'||(err.name==='AbortError'&&!timedOut))){window.__mentorPending_${idPrefix}=false;setQuickDisabled(false);out.removeAttribute('aria-busy');if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}return;}` +
+    `window.__mentorPending_${idPrefix}=false;setQuickDisabled(false);out.removeAttribute('aria-busy');window.__mentorAbort_${idPrefix}=null;` +
     `if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}` +
-    `showRecovery('${errorMsg}');` +
+    `showRecovery(timedOut?'${timeoutMsg}':'${errorMsg}');` +
     `});` +
     `})();`;
 

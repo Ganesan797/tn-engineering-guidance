@@ -83,9 +83,12 @@ const DISTRICT_PATTERNS: readonly { district: string; taLabel: string; pattern: 
 
 const DISTRICT_TA_MAP = new Map(DISTRICT_PATTERNS.map((d) => [d.district, d.taLabel]));
 
-function findM9NamedCollegeMatches(question: string): Array<{ code: string; start: number; end: number }> {
-  const q = question.toLocaleLowerCase();
-  const matches: Array<{ code: string; start: number; end: number }> = [];
+const PRECOMPILED_COLLEGE_MATCHERS: readonly {
+  readonly code: string;
+  readonly needle: string;
+  readonly regex: RegExp;
+}[] = (() => {
+  const list: { code: string; needle: string; regex: RegExp }[] = [];
   for (const [code, meta] of Object.entries(COHORT_300_METADATA)) {
     // Official directory names provide a generic identity path for institutions
     // whose governed metadata does not carry a short alias. Keep the aliases as
@@ -97,11 +100,87 @@ function findM9NamedCollegeMatches(question: string): Array<{ code: string; star
       const normalized = label.trim().toLocaleLowerCase();
       if (normalized.length < 2) continue;
       const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const matcher = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${escaped})(?=$|[^\\p{L}\\p{N}])`, "giu");
-      for (const match of q.matchAll(matcher)) {
-        const start = match.index + match[0].indexOf(match[1]);
-        matches.push({ code, start, end: start + match[1].length });
-      }
+      const regex = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${escaped})(?=$|[^\\p{L}\\p{N}])`, "giu");
+      list.push({ code, needle: normalized, regex });
+    }
+  }
+  return list;
+})();
+
+const PRECOMPILED_DISTRICT_MATCHERS = [...VALID_DISTRICTS].map((name) => {
+  const needle = name.toLocaleLowerCase();
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return { name, needle, regex: new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "giu") };
+});
+
+const PRECOMPILED_BRANCH_CODE_MATCHERS_CI = [...VALID_BRANCHES]
+  .filter((code) => code.length >= 3)
+  .map((code) => ({
+    code,
+    needle: code.toLocaleLowerCase(),
+    regex: new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, "giu"),
+  }));
+
+const PRECOMPILED_BRANCH_CODE_TESTERS = (() => {
+  const map = new Map<string, RegExp>();
+  for (const code of VALID_BRANCHES) {
+    map.set(code, new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, code.length >= 3 ? "iu" : "u"));
+  }
+  return map;
+})();
+
+const PRECOMPILED_OFFERINGS_BY_COLLEGE = (() => {
+  const map = new Map<string, Array<{ code: string; nameTerms: string[]; codeTest: RegExp }>>();
+  for (const offering of HISTORICAL_OBSERVATIONS.getAllGovernedOfferings()) {
+    const code = offering.programmeCode.toUpperCase();
+    const list = map.get(offering.collegeCode) ?? [];
+    list.push({
+      code,
+      nameTerms: offering.programmeName.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [],
+      codeTest: PRECOMPILED_BRANCH_CODE_TESTERS.get(code) ?? new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, code.length >= 3 ? "iu" : "u"),
+    });
+    map.set(offering.collegeCode, list);
+  }
+  return map;
+})();
+
+const PRECOMPILED_SORTED_PROGRAMME_NAMES = (() => {
+  const offerings = HISTORICAL_OBSERVATIONS.getAllGovernedOfferings();
+  return [...new Map(offerings.map((o) => [o.programmeCode.toUpperCase(), o.programmeName])).entries()]
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([code, name]) => {
+      const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return {
+        code,
+        codeNeedle: code.length >= 3 ? code.toLocaleLowerCase() : null,
+        codeRegex: code.length >= 3 ? new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, "giu") : null,
+        nameNeedle: name.toLocaleLowerCase(),
+        nameRegex: new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapedName}(?=$|[^\\p{L}\\p{N}])`, "giu"),
+      };
+    });
+})();
+
+const GLOBAL_SCANNER_CACHE = new WeakMap<RegExp, RegExp>();
+function getGlobalScanner(pattern: RegExp): RegExp {
+  let cached = GLOBAL_SCANNER_CACHE.get(pattern);
+  if (!cached) {
+    const flags = pattern.flags.replace("g", "").replace("y", "");
+    cached = new RegExp(pattern.source, `${flags}g`);
+    GLOBAL_SCANNER_CACHE.set(pattern, cached);
+  }
+  cached.lastIndex = 0;
+  return cached;
+}
+
+function findM9NamedCollegeMatches(question: string): Array<{ code: string; start: number; end: number }> {
+  const q = question.toLocaleLowerCase();
+  const matches: Array<{ code: string; start: number; end: number }> = [];
+  for (const entry of PRECOMPILED_COLLEGE_MATCHERS) {
+    if (!q.includes(entry.needle)) continue;
+    entry.regex.lastIndex = 0;
+    for (const match of q.matchAll(entry.regex)) {
+      const start = match.index + match[0].indexOf(match[1]);
+      matches.push({ code: entry.code, start, end: start + match[1].length });
     }
   }
   return matches
@@ -205,8 +284,7 @@ function stripSchoolHistoryMentions(question: string): string {
 }
 
 function firstPositiveMatch(question: string, pattern: RegExp): RegExpExecArray | null {
-  const flags = pattern.flags.replace("g", "").replace("y", "");
-  const scanner = new RegExp(pattern.source, flags.includes("g") ? flags : `${flags}g`);
+  const scanner = getGlobalScanner(pattern);
   let match: RegExpExecArray | null;
   while ((match = scanner.exec(question)) !== null) {
     if (!isNegatedOccurrence(question, match.index, match[0].length)) return match;
@@ -216,8 +294,7 @@ function firstPositiveMatch(question: string, pattern: RegExp): RegExpExecArray 
 }
 
 function hasNegatedMatch(question: string, pattern: RegExp): boolean {
-  const flags = pattern.flags.replace("g", "").replace("y", "");
-  const scanner = new RegExp(pattern.source, `${flags}g`);
+  const scanner = getGlobalScanner(pattern);
   let match: RegExpExecArray | null;
   while ((match = scanner.exec(question)) !== null) {
     if (isNegatedOccurrence(question, match.index, match[0].length)) return true;
@@ -227,13 +304,11 @@ function hasNegatedMatch(question: string, pattern: RegExp): boolean {
 }
 
 export function hasNegatedM9SearchFilter(question: string): { district: boolean; branch: boolean; institutionType: boolean } {
+  const qLower = question.toLocaleLowerCase();
   const district = DISTRICT_PATTERNS.some((item) => hasNegatedMatch(question, item.pattern)) ||
-    [...VALID_DISTRICTS].some((name) => {
-      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return hasNegatedMatch(question, new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "iu"));
-    });
+    PRECOMPILED_DISTRICT_MATCHERS.some((item) => qLower.includes(item.needle) && hasNegatedMatch(question, item.regex));
   const branch = BRANCH_RULES.some((item) => hasNegatedMatch(question, item.pattern)) ||
-    [...VALID_BRANCHES].some((code) => code.length >= 3 && hasNegatedMatch(question, new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, "iu")));
+    PRECOMPILED_BRANCH_CODE_MATCHERS_CI.some((item) => qLower.includes(item.needle) && hasNegatedMatch(question, item.regex));
   const typeText = stripSchoolHistoryMentions(question);
   const institutionType = [
     /\b(?:govt\.?\s*)?aided\b|அரசு\s*உதவி/i,
@@ -295,18 +370,25 @@ const UNIQUE_GOVERNED_EDUCATIONAL_NAMES = (() => {
   return [...uniqueNames]
     .filter(([, codes]) => codes.size === 1)
     .sort((a, b) => b[0].length - a[0].length)
-    .map(([stem, codes]) => ({ stem, code: [...codes][0] }));
+    .map(([stem, codes]) => {
+      const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return {
+        stem,
+        code: [...codes][0],
+        regex: new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "giu"),
+      };
+    });
 })();
 
 /** Explicit educational topics across the governed programme families. */
 export function detectM9EducationalBranchCodes(question: string): string[] {
+  const qLower = question.toLocaleLowerCase();
   const found = new Set<string>();
   for (const rule of BRANCH_RULES) {
     if (VALID_BRANCHES.has(rule.code) && firstPositiveMatch(question, rule.pattern)) found.add(rule.code);
   }
-  for (const { stem, code } of UNIQUE_GOVERNED_EDUCATIONAL_NAMES) {
-    const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (firstPositiveMatch(question, new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "iu"))) {
+  for (const { stem, code, regex } of UNIQUE_GOVERNED_EDUCATIONAL_NAMES) {
+    if (qLower.includes(stem) && firstPositiveMatch(question, regex)) {
       found.add(code);
     }
   }
@@ -388,10 +470,9 @@ function extractDistricts(question: string, preferences?: StudentPreferenceConte
     }
   }
   // Canonical governed district names extend coverage beyond the alias list.
-  for (const district of VALID_DISTRICTS) {
-    const escaped = district.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const exact = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "iu");
-    if (firstPositiveMatch(question, exact)) qDistricts.push(district);
+  const qLower = question.toLocaleLowerCase();
+  for (const item of PRECOMPILED_DISTRICT_MATCHERS) {
+    if (qLower.includes(item.needle) && firstPositiveMatch(question, item.regex)) qDistricts.push(item.name);
   }
   if (qDistricts.length > 0) return [...new Set(qDistricts)];
 
@@ -441,20 +522,20 @@ function extractBranch(
   suppressSubjectChemistry = false,
   namedCollegeCodes: readonly string[] = []
 ): string | null {
+  const qLower = question.toLocaleLowerCase();
   if (namedCollegeCodes.length > 0) {
-    const terms = question.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+    const terms = qLower.match(/[\p{L}\p{N}]+/gu) ?? [];
     const stop = new Set(["engineering", "technology", "and", "the", "at", "in", "for", "what", "about", "course", "branch", "college", "programme", "program"]);
     const requestedTerms = new Set(terms.filter((term) => term.length >= 4 && !stop.has(term)));
-    const candidates = HISTORICAL_OBSERVATIONS.getAllGovernedOfferings().filter((offering) => namedCollegeCodes.includes(offering.collegeCode));
     const scores = new Map<string, number>();
-    for (const offering of candidates) {
-      const code = offering.programmeCode.toUpperCase();
-      // Short official codes can collide with prose (notably AT / "at").
-      // Long codes stay case-insensitive; short codes require exact uppercase.
-      const codeMatch = new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, code.length >= 3 ? "iu" : "u").test(question);
-      const nameTerms = offering.programmeName.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-      const score = codeMatch ? 100 : nameTerms.filter((term) => requestedTerms.has(term)).length;
-      if (score > 0) scores.set(code, Math.max(scores.get(code) ?? 0, score));
+    for (const collegeCode of namedCollegeCodes) {
+      const candidates = PRECOMPILED_OFFERINGS_BY_COLLEGE.get(collegeCode);
+      if (!candidates) continue;
+      for (const offering of candidates) {
+        const codeMatch = offering.codeTest.test(question);
+        const score = codeMatch ? 100 : offering.nameTerms.filter((term) => requestedTerms.has(term)).length;
+        if (score > 0) scores.set(offering.code, Math.max(scores.get(offering.code) ?? 0, score));
+      }
     }
     const best = Math.max(0, ...scores.values());
     const matches = [...scores].filter(([, score]) => score === best).map(([code]) => code);
@@ -466,18 +547,12 @@ function extractBranch(
       return rule.code;
     }
   }
-  // Use actual governed programme codes/names for branches not covered by common aliases.
-  const offerings = HISTORICAL_OBSERVATIONS.getAllGovernedOfferings();
-  const names = [...new Map(offerings.map((o) => [o.programmeCode.toUpperCase(), o.programmeName])).entries()]
-    .sort((a, b) => b[1].length - a[1].length);
-  for (const [code, name] of names) {
-    if (suppressSubjectChemistry && code === "CH") continue;
-    // Short codes such as IS/BC/ME collide with ordinary words and community labels.
-    // Common short programme codes are already handled by BRANCH_RULES above.
-    const codeMatch = code.length >= 3 ? new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}])`, "iu") : null;
-    const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const nameMatch = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapedName}(?=$|[^\\p{L}\\p{N}])`, "iu");
-    if (((codeMatch && firstPositiveMatch(question, codeMatch)) || firstPositiveMatch(question, nameMatch)) && VALID_BRANCHES.has(code)) return code;
+  // Use precompiled governed programme codes/names for branches not covered by common aliases.
+  for (const entry of PRECOMPILED_SORTED_PROGRAMME_NAMES) {
+    if (suppressSubjectChemistry && entry.code === "CH") continue;
+    const hitCode = entry.codeNeedle !== null && entry.codeRegex !== null && qLower.includes(entry.codeNeedle) && firstPositiveMatch(question, entry.codeRegex);
+    const hitName = qLower.includes(entry.nameNeedle) && firstPositiveMatch(question, entry.nameRegex);
+    if ((hitCode || hitName) && VALID_BRANCHES.has(entry.code)) return entry.code;
   }
   const priorBranch = preferences?.branchInterest?.split(",")[0];
   if (priorBranch && VALID_BRANCHES.has(priorBranch)) return priorBranch;
