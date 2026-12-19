@@ -1,10 +1,11 @@
 # M7 Wave 2 — SF-04 Verification & Audit Record V1
 
-**Status:** `VERIFIED` (Owner decision `PENDING`, 2026-12-19; candidate branch `feat/m7-sf04-ai-response-performance`).
+**Status:** `OWNER_ACCEPTED` (`ACCEPT_WITH_DOCUMENTED_LIMITATIONS`, 2026-12-19; SF-04 implementation **frozen** at accepted candidate `6b5113777ef446b5b140725375bf8d95d6daca31` on `feat/m7-sf04-ai-response-performance`).
+**Accepted Candidate SHA:** `6b5113777ef446b5b140725375bf8d95d6daca31` (branch `feat/m7-sf04-ai-response-performance`).
 **Execution Owner:** `Antigravity` (updated from `Codex` per owner authorization).
 **Baseline Handover SHA:** `28c1b61be3ce699811a42700f39f023cc703cdca` (`feat/m7-sf03-navigation-simplification`, combining owner-accepted `SF-01`, `SF-02`, and `SF-03`).
-**Authorization Scope:** Owner-authorized `SF-04 — AI Response Performance` under [Wave 2 Implementation Plan](m7_wave_2_implementation_plan_v1.md).
-**Carried-Forward Gates Preserved:** `SF-01`, `SF-02`, and `SF-03` stay `OWNER_ACCEPTED` and preserved unchanged; `SF-03` manual owner walkthrough and actual student revalidation remain deferred to **SF-06**; **SF-05 and SF-06 remain `PLANNED / NOT_AUTHORIZED`** (no merge, deployment, model/provider swap, or access/privacy policy change).
+**Authorization & Acceptance Basis:** Owner-authorized `SF-04 — AI Response Performance` under [Wave 2 Implementation Plan](m7_wave_2_implementation_plan_v1.md); accepted on 2026-12-19 based on engineering verification (`FULL_REGRESSION = 538/538 PASS`, `TYPECHECK = PASS`, `BROWSER_VERIFICATION = 3/3 PASS`, `GUIDANCE_QUALITY_PRESERVED = YES`, `PRIVACY_VERIFICATION = PASS`, `SF01_SF03_PRESERVED = YES`) and measured local performance gains. Local mock-provider latency is **not** represented as live Gemini response latency. **Manual owner walkthrough is explicitly deferred to SF-06**.
+**Carried-Forward Gates Preserved:** `SF-01`, `SF-02`, and `SF-03` stay `OWNER_ACCEPTED` and preserved unchanged; manual owner walkthrough, live-provider timeout validation, and actual student revalidation remain retained under **SF-06**; **SF-05 and SF-06 remain `PLANNED / NOT_AUTHORIZED`** (no merge, deployment, model/provider swap, or access/privacy policy change).
 
 ---
 
@@ -77,5 +78,12 @@
 - **SF-04 Unit Tests ([tests/mentor/m7-sf04-performance.test.ts](../../tests/mentor/m7-sf04-performance.test.ts)):** **`2 / 2 PASS`** (matcher equivalence/speed + UI loading/timeout/retry/privacy contract).
 - **Real Headless Chrome Interactive Simulation (`360px` TA, `390px` EN, `1440px` EN):** **`3 / 3 PASS`** — verified `hasSpinner`, immediate loading text, `>4.5s` progressive slow-response message, duplicate submit & quick-pill blocking (`calls === 1`), HTTP 500 error recovery alert, clearing input + one-tap Retry re-sending exact original question & preserving `resetTopic`, and `0` horizontal overflow in loading & error states.
 - **Privacy Verification:** Zero sensitive prompt telemetry added; zero `localStorage` / `sessionStorage`; zero model-name leakage; factual validation unchanged.
-- **Typecheck & Full Offline Regression (`node --test --test-concurrency=1` across all 57 suites in `package.json`):** Verified **ALL PASS** after final edit (recorded in handover report).
-- **SF-01..SF-03 Preservation:** All SF-01, SF-02, and SF-03 tests remain intact and passing.
+- **Typecheck & Full Offline Regression (`node --test --test-concurrency=1` across all 57 suites in `package.json`):** `TYPECHECK = PASS` (`0` errors); `FULL_REGRESSION = 538 / 538 PASS` (`0` failed, `0` cancelled, `0` skipped, `229,361 ms` vs `632,804 ms` baseline).
+- **SF-01..SF-03 Preservation:** `SF01_SF03_PRESERVED = YES` — all SF-01, SF-02, and SF-03 tests remain intact and passing.
+- **Documented Limitations & Owner Decision Record (`ACCEPT_WITH_DOCUMENTED_LIMITATIONS`, 2026-12-19):**
+  1. **Live Gemini latency `NOT_RUN`:** Authorized live-provider checks were not executed in this environment (`MENTOR_STAGING_AUTHORIZED` unset); local mock-provider latency does **not** represent actual live Gemini response latency.
+  2. **Limited cold-request sample count:** Cold HTTP metrics capture `n=1` sample per interaction path (`warm n=10`).
+  3. **Increased initialization time:** One-time module import rose `2,599.88 ms -> 3,252.34 ms` (`+652.46 ms`) and `serverStartMs` rose `4,484.90 ms -> 4,795.26 ms` (`+310.36 ms`) due to startup precompilation.
+  4. **Client timeout live validation pending:** The `22s` `AbortController` client timeout must be validated against authorized live-provider behavior under **SF-06**.
+  5. **Manual owner walkthrough deferred:** Deferred to **SF-06** after controlled integration of accepted Wave 2 fixes into `main` (not claimed completed).
+- **Freeze & Boundaries:** SF-04 implementation is **frozen** at `6b5113777ef446b5b140725375bf8d95d6daca31`. No additional implementation cycle, no merge or deployment, and **SF-05..SF-06 remain `PLANNED / NOT_AUTHORIZED`** without separate authorization.
