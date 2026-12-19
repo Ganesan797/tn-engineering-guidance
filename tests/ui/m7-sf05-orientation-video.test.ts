@@ -26,18 +26,28 @@ test("SF-05: Simplified homepage orientation video card keeps optional playback,
     assert.match(html, /controls/, `${lang} includes native controls fallback`);
     assert.doesNotMatch(html, /\bautoplay\b/i, `${lang} never autoplays`);
     assert.match(html, /poster="\/assets\/orientation-poster\.jpg"/, `${lang} poster configured`);
-    assert.match(html, /src="\/assets\/tn-guidance-orientation-master\.mp4"/, `${lang} clean master MP4`);
-    assert.match(html, /src="\/assets\/subtitles-ta\.vtt"[^>]*srclang="ta"/, `${lang} Tamil VTT track`);
-    assert.match(html, /src="\/assets\/subtitles-en\.vtt"[^>]*srclang="en"/, `${lang} English VTT track`);
+    assert.match(html, /id="orientation-caption"/, `${lang} inline caption bar below video`);
+    assert.match(html, /pagehide/, `${lang} pauses video cleanly on navigation/language switch`);
     assert.doesNotMatch(html, /class="home-transcript"/, `${lang} transcript drawer removed per owner review`);
     assert.doesNotMatch(html, /class="home-video-duration"/, `${lang} duration pill removed per owner review`);
     assert.match(html, /home-overview-grid/, `${lang} responsive two-column overview layout`);
   }
+  // Tamil mode serves Tamil master + Tamil-synced captions (ta default)
+  assert.match(taHtml, /data-video-lang="ta"/);
+  assert.match(taHtml, /src="\/assets\/tn-guidance-orientation-master\.mp4"/);
+  assert.match(taHtml, /src="\/assets\/subtitles-ta\.vtt"[^>]*srclang="ta"[^>]*default/);
+  assert.match(taHtml, /src="\/assets\/subtitles-en\.vtt"[^>]*srclang="en"(?![^>]*default)/);
   assert.match(taHtml, /அறிமுகக் காணொளி/);
+
+  // English mode serves English master + English-synced captions (en default)
+  assert.match(enHtml, /data-video-lang="en"/);
+  assert.match(enHtml, /src="\/assets\/tn-guidance-orientation-en-master\.mp4"/);
+  assert.match(enHtml, /src="\/assets\/subtitles-en-video-en\.vtt"[^>]*srclang="en"[^>]*default/);
+  assert.match(enHtml, /src="\/assets\/subtitles-en-video-ta\.vtt"[^>]*srclang="ta"(?![^>]*default)/);
   assert.match(enHtml, /Quick orientation video/);
 });
 
-test("SF-05: Server serves orientation video with HTTP 206 byte ranges, poster, VTT subtitles, and bilingual transcripts", async () => {
+test("SF-05: Server serves both Tamil and English orientation videos with HTTP 206 byte ranges, poster, VTT subtitles, and transcripts", async () => {
   const server = spawn(
     process.execPath,
     ["--disable-warning=ExperimentalWarning", "--experimental-strip-types", "scripts/mvp-server.mjs"],
@@ -99,6 +109,37 @@ test("SF-05: Server serves orientation video with HTTP 206 byte ranges, poster, 
     const trEn = await fetch(`${base}/assets/transcript-en.txt`);
     assert.equal(trEn.status, 200);
     assert.match(await trEn.text(), /TN Engineering Guidance/);
+
+    // English orientation video + English-synced bilingual captions & transcripts
+    const enRangeRes = await fetch(`${base}/assets/tn-guidance-orientation-en-master.mp4`, {
+      headers: { Range: "bytes=0-1023" },
+    });
+    assert.equal(enRangeRes.status, 206);
+    assert.equal(enRangeRes.headers.get("accept-ranges"), "bytes");
+    assert.match(String(enRangeRes.headers.get("content-range")), /^bytes 0-1023\/\d+$/);
+    assert.equal(enRangeRes.headers.get("content-type"), "video/mp4");
+    assert.equal((await enRangeRes.arrayBuffer()).byteLength, 1024);
+
+    const enInvalidRangeRes = await fetch(`${base}/assets/tn-guidance-orientation-en-master.mp4`, {
+      headers: { Range: "bytes=999999999-9999999999" },
+    });
+    assert.equal(enInvalidRangeRes.status, 416);
+
+    const enVttEn = await fetch(`${base}/assets/subtitles-en-video-en.vtt`);
+    assert.equal(enVttEn.status, 200);
+    assert.match(await enVttEn.text(), /^WEBVTT/);
+
+    const enVttTa = await fetch(`${base}/assets/subtitles-en-video-ta.vtt`);
+    assert.equal(enVttTa.status, 200);
+    assert.match(await enVttTa.text(), /^WEBVTT/);
+
+    const enTrEn = await fetch(`${base}/assets/transcript-en-video-en.txt`);
+    assert.equal(enTrEn.status, 200);
+    assert.match(await enTrEn.text(), /Finished Class 12 and wondering what comes next\?/);
+
+    const enTrTa = await fetch(`${base}/assets/transcript-en-video-ta.txt`);
+    assert.equal(enTrTa.status, 200);
+    assert.match(await enTrTa.text(), /பன்னிரண்டாம் வகுப்பு முடித்துவிட்டு/);
   } finally {
     server.kill();
   }

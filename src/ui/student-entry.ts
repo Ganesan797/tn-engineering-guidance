@@ -316,13 +316,23 @@ export function renderStudentEntryPage(
         </div>
       </section>`;
 
+      const orientationVideoSrc = ta
+        ? "/assets/tn-guidance-orientation-master.mp4"
+        : "/assets/tn-guidance-orientation-en-master.mp4";
+      const orientationTaTrackSrc = ta
+        ? "/assets/subtitles-ta.vtt"
+        : "/assets/subtitles-en-video-ta.vtt";
+      const orientationEnTrackSrc = ta
+        ? "/assets/subtitles-en.vtt"
+        : "/assets/subtitles-en-video-en.vtt";
+
       const orientationVideoCard = `<div class="home-video-col">
         <div class="home-video-card">
           <div class="home-video-frame">
-            <video id="orientation-video" class="home-video-el" controls playsinline preload="none" poster="/assets/orientation-poster.jpg" aria-label="${ta ? "தமிழ்நாடு பொறியியல் வழிகாட்டி அறிமுகக் காணொளி" : "TN Engineering Guidance orientation video"}">
-              <source src="/assets/tn-guidance-orientation-master.mp4" type="video/mp4">
-              <track kind="subtitles" src="/assets/subtitles-ta.vtt" srclang="ta" label="தமிழ்"${ta ? " default" : ""}>
-              <track kind="subtitles" src="/assets/subtitles-en.vtt" srclang="en" label="English"${!ta ? " default" : ""}>
+            <video id="orientation-video" class="home-video-el" controls playsinline preload="none" poster="/assets/orientation-poster.jpg" data-video-lang="${ta ? "ta" : "en"}" aria-label="${ta ? "தமிழ்நாடு பொறியியல் வழிகாட்டி அறிமுகக் காணொளி" : "TN Engineering Guidance orientation video"}">
+              <source src="${orientationVideoSrc}" type="video/mp4">
+              <track kind="subtitles" src="${orientationTaTrackSrc}" srclang="ta" label="தமிழ்"${ta ? " default" : ""}>
+              <track kind="subtitles" src="${orientationEnTrackSrc}" srclang="en" label="English"${!ta ? " default" : ""}>
               ${ta ? "உங்கள் உலாவியில் காணொளி இயக்க ஆதரவு இல்லை." : "Your browser does not support video playback."}
             </video>
             <button type="button" id="orientation-play-btn" class="home-video-play" aria-label="${ta ? "அறிமுகக் காணொளியை இயக்கவும்" : "Play orientation video"}" onclick="var v=document.getElementById('orientation-video');if(v){v.setAttribute('controls','');v.play().catch(function(){});}">
@@ -334,7 +344,7 @@ export function renderStudentEntryPage(
             <span class="home-video-meta-title">${ta ? "அறிமுகக் காணொளி" : "Quick orientation video"}</span>
           </div>
         </div>
-        <script>(function(){var v=document.getElementById('orientation-video'),b=document.getElementById('orientation-play-btn'),c=document.getElementById('orientation-caption');if(!v||!b)return;v.removeAttribute('controls');var showNative=function(){b.classList.add('is-hidden');v.setAttribute('controls','');};v.addEventListener('play',showNative);v.addEventListener('playing',showNative);if(!c||!v.textTracks)return;var isFs=function(){return Boolean(document.fullscreenElement||document.webkitFullscreenElement||v.webkitDisplayingFullscreen);};var sync=function(){if(isFs()){v.classList.remove('has-ext-captions');c.classList.remove('is-active');c.textContent='';return;}v.classList.add('has-ext-captions');var txt='';for(var i=0;i<v.textTracks.length;i++){var tr=v.textTracks[i];if(tr.mode==='showing'&&tr.activeCues&&tr.activeCues.length){var parts=[];for(var j=0;j<tr.activeCues.length;j++){if(tr.activeCues[j].text)parts.push(tr.activeCues[j].text);}txt=parts.join(' ');break;}}if(txt&&(!v.paused||v.currentTime>0)){c.textContent=txt;c.classList.add('is-active');}else{c.textContent='';c.classList.remove('is-active');}};var bind=function(){for(var i=0;i<v.textTracks.length;i++){v.textTracks[i].addEventListener('cuechange',sync);}};v.classList.add('has-ext-captions');v.textTracks.addEventListener('change',sync);v.textTracks.addEventListener('addtrack',bind);v.addEventListener('play',sync);v.addEventListener('seeked',sync);v.addEventListener('ended',function(){c.textContent='';c.classList.remove('is-active');});document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);v.addEventListener('webkitbeginfullscreen',sync);v.addEventListener('webkitendfullscreen',sync);bind();sync();})();</script>
+        <script>(function(){var v=document.getElementById('orientation-video'),b=document.getElementById('orientation-play-btn'),c=document.getElementById('orientation-caption');if(!v||!b)return;window.addEventListener('pagehide',function(){try{v.pause();}catch(e){}});v.removeAttribute('controls');var showNative=function(){b.classList.add('is-hidden');v.setAttribute('controls','');};v.addEventListener('play',showNative);v.addEventListener('playing',showNative);if(!c||!v.textTracks)return;var isFs=function(){return Boolean(document.fullscreenElement||document.webkitFullscreenElement||v.webkitDisplayingFullscreen);};var sync=function(){if(isFs()){v.classList.remove('has-ext-captions');c.classList.remove('is-active');c.textContent='';return;}v.classList.add('has-ext-captions');var txt='';for(var i=0;i<v.textTracks.length;i++){var tr=v.textTracks[i];if(tr.mode==='showing'&&tr.activeCues&&tr.activeCues.length){var parts=[];for(var j=0;j<tr.activeCues.length;j++){if(tr.activeCues[j].text)parts.push(tr.activeCues[j].text);}txt=parts.join(' ');break;}}if(txt&&(!v.paused||v.currentTime>0)){c.textContent=txt;c.classList.add('is-active');}else{c.textContent='';c.classList.remove('is-active');}};var bind=function(){for(var i=0;i<v.textTracks.length;i++){v.textTracks[i].addEventListener('cuechange',sync);}};v.classList.add('has-ext-captions');v.textTracks.addEventListener('change',sync);v.textTracks.addEventListener('addtrack',bind);v.addEventListener('play',sync);v.addEventListener('seeked',sync);v.addEventListener('ended',function(){c.textContent='';c.classList.remove('is-active');});document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);v.addEventListener('webkitbeginfullscreen',sync);v.addEventListener('webkitendfullscreen',sync);bind();sync();})();</script>
       </div>`;
 
       const pathsSection = `<section class="home-paths-section" aria-label="${ta ? "அறிமுகக் காணொளி மற்றும் முக்கிய வழிகாட்டல் தேர்வுகள்" : "Orientation video and main guidance paths"}">

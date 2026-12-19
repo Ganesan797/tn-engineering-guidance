@@ -314,17 +314,21 @@ const server = createServer(async (request, response) => {
     response.end(payload);
     return;
   }
-  if (request.method === "GET" && (url.pathname === "/assets/tnea-hero.jpg" || url.pathname === "/assets/tnea-hero-portrait.jpg" || url.pathname === "/assets/orientation-poster.jpg" || url.pathname === "/assets/subtitles-ta.vtt" || url.pathname === "/assets/subtitles-en.vtt" || url.pathname === "/assets/transcript-ta.txt" || url.pathname === "/assets/transcript-en.txt")) {
-    const assetMap = {
-      "/assets/tnea-hero.jpg": { file: "tnea-hero.jpg", type: "image/jpeg" },
-      "/assets/tnea-hero-portrait.jpg": { file: "tnea-hero-portrait.jpg", type: "image/jpeg" },
-      "/assets/orientation-poster.jpg": { file: "orientation-poster.jpg", type: "image/jpeg" },
-      "/assets/subtitles-ta.vtt": { file: "subtitles-ta.vtt", type: "text/vtt; charset=utf-8" },
-      "/assets/subtitles-en.vtt": { file: "subtitles-en.vtt", type: "text/vtt; charset=utf-8" },
-      "/assets/transcript-ta.txt": { file: "transcript-ta.txt", type: "text/plain; charset=utf-8" },
-      "/assets/transcript-en.txt": { file: "transcript-en.txt", type: "text/plain; charset=utf-8" },
-    };
-    const meta = assetMap[url.pathname];
+  const staticAssets = {
+    "/assets/tnea-hero.jpg": { file: "tnea-hero.jpg", type: "image/jpeg" },
+    "/assets/tnea-hero-portrait.jpg": { file: "tnea-hero-portrait.jpg", type: "image/jpeg" },
+    "/assets/orientation-poster.jpg": { file: "orientation-poster.jpg", type: "image/jpeg" },
+    "/assets/subtitles-ta.vtt": { file: "subtitles-ta.vtt", type: "text/vtt; charset=utf-8" },
+    "/assets/subtitles-en.vtt": { file: "subtitles-en.vtt", type: "text/vtt; charset=utf-8" },
+    "/assets/subtitles-en-video-ta.vtt": { file: "subtitles-en-video-ta.vtt", type: "text/vtt; charset=utf-8" },
+    "/assets/subtitles-en-video-en.vtt": { file: "subtitles-en-video-en.vtt", type: "text/vtt; charset=utf-8" },
+    "/assets/transcript-ta.txt": { file: "transcript-ta.txt", type: "text/plain; charset=utf-8" },
+    "/assets/transcript-en.txt": { file: "transcript-en.txt", type: "text/plain; charset=utf-8" },
+    "/assets/transcript-en-video-ta.txt": { file: "transcript-en-video-ta.txt", type: "text/plain; charset=utf-8" },
+    "/assets/transcript-en-video-en.txt": { file: "transcript-en-video-en.txt", type: "text/plain; charset=utf-8" },
+  };
+  if (request.method === "GET" && Object.prototype.hasOwnProperty.call(staticAssets, url.pathname)) {
+    const meta = staticAssets[url.pathname];
     const assetPath = new URL(`data/assets/${meta.file}`, root);
     try {
       const data = readFileSync(assetPath);
@@ -340,8 +344,12 @@ const server = createServer(async (request, response) => {
       return;
     }
   }
-  if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/assets/tn-guidance-orientation-master.mp4") {
-    const videoPath = new URL("data/assets/tn-guidance-orientation-master.mp4", root);
+  const orientationVideos = {
+    "/assets/tn-guidance-orientation-master.mp4": "data/assets/tn-guidance-orientation-master.mp4",
+    "/assets/tn-guidance-orientation-en-master.mp4": "data/assets/tn-guidance-orientation-en-master.mp4",
+  };
+  if ((request.method === "GET" || request.method === "HEAD") && Object.prototype.hasOwnProperty.call(orientationVideos, url.pathname)) {
+    const videoPath = new URL(orientationVideos[url.pathname], root);
     try {
       const size = statSync(videoPath).size;
       const rangeHeader = String(request.headers.range ?? "");
