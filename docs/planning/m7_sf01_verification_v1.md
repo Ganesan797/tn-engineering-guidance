@@ -14,3 +14,6 @@ The in-memory session retains only one allowlisted topic and a five-minute expir
 Browser verification uses the actual M9 panel and its POST request shape with a local injected provider. It checks the English desktop route at 1440px and Tamil mobile route at 360px and 390px, preserving the visible prior turn, reviewed source badge and clean URL. This is engineering evidence, not live-provider QA or student validation. Full test and exact candidate SHA results are recorded in the task report after verification.
 
 SF-01 owner acceptance, SF-02 execution, deployment and student AI access remain separate decisions.
+
+
+Final verification note: focused SF-01 unit tests (3/3), browser test (1/1), and typecheck passed on candidate 4c83942. The full offline suite did not pass: server-start timeouts occurred across unchanged services (Mentor browser/HTTP, M8 AI-off/staging/API, M6 hosting readiness, Tamil journey, and M4 review route). The run used a normal clone of the candidate. Baseline-versus-candidate timing comparison remains incomplete; these failures are not demonstrated to be SF-01 regressions. Treat SF-01 closure as blocked pending comparative suite verification. No failures were suppressed or test assertions changed.

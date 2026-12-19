@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { explainWithMentorAsync, MentorSessionStore } from "../../src/mentor/index.ts";
-import { detectReviewedOffer } from "../../src/mentor/offered-question.ts";
+import { detectReviewedOffer, offeredReplyKind } from "../../src/mentor/offered-question.ts";
 
 const env = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
 function harness(offer: string) {
@@ -64,4 +64,7 @@ test("SF-01 reset, expiry, bare assent and explicit correction clear pending top
   await h.ask("What is ECE?", "en", true);
   assert.equal(h.store.pendingOffer("sf01"), null);
   assert.equal(detectReviewedOffer("The document is available. Would you like to understand choice order?")?.topic, "CHOICE_ORDER");
+  assert.equal(detectReviewedOffer("விருப்ப வரிசையைப் பற்றி அறிய விருப்பமா?")?.topic, "CHOICE_ORDER");
+  for (const reply of ["yes please", "ஆம்", "sari"]) assert.equal(offeredReplyKind(reply), "ACCEPT");
+  for (const reply of ["no thank you", "வேணாம்", "illa"]) assert.equal(offeredReplyKind(reply), "DECLINE");
 });

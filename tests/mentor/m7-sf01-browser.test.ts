@@ -38,7 +38,7 @@ test("SF-01 real browser continues an offered question on mobile and desktop", a
           },
         },
       });
-      lastRoute = `${result.route}/${result.responseStatus}`;
+      lastRoute = `${result.route}/${result.responseStatus}/${result.provider}/${result.explanationSource}`;
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify(result));
     } catch (error) {
