@@ -1,9 +1,10 @@
 # M7 Wave 2 — SF-02 Verification & Audit Record V1
 
-**Status:** `VERIFIED` (Engineering verification on isolated branch `feat/m7-sf02-college-info`; pending owner review and SF-06 integrated acceptance).  
-**Base Commit (SF-01 handover):** `c69406a deploy: complete M7 SF-01 final handover verification and push` (`c69406a9728a2d72f6f331e2a8a4901dd911a860`; ancestor `origin/main` = `1272fd0ed3af0182a6d7c168ac75dfb7c508a7b7`).  
-**Authorization Scope:** Separate owner authorization for SF-02 (`SF-02a` followed by `SF-02b`) under [Wave 2 Implementation Plan](m7_wave_2_implementation_plan_v1.md).  
-**Carried-Forward Gates Preserved:** SF-01 stays `OWNER_ACCEPTED` (`8593c84` / `c69406a`); SF-03..SF-06 remain `PLANNED / NOT_AUTHORIZED`; no merge, deployment, statewide data expansion, or AI/privacy policy change.
+**Status:** `OWNER_ACCEPTED` (`ACCEPT_WITH_DOCUMENTED_LIMITATIONS`, 2026-12-19; SF-02 implementation **frozen** at candidate `202dabfb9e76e51df8ca2c34b03999215471a146` on `feat/m7-sf02-college-info`).
+**Accepted Candidate SHA:** `202dabfb9e76e51df8ca2c34b03999215471a146` (branch `feat/m7-sf02-college-info`).
+**Base Commit (SF-01 handover):** `c69406a deploy: complete M7 SF-01 final handover verification and push` (`c69406a9728a2d72f6f331e2a8a4901dd911a860`; ancestor `origin/main` = `1272fd0ed3af0182a6d7c168ac75dfb7c508a7b7`).
+**Authorization Scope:** Owner-authorized SF-02 (`SF-02a` followed by `SF-02b`) under [Wave 2 Implementation Plan](m7_wave_2_implementation_plan_v1.md).
+**Carried-Forward Gates Preserved:** SF-01 stays `OWNER_ACCEPTED` (`8593c84` / `c69406a`); integrated offline regression now verified `PASS` across **both SF-01 and SF-02** (`532/532 PASS` + strict `typecheck`); mandatory final integrated validation remains retained under **SF-06**; **SF-03..SF-06 remain `PLANNED / NOT_AUTHORIZED`** (do not start SF-03 without separate authorization); no merge, deployment, statewide data expansion, or AI/privacy policy change.
 
 ---
 
@@ -39,8 +40,12 @@ All 300 entries in `COHORT_300_METADATA` ([src/m5/cohort-metadata.ts](../../src/
 
 ---
 
-## 3. Verification Scope & Limits
+## 3. Verification Results & Documented Limitations
 
-- **Unit/Integration:** `npm.cmd run typecheck`, [tests/ui/m7-sf02-college-verification.test.ts](../../tests/ui/m7-sf02-college-verification.test.ts), M4/M5/M6/M9 regressions, and sequential full offline test suite (`--test-concurrency=1`). Note: live external HTTP fetches to third-party college websites were not run inside the offline suite; URL safety and formatting were verified deterministically against the governed 2026 booklet provenance CSVs.
-- **Browser verification:** Headless Chrome against local `scripts/mvp-server.mjs` at `360x800`, `390x844`, and `1440x900` in Tamil and English (`ifet-1408`, `villupuram-filter`, `1303` held, `1102` held, `m5-guidance` `1408`), verifying zero horizontal overflow and clickable official links.
-- **Not claimed:** No real-student usability validation, no institutional outcome/placement verification, and no deployment or merge into `main`.
+- **Integrated Typecheck & Offline Regression (SF-01 + SF-02):** `npm.cmd run typecheck` **PASS** (`0` errors under strict `tsc -p tsconfig.json`); sequential full offline test suite (`npm.cmd test -- --test-concurrency=1`) **`532 / 532 PASS`** (`0` failed, `0` cancelled, `0` skipped, `226,154.6ms`), covering SF-01, SF-02 ([tests/ui/m7-sf02-college-verification.test.ts](../../tests/ui/m7-sf02-college-verification.test.ts)), M4, M5, M6, M9, hosting-readiness, and track-a-rag suites on `202dabfb9e76e51df8ca2c34b03999215471a146`. Mandatory final integrated validation remains retained under **SF-06**.
+- **Focused & Browser Verification:** Prior focused batch passed `101/101`; real headless Chrome against local `scripts/mvp-server.mjs` passed **`9 / 9`** across `360x800`, `390x844`, and `1440x900` in Tamil and English (`ifet-1408`, `villupuram-filter`, `1303` held, `1102` held, `m5-guidance` `1408`), with `0` horizontal overflow and clickable official `https://www.ifet.ac.in/` links.
+- **Documented Remaining Limitations (Owner Accepted with Explicit Record):**
+  1. **External website availability not live-verified:** Offline verification validates URL syntax and governed 2026 TNEA booklet provenance only; live third-party HTTP reachability / DNS availability of external college websites was not probed.
+  2. **Official district versus metro-search distinction:** `1399` (Chennai Institute of Technology, Kundrathur) preserves its `Chennai` metro match in M9/M5 (`m9-guidance-quality`) alongside its official `KANCHIPURAM` booklet district on `/colleges`, and `4` (MIT Chromepet) preserves its Greater Chennai public-campus match (`matchesCollegeDistrictFilter`) alongside its `Chengalpattu` booklet district.
+  3. **Actual student revalidation pending:** Automated suites, metadata audits, and headless Chrome checks do not establish real-student comprehension or usability; live student revalidation remains pending under **SF-06**.
+- **Freeze & Boundaries:** SF-02 implementation is **frozen** (`NO` additional implementation cycle, `NO` merge, `NO` deployment). Do not start SF-03 without separate owner authorization.
