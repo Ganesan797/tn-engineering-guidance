@@ -1,9 +1,10 @@
 # M7 Wave 2 — SF-03 Verification & Audit Record V1
 
-**Status:** `VERIFIED` (Owner decision `PENDING`, 2026-12-19; candidate branch `feat/m7-sf03-navigation-simplification`).
+**Status:** `OWNER_ACCEPTED` (`ACCEPT_WITH_DOCUMENTED_LIMITATIONS`, 2026-12-19; SF-03 implementation **frozen** at accepted candidate `a9f4cf017292fcf3e5417802ef88d71253a7a446` on `feat/m7-sf03-navigation-simplification`).
+**Accepted Candidate SHA:** `a9f4cf017292fcf3e5417802ef88d71253a7a446` (branch `feat/m7-sf03-navigation-simplification`).
 **Baseline Handover SHA:** `95e24b6b6b9a1056b5cae1767d035c22219cc782` (`feat/m7-sf02-college-info`, combining owner-accepted `SF-01` + `SF-02`).
-**Authorization Scope:** Owner-authorized `SF-03 — Navigation and Content Simplification` under [Wave 2 Implementation Plan](m7_wave_2_implementation_plan_v1.md).
-**Carried-Forward Gates Preserved:** `SF-01` and `SF-02` stay `OWNER_ACCEPTED` and preserved unchanged; mandatory final integrated validation and student revalidation remain retained under **SF-06**; **SF-04..SF-06 remain `PLANNED / NOT_AUTHORIZED`** (do not start `SF-04`, merge, deploy, or alter AI/privacy controls without separate authorization).
+**Authorization & Acceptance Basis:** Owner-authorized `SF-03 — Navigation and Content Simplification` under [Wave 2 Implementation Plan](m7_wave_2_implementation_plan_v1.md); accepted on 2026-12-19 based on engineering verification (`536/536` regression tests, `45/45` headless Chrome checks, and strict `typecheck` PASS). **Manual owner walkthrough is explicitly deferred to SF-06** after controlled integration of all accepted Wave 2 fixes into `main` (manual walkthrough is **not** claimed complete here).
+**Carried-Forward Gates Preserved:** `SF-01` and `SF-02` stay `OWNER_ACCEPTED` and preserved unchanged; mandatory final integrated validation, manual owner walkthrough, and actual student revalidation remain retained under **SF-06**; **SF-04..SF-06 remain `PLANNED / NOT_AUTHORIZED`** (do not start `SF-04`, merge, deploy, or alter AI/privacy controls without separate authorization).
 
 ---
 
@@ -44,6 +45,8 @@
 - **Real Headless Chrome Verification (`scripts/mvp-server.mjs`, Tamil & English across `360x800`, `390x844`, `1440x900`):**
   - Audited **`45 / 45`** rendered viewport-route checks (`/`, `/?lang=en`, `/journey?step=awareness|route`, `/beginner`, `/personal`, `/colleges?view=branches|colleges`, `/counselling`, `/journey/questions`): **`0` horizontal overflow failures**.
   - Verified interactive keyboard focus & `<details>` progressive disclosure toggle on `/journey?step=route&lang=ta` (`focused: true`, `beforeOpen: false`, `afterOpen: true`, `6(a)(ii)` disclosed), direct 5-topic skip-ahead reachability + AI Mentor href, and visible mobile breadcrumbs + `.back-nav` on `/colleges?view=branches&lang=ta`.
-- **Documented Remaining Limitations:**
-  - Browser automation and offline suites verify DOM structure, keyboard accessibility, layout parity, and progressive disclosure fidelity, not real-student comprehension; actual student revalidation remains pending under **SF-06**.
-  - **SF-04..SF-06 remain `PLANNED / NOT_AUTHORIZED`**; no merge or Render deployment performed.
+- **Documented Remaining Limitations & Owner Decision Record (`ACCEPT_WITH_DOCUMENTED_LIMITATIONS`, 2026-12-19):**
+  1. **Manual owner walkthrough deferred to SF-06:** Accepted based on engineering verification (`536/536` offline regression, `45/45` headless Chrome checks, strict `typecheck` PASS); manual owner walkthrough is deferred to **SF-06** after controlled integration of all accepted Wave 2 fixes into `main` (not claimed completed here).
+  2. **Actual student revalidation pending:** Browser automation and offline suites verify DOM structure, keyboard accessibility, layout parity, and progressive disclosure fidelity, not real-student comprehension; live student revalidation remains pending under **SF-06**.
+  3. **Test poll timeout note preserved:** Pre-existing browser polling timeout in `tests/mentor/mock-mentor-browser.test.ts` line 159 was widened from `3s` (`30×100ms`) to `8s` (`80×100ms`) after measuring first-request local server Mentor response at `3.9s` (`no assertions relaxed`).
+- **Freeze & Boundaries:** SF-03 implementation is **frozen** (`a9f4cf017292fcf3e5417802ef88d71253a7a446`). No additional verification cycle, no immediate merge or deployment, and **SF-04..SF-06 remain `PLANNED / NOT_AUTHORIZED`** without separate authorization.
