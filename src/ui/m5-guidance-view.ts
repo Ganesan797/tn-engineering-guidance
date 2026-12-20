@@ -14,6 +14,7 @@ function resolveM5District(c: CollegeMeta): { readonly district: string | null; 
 }
 import { auditChoiceOrder } from "../m5/choice-auditor.ts";
 import { resolveMentorConfig } from "../mentor/policy.ts";
+import { isVoiceInputEnabled } from "../mentor/voice-transcribe.ts";
 import {
   HISTORICAL_OBSERVATIONS,
   compareOffering,
@@ -3842,10 +3843,12 @@ function renderMentorPanel(input: MentorPanelInput): string {
       <div class="mentor-input-row">
         <label for="${qId}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
         <input id="${qId}" type="text" maxlength="280" onkeydown="if(event.key==='Enter'){event.preventDefault();var s=document.getElementById('${submitId}');if(s&&!s.disabled)s.click();}" placeholder="${esc(idPrefix === "ai" ? t("கேள்வி கேளுங்கள்...", "Ask your question...") : t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
+        ${idPrefix === "ai" && isVoiceInputEnabled() ? `<button type="button" id="mentor-ai-voice-btn" class="btn-action mentor-voice-btn" aria-label="${esc(t("குரல் மூலம் கேள்வி பதிவு", "Record voice question"))}" title="${esc(t("குரல் மூலம் பேசவும் (அதிகபட்சம் 20 வினாடி)", "Speak your question (max 20s)"))}" style="min-height: 44px; min-width: 44px; background: #fff; color: #0f766e; border: 1.5px solid #0f766e; border-radius: 10px; padding: 0.45rem 0.7rem; font-weight: 700; cursor: pointer; white-space: nowrap;">🎤</button><button type="button" id="mentor-ai-voice-cancel" class="btn-action mentor-voice-cancel" aria-label="${esc(t("குரல் பதிவை ரத்து செய்", "Cancel voice recording"))}" style="display: none; min-height: 44px; background: #fff; color: #b91c1c; border: 1.5px solid #fca5a5; border-radius: 10px; padding: 0.45rem 0.65rem; font-weight: 700; cursor: pointer; white-space: nowrap;">✕</button>` : ""}
         <button type="button" id="${submitId}" class="btn-action" style="min-height: 44px; background: #0f766e; color: #fff; border: none; border-radius: 10px; padding: 0.5rem 1.05rem; font-weight: 750; cursor: pointer;" onclick="${onSubmitJs}">
           ${sendLabel}
         </button>
       </div>
+      ${idPrefix === "ai" && isVoiceInputEnabled() ? `<div id="mentor-ai-voice-bar" class="mentor-voice-bar" style="margin-top: 0.35rem; font-size: 0.78rem; color: #475569; line-height: 1.45;"><div id="mentor-ai-voice-status" role="status" aria-live="polite" style="display: none; margin-bottom: 0.25rem; font-weight: 600; color: #0f766e;"></div><p class="mentor-voice-disclosure" style="margin: 0; color: #64748b;">🎤 ${t("குரல் உள்ளீடு (விருப்பம்): ஒலி எழுத்தாக மாற்ற Azure-க்கு அனுப்பப்படும்; எங்கள் தளத்தில் சேமிக்கப்படாது. மதிப்பெண்கள் மற்றும் தனிப்பட்ட விவரங்களை நேரடியாகத் தட்டச்சு செய்யவும்.", "Optional voice input: Audio is sent to Azure for transcription and is not retained by our site. Please type sensitive marks and personal details directly.")}</p></div>` : ""}
       ${idPrefix === "ai" ? "" : `<div id="${actionsId}" class="mentor-actions-bar" style="margin-top: 0.5rem;"></div>`}
       <div id="mentor-${idPrefix}-quick" class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.55rem;">
         ${quickPrompts
@@ -3865,6 +3868,126 @@ function renderMentorPanel(input: MentorPanelInput): string {
       ${idPrefix === "ai" ? `<details style="margin-top:0.65rem"><summary style="cursor:pointer;font-size:0.86rem;font-weight:650;color:#334155;min-height:40px;display:inline-flex;align-items:center">${t("என் விருப்பங்கள் — பார்க்க / திருத்த", "My preferences — review / correct")}</summary><p style="font-size:0.8rem;color:#475569;margin:0.35rem 0">${t("நீங்கள் பகிர்ந்த விருப்பங்கள் மட்டுமே; சரிபார்க்கப்பட்ட தகுதி அல்ல. பெயர், மதிப்பெண், முகவரி வேண்டாம். திருத்தங்கள் அடுத்த கேள்வியுடன் சேரும்.", "Self-reported preferences, not verified eligibility. Do not enter names, marks or addresses. Edits apply with your next question.")}</p>${[["interests", t("ஆர்வங்கள்", "Interests")], ["strengths", t("கற்றல் பலங்கள்", "Learning strengths")], ["concerns", t("கவலைகள்", "Concerns")], ["location", t("விரும்பும் பகுதி", "Preferred location")], ["constraints", t("நடைமுறைத் தேவைகள்", "Practical constraints")]].map(([key, label]) => `<label style="display:block;font-size:0.84rem;margin:0.35rem 0">${label}<input data-m9-pref="${key}" maxlength="80" style="display:block;width:100%;max-width:100%;min-height:44px;margin-top:0.2rem" oninput="window.__m9Preferences={};document.querySelectorAll('[data-m9-pref]').forEach(function(e){window.__m9Preferences[e.getAttribute('data-m9-pref')]=e.value;})"></label>`).join("")}</details>` : ""}
     </details>
     ${idPrefix === "ai" ? `<script>(function(){
+      ${isVoiceInputEnabled() ? `(function initMentorVoice(){
+        var vBtn=document.getElementById('mentor-ai-voice-btn');
+        var cBtn=document.getElementById('mentor-ai-voice-cancel');
+        var stEl=document.getElementById('mentor-ai-voice-status');
+        var qEl=document.getElementById('${qId}');
+        var rBtn=document.getElementById('${resetId}');
+        if(!vBtn||!cBtn||!stEl||!qEl)return;
+        if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){vBtn.style.display='none';return;}
+        var active=null,voiceAbort=null,voiceEpoch=0,inputVer=0,tickId=null,maxTimer=null;
+        var setStatus=function(msg,isErr){stEl.textContent=msg||'';stEl.style.display=msg?'block':'none';stEl.style.color=isErr?'#b91c1c':'#0f766e';};
+        var cleanupAudio=function(){
+          if(tickId){clearInterval(tickId);tickId=null;}
+          if(maxTimer){clearTimeout(maxTimer);maxTimer=null;}
+          if(active){
+            try{active.proc.disconnect();}catch(_){}
+            try{active.src.disconnect();}catch(_){}
+            try{active.stream.getTracks().forEach(function(tr){tr.stop();});}catch(_){}
+            try{active.ctx.close();}catch(_){}
+            active=null;
+          }
+          vBtn.textContent='🎤';vBtn.style.background='#fff';vBtn.style.color='#0f766e';vBtn.style.borderColor='#0f766e';vBtn.disabled=false;
+          cBtn.style.display='none';
+        };
+        var cancelAll=function(msg){
+          voiceEpoch+=1;
+          if(voiceAbort){try{voiceAbort.abort();}catch(_){}voiceAbort=null;}
+          cleanupAudio();
+          setStatus(msg||'',false);
+        };
+        qEl.addEventListener('input',function(){inputVer+=1;if(qEl.value.length<=280&&!qEl.hasAttribute('maxlength'))qEl.setAttribute('maxlength','280');});
+        if(rBtn)rBtn.addEventListener('click',function(){cancelAll('');});
+        window.addEventListener('pagehide',function(){cancelAll('');});
+        cBtn.onclick=function(){cancelAll('${esc(t("குரல் பதிவு ரத்து செய்யப்பட்டது.", "Voice recording cancelled."))}');};
+        var encodeWav=function(chunks,inRate){
+          var len=0,i;for(i=0;i<chunks.length;i++)len+=chunks[i].length;
+          var merged=new Float32Array(len),off=0;for(i=0;i<chunks.length;i++){merged.set(chunks[i],off);off+=chunks[i].length;}
+          var rate=16000,ratio=inRate/rate,outLen=Math.round(merged.length/ratio),out=new Float32Array(outLen);
+          for(i=0;i<outLen;i++){out[i]=merged[Math.min(merged.length-1,Math.round(i*ratio))];}
+          var buf=new ArrayBuffer(44+outLen*2),v=new DataView(buf);
+          var ws=function(o,s){for(var j=0;j<s.length;j++)v.setUint8(o+j,s.charCodeAt(j));};
+          ws(0,'RIFF');v.setUint32(4,36+outLen*2,true);ws(8,'WAVE');ws(12,'fmt ');
+          v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+          v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
+          ws(36,'data');v.setUint32(40,outLen*2,true);
+          var p=44;for(i=0;i<outLen;i++){var s=Math.max(-1,Math.min(1,out[i]));v.setInt16(p,s<0?s*0x8000:s*0x7FFF,true);p+=2;}
+          return new Blob([buf],{type:'audio/wav'});
+        };
+        var stopAndTranscribe=function(){
+          if(!active)return;
+          var rec=active;active=null;
+          var reqEpoch=++voiceEpoch,reqInputVer=inputVer,baseVal=qEl.value;
+          if(tickId){clearInterval(tickId);tickId=null;}
+          if(maxTimer){clearTimeout(maxTimer);maxTimer=null;}
+          try{rec.proc.disconnect();}catch(_){}
+          try{rec.src.disconnect();}catch(_){}
+          try{rec.stream.getTracks().forEach(function(tr){tr.stop();});}catch(_){}
+          var inRate=rec.ctx.sampleRate;
+          try{rec.ctx.close();}catch(_){}
+          vBtn.textContent='⏳';vBtn.disabled=true;vBtn.style.background='#fff';vBtn.style.color='#0f766e';vBtn.style.borderColor='#0f766e';
+          cBtn.style.display='inline-flex';
+          setStatus('${esc(t("குரல் எழுத்தாக மாற்றப்படுகிறது...", "Transcribing voice..."))}',false);
+          var wav=encodeWav(rec.chunks,inRate);
+          voiceAbort=typeof AbortController!=='undefined'?new AbortController():null;
+          fetch('/api/mentor/transcribe',{method:'POST',headers:{'Content-Type':'audio/wav'},body:wav,credentials:'same-origin',signal:voiceAbort?voiceAbort.signal:undefined})
+            .then(function(r){return r.json().catch(function(){return {ok:false,errorCode:'VOICE_UPSTREAM_ERROR'};});})
+            .then(function(d){
+              voiceAbort=null;cleanupAudio();
+              if(reqEpoch!==voiceEpoch||reqInputVer!==inputVer)return;
+              if(!d||!d.ok||!d.transcript){
+                var code=d&&d.errorCode?d.errorCode:'VOICE_UPSTREAM_ERROR';
+                var errMsg=code==='AUDIO_TOO_SHORT'?'${esc(t("குரல் மிகக் குறுகியதாக உள்ளது. மீண்டும் பேசவும் அல்லது தட்டச்சு செய்யவும்.", "Recording too short. Try again or type your question."))}'
+                  :code==='VOICE_EMPTY_TRANSCRIPT'?'${esc(t("குரல் தெளிவாகக் கேட்கவில்லை. மீண்டும் பேசவும் அல்லது தட்டச்சு செய்யவும்.", "No speech detected. Try again or type your question."))}'
+                  :(code==='VOICE_RATE_LIMITED'||code==='VOICE_COOLDOWN'||code==='VOICE_UPSTREAM_BUSY'||code==='VOICE_SESSION_LIMIT'||code==='VOICE_QUOTA_REACHED')?'${esc(t("குரல் சேவை தற்காலிகமாக வரம்பை எட்டியுள்ளது. தயவுசெய்து உங்கள் கேள்வியைத் தட்டச்சு செய்யவும்.", "Voice limit reached temporarily. Please type your question directly."))}'
+                  :'${esc(t("குரல் மாற்றம் தோல்வியடைந்தது. உங்கள் கேள்வியை நேரடியாகத் தட்டச்சு செய்யவும்.", "Voice transcription failed. You can type your question directly."))}';
+                setStatus(errMsg,true);return;
+              }
+              var combined=baseVal.trim()?baseVal.trim()+' '+d.transcript:d.transcript;
+              if(combined.length>280){
+                qEl.removeAttribute('maxlength');
+                qEl.value=combined;
+                setStatus('${esc(t("280 எழுத்துகளுக்கு மேல் உள்ளது — அனுப்பும் முன் சுருக்கி சரிபார்க்கவும்:", "Exceeds 280 characters — please shorten and review before sending:"))} ('+combined.length+'/280)',true);
+              }else{
+                qEl.setAttribute('maxlength','280');
+                qEl.value=combined;
+                setStatus('${esc(t("எழுத்து சேர்க்கப்பட்டது — சரிபார்த்து திருத்திய பின் அனுப்பவும்.", "Transcript added — review or edit before clicking Send."))}',false);
+              }
+              inputVer+=1;
+              try{qEl.focus();}catch(_){}
+            })
+            .catch(function(err){
+              voiceAbort=null;cleanupAudio();
+              if(reqEpoch!==voiceEpoch||(err&&err.name==='AbortError'))return;
+              setStatus('${esc(t("இணையப் பிழை. உங்கள் கேள்வியை நேரடியாகத் தட்டச்சு செய்யவும்.", "Network error. Please type your question directly."))}',true);
+            });
+        };
+        vBtn.onclick=function(){
+          if(active){stopAndTranscribe();return;}
+          setStatus('${esc(t("மைக்ரோஃபோன் அனுமதி கேட்கப்படுகிறது...", "Requesting microphone access..."))}',false);
+          navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+            var Ctx=window.AudioContext||window.webkitAudioContext;
+            var ctx=new Ctx();var src=ctx.createMediaStreamSource(stream);
+            var proc=ctx.createScriptProcessor(4096,1,1);var chunks=[];
+            proc.onaudioprocess=function(ev){chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));};
+            src.connect(proc);proc.connect(ctx.destination);
+            var startedAt=Date.now();
+            active={stream:stream,ctx:ctx,src:src,proc:proc,chunks:chunks};
+            vBtn.textContent='⏹️ 0s/20s';vBtn.style.background='#dc2626';vBtn.style.color='#fff';vBtn.style.borderColor='#dc2626';
+            cBtn.style.display='inline-flex';
+            setStatus('${esc(t("பதிவாகிறது... முடிந்ததும் Stop அழுத்தவும் (அதிகபட்சம் 20 வினாடி).", "Recording... tap Stop when done (max 20s)."))}',false);
+            tickId=setInterval(function(){
+              var sec=Math.min(20,Math.floor((Date.now()-startedAt)/1000));
+              vBtn.textContent='⏹️ '+sec+'s/20s';
+            },500);
+            maxTimer=setTimeout(function(){stopAndTranscribe();},20000);
+          }).catch(function(){
+            cleanupAudio();
+            setStatus('${esc(t("மைக்ரோஃபோன் அனுமதி கிடைக்கவில்லை. கேள்வியை நேரடியாகத் தட்டச்சு செய்யவும்.", "Microphone permission denied. You can type your question directly."))}',true);
+          });
+        };
+      })();` : ``}
       window.__renderM9Discovery=function(discovery){
         var root=document.getElementById('${discoveryId}');if(!root)return;root.replaceChildren();if(!discovery)return;
         var note=document.createElement('p');note.textContent=discovery.status==='HELD'

@@ -34,6 +34,7 @@ const { parsePresentationSources } = await import("../src/student-semantics/prov
 const { renderM2Journey } = await import("../src/ui/m2-journey.ts");
 const { loadQuestionCollection, renderQuestionCollection } = await import("../src/ui/explore-questions.ts");
 const { explainWithMentorAsync, MAX_MENTOR_BODY_BYTES, validateMentorRequestPayload } = await import("../src/mentor/index.ts");
+const { isVoiceInputEnabled, MAX_VOICE_BODY_BYTES, transcribeMentorVoiceAudio } = await import("../src/mentor/voice-transcribe.ts");
 const { discoverM9Fields } = await import("../src/mentor/m9-discovery.ts");
 
 const root = new URL("../", import.meta.url);
@@ -167,6 +168,53 @@ function readBoundedBody(request, maxBytes) {
       finishResolve(Buffer.concat(chunks).toString("utf8"));
     });
 
+    request.on("error", (err) => finishReject(err));
+  });
+}
+
+function readBoundedBuffer(request, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let settled = false;
+    let exceeded = false;
+    const finishReject = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+    const finishResolve = (buf) => {
+      if (settled) return;
+      settled = true;
+      resolve(buf);
+    };
+    const contentLengthHeader = request.headers["content-length"];
+    if (contentLengthHeader !== undefined) {
+      const declaredLength = Number(contentLengthHeader);
+      if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+        finishReject(new PayloadTooLargeError());
+        request.resume();
+        return;
+      }
+    }
+    request.on("data", (chunk) => {
+      if (exceeded) return;
+      size += chunk.length;
+      if (size > maxBytes) {
+        exceeded = true;
+        finishReject(new PayloadTooLargeError());
+        request.resume();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", () => {
+      if (exceeded) {
+        finishReject(new PayloadTooLargeError());
+        return;
+      }
+      finishResolve(Buffer.concat(chunks));
+    });
     request.on("error", (err) => finishReject(err));
   });
 }
@@ -453,6 +501,66 @@ const server = createServer(async (request, response) => {
       send(response, 200, renderM5GuidancePage(url.searchParams, { m9OwnerAccess }));
       return;
     }
+  }
+  if (request.method === "POST" && url.pathname === "/api/mentor/transcribe") {
+    if (!isVoiceInputEnabled(process.env)) {
+      response.writeHead(503, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      });
+      response.end(JSON.stringify({ ok: false, errorCode: "VOICE_DISABLED" }));
+      return;
+    }
+    const qaAccess = checkOwnerQaAccess(request, url);
+    if (!qaAccess.authorized && !checkM9OwnerAccess(request, url)) {
+      response.writeHead(401, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      });
+      response.end(JSON.stringify({ ok: false, errorCode: "UNAUTHORIZED" }));
+      return;
+    }
+    let wavBuffer;
+    try {
+      wavBuffer = await readBoundedBuffer(request, MAX_VOICE_BODY_BYTES);
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        response.writeHead(413, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex, nofollow",
+        });
+        response.end(JSON.stringify({ ok: false, errorCode: "PAYLOAD_TOO_LARGE" }));
+        return;
+      }
+      throw err;
+    }
+    const cookieHeader = String(request.headers.cookie ?? "");
+    const cookieMatch = cookieHeader.match(/(?:^|;\s*)mentor_sid=([A-Za-z0-9_-]{8,64})/);
+    const serverSessionId =
+      cookieMatch?.[1] ?? `ms_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
+    const voiceResult = await transcribeMentorVoiceAudio({
+      wavBuffer,
+      sessionId: serverSessionId,
+    });
+    console.log(
+      `voice_status=${voiceResult.ok ? "ok" : voiceResult.errorCode} duration_ms=${voiceResult.ok ? voiceResult.durationMs : 0} latency_ms=${voiceResult.latencyMs} http_status=${voiceResult.status}`
+    );
+    const headers = {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Set-Cookie": `mentor_sid=${serverSessionId}; HttpOnly; SameSite=Lax; Path=/api/mentor`,
+      "X-Robots-Tag": "noindex, nofollow",
+    };
+    if (!voiceResult.ok && voiceResult.retryAfterSec) {
+      headers["Retry-After"] = String(voiceResult.retryAfterSec);
+    }
+    response.writeHead(voiceResult.status, headers);
+    response.end(JSON.stringify(voiceResult));
+    return;
   }
   if (request.method === "POST" && url.pathname === "/api/mentor/explain") {
     const qaAccess = checkOwnerQaAccess(request, url);
