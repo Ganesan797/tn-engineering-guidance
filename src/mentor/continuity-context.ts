@@ -6,19 +6,33 @@ import type {
 } from "./types.ts";
 
 const KNOWN_BRANCH_HINTS: readonly { readonly code: string; readonly re: RegExp }[] = [
-  { code: "CS", re: /\b(?:cse|cs)\b|computer\s+science/i },
-  { code: "IT", re: /\bit\b|information\s+technology/i },
-  { code: "EC", re: /\b(?:ece|ec)\b|electronics\s+and\s+communication/i },
-  { code: "EE", re: /\b(?:eee|ee)\b|electrical\s+and\s+electronics/i },
-  { code: "ME", re: /\b(?:mech|me)\b|mechanical/i },
-  { code: "CE", re: /\bcivil\b/i },
+  { code: "CS", re: /\b(?:cse|cs)\b|computer\s+science|கணினி\s*அறிவியல்/i },
+  { code: "IT", re: /\bit\b|information\s+technology|தகவல்\s*தொழில்நுட்பம்/i },
+  { code: "EC", re: /\b(?:ece|ec)\b|electronics\s+and\s+communication|மின்னணு\s*மற்றும்\s*தொடர்பியல்/i },
+  { code: "EE", re: /\b(?:eee|ee)\b|electrical\s+and\s+electronics|மின்சார\s*மற்றும்\s*மின்னணு/i },
+  { code: "IC", re: /\b(?:eie|ei|ic|ice)\b|instrumentation|கருவியியல்/i },
+  { code: "ME", re: /\b(?:mech|me)\b|mechanical|இயந்திரவியல்|இயந்திரப்/i },
+  { code: "MT", re: /\b(?:mt|mc|mechatronics)\b|மெக்காட்ரானிக்ஸ்/i },
+  { code: "CE", re: /\bcivil\b|கட்டுமானம்|குடிசார்/i },
   { code: "AD", re: /\b(?:ai\s*&?\s*ds|aids)\b|artificial\s+intelligence/i },
-  { code: "BM", re: /\bbiomedical\b/i },
+  { code: "AL", re: /\b(?:ai\s*&?\s*ml|aiml)\b|machine\s+learning/i },
+  { code: "BM", re: /\bbiomedical\b|உயிர்\s*மருத்துவ/i },
+  { code: "BT", re: /\bbiotech(?:nology)?\b|உயிர்\s*தொழில்நுட்ப/i },
+  { code: "CH", re: /\bchemical\b|வேதி\s*பொறியியல்/i },
+  { code: "AE", re: /\baeronautical|aerospace\b|வானூர்தி/i },
+  { code: "AG", re: /\bagricultural|agri\b|வேளாண்/i },
+  { code: "AU", re: /\bautomobile\b|தானியங்கி/i },
+  { code: "CB", re: /\b(?:csbs|business\s+systems)\b/i },
+  { code: "CY", re: /\bcyber\s*security\b/i },
+  { code: "FT", re: /\bfood\s+tech(?:nology)?\b/i },
 ];
 
 function classifyIntentCue(studentText: string): ContinuityTurnCue["intent_cue"] {
   const q = studentText.trim();
-  if (/\b(simpler|simple|easier|easy\s+words|சுருக்கமாக|எளிமையாக)\b/i.test(q)) {
+  if (
+    /\b(simpler|simple|easier|easy\s+words|example|daily\s+life|puriyala|simple\s+ah)\b|சுருக்கமாக|எளிமையாக|எளிமையா|புரியல|எடுத்துக்காட்டு|உதாரணம்/i.test(q) &&
+    !/என்ன\s*படிப்பேன்|என்ன\s*படிப்போம்/i.test(q)
+  ) {
     return "SIMPLER_EXPLANATION";
   }
   if (/\b(parent|mother|father|mom|dad|அம்மா|அப்பா|பெற்றோர்)\b/i.test(q)) {

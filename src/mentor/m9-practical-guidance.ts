@@ -43,6 +43,14 @@ function directoryDisplayName(name: string): string {
   return name.replace(/\s*\(autonomous\)/ig, "").replace(/\s{2,}/g, " ").trim();
 }
 
+function extractCleanFirstSentence(text: string, maxLen = 160): string {
+  const first = text.split(/[.!?\n]/)[0]?.trim() ?? "";
+  if (first.length <= maxLen) return first;
+  const cut = first.slice(0, maxLen);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim();
+}
+
 /**
  * Builds concise evidence-aware practical guidance from already-governed directory
  * matches and canonical reviewed rules. It never supplies institution-specific
@@ -80,7 +88,7 @@ export function buildM9PracticalGuidance(input: M9PracticalGuidanceInput): M9Pra
     : "Don’t infer fees from college type; Government, University, Aided and Self-Financing schedules can differ. Check tuition, hostel/food, transport and exam/lab/deposit separately. Verify the current DOTE/TNEA fee notice, official fee schedule and concession eligibility.";
 
   const overview = input.branchOverviews.length === 1 ? input.branchOverviews[0] : null;
-  const overviewSentence = overview?.overview.split(/[.!?\n]/)[0]?.trim().slice(0, 55);
+  const overviewSentence = overview ? extractCleanFirstSentence(overview.overview, 160) : undefined;
   const intro = overview
     ? ta
       ? `பொது ${formatM9BranchLabel(overview.code, "ta")} வழிகாட்டல் (கல்லூரி வேலைவாய்ப்பு முடிவு அல்ல): ${overviewSentence}.`

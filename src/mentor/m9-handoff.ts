@@ -1021,7 +1021,8 @@ export function buildM9CutoffHandoffReply(
 
 export function proposeM9HandoffActions(
   signal: M9Stage3HandoffSignal,
-  language: SupportedLanguage
+  language: SupportedLanguage,
+  allowBranchOnlyDirectoryBrowse = false
 ): MentorSiteAction[] {
   const ta = language === "ta";
   const proposed: MentorSiteAction[] = [];
@@ -1150,7 +1151,7 @@ export function proposeM9HandoffActions(
     return proposed;
   }
 
-  if (signal.districts.length > 0 || signal.type) {
+  if (signal.districts.length > 0 || signal.type || (allowBranchOnlyDirectoryBrowse && signal.branch)) {
     if (signal.districts.length >= 2) {
       for (const dist of signal.districts.slice(0, 2)) {
         const distLabel = formatDistrictLabel(dist, language);
@@ -1187,8 +1188,8 @@ export function proposeM9HandoffActions(
           ...(signal.branch ? { branch: signal.branch } : {}),
         },
         displayLabel: ta
-          ? `${distLabel ? `${distLabel}` : ""}${typeTagTa} கல்லூரிகளைப் பார் →`.trim()
-          : `Browse ${distLabel}${typeTagEn} colleges →`.replace(/\s+/g, " "),
+          ? `${distLabel ? `${distLabel}` : ""}${typeTagTa}${!distLabel && !typeTagTa && signal.branch ? ` ${formatM9BranchLabel(signal.branch, "ta")}` : ""} கல்லூரிகளைப் பார் →`.trim()
+          : `Browse ${distLabel}${typeTagEn}${!distLabel && !typeTagEn && signal.branch ? ` ${formatM9BranchLabel(signal.branch, "en")}` : ""} colleges →`.replace(/\s+/g, " "),
         requiresConfirmation: true,
         validationResult: "VALID",
       });

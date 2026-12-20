@@ -309,7 +309,25 @@ export function validateLlmReply(
         }
       }
 
-      if (FEE_FACT_FAMILY_RE.test(clause)) {
+      const clauseHasSpecificCollege =
+        /\(\d{1,4}\)/.test(sentence) ||
+        (payload?.selected_offerings ?? []).length > 0 ||
+        /\b(?:[A-Z][a-z]+|[A-Z]{2,})\s+(?:College|Institute|University|Campus)\b/.test(
+          sentence.replace(/\b(?:Anna|Madras|Bharathiar|Bharathidasan|Madurai\s+Kamaraj|Periyar|Annamalai)\s+University\b/g, " ")
+        ) ||
+        /\b(?:GCT|PSG|PSGCT|CEG|ACT|MIT|CIT|SSN|RMD|RMK|SVCE|SREC|SKCET|TCE|Thiagarajar|KCT|Loyola|Easwari|LICET)\b/i.test(sentence);
+      const isGeneralNonNumericFeeAdvice =
+        !clauseHasSpecificCollege &&
+        !QUALITATIVE_FEE_RE.test(clause) &&
+        !/(?:₹|rs\.?|\d)/i.test(clause) &&
+        !/\b(?:is|are|was|costs?|charges?)\b/i.test(clause);
+      const isGeneralConceptGovernanceNote =
+        !clauseHasSpecificCollege &&
+        !/\b(?:naac|nba|aicte|nirf)\b/i.test(clause) &&
+        !/\b(?:rank|grade|accredit(?:ed|ation)|score|top\s+\d+)\b/i.test(clause) &&
+        !/\b(?:is|are|was|has|holds?)\s+(?:an?\s+)?autonomous\b/i.test(clause);
+
+      if (FEE_FACT_FAMILY_RE.test(clause) && !isGeneralNonNumericFeeAdvice) {
         const verifiedFees = entityVerifiedFacts.filter(
           (f) =>
             f.fact_type === "TUITION_FEE" ||
@@ -347,7 +365,7 @@ export function validateLlmReply(
         }
       }
 
-      if (ALWAYS_UNGROUNDED_STATUS_RE.test(clause)) {
+      if (ALWAYS_UNGROUNDED_STATUS_RE.test(clause) && !isGeneralConceptGovernanceNote) {
         throw new UnsafeModelOutputError(
           "Generated text contained unintroduced institutional-status claim",
           "INSTITUTIONAL_STATUS"
@@ -356,6 +374,9 @@ export function validateLlmReply(
 
       for (const sub of INSTITUTIONAL_STATUS_SUBFAMILIES) {
         if (!sub.pattern.test(clause)) continue;
+        if (isGeneralConceptGovernanceNote && (sub.factType === "AFFILIATION" || sub.factType === "AUTONOMY")) {
+          continue;
+        }
         const verifiedSub = entityVerifiedFacts.filter((f) => f.fact_type === sub.factType);
         if (verifiedSub.length === 0) {
           throw new UnsafeModelOutputError(

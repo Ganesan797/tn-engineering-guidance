@@ -35,16 +35,25 @@ const COLLEGE_COMPARISON = /\b(?:compare|comparison|difference|versus|vs\.?|whic
 // employment or postgraduate pathways. Keep these follow-ups in the grounded
 // explanation path instead of replaying the introductory profile.
 const CAREER_DEPTH = /\bbachelor.?s\b|பட்டம்\s*முடிச்ச|பட்டம்\s*முடித்த/i;
+const SPECIFIC_REASONING_OR_FOLLOWUP =
+  /\b(?:will\s+i\s+(?:still\s+)?need|do\s+i\s+(?:still\s+)?need|is\s+it\s+only|is\s+it\s+hard|are\s+they|why\s+(?:do|does|is|are|people)|what\s+should\s+i\s+ask|should\s+i\s+ask|people\s+confuse|explain\s+what\b.*\bin\s+the\s+directory|more\s+simply|simpler|daily\s+life|real[- ]life|example|what\s+about\s+(?:jobs|careers|coding|maths)|epdi\s+pesanum|pathippa|coding\s+irukkum|simple\s+ah)\b|புரியல|இன்னும்\s*எளிமையா|எடுத்துக்காட்டு|உதாரணம்|எதைக்?\s*கேட்கணும்|மட்டும்\s*தானா|கஷ்டமா|பேசணும்|சமாளிக்க/i;
+const GENERAL_ADVICE_WITH_NAMED_COLLEGE =
+  /\b(?:what\s+should\s+i\s+ask|my\s+(?:cousin|friend|brother|sister)|people\s+confuse|explain\s+what\b.*\bin\s+the\s+directory)\b|எதைக்?\s*கேட்கணும்/i;
 
 /** Select one answer authority before any provider invocation. */
 export function selectM9AnswerPolicy(input: M9AnswerPolicyInput): M9AnswerPolicy {
   const q = input.question.trim();
   const personalized = PERSONALIZED_REASONING.test(q);
+  const specificReasoning = SPECIFIC_REASONING_OR_FOLLOWUP.test(q);
+  const generalAdviceWithCollege = GENERAL_ADVICE_WITH_NAMED_COLLEGE.test(q);
   const meaningfulPersonalizedQuestion = personalized && q.length >= 12 &&
     !input.hasAmbiguousInstitutionReference && !input.hasUnresolvedInstitutionReference;
   if ((input.intent === "CLARIFICATION" && !meaningfulPersonalizedQuestion) || q.length < 4 || OPEN_EXPLORATION.test(q)) return "CLARIFICATION";
   if (input.intent === "HISTORICAL_COMPARISON" || input.intent === "CANONICAL_RULE") {
     return "GOVERNED_DETERMINISTIC";
+  }
+  if (input.hasNamedCollege && generalAdviceWithCollege && !input.hasAmbiguousInstitutionReference && !input.hasUnresolvedInstitutionReference) {
+    return "LLM_GROUNDED_EXPLANATION";
   }
   if (input.hasNamedCollege && COLLEGE_FACT_REQUEST.test(q)) return "UNKNOWN_VERIFICATION_REQUIRED";
   if (input.hasUnresolvedInstitutionReference) return "UNKNOWN_VERIFICATION_REQUIRED";
@@ -69,6 +78,9 @@ export function selectM9AnswerPolicy(input: M9AnswerPolicyInput): M9AnswerPolicy
   if (CAREER_DEPTH.test(q) && input.hasReviewedBranchContent) return "LLM_GROUNDED_EXPLANATION";
   if (allRequestedBranchesReviewed && personalized) return "LLM_GROUNDED_EXPLANATION";
   if (meaningfulPersonalizedQuestion) return "LLM_GROUNDED_EXPLANATION";
+  if (specificReasoning && !input.hasAmbiguousInstitutionReference && !input.hasUnresolvedInstitutionReference) {
+    return "LLM_GROUNDED_EXPLANATION";
+  }
   const isLongTermTransferableSkillsQuestion = /\b(?:after\s+(?:four|4)\s+years|four[- ]year|transferable\s+skills?|long[- ]?term\s+skills?|future[- ]proof)\b|நாலு\s*வருட|நான்கு\s*ஆண்டு/i.test(q);
   if (allRequestedBranchesReviewed && input.hasReviewedBranchContent &&
       (input.hasExplicitReviewedBranchQuestion || (requestedCodes.length === 0 && input.hasRetainedReviewedBranchContext)) &&

@@ -13,11 +13,31 @@ function operation(value: string | undefined, previous: string | undefined, clea
 }
 
 function explicitSearchPhrase(question: string): boolean {
-  return /\b(?:college|colleges|browse|search|find|list|directory|cut[\s-]?off|marks|rank|allotment|round|compare)\b|கல்லூரி|தேடு|ஒப்பீடு|கட்\s*ஆஃப்|கட்-?ஆஃப்|தரவரிசை/i.test(question);
+  return /\b(?:browse|search|find|list|show(?:\s+me)?|directory|cut[\s-]?off|marks|rank|allotment|round|compare|filter|colleges?\s+(?:in|near|around|for|offering|with))\b|கல்லூரிகளை|கல்லூரி(?:கள்|களை)?\s*(?:காட்டு|தேடு|பார்|பட்டிய|வேணும்|வேண்டும்)|தேடு|ஒப்பீடு|கட்\s*ஆஃப்|கட்-?ஆஃப்|தரவரிசை|பார்க்கலாமா|பார்க்கணும்/i.test(question);
+}
+
+function explicitDirectoryActionPhrase(question: string): boolean {
+  return /\b(?:browse|search|find|list|show(?:\s+me)?|open\s+(?:the\s+)?directory|filter\s+(?:by|colleges?)|which\s+colleges?|what\s+colleges?|colleges?\s+(?:in|near|around)\s+[a-z])\b|colleges?\s*(?:சொல்லு|சொல்லுங்க|காட்டு|பார்க்க)|கல்லூரிகளைக்?\s*(?:காட்டு|தேடு|பட்டியலிடு|பார்)|கல்லூரிகள்\s*(?:என்ன|காட்டு|தேடு|பார்க்கலாமா|பார்க்க)|எந்த(?:க்|\s+)\s*கல்லூரிகள்/i.test(question);
 }
 
 function educationalQuestion(question: string): boolean {
-  return /\b(?:careers?|job|study|learn|branch|field|difference|skills?|higher study|interest|interested|prefer|design|machines?|electronics|engineering(?!\s+colleges?\b)|what is engineering)\b|வேலை|படிக்க|கற்க|பிரிவின்|துறை|வித்தியாசம்|ஆர்வம்|பிடிக்கும்|விருப்பம்|பொறியியல் என்றால்/i.test(question);
+  return /\b(?:careers?|job|jobs|study|learn|branch|field|difference|skills?|higher study|interest|interested|prefer|design|machines?|electronics|engineering(?!\s+colleges?\b)|what\s+is|what\s+does\b.*\bmean\b|meaning|explain|tell\s+me\s+about|why|how\s+(?:do|does|is|are|to|can|hard|should)|should\s+i|what\s+should\s+i\s+ask|will\s+i|do\s+i\s+need|is\s+it|are\s+they|confuse|near\s+home|city\s+hub|affiliated|autonomous|epdi|eppadi|yen|ethukku|puriyala|pathi\s+simple|simple\s+ah\s+sollu)\b|வேலை|படிக்க|படிப்ப|கற்க|கற்றல்|கற்பார|பிரிவின்|துறை|வித்தியாசம்|ஆர்வம்|பிடிக்கும்|விருப்பம்|பொறியியல் என்றால்|என்ன அர்த்தம்|விளக்கு|பற்றி\s*சொல்லு|ஏன்|எப்படி|யோசிக்கணும்|முக்கியம்|முக்கியமா|கட்டாயமா|சமாளிக்க|தங்கிப்?\s*படிக்க|புரியல|எதைக்?\s*கேட்கணும்|உதாரணம்|எடுத்துக்காட்டு/i.test(question);
+}
+
+function isNonLocationWordAfterPrep(word: string): boolean {
+  return /^(?:Tamil|India|Indian|English|General|College|Colleges|Engineering|Round|Class|Government|Govt|Aided|University|Anna|Maths|Mathematics|Physics|Chemistry|Coding|Software|Hardware|Science|Semester|First|Second|Third|Fourth|Year|Total|School|Hostel|Campus|Branch|Branches|Course|Courses|Programme|Programmes|Degree|India|Placement|Placements|Fee|Fees|CS|CSE|IT|EC|ECE|EE|EEE|ME|CE|AD|AIDS|AI|DS|IC|EI|EIE|CH|AE|MT|MC|BT|AG|FT|CB|AL|AM|CY|IB|AU|PT|TX|BM|BME|OC|BC|BCM|MBC|SC|SCA|ST)$/i.test(word);
+}
+
+function hasUnknownCapitalizedLocation(question: string, hasDetectedCollege: boolean): boolean {
+  if (hasDetectedCollege) return false;
+  // Intentionally case-sensitive (no /i flag on the captured place name!) so ordinary lowercase words
+  // like "in machines" or "in software" never trigger an unknown-district clarification.
+  const prepRegex = /\b(?:in|near|around|district\s+of|from)\s+([A-Z][\p{L}-]{2,})\b/gu;
+  for (const match of question.matchAll(prepRegex)) {
+    const candidate = match[1];
+    if (!isNonLocationWordAfterPrep(candidate)) return true;
+  }
+  return false;
 }
 
 function compareQuestion(question: string): boolean {
@@ -58,13 +78,24 @@ export function resolveM9EffectiveRequest(input: {
   // No prior preferences are passed here: interests must not become search filters.
   const detected = detectM9Stage3Handoff(currentQuery);
   const negated = hasNegatedM9SearchFilter(currentQuery);
-  const educational = Boolean(conceptualScope) || educationalQuestion(q) || detectM9EducationalBranchCodes(currentQuery).length > 0;
+  const isEducationalPhrase = educationalQuestion(q);
+  const isExplicitDirectoryAction = explicitDirectoryActionPhrase(q);
+  const educational = Boolean(conceptualScope) || isEducationalPhrase || detectM9EducationalBranchCodes(currentQuery).length > 0;
   const compare = !conceptualScope && compareQuestion(q);
-  const collegeEvidence = !conceptualScope && collegeEvidenceQuestion(q, Boolean(detected.branch));
+  const isExplicitOfferingOrAttributeQuery =
+    /\b(?:offer|list|have|available|fees?|tuition|hostel|placement|salary|package|labs?|laborator(?:y|ies)|facilities|syllabus|curriculum|subjects?|good\s+choice)\b|உள்ளதா|இருக்கிறதா|கிடைக்கிறதா|கட்டணம்|விடுதி|வேலைவாய்ப்பு|ஆய்வகம்|பாடத்திட்டம்/i.test(q);
+  const isNamedCollegeGeneralAdvice =
+    /\b(?:what\s+should\s+i\s+ask|my\s+(?:cousin|friend|brother|sister)|people\s+confuse|explain\s+what\b.*\bin\s+the\s+directory)\b/i.test(q);
+  const collegeEvidence = !conceptualScope && collegeEvidenceQuestion(q, Boolean(detected.branch)) &&
+    !isNamedCollegeGeneralAdvice &&
+    (!isEducationalPhrase || Boolean(detected.branch) || isExplicitOfferingOrAttributeQuery);
   const namedColleges = detectM9NamedCollegeCodes(q);
   const ambiguousCollegeReference = compare && hasAmbiguousM9CollegeMention(q);
-  const searchQualified = !conceptualScope && (explicitSearchPhrase(q) || collegeEvidence || compare ||
-    (detected.districts.length > 0 && Boolean(detected.branch) && !educationalQuestion(q)) ||
+  const hasPriorSearch = Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType);
+  const isShortFollowUpFilter = hasPriorSearch && !isEducationalPhrase && q.trim().length <= 40 &&
+    (detected.districts.length > 0 || Boolean(detected.branch) || Boolean(detected.type));
+  const searchQualified = !conceptualScope && (isExplicitDirectoryAction || explicitSearchPhrase(q) || collegeEvidence || compare || isShortFollowUpFilter ||
+    (detected.districts.length > 0 && Boolean(detected.branch) && !isEducationalPhrase) ||
     Boolean(input.explicitPreferences?.location?.trim()));
   const type = detected.type === "CONSTITUENT" ? "UNIVERSITY" : detected.type;
   // The shared extractor already excludes negated occurrences and returns only a positive replacement.
@@ -75,10 +106,17 @@ export function resolveM9EffectiveRequest(input: {
   const requestedDistricts = detected.districts.length
     ? detected.districts
     : explicitDistricts;
-  const anyType = /\b(?:any|all)\s+(?:types?\s+of\s+)?(?:college\s+)?(?:types?|colleges?)\b|(?:எல்லா|அனைத்து)\s*(?:type|வகை(?:யான)?)\s*(?:colleges?|கல்லூரி)|எந்த\s*வகை\s*கல்லூரி/i.test(q);
-  const anyDistrict = /\b(?:anywhere|any district|no district preference)\b|எந்த மாவட்டமாக இருந்தாலும்/i.test(q);
-  const anyBranch = /\b(?:any branch|all branches|no branch preference)\b|எந்தப் பிரிவாக இருந்தாலும்/i.test(q);
-  const useSearchTerms = !conceptualScope && (searchQualified || !educational);
+  const anyType = /\b(?:any|all|clear|remove|reset|drop|forget|without)\s+(?:types?\s+of\s+)?(?:college\s+)?(?:types?|colleges?)\b|(?:எல்லா|அனைத்து)\s*(?:type|வகை(?:யான)?)\s*(?:colleges?|கல்லூரி)|எந்த\s*வகை\s*கல்லூரி/i.test(q);
+  const anyDistrict = /\b(?:anywhere|any\s+district|all\s+districts|no\s+district\s+preference|(?:clear|remove|reset|drop|forget|without)\s+(?:the\s+)?(?:district|location|place))\b|எந்த\s*மாவட்டமாக\s*இருந்தாலும்|மாவட்டம்\s*(?:நீக்கு|வேண்டாம்|வேணாம்|தவிர)/i.test(q);
+  const anyBranch = /\b(?:any\s+branch|all\s+branches|no\s+branch\s+preference|(?:clear|remove|reset|drop|forget|without)\s+(?:the\s+)?(?:branch|course|department))\b|எந்தப்?\s*பிரிவாக\s*இருந்தாலும்|பிரிவு\s*(?:நீக்கு|வேண்டாம்|வேணாம்|தவிர)/i.test(q);
+  // Only bind entity tokens into persistent search filters when the student actually asked for search/directory/cutoff/college-evidence,
+  // or sent a pure non-educational filter/negation utterance (e.g. "Coimbatore", "Chennai instead", "I didn't mention government college").
+  const useSearchTerms = !conceptualScope && (
+    anyDistrict || anyBranch || anyType ||
+    isExplicitDirectoryAction || compare || collegeEvidence || isShortFollowUpFilter ||
+    (searchQualified && !isEducationalPhrase) ||
+    !educational
+  );
   const negatedFull = hasNegatedM9SearchFilter(q);
   const clearType = useSearchTerms && (anyType || ((negated.institutionType || negatedFull.institutionType) && !positiveType));
   const clearDistrict = useSearchTerms && (anyDistrict || (negated.district && requestedDistricts.length === 0));
@@ -127,9 +165,9 @@ export function resolveM9EffectiveRequest(input: {
   const clearOperation = clearType || clearDistrict || clearBranch;
   const filterMention = searchDistricts.length > 0 || searchBranch || searchType || clearOperation;
   const correction = /\b(?:actually|instead|rather|correction|change|switch|not|don't|didn't|without|avoid|vendaam|vendam|venam)\b|பதிலாக|மாற்று|வேண்டாம்|சொல்லவே\s*இல்ல(?:ை)?|கேட்கவில்லை|கேக்கல/i.test(q);
-  const unknownLocation = searchQualified && !detected.districts.length &&
-    /\b(?:in|near|around|district(?:\s+of)?)\s+[A-Z][\p{L}-]+/iu.test(q);
-  const ambiguous = ambiguousCollegeReference || unknownLocation || (correction && !filterMention && Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType));
+  const unknownLocation = useSearchTerms && !detected.districts.length && !anyDistrict &&
+    hasUnknownCapitalizedLocation(q, namedColleges.length > 0);
+  const ambiguous = ambiguousCollegeReference || unknownLocation || (correction && !filterMention && !isEducationalPhrase && !branchTopic && Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType));
   const clarification = ambiguous
     ? input.language === "ta"
       ? ambiguousCollegeReference ? "இந்தக் கல்லூரிச் சுருக்கப்பெயர் ஒன்றுக்கு மேற்பட்ட ஆளுகை செய்யப்பட்ட கல்லூரிகளுடன் பொருந்துகிறது. சரியான கல்லூரிப் பெயர் அல்லது நான்கு இலக்கக் குறியீட்டைத் தெரிவிக்கவும்; பிறகு பாதுகாப்பான ஒப்பீட்டைத் தொடரலாம்." : unknownLocation ? "இந்த இடம் அங்கீகரிக்கப்பட்ட மாவட்டப் பட்டியலில் தெளிவாக இல்லை. எந்த மாவட்டம் அல்லது அருகிலுள்ள நகரத்தைத் தேட வேண்டும்?" : "மாவட்டம், படிப்பு, அல்லது கல்லூரி வகை—இதில் எதை மாற்ற விரும்புகிறீர்கள்?"
@@ -140,9 +178,9 @@ export function resolveM9EffectiveRequest(input: {
     : ambiguous ? "CLARIFICATION"
     : compare ? "HISTORICAL_COMPARISON"
     : collegeEvidence ? "COLLEGE_EVIDENCE"
-    : filterMention && !educationalQuestion(q) ? "DIRECTORY_SEARCH"
+    : isExplicitDirectoryAction || (filterMention && !isEducationalPhrase && useSearchTerms) ? "DIRECTORY_SEARCH"
     : educational ? "EDUCATIONAL_EXPLORATION"
-    : filterMention ? "DIRECTORY_SEARCH"
+    : filterMention && useSearchTerms ? "DIRECTORY_SEARCH"
     : "EDUCATIONAL_EXPLORATION";
   const pureClarification = Boolean(priorPending && !educational && !collegeEvidence && !compare && !explicitSearchPhrase(q) &&
     (requestedDistricts.length > 0 || positiveBranch || positiveType || clearOperation) && q.length <= 80);

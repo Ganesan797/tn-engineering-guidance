@@ -129,6 +129,25 @@ const BRANCH_LIST_QUERY_RE =
 const UNSUPPORTED_FACT_RE =
   /\b(hostel\s*(fee|fees|availability|available|subsidy|room|rooms)?|placement\s*(percentage|rate|record|stats)?|salary|package|highest\s+package|current\s+(fee|fees|tuition|vacancy|vacancies|hostel|benefit)|tuition\s+fees?|scholarships?|fee\s+waivers?|facilities|campus\s+facilities|accreditation|naac|nba|transport|bus\s+facility|vacancies|vacancy)\b|(ஹாஸ்டல்|விடுதி\s*(கட்டணம்|வசதி|உண்டா)|பிளேஸ்மென்ட்|வேலைவாய்ப்பு\s*சதவீதம்|சம்பளம்|கல்விக்\s*கட்டணம்|உதவித்தொகை|கட்டணச்\s*சலுகை|காலியிடங்கள்|பஸ்\s*வசதி|அங்கீகாரம்)/i;
 
+const EXACT_INSTITUTION_FIGURE_RE =
+  /\b(?:how\s+much|exact|actual|current\s+(?:fee|fees|tuition|vacancy|vacancies|hostel|salary|placement)|percentage|rate|statistics|stats|record)\b|எவ்வளவு|சதவீதம்|துல்லிய/i;
+
+const CONCEPTUAL_ADVISORY_QUERY_RE =
+  /\b(?:why\s+(?:do|does|is|are)|how\s+(?:do|does|should|can|to)|should\s+i|is\s+it|are\s+they|what\s+should\s+i\s+(?:think|ask|consider)|how\s+to\s+(?:talk|explain|plan)|epdi|eppadi|yen|ethukku|parents?\s+kitta)\b|ஏன்|எப்படி|யோசிக்கணும்|எதை\s*யோசிக்க|எதற்கு\s*முக்கியம்|முக்கியமா|கட்டாயமா|தங்கிப்?\s*படிக்க|பேசணும்|சமாளிக்க/i;
+
+const GENERIC_COLLEGE_TERMS_RE =
+  /\b(?:engineering\s+colleges?|affiliated\s+colleges?|autonomous\s+colleges?|government\s+colleges?|govt\.?\s*colleges?|aided\s+colleges?|private\s+colleges?|self[- ]?financing\s+colleges?|college\s+(?:fees?|hostels?|life|campus|choices?|types?|list|admissions?|counselling|environment|location)|university\s+campus)\b|பொறியியல்\s*கல்லூரி(?:கள்|களில்)?|அரசுப்?\s*கல்லூரி(?:கள்|களில்)?|தனியார்\s*கல்லூரி(?:கள்|களில்)?|கல்லூரி\s*(?:விடுதி(?:யில்|களில்)?|கட்டணம்|வாழ்க்கை|சூழல்|இடம்|வகை|பட்டியல்|தேர்வு|சேர்க்கை)/gi;
+
+function hasSpecificInstitutionReference(question: string, context: BoundedExplanationContext): boolean {
+  if (resolveCollegeForBranchList(question, context).meta) return true;
+  if (context.selected_evidence.length > 0) return true;
+  const stripped = question.replace(GENERIC_COLLEGE_TERMS_RE, " ");
+  return /\b(?:at|in|of|from|for)\s+[A-Z][\w.'& -]{1,48}\b/.test(stripped) &&
+    /\b(?:college|institute|university|campus)\b/i.test(stripped) ||
+    /\b(?:[A-Z][a-z]+|[A-Z]{2,})\s+(?:college|institute|university|campus)\b/.test(stripped) ||
+    /\b(?:this|that)\s+college\b|இந்தக்?\s*கல்லூரி|அந்தக்?\s*கல்லூரி/i.test(stripped);
+}
+
 const HISTORICAL_EXPLORATION_RE =
   /\b(historical\s+(value|values|observation|observations|record|records|data|cutoff)|previous[- ]year\s+(observation|observations|record|records|data)|visible\s+for\s+my\s+current\s+filters)\b|(முந்தைய\s*ஆண்டு\s*தரவு|வரலாற்று\s*மதிப்பெண்)/i;
 
@@ -313,14 +332,24 @@ export function routeMentorRequest(
   }
 
   // 7. Unsupported factual domains -> INSUFFICIENT_EVIDENCE (never substitute cutoff data)
+  // In M9 intent-first mode, allow purely general conceptual/advisory questions (no specific college,
+  // no request for an exact institution figure) to reach grounded educational reasoning instead of an
+  // irrelevant "unverified college" wall.
   if (UNSUPPORTED_FACT_RE.test(question)) {
-    return {
-      route: "INSUFFICIENT_EVIDENCE",
-      insufficientReason: "UNSUPPORTED_FACT_DOMAIN",
-      canonicalAnswer: ta
-        ? "தற்போதைய ஆளுகை செய்யப்பட்ட தகவலில் கட்டணம், விடுதி (Hostel), வேலைவாய்ப்பு (Placement) சதவீதம் அல்லது தற்போதைய காலியிட விவரங்கள் இல்லை; அதனால் ஊகித்துச் சொல்ல முடியாது. இவற்றை அந்தக் கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் சரிபார்க்கலாம்; இங்குள்ள பாடப்பிரிவு மற்றும் முந்தைய கலந்தாய்வுத் தகவலை நான் விளக்க முடியும்."
-        : "The current governed information does not establish this (placement, fee, hostel, or current vacancy figures are not available here), so I cannot guess them. Please verify those directly through the official college or TNEA source — I can still help explain the governed branch and historical details shown here.",
-    };
+    const isGeneralAdviceOnly =
+      Boolean(request.m9Mode) &&
+      !hasSpecificInstitutionReference(question, context) &&
+      !EXACT_INSTITUTION_FIGURE_RE.test(question) &&
+      CONCEPTUAL_ADVISORY_QUERY_RE.test(question);
+    if (!isGeneralAdviceOnly) {
+      return {
+        route: "INSUFFICIENT_EVIDENCE",
+        insufficientReason: "UNSUPPORTED_FACT_DOMAIN",
+        canonicalAnswer: ta
+          ? "தற்போதைய ஆளுகை செய்யப்பட்ட தகவலில் கட்டணம், விடுதி (Hostel), வேலைவாய்ப்பு (Placement) சதவீதம் அல்லது தற்போதைய காலியிட விவரங்கள் இல்லை; அதனால் ஊகித்துச் சொல்ல முடியாது. இவற்றை அந்தக் கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் சரிபார்க்கலாம்; இங்குள்ள பாடப்பிரிவு மற்றும் முந்தைய கலந்தாய்வுத் தகவலை நான் விளக்க முடியும்."
+          : "The current governed information does not establish this (placement, fee, hostel, or current vacancy figures are not available here), so I cannot guess them. Please verify those directly through the official college or TNEA source — I can still help explain the governed branch and historical details shown here.",
+      };
+    }
   }
 
   // 7b. Official schedule / current counselling dates -> OFFICIAL_ESCALATION (never generated from model memory)
