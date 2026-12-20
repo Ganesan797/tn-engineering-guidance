@@ -1856,7 +1856,6 @@ export function renderM5GuidancePage(
     @media (max-width: 600px) {
       .m9-guidance-mode { max-width: 100%; padding-bottom: 5.5rem; }
       .m9-chat { padding: 0.75rem !important; }
-      .m9-chat .mentor-input-row input, .m9-chat .mentor-input-row button { flex: 1 1 100%; width: 100%; }
       .m9-chat .mentor-thread { max-height: none; }
       .m9-discovery-grid { grid-template-columns:minmax(0,1fr); }
       .m9-filters-edit-grid { grid-template-columns: minmax(0, 1fr); }
@@ -2021,27 +2020,219 @@ export function renderM5GuidancePage(
     }
     .mentor-input-row {
       display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
       align-items: center;
+      gap: 0.35rem;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 0.3rem 0.35rem 0.3rem 0.85rem;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+      box-sizing: border-box;
+      width: 100%;
+    }
+    .mentor-input-row:focus-within {
+      border-color: #0f766e;
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+    }
+    .mentor-input-row.is-recording {
+      border-color: #dc2626;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
     }
     .mentor-input-row input {
       min-width: 0;
       width: 100%;
-      flex: 1 1 200px;
-      min-height: 44px;
-      padding: 0.5rem 0.75rem;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
-      font-size: 1rem;
-      background: #ffffff;
+      flex: 1 1 auto;
+      min-height: 40px;
+      padding: 0.35rem 0.25rem;
+      border: none;
+      border-radius: 0;
+      font-size: 0.98rem;
+      background: transparent;
       color: #0f172a;
       box-sizing: border-box;
     }
     .mentor-input-row input:focus {
       outline: none;
-      border-color: #0f766e;
-      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+      box-shadow: none;
+    }
+    .mentor-input-row input::placeholder {
+      color: #64748b;
+    }
+    .mentor-composer-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+    .mentor-voice-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-width: 40px;
+      min-height: 40px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: transparent;
+      color: #475569;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+    .mentor-voice-btn:hover:not(:disabled),
+    .mentor-voice-btn:focus-visible {
+      background: #f0fdfa;
+      color: #0f766e;
+      border-color: #99e2da;
+      outline: none;
+    }
+    .mentor-voice-btn.is-recording {
+      min-width: auto;
+      padding: 0 0.65rem;
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #dc2626;
+    }
+    .mentor-voice-btn.is-recording:hover,
+    .mentor-voice-btn.is-recording:focus-visible {
+      background: #b91c1c;
+      color: #ffffff;
+      border-color: #b91c1c;
+    }
+    .mentor-voice-btn.is-transcribing {
+      background: #f0fdfa;
+      color: #0f766e;
+      border-color: #99e2da;
+      cursor: wait;
+    }
+    .mentor-voice-cancel {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      min-width: 36px;
+      min-height: 36px;
+      padding: 0;
+      border: 1px solid #fecaca;
+      border-radius: 999px;
+      background: #fef2f2;
+      color: #b91c1c;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+    .mentor-voice-cancel:hover,
+    .mentor-voice-cancel:focus-visible {
+      background: #fee2e2;
+      border-color: #f87171;
+      outline: none;
+    }
+    .mentor-send-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 40px;
+      min-height: 40px;
+      padding: 0;
+      border: none;
+      border-radius: 999px;
+      background: #0f766e;
+      color: #ffffff;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 150ms ease, transform 120ms ease, opacity 150ms ease;
+    }
+    .mentor-send-btn:hover:not(:disabled),
+    .mentor-send-btn:focus-visible {
+      background: #115e59;
+      outline: 2px solid rgba(15, 118, 110, 0.28);
+      outline-offset: 2px;
+    }
+    .mentor-send-btn:disabled {
+      opacity: 0.72;
+      cursor: wait;
+    }
+    .mentor-send-btn .mentor-send-spinner { display: none; }
+    .mentor-send-btn.is-sending .mentor-send-icon { display: none; }
+    .mentor-send-btn.is-sending .mentor-send-spinner { display: inline-block; }
+    .mentor-voice-wave {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      height: 14px;
+    }
+    .mentor-voice-wave span {
+      display: block;
+      width: 2.5px;
+      border-radius: 2px;
+      background: currentColor;
+      animation: mentorVoiceWave 0.9s ease-in-out infinite;
+    }
+    .mentor-voice-wave span:nth-child(1) { height: 6px; animation-delay: 0s; }
+    .mentor-voice-wave span:nth-child(2) { height: 12px; animation-delay: 0.18s; }
+    .mentor-voice-wave span:nth-child(3) { height: 8px; animation-delay: 0.36s; }
+    @keyframes mentorVoiceWave {
+      0%, 100% { transform: scaleY(0.55); opacity: 0.75; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+    .mentor-voice-spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 999px;
+      animation: mentorVoiceSpin 0.75s linear infinite;
+    }
+    @keyframes mentorVoiceSpin {
+      to { transform: rotate(360deg); }
+    }
+    .mentor-voice-bar {
+      margin-top: 0.4rem;
+      font-size: 0.76rem;
+      color: #64748b;
+      line-height: 1.45;
+    }
+    .mentor-voice-status {
+      display: none;
+      margin-bottom: 0.25rem;
+      padding: 0.3rem 0.55rem;
+      border-radius: 8px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      background: #f0fdfa;
+      color: #0f766e;
+      border: 1px solid #ccebe6;
+    }
+    .mentor-voice-status.is-error {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+    .mentor-voice-disclosure {
+      margin: 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.35rem;
+      color: #64748b;
+      font-size: 0.74rem;
+      line-height: 1.4;
+    }
+    .mentor-voice-disclosure svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: #64748b;
+    }
+    @media (max-width: 600px) {
+      .mentor-input-row {
+        padding: 0.25rem 0.3rem 0.25rem 0.7rem;
+        border-radius: 14px;
+      }
+      .mentor-input-row input {
+        font-size: 0.95rem;
+      }
     }
     .mentor-footer-row {
       display: flex;
@@ -3676,7 +3867,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `var act=document.getElementById('${actionsId}');` +
     `var turnEl=document.getElementById('${turnId}');` +
     `if(q)q.value='';` +
-    `if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}` +
+    `if(sub){sub.disabled=false;sub.classList.remove('is-sending');sub.setAttribute('aria-label','${sendLabel}');sub.setAttribute('title','${sendLabel}');sub.removeAttribute('aria-busy');}` +
     `if(th)th.innerHTML='';` +
     `if(out){out.innerHTML='';out.removeAttribute('aria-busy');}` +
     `if(act)act.innerHTML='';` +
@@ -3701,7 +3892,8 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `function setQuickDisabled(dis){document.querySelectorAll('#mentor-${idPrefix}-quick button').forEach(function(pb){pb.disabled=dis;if(dis){pb.setAttribute('aria-disabled','true');pb.style.opacity='0.6';}else{pb.removeAttribute('aria-disabled');pb.style.opacity='';}});}` +
     `function clearTimers(){(window.__mentorTimers_${idPrefix}||[]).forEach(function(t){clearTimeout(t);});window.__mentorTimers_${idPrefix}=[];}` +
     `clearTimers();setQuickDisabled(true);` +
-    `if(sub){sub.disabled=true;sub.textContent='${sendingLabel}';sub.setAttribute('aria-busy','true');}` +
+    `if(sub){sub.disabled=true;sub.classList.add('is-sending');sub.setAttribute('aria-label','${sendingLabel}');sub.setAttribute('title','${sendingLabel}');sub.setAttribute('aria-busy','true');}` +
+    (idPrefix === "ai" ? `var vst=document.getElementById('mentor-ai-voice-status');if(vst){vst.textContent='';vst.style.display='none';vst.className='mentor-voice-status';}` : ``) +
     `if(th){while(out.firstChild){if(out.firstChild.classList&&(out.firstChild.classList.contains('mentor-msg-user')||out.firstChild.classList.contains('mentor-msg-bot')))th.appendChild(out.firstChild);else out.removeChild(out.firstChild);}}` +
     `out.setAttribute('aria-busy','true');out.innerHTML='';` +
     `var lb=document.createElement('span');lb.className='mentor-loading-box';` +
@@ -3731,7 +3923,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     (idPrefix === "ai" ? `if(epoch!==(window.__m9Epoch||0))return;` : ``) +
     `clearTimers();if(timeoutId)clearTimeout(timeoutId);window.__mentorAbort_${idPrefix}=null;` +
     `window.__mentorPending_${idPrefix}=false;setQuickDisabled(false);out.removeAttribute('aria-busy');` +
-    `if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}` +
+    `if(sub){sub.disabled=false;sub.classList.remove('is-sending');sub.setAttribute('aria-label','${sendLabel}');sub.setAttribute('title','${sendLabel}');sub.removeAttribute('aria-busy');}` +
     `var d=res.data;` +
     (idPrefix === "ai" ? `if(d&&d.conversationState&&d.conversationState.preferences){var prefs=d.conversationState.preferences;window.__m9Preferences=null;document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value=prefs[e.getAttribute('data-m9-pref')]||'';});}` : ``) +
     `if(!res.ok||!d||d.status==='error'||typeof d.reply!=='string'){showRecovery((d&&typeof d.reply==='string'&&d.reply)||'${errorMsg}');return;}` +
@@ -3805,9 +3997,9 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `};actBox.appendChild(b);});}` +
     `}).catch(function(err){` +
     `clearTimers();if(timeoutId)clearTimeout(timeoutId);` +
-    `if(err&&(err==='reset'||(err.name==='AbortError'&&!timedOut))){window.__mentorPending_${idPrefix}=false;setQuickDisabled(false);out.removeAttribute('aria-busy');if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}return;}` +
+    `if(err&&(err==='reset'||(err.name==='AbortError'&&!timedOut))){window.__mentorPending_${idPrefix}=false;setQuickDisabled(false);out.removeAttribute('aria-busy');if(sub){sub.disabled=false;sub.classList.remove('is-sending');sub.setAttribute('aria-label','${sendLabel}');sub.setAttribute('title','${sendLabel}');sub.removeAttribute('aria-busy');}return;}` +
     `window.__mentorPending_${idPrefix}=false;setQuickDisabled(false);out.removeAttribute('aria-busy');window.__mentorAbort_${idPrefix}=null;` +
-    `if(sub){sub.disabled=false;sub.textContent='${sendLabel}';sub.removeAttribute('aria-busy');}` +
+    `if(sub){sub.disabled=false;sub.classList.remove('is-sending');sub.setAttribute('aria-label','${sendLabel}');sub.setAttribute('title','${sendLabel}');sub.removeAttribute('aria-busy');}` +
     `showRecovery(timedOut?'${timeoutMsg}':'${errorMsg}');` +
     `});` +
     `})();`;
@@ -3840,15 +4032,18 @@ function renderMentorPanel(input: MentorPanelInput): string {
       <div id="${threadId}" class="mentor-thread" aria-label="${esc(t("முந்தைய உரையாடல்", "Previous turns"))}"></div>
       <div id="${outId}" class="mentor-thread" role="status" aria-live="polite" aria-label="${esc(t("உரையாடல்", "Conversation thread"))}"></div>
       ${idPrefix === "ai" ? `<div id="${actionsId}" class="mentor-actions-bar" style="margin-bottom: 0.5rem;"></div><div id="${filtersId}" class="m9-filters-host" aria-live="polite"></div>` : ""}
-      <div class="mentor-input-row">
+      <div id="mentor-${idPrefix}-composer" class="mentor-input-row mentor-composer">
         <label for="${qId}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
         <input id="${qId}" type="text" maxlength="280" onkeydown="if(event.key==='Enter'){event.preventDefault();var s=document.getElementById('${submitId}');if(s&&!s.disabled)s.click();}" placeholder="${esc(idPrefix === "ai" ? t("கேள்வி கேளுங்கள்...", "Ask your question...") : t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
-        ${idPrefix === "ai" && isVoiceInputEnabled() ? `<button type="button" id="mentor-ai-voice-btn" class="btn-action mentor-voice-btn" aria-label="${esc(t("குரல் மூலம் கேள்வி பதிவு", "Record voice question"))}" title="${esc(t("குரல் மூலம் பேசவும் (அதிகபட்சம் 20 வினாடி)", "Speak your question (max 20s)"))}" style="min-height: 44px; min-width: 44px; background: #fff; color: #0f766e; border: 1.5px solid #0f766e; border-radius: 10px; padding: 0.45rem 0.7rem; font-weight: 700; cursor: pointer; white-space: nowrap;">🎤</button><button type="button" id="mentor-ai-voice-cancel" class="btn-action mentor-voice-cancel" aria-label="${esc(t("குரல் பதிவை ரத்து செய்", "Cancel voice recording"))}" style="display: none; min-height: 44px; background: #fff; color: #b91c1c; border: 1.5px solid #fca5a5; border-radius: 10px; padding: 0.45rem 0.65rem; font-weight: 700; cursor: pointer; white-space: nowrap;">✕</button>` : ""}
-        <button type="button" id="${submitId}" class="btn-action" style="min-height: 44px; background: #0f766e; color: #fff; border: none; border-radius: 10px; padding: 0.5rem 1.05rem; font-weight: 750; cursor: pointer;" onclick="${onSubmitJs}">
-          ${sendLabel}
-        </button>
+        <div class="mentor-composer-actions">
+          ${idPrefix === "ai" && isVoiceInputEnabled() ? `<button type="button" id="mentor-ai-voice-btn" class="mentor-voice-btn" aria-label="${esc(t("குரல் மூலம் கேள்வி பதிவு", "Record voice question"))}" title="${esc(t("குரல் மூலம் பேசவும் (அதிகபட்சம் 20 வினாடி)", "Speak your question (max 20s)"))}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/><path d="M8 22h8"/></svg></button><button type="button" id="mentor-ai-voice-cancel" class="mentor-voice-cancel" aria-label="${esc(t("குரல் பதிவை ரத்து செய்", "Cancel voice recording"))}" title="${esc(t("ரத்து செய்", "Cancel"))}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg></button>` : ""}
+          <button type="button" id="${submitId}" class="mentor-send-btn" aria-label="${sendLabel}" title="${sendLabel}" onclick="${onSubmitJs}">
+            <span class="mentor-send-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></span>
+            <span class="mentor-send-spinner mentor-voice-spinner" aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
-      ${idPrefix === "ai" && isVoiceInputEnabled() ? `<div id="mentor-ai-voice-bar" class="mentor-voice-bar" style="margin-top: 0.35rem; font-size: 0.78rem; color: #475569; line-height: 1.45;"><div id="mentor-ai-voice-status" role="status" aria-live="polite" style="display: none; margin-bottom: 0.25rem; font-weight: 600; color: #0f766e;"></div><p class="mentor-voice-disclosure" style="margin: 0; color: #64748b;">🎤 ${t("குரல் உள்ளீடு (விருப்பம்): ஒலி எழுத்தாக மாற்ற Azure-க்கு அனுப்பப்படும்; எங்கள் தளத்தில் சேமிக்கப்படாது. மதிப்பெண்கள் மற்றும் தனிப்பட்ட விவரங்களை நேரடியாகத் தட்டச்சு செய்யவும்.", "Optional voice input: Audio is sent to Azure for transcription and is not retained by our site. Please type sensitive marks and personal details directly.")}</p></div>` : ""}
+      ${idPrefix === "ai" && isVoiceInputEnabled() ? `<div id="mentor-ai-voice-bar" class="mentor-voice-bar"><div id="mentor-ai-voice-status" class="mentor-voice-status" role="status" aria-live="polite"></div><p class="mentor-voice-disclosure"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>${t("குரல் உள்ளீடு (விருப்பம்): ஒலி எழுத்தாக மாற்ற Azure-க்கு அனுப்பப்படும்; எங்கள் தளத்தில் சேமிக்கப்படாது. மதிப்பெண் மற்றும் தனிப்பட்ட விவரங்களைத் தட்டச்சு செய்யவும்.", "Optional voice: Audio is sent to Azure for transcription and is not retained by our site. Type marks or personal details directly.")}</span></p></div>` : ""}
       ${idPrefix === "ai" ? "" : `<div id="${actionsId}" class="mentor-actions-bar" style="margin-top: 0.5rem;"></div>`}
       <div id="mentor-${idPrefix}-quick" class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.55rem;">
         ${quickPrompts
@@ -3872,12 +4067,51 @@ function renderMentorPanel(input: MentorPanelInput): string {
         var vBtn=document.getElementById('mentor-ai-voice-btn');
         var cBtn=document.getElementById('mentor-ai-voice-cancel');
         var stEl=document.getElementById('mentor-ai-voice-status');
+        var compEl=document.getElementById('mentor-ai-composer');
         var qEl=document.getElementById('${qId}');
         var rBtn=document.getElementById('${resetId}');
         if(!vBtn||!cBtn||!stEl||!qEl)return;
         if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){vBtn.style.display='none';return;}
+        var micIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/><path d="M8 22h8"/></svg>';
+        var stopIcon='<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5"/></svg>';
+        var waveMarkup='<span class="mentor-voice-wave" aria-hidden="true"><span></span><span></span><span></span></span>';
+        var spinMarkup='<span class="mentor-voice-spinner" aria-hidden="true"></span>';
+        var idleLabel='${esc(t("குரல் மூலம் கேள்வி பதிவு", "Record voice question"))}';
+        var stopLabel='${esc(t("பதிவை நிறுத்தி எழுத்தாக மாற்று", "Stop recording and transcribe"))}';
+        var busyLabel='${esc(t("குரல் எழுத்தாக மாற்றப்படுகிறது...", "Transcribing voice..."))}';
         var active=null,voiceAbort=null,voiceEpoch=0,inputVer=0,tickId=null,maxTimer=null;
-        var setStatus=function(msg,isErr){stEl.textContent=msg||'';stEl.style.display=msg?'block':'none';stEl.style.color=isErr?'#b91c1c':'#0f766e';};
+        var setStatus=function(msg,isErr){
+          stEl.textContent=msg||'';
+          stEl.style.display=msg?'block':'none';
+          stEl.className=isErr?'mentor-voice-status is-error':'mentor-voice-status';
+        };
+        var setBtnIdle=function(){
+          vBtn.className='mentor-voice-btn';
+          vBtn.innerHTML=micIcon;
+          vBtn.disabled=false;
+          vBtn.setAttribute('aria-label',idleLabel);
+          vBtn.removeAttribute('aria-busy');
+          if(compEl)compEl.classList.remove('is-recording');
+          cBtn.style.display='none';
+        };
+        var setBtnRecording=function(sec){
+          vBtn.className='mentor-voice-btn is-recording';
+          vBtn.innerHTML=waveMarkup+'<span>'+sec+'s/20s</span>'+stopIcon;
+          vBtn.disabled=false;
+          vBtn.setAttribute('aria-label',stopLabel);
+          vBtn.removeAttribute('aria-busy');
+          if(compEl)compEl.classList.add('is-recording');
+          cBtn.style.display='inline-flex';
+        };
+        var setBtnTranscribing=function(){
+          vBtn.className='mentor-voice-btn is-transcribing';
+          vBtn.innerHTML=spinMarkup;
+          vBtn.disabled=true;
+          vBtn.setAttribute('aria-label',busyLabel);
+          vBtn.setAttribute('aria-busy','true');
+          if(compEl)compEl.classList.remove('is-recording');
+          cBtn.style.display='inline-flex';
+        };
         var cleanupAudio=function(){
           if(tickId){clearInterval(tickId);tickId=null;}
           if(maxTimer){clearTimeout(maxTimer);maxTimer=null;}
@@ -3888,8 +4122,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
             try{active.ctx.close();}catch(_){}
             active=null;
           }
-          vBtn.textContent='🎤';vBtn.style.background='#fff';vBtn.style.color='#0f766e';vBtn.style.borderColor='#0f766e';vBtn.disabled=false;
-          cBtn.style.display='none';
+          setBtnIdle();
         };
         var cancelAll=function(msg){
           voiceEpoch+=1;
@@ -3926,8 +4159,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
           try{rec.stream.getTracks().forEach(function(tr){tr.stop();});}catch(_){}
           var inRate=rec.ctx.sampleRate;
           try{rec.ctx.close();}catch(_){}
-          vBtn.textContent='⏳';vBtn.disabled=true;vBtn.style.background='#fff';vBtn.style.color='#0f766e';vBtn.style.borderColor='#0f766e';
-          cBtn.style.display='inline-flex';
+          setBtnTranscribing();
           setStatus('${esc(t("குரல் எழுத்தாக மாற்றப்படுகிறது...", "Transcribing voice..."))}',false);
           var wav=encodeWav(rec.chunks,inRate);
           voiceAbort=typeof AbortController!=='undefined'?new AbortController():null;
@@ -3974,12 +4206,11 @@ function renderMentorPanel(input: MentorPanelInput): string {
             src.connect(proc);proc.connect(ctx.destination);
             var startedAt=Date.now();
             active={stream:stream,ctx:ctx,src:src,proc:proc,chunks:chunks};
-            vBtn.textContent='⏹️ 0s/20s';vBtn.style.background='#dc2626';vBtn.style.color='#fff';vBtn.style.borderColor='#dc2626';
-            cBtn.style.display='inline-flex';
+            setBtnRecording(0);
             setStatus('${esc(t("பதிவாகிறது... முடிந்ததும் Stop அழுத்தவும் (அதிகபட்சம் 20 வினாடி).", "Recording... tap Stop when done (max 20s)."))}',false);
             tickId=setInterval(function(){
               var sec=Math.min(20,Math.floor((Date.now()-startedAt)/1000));
-              vBtn.textContent='⏹️ '+sec+'s/20s';
+              setBtnRecording(sec);
             },500);
             maxTimer=setTimeout(function(){stopAndTranscribe();},20000);
           }).catch(function(){

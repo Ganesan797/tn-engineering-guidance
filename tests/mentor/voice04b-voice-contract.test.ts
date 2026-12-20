@@ -74,6 +74,10 @@ test("VOICE-04B: Feature flag is disabled by default in backend and UI; enabled 
     const voiceFnBody = onEn.slice(voiceStart, voiceEnd);
     assert.ok(voiceStart > 0 && voiceEnd > voiceStart && voiceFnBody.length > 100);
     assert.doesNotMatch(voiceFnBody, /\.click\(\)/, "Voice script must NEVER auto-submit");
+    assert.match(onTa, /class="mentor-input-row mentor-composer"/, "Unified composer container must render");
+    assert.doesNotMatch(voiceFnBody, /🎤|⏹️|⏳/, "Functional voice controls must use lightweight SVG icons, not emojis");
+    assert.doesNotMatch(onTa, /mentor-voice-disclosure[^>]*>[^<]*🎤/, "Privacy disclosure must not use decorative emoji");
+    assert.match(onTa, /mentor-ai-voice-status'\);if\(vst\)\{vst\.textContent=''/, "Voice status message must auto-clear on manual Send");
   } finally {
     if (prevFlag === undefined) delete process.env.MENTOR_VOICE_ENABLED; else process.env.MENTOR_VOICE_ENABLED = prevFlag;
     if (prevQa === undefined) delete process.env.MENTOR_QA_ENABLED; else process.env.MENTOR_QA_ENABLED = prevQa;
