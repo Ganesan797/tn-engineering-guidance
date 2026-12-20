@@ -5,10 +5,13 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import {
+  FailClosedMonthlyQuotaStore,
   FileBackedMonthlyQuotaStore,
   MAX_VOICE_BODY_BYTES,
+  UpstashRedisMonthlyQuotaStore,
   VoiceRateLimiter,
   isVoiceInputEnabled,
+  resolveMonthlyQuotaStore,
   transcribeMentorVoiceAudio,
   validatePcm16kMonoWav,
 } from "../../src/mentor/voice-transcribe.ts";
@@ -306,4 +309,135 @@ test("VOICE-04B: Live HTTP route /api/mentor/transcribe fails closed when disabl
   } finally {
     child.kill();
   }
+});
+
+test("VOICE-05B: Upstash Redis atomic pre-dispatch quota enforces concurrency, restarts, month rollover, uncertain failures, and fail-closed safety", async () => {
+  const redisState = new Map<string, { value: number; ttl: number }>();
+  const callOrder: string[] = [];
+  let azureCalls = 0;
+  let redisShouldFail = false;
+
+  const mockUpstashFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.startsWith("https://mock-upstash.upstash.io")) {
+      callOrder.push("upstash");
+      if (redisShouldFail) {
+        return new Response(JSON.stringify({ error: "UPSTASH_DOWN" }), { status: 503 });
+      }
+      const cmd = JSON.parse(String(init?.body ?? "[]")) as string[];
+      assert.equal(cmd[0], "EVAL", "Must use atomic Lua EVAL");
+      const key = cmd[3];
+      const deltaMs = Number(cmd[4]);
+      const maxMs = Number(cmd[5]);
+      const ttl = Number(cmd[6]);
+      // Privacy check: payload must never contain audio, transcript, or PII
+      assert.match(key, /^tn-guidance:voice:quota:v1:\d{4}-\d{2}$/);
+      assert.ok(ttl >= 31 * 24 * 3600, "Must set post-rollover TTL");
+      const entry = redisState.get(key) ?? { value: 0, ttl: -1 };
+      if (entry.value + deltaMs > maxMs) {
+        return new Response(JSON.stringify({ result: [0, entry.value] }), { status: 200 });
+      }
+      entry.value += deltaMs;
+      if (entry.ttl < 0) entry.ttl = ttl;
+      redisState.set(key, entry);
+      return new Response(JSON.stringify({ result: [1, entry.value] }), { status: 200 });
+    }
+    callOrder.push("azure");
+    azureCalls++;
+    return new Response(JSON.stringify({
+      combinedPhrases: [{ text: "CSE syllabus" }],
+      phrases: [{ locale: "en-IN" }],
+    }), { status: 200 });
+  }) as typeof fetch;
+
+  // 1. Pre-dispatch atomic reserve executes BEFORE Azure call
+  const storeA = new UpstashRedisMonthlyQuotaStore({
+    restUrl: "https://mock-upstash.upstash.io",
+    restToken: "mock-token",
+    maxSeconds: 5,
+    fetchImpl: mockUpstashFetch,
+  });
+  const decNow = Date.UTC(2026, 11, 31, 23, 59, 50); // 2026-12
+  const first = await transcribeMentorVoiceAudio(
+    { wavBuffer: buildPcmWav(2.0), sessionId: "u-1" },
+    { env: enabledEnv, rateLimiter: new VoiceRateLimiter(), quotaStore: storeA, fetchImpl: mockUpstashFetch, nowFn: () => decNow }
+  );
+  assert.equal(first.ok, true);
+  assert.deepEqual(callOrder, ["upstash", "azure"], "Quota reserve MUST happen before Azure dispatch");
+
+  // 2. Concurrent requests across a simulated restart (brand-new storeB instance) cannot exceed 5s cap
+  const storeB = new UpstashRedisMonthlyQuotaStore({
+    restUrl: "https://mock-upstash.upstash.io",
+    restToken: "mock-token",
+    maxSeconds: 5,
+    fetchImpl: mockUpstashFetch,
+  });
+  const concurrent = await Promise.all(
+    Array.from({ length: 5 }, (_, i) =>
+      transcribeMentorVoiceAudio(
+        { wavBuffer: buildPcmWav(1.5), sessionId: `u-conc-${i}` },
+        { env: enabledEnv, rateLimiter: new VoiceRateLimiter(), quotaStore: storeB, fetchImpl: mockUpstashFetch, nowFn: () => decNow }
+      )
+    )
+  );
+  // 2.0s used + 2 * 1.5s = 5.0s allowed; remaining 3 must be rejected before Azure
+  assert.equal(concurrent.filter((r) => r.ok).length, 2);
+  assert.equal(concurrent.filter((r) => !r.ok && r.errorCode === "VOICE_QUOTA_REACHED").length, 3);
+  assert.equal(azureCalls, 3, "Rejected quota requests must NEVER dispatch to Azure");
+
+  // 3. Month rollover (Jan 1 00:00:05 UTC -> new 2027-01 key) cleanly resets monthly allowance
+  const janNow = Date.UTC(2027, 0, 1, 0, 0, 5);
+  const janRes = await transcribeMentorVoiceAudio(
+    { wavBuffer: buildPcmWav(2.0), sessionId: "u-jan" },
+    { env: enabledEnv, rateLimiter: new VoiceRateLimiter(), quotaStore: storeB, fetchImpl: mockUpstashFetch, nowFn: () => janNow }
+  );
+  assert.equal(janRes.ok, true);
+  assert.equal(redisState.get("tn-guidance:voice:quota:v1:2027-01")?.value, 2000);
+
+  // 4. Uncertain upstream failure (Azure 502) does NOT refund pre-reserved quota (conservative F0 protection)
+  const failingAzureFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).startsWith("https://mock-upstash.upstash.io")) return mockUpstashFetch(input, init);
+    return new Response("gateway error", { status: 502 });
+  }) as typeof fetch;
+  const errRes = await transcribeMentorVoiceAudio(
+    { wavBuffer: buildPcmWav(2.0), sessionId: "u-err" },
+    { env: enabledEnv, rateLimiter: new VoiceRateLimiter(), quotaStore: storeB, fetchImpl: failingAzureFetch, nowFn: () => janNow }
+  );
+  assert.equal(errRes.ok, false);
+  assert.equal(errRes.errorCode, "VOICE_UPSTREAM_ERROR");
+  assert.equal(redisState.get("tn-guidance:voice:quota:v1:2027-01")?.value, 4000, "Uncertain upstream error must retain reserved quota");
+
+  // 5. Fail-closed when Upstash is unavailable — returns 503 VOICE_QUOTA_UNAVAILABLE and NEVER calls Azure
+  redisShouldFail = true;
+  const beforeAzureCalls = azureCalls;
+  const downRes = await transcribeMentorVoiceAudio(
+    { wavBuffer: buildPcmWav(1.0), sessionId: "u-down" },
+    { env: enabledEnv, rateLimiter: new VoiceRateLimiter(), quotaStore: storeB, fetchImpl: mockUpstashFetch, nowFn: () => janNow }
+  );
+  assert.equal(downRes.ok, false);
+  assert.equal(downRes.status, 503);
+  assert.equal(downRes.errorCode, "VOICE_QUOTA_UNAVAILABLE");
+  assert.equal(azureCalls, beforeAzureCalls, "Unavailable quota store must fail closed without calling Azure");
+
+  // 6. Hosted Render / production without Upstash env vars MUST fail closed (never silently fall back to /tmp)
+  const renderStore = resolveMonthlyQuotaStore({ ...enabledEnv, RENDER: "true" });
+  assert.equal(renderStore.kind, "fail-closed");
+  assert.ok(renderStore instanceof FailClosedMonthlyQuotaStore);
+  const hostedBlocked = await transcribeMentorVoiceAudio(
+    { wavBuffer: buildPcmWav(1.0), sessionId: "u-render-unconfigured" },
+    { env: { ...enabledEnv, RENDER: "true" }, rateLimiter: new VoiceRateLimiter(), fetchImpl: mockUpstashFetch, nowFn: () => janNow }
+  );
+  assert.equal(hostedBlocked.ok, false);
+  assert.equal(hostedBlocked.status, 503);
+  assert.equal(hostedBlocked.errorCode, "VOICE_QUOTA_UNAVAILABLE");
+  assert.equal(azureCalls, beforeAzureCalls);
+
+  // 7. Hosted Render WITH Upstash env vars resolves to UpstashRedisMonthlyQuotaStore
+  const configuredStore = resolveMonthlyQuotaStore({
+    ...enabledEnv,
+    RENDER: "true",
+    UPSTASH_REDIS_REST_URL: "https://mock-upstash.upstash.io",
+    UPSTASH_REDIS_REST_TOKEN: "mock-token",
+  });
+  assert.equal(configuredStore.kind, "upstash-redis");
 });

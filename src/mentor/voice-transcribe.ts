@@ -20,6 +20,8 @@ export const SESSION_VOICE_MAX_REQUESTS = 8;
 export const SESSION_VOICE_COOLDOWN_MS = 4_000;
 export const MONTHLY_VOICE_QUOTA_SECONDS = 4 * 3600; // 4.0 hours = 14,400 seconds (80% of F0 5-hour allowance)
 export const AZURE_VOICE_TIMEOUT_MS = 8_000;
+export const QUOTA_STORE_TIMEOUT_MS = 3_000;
+export const QUOTA_KEY_TTL_SECONDS = 62 * 24 * 3600; // 62 days for automatic post-rollover cleanup
 export const AZURE_VOICE_API_VERSION = "2025-10-15";
 
 export type VoiceEnvMap = Readonly<Record<string, string | undefined>>;
@@ -34,6 +36,7 @@ export type VoiceErrorCode =
   | "VOICE_SESSION_LIMIT"
   | "VOICE_COOLDOWN"
   | "VOICE_QUOTA_REACHED"
+  | "VOICE_QUOTA_UNAVAILABLE"
   | "VOICE_UPSTREAM_BUSY"
   | "VOICE_TIMEOUT"
   | "VOICE_UPSTREAM_ERROR"
@@ -186,11 +189,24 @@ function currentMonthKey(nowMs: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+export interface QuotaConsumeResult {
+  readonly allowed: boolean;
+  readonly usedSeconds: number;
+  readonly remainingSeconds: number;
+  readonly unavailable?: boolean;
+}
+
+export interface VoiceMonthlyQuotaStore {
+  readonly kind: "upstash-redis" | "file" | "fail-closed";
+  tryConsume(durationSec: number, nowMs?: number): Promise<QuotaConsumeResult> | QuotaConsumeResult;
+}
+
 /**
  * Atomic file-backed monthly audio quota store (zero PII, zero transcripts, zero audio).
- * Survives server process restarts when pointed at durable storage via MENTOR_VOICE_QUOTA_FILE.
+ * Used for local/offline runs; hosted deployments require Upstash Redis and fail closed if unconfigured.
  */
-export class FileBackedMonthlyQuotaStore {
+export class FileBackedMonthlyQuotaStore implements VoiceMonthlyQuotaStore {
+  readonly kind = "file" as const;
   private readonly filePath: string;
   private readonly maxSeconds: number;
 
@@ -221,34 +237,176 @@ export class FileBackedMonthlyQuotaStore {
     return 0;
   }
 
-  tryConsume(durationSec: number, nowMs = Date.now()): { allowed: boolean; usedSeconds: number; remainingSeconds: number } {
-    const { fs, path } = getNodeModules();
-    const month = currentMonthKey(nowMs);
-    const current = this.readUsedSeconds(nowMs);
-    const next = Number((current + durationSec).toFixed(3));
-    if (next > this.maxSeconds) {
-      return {
-        allowed: false,
-        usedSeconds: current,
-        remainingSeconds: Math.max(0, Number((this.maxSeconds - current).toFixed(3))),
+  tryConsume(durationSec: number, nowMs = Date.now()): QuotaConsumeResult {
+    try {
+      const { fs, path } = getNodeModules();
+      const month = currentMonthKey(nowMs);
+      const current = this.readUsedSeconds(nowMs);
+      const next = Number((current + durationSec).toFixed(3));
+      if (next > this.maxSeconds) {
+        return {
+          allowed: false,
+          usedSeconds: current,
+          remainingSeconds: Math.max(0, Number((this.maxSeconds - current).toFixed(3))),
+        };
+      }
+      const record: QuotaRecord = {
+        month,
+        usedSeconds: next,
+        updatedAt: new Date(nowMs).toISOString(),
       };
+      fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+      const pid = getNodeProcess()?.pid ?? 0;
+      const tmpPath = `${this.filePath}.${pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(record), "utf-8");
+      fs.renameSync(tmpPath, this.filePath);
+      return {
+        allowed: true,
+        usedSeconds: next,
+        remainingSeconds: Math.max(0, Number((this.maxSeconds - next).toFixed(3))),
+      };
+    } catch {
+      return { allowed: false, usedSeconds: 0, remainingSeconds: 0, unavailable: true };
     }
-    const record: QuotaRecord = {
-      month,
-      usedSeconds: next,
-      updatedAt: new Date(nowMs).toISOString(),
-    };
-    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-    const pid = getNodeProcess()?.pid ?? 0;
-    const tmpPath = `${this.filePath}.${pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(record), "utf-8");
-    fs.renameSync(tmpPath, this.filePath);
-    return {
-      allowed: true,
-      usedSeconds: next,
-      remainingSeconds: Math.max(0, Number((this.maxSeconds - next).toFixed(3))),
-    };
   }
+}
+
+const UPSTASH_ATOMIC_RESERVE_LUA = [
+  "local cur = tonumber(redis.call('GET', KEYS[1]) or '0')",
+  "local delta = tonumber(ARGV[1])",
+  "local limit = tonumber(ARGV[2])",
+  "local ttl = tonumber(ARGV[3])",
+  "if (cur + delta) > limit then return {0, cur} end",
+  "local nextVal = redis.call('INCRBY', KEYS[1], delta)",
+  "if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ttl) end",
+  "return {1, nextVal}",
+].join("\n");
+
+/**
+ * Durable hosted monthly audio quota store using Upstash Redis REST API (zero npm dependencies).
+ * - Executes atomic check-and-reserve via Lua EVAL BEFORE Azure dispatch.
+ * - Stores ONLY an integer millisecond counter keyed by UTC YYYY-MM (zero audio, transcripts, or PII).
+ * - Fails closed (unavailable: true) on timeout, network error, or non-200 response.
+ * - Conservative accounting: reserved audio is NOT refunded on uncertain upstream failures.
+ */
+export class UpstashRedisMonthlyQuotaStore implements VoiceMonthlyQuotaStore {
+  readonly kind = "upstash-redis" as const;
+  private readonly restUrl: string;
+  private readonly restToken: string;
+  private readonly maxSeconds: number;
+  private readonly keyPrefix: string;
+  private readonly fetchImpl: typeof fetch;
+  private readonly timeoutMs: number;
+
+  constructor(options: {
+    readonly restUrl: string;
+    readonly restToken: string;
+    readonly maxSeconds?: number;
+    readonly keyPrefix?: string;
+    readonly fetchImpl?: typeof fetch;
+    readonly timeoutMs?: number;
+  }) {
+    this.restUrl = options.restUrl.trim().replace(/\/+$/, "");
+    this.restToken = options.restToken.trim();
+    this.maxSeconds = options.maxSeconds ?? MONTHLY_VOICE_QUOTA_SECONDS;
+    this.keyPrefix = options.keyPrefix ?? "tn-guidance:voice:quota:v1";
+    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.timeoutMs = options.timeoutMs ?? QUOTA_STORE_TIMEOUT_MS;
+  }
+
+  getMonthKey(nowMs = Date.now()): string {
+    return `${this.keyPrefix}:${currentMonthKey(nowMs)}`;
+  }
+
+  async tryConsume(durationSec: number, nowMs = Date.now()): Promise<QuotaConsumeResult> {
+    if (!this.restUrl || !this.restToken || !Number.isFinite(durationSec) || durationSec <= 0) {
+      return { allowed: false, usedSeconds: 0, remainingSeconds: 0, unavailable: true };
+    }
+    const key = this.getMonthKey(nowMs);
+    const deltaMs = Math.max(1, Math.ceil(durationSec * 1000));
+    const maxMs = Math.max(1, Math.round(this.maxSeconds * 1000));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+
+    try {
+      const resp = await this.fetchImpl(this.restUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.restToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify([
+          "EVAL",
+          UPSTASH_ATOMIC_RESERVE_LUA,
+          "1",
+          key,
+          String(deltaMs),
+          String(maxMs),
+          String(QUOTA_KEY_TTL_SECONDS),
+        ]),
+        signal: controller.signal,
+      });
+      if (!resp.ok) {
+        return { allowed: false, usedSeconds: 0, remainingSeconds: 0, unavailable: true };
+      }
+      const data = (await resp.json()) as { result?: unknown; error?: string };
+      if (data.error || !Array.isArray(data.result) || data.result.length < 2) {
+        return { allowed: false, usedSeconds: 0, remainingSeconds: 0, unavailable: true };
+      }
+      const allowedFlag = Number(data.result[0]);
+      const usedMs = Number(data.result[1]);
+      if (!Number.isFinite(allowedFlag) || !Number.isFinite(usedMs) || usedMs < 0) {
+        return { allowed: false, usedSeconds: 0, remainingSeconds: 0, unavailable: true };
+      }
+      const usedSeconds = Number((usedMs / 1000).toFixed(3));
+      const remainingSeconds = Math.max(0, Number((this.maxSeconds - usedSeconds).toFixed(3)));
+      return {
+        allowed: allowedFlag === 1,
+        usedSeconds,
+        remainingSeconds,
+      };
+    } catch {
+      return { allowed: false, usedSeconds: 0, remainingSeconds: 0, unavailable: true };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+export class FailClosedMonthlyQuotaStore implements VoiceMonthlyQuotaStore {
+  readonly kind = "fail-closed" as const;
+  tryConsume(): QuotaConsumeResult {
+    return { allowed: false, usedSeconds: 0, remainingSeconds: 0, unavailable: true };
+  }
+}
+
+export function isDurableQuotaRequired(env?: VoiceEnvMap): boolean {
+  const e = getRuntimeEnv(env);
+  return (
+    e.MENTOR_VOICE_REQUIRE_DURABLE_QUOTA === "1" ||
+    e.RENDER === "true" ||
+    e.NODE_ENV === "production"
+  );
+}
+
+export function resolveMonthlyQuotaStore(
+  env?: VoiceEnvMap,
+  fetchImpl?: typeof fetch
+): VoiceMonthlyQuotaStore {
+  const e = getRuntimeEnv(env);
+  const upstashUrl = (e.UPSTASH_REDIS_REST_URL ?? "").trim();
+  const upstashToken = (e.UPSTASH_REDIS_REST_TOKEN ?? "").trim();
+  if (upstashUrl && upstashToken) {
+    return new UpstashRedisMonthlyQuotaStore({
+      restUrl: upstashUrl,
+      restToken: upstashToken,
+      fetchImpl,
+    });
+  }
+  if (isDurableQuotaRequired(e)) {
+    return new FailClosedMonthlyQuotaStore();
+  }
+  return new FileBackedMonthlyQuotaStore(e.MENTOR_VOICE_QUOTA_FILE);
 }
 
 export class VoiceRateLimiter {
@@ -310,7 +468,7 @@ export class VoiceRateLimiter {
 export interface VoiceTranscribeOptions {
   readonly env?: VoiceEnvMap;
   readonly rateLimiter?: VoiceRateLimiter;
-  readonly quotaStore?: FileBackedMonthlyQuotaStore;
+  readonly quotaStore?: VoiceMonthlyQuotaStore;
   readonly fetchImpl?: typeof fetch;
   readonly timeoutMs?: number;
   readonly nowFn?: () => number;
@@ -354,13 +512,18 @@ export async function transcribeMentorVoiceAudio(
     };
   }
 
-  const quotaStore = options.quotaStore ?? new FileBackedMonthlyQuotaStore(env.MENTOR_VOICE_QUOTA_FILE);
-  const quotaCheck = quotaStore.tryConsume(validation.durationSec, nowMs);
+  const quotaStore = options.quotaStore ?? resolveMonthlyQuotaStore(env, options.fetchImpl);
+  let quotaCheck: QuotaConsumeResult;
+  try {
+    quotaCheck = await quotaStore.tryConsume(validation.durationSec, nowMs);
+  } catch {
+    quotaCheck = { allowed: false, usedSeconds: 0, remainingSeconds: 0, unavailable: true };
+  }
   if (!quotaCheck.allowed) {
     return {
       ok: false,
       status: 503,
-      errorCode: "VOICE_QUOTA_REACHED",
+      errorCode: quotaCheck.unavailable ? "VOICE_QUOTA_UNAVAILABLE" : "VOICE_QUOTA_REACHED",
       latencyMs: Date.now() - started,
     };
   }

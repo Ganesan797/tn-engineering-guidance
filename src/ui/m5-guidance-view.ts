@@ -4173,6 +4173,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
                 var errMsg=code==='AUDIO_TOO_SHORT'?'${esc(t("குரல் மிகக் குறுகியதாக உள்ளது. மீண்டும் பேசவும் அல்லது தட்டச்சு செய்யவும்.", "Recording too short. Try again or type your question."))}'
                   :code==='VOICE_EMPTY_TRANSCRIPT'?'${esc(t("குரல் தெளிவாகக் கேட்கவில்லை. மீண்டும் பேசவும் அல்லது தட்டச்சு செய்யவும்.", "No speech detected. Try again or type your question."))}'
                   :(code==='VOICE_RATE_LIMITED'||code==='VOICE_COOLDOWN'||code==='VOICE_UPSTREAM_BUSY'||code==='VOICE_SESSION_LIMIT'||code==='VOICE_QUOTA_REACHED')?'${esc(t("குரல் சேவை தற்காலிகமாக வரம்பை எட்டியுள்ளது. தயவுசெய்து உங்கள் கேள்வியைத் தட்டச்சு செய்யவும்.", "Voice limit reached temporarily. Please type your question directly."))}'
+                  :code==='VOICE_QUOTA_UNAVAILABLE'?'${esc(t("குரல் சேவை தற்போது கிடைக்கவில்லை. தயவுசெய்து உங்கள் கேள்வியை நேரடியாகத் தட்டச்சு செய்யவும்.", "Voice input is temporarily unavailable. Please type your question directly."))}'
                   :'${esc(t("குரல் மாற்றம் தோல்வியடைந்தது. உங்கள் கேள்வியை நேரடியாகத் தட்டச்சு செய்யவும்.", "Voice transcription failed. You can type your question directly."))}';
                 setStatus(errMsg,true);return;
               }
