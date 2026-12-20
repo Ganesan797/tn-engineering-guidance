@@ -1,5 +1,6 @@
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import { detectM9NamedCollegeCodes, formatM9BranchLabel } from "./m9-handoff.ts";
+import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 
 export type M10GuidanceScope =
   | "RANK_METRIC"
@@ -20,7 +21,7 @@ const EXACT_FACT = /\b(?:exact|current|actual|how\s+much|what\s+is\s+the)\b|à®Žà
 
 /** Scope comes from the student's present question, never from a model proposal. */
 export function classifyM10GuidanceScope(question: string, pendingRankMetric = false): M10GuidanceScope | null {
-  const q = question.trim();
+  const q = toNormalizedMentorText(question).trim();
   if (!q) return null;
   const namedCollege = detectM9NamedCollegeCodes(q).length > 0;
   const unresolvedCollege = !namedCollege && /\b(?:at|in)\s+(?:[\p{L}]+\s+){0,4}(?:college|institute|university)\b/iu.test(q);

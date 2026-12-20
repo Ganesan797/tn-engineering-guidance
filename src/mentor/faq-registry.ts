@@ -1,4 +1,5 @@
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
+import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import { getCounsellingGuidance } from "../m5/counselling-guidance.ts";
 
 export type CanonicalFaqId =
@@ -183,7 +184,7 @@ const CONCESSION_IDS = new Set<CanonicalFaqId>([
 ]);
 
 export function matchCanonicalFaq(question: string, lang: SupportedLanguage): CanonicalFaqMatch | null {
-  const normalized = question.trim();
+  const normalized = toNormalizedMentorText(question).trim();
   if (!normalized) return null;
   const isCodingAnxietyOnly =
     /(?:coding.*(?:தெரியாது|பயம்|சமாளிக்க|manage)|(?:no|zero|don't\s+know|new\s+to)\s+coding|நிரலாக்கம்\s*தெரியாது)/i.test(normalized) &&

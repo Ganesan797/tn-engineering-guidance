@@ -1,6 +1,7 @@
 import { COHORT_300_METADATA, normalizeCanonicalDistrictKey } from "../m5/cohort-metadata.ts";
 import { compareOffering } from "../m5/comparison-engine.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
+import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { AllotmentRoundOrAll, CommunityCategory, QuotaStream } from "../m5/types.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import {
@@ -258,7 +259,7 @@ export function resolveBoundedContext(request: MentorRequest): BoundedExplanatio
  * Detects canonical TNEA branch codes explicitly named in the student's question.
  */
 export function detectRequestedBranchCodes(question: string): string[] {
-  const q = question.trim();
+  const q = toNormalizedMentorText(question).trim();
   if (!q) return [];
   const rules: readonly { code: string; pattern: RegExp }[] = [
     { code: "CS", pattern: /\b(?:cse|computer\s+science)\b/i },
@@ -294,7 +295,7 @@ export function isCodingReadinessQuery(
   question: string,
   untrustedContinuity?: UntrustedConversationContext
 ): boolean {
-  const q = question.trim();
+  const q = toNormalizedMentorText(question).trim();
   if (!q || CUTOFF_MENTION_RE.test(q)) return false;
   if (/\b(coding|programming|without\s+coding|prior\s+coding)\b|கோடிங்|நிரலாக்கம்/i.test(q)) {
     return true;
@@ -313,7 +314,7 @@ export function isCodingReadinessQuery(
  * rather than historical cutoff / allotment marks.
  */
 export function isBranchStudyQuery(question: string): boolean {
-  const q = question.trim();
+  const q = toNormalizedMentorText(question).trim();
   if (!q || CUTOFF_MENTION_RE.test(q)) return false;
   if (/என்ன\s*படிப்ப(?:ார்கள்|ோம்|ேன்|ீர்கள்)|what\s+(?:will\s+i|do\s+(?:you|students))\s+study|பத்தி\s*சொல்லுங்க/i.test(q)) {
     return true;

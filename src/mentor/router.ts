@@ -4,6 +4,7 @@ import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import { matchCanonicalFaq } from "./faq-registry.ts";
 import { detectBlockedRequest } from "./policy.ts";
+import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { BoundedExplanationContext, MentorRequest, MentorRouteType } from "./types.ts";
 
 export interface RoutedDecision {
@@ -153,9 +154,10 @@ const HISTORICAL_EXPLORATION_RE =
 
 export function routeMentorRequest(
   request: MentorRequest,
-  question: string,
+  rawQuestion: string,
   context: BoundedExplanationContext
 ): RoutedDecision {
+  const question = toNormalizedMentorText(rawQuestion);
   const lang: SupportedLanguage = context.language;
   const ta = lang === "ta";
 

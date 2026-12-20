@@ -4,6 +4,7 @@ import { updateM9Preferences } from "./m9-preferences.ts";
 import { detectRequestedBranchCodes } from "./context-resolver.ts";
 import { detectM9EducationalBranchCodes, detectM9NamedCollegeCodes, detectM9Stage3Handoff, hasAmbiguousM9CollegeMention, hasNegatedM9SearchFilter } from "./m9-handoff.ts";
 import { classifyM10GuidanceScope } from "./m10-guidance-scope.ts";
+import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { M9PendingSlot, M9PendingTask } from "./types.ts";
 
 function operation(value: string | undefined, previous: string | undefined, clear: boolean): M9RequestOperations["branch"] {
@@ -72,7 +73,7 @@ export function resolveM9EffectiveRequest(input: {
   question: string; language: SupportedLanguage; priorInterests?: StudentPreferenceContext;
   priorSearch?: M9SearchState; priorPendingTask?: M9PendingTask; explicitPreferences?: StudentPreferenceContext; reset?: boolean; now?: number;
 }): M9EffectiveRequest {
-  const q = input.question.trim();
+  const q = toNormalizedMentorText(input.question).trim();
   const now = input.now ?? Date.now();
   const priorPending = !input.reset && input.priorPendingTask && input.priorPendingTask.expiresAt > now
     ? input.priorPendingTask

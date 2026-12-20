@@ -7,6 +7,7 @@ import {
 } from "../m5/cohort-metadata.ts";
 import { compareOffering } from "../m5/comparison-engine.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
+import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import type { CommunityCategory } from "../m5/types.ts";
 import type {
@@ -178,7 +179,7 @@ function getGlobalScanner(pattern: RegExp): RegExp {
 }
 
 function findM9NamedCollegeMatches(question: string): Array<{ code: string; start: number; end: number }> {
-  const q = question.toLocaleLowerCase();
+  const q = toNormalizedMentorText(question).toLocaleLowerCase();
   const matches: Array<{ code: string; start: number; end: number }> = [];
   for (const entry of PRECOMPILED_COLLEGE_MATCHERS) {
     if (!q.includes(entry.needle)) continue;
@@ -209,7 +210,7 @@ export function detectM9NamedCollegeCodes(question: string): string[] {
 
 /** Finds exact meaningful programme-name mentions from governed listings. */
 export function detectM9ExplicitProgrammeCodes(question: string): string[] {
-  const questionTokens = new Set((question.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []));
+  const questionTokens = new Set((toNormalizedMentorText(question).toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []));
   const ignored = new Set(["and", "the", "of", "in", "for", "engineering", "technology", "programme", "program", "course", "branch", "college"]);
   const codes = new Set<string>();
   for (const [code, names] of GOVERNED_PROGRAMME_NAMES) {
@@ -276,7 +277,7 @@ function isNegatedOccurrence(question: string, index: number, length: number): b
   if (latestCue >= 0) before = before.slice(latestCue);
   const after = question.slice(index + length, index + length + 48);
   const afterClause = after.split(/[;,.!?]|\b(?:but|however|instead)\b/i, 1)[0] ?? "";
-  return /\b(?:not|no|never|don't|didn't|did\s+not|without|avoid|exclude|vendaam|vendam|venam)\b|வேண்டாம்|இல்லாமல்|தவிர|சொல்லவே\s*இல்ல(?:ை)?|கேட்கவில்லை|கேக்கல/i.test(before) ||
+  return /\b(?:not|no|never|don't|didn't|did\s+not|without|avoid|exclude|vendaam|vendam|venam)\b|இல்லாமல்|தவிர/i.test(before) ||
     /^\s*(?:is\s+)?(?:not|no|வேண்டாம்|இல்லை|vendaam|vendam|venam)\b/i.test(afterClause) ||
     /\b(?:not|no|don't|didn't|did\s+not|without|vendaam|vendam|venam)\b|வேண்டாம்|தேவையில்லை|(?:சொல்லவே\s*இல்ல(?:ை)?|சொல்லல|கேட்கவில்லை|கேக்கல|இல்லை|இல்ல)(?=$|[\s,;.!?-])|\bஇல்ல$/iu.test(afterClause);
 }
@@ -308,7 +309,8 @@ function hasNegatedMatch(question: string, pattern: RegExp): boolean {
   return false;
 }
 
-export function hasNegatedM9SearchFilter(question: string): { district: boolean; branch: boolean; institutionType: boolean } {
+export function hasNegatedM9SearchFilter(rawQuestion: string): { district: boolean; branch: boolean; institutionType: boolean } {
+  const question = toNormalizedMentorText(rawQuestion);
   const qLower = question.toLocaleLowerCase();
   const district = DISTRICT_PATTERNS.some((item) => hasNegatedMatch(question, item.pattern)) ||
     PRECOMPILED_DISTRICT_MATCHERS.some((item) => qLower.includes(item.needle) && hasNegatedMatch(question, item.regex));
@@ -386,7 +388,8 @@ const UNIQUE_GOVERNED_EDUCATIONAL_NAMES = (() => {
 })();
 
 /** Explicit educational topics across the governed programme families. */
-export function detectM9EducationalBranchCodes(question: string): string[] {
+export function detectM9EducationalBranchCodes(rawQuestion: string): string[] {
+  const question = toNormalizedMentorText(rawQuestion);
   const qLower = question.toLocaleLowerCase();
   const found = new Set<string>();
   for (const rule of BRANCH_RULES) {
@@ -582,10 +585,11 @@ function extractQuota(question: string): M9Stage3HandoffSignal["quota"] {
 }
 
 export function detectM9Stage3Handoff(
-  question: string,
+  rawQuestion: string,
   preferences?: StudentPreferenceContext,
   effectiveRequest?: M9EffectiveRequest
 ): M9Stage3HandoffSignal {
+  const question = toNormalizedMentorText(rawQuestion);
   const { isRawSubjectMarksQuery, subjectMarks } = parseRawSubjectMarks(question);
   const cutoff = isRawSubjectMarksQuery ? (subjectMarks?.computedCutoff ?? null) : extractCutoff(question);
   const community = extractCommunity(question, cutoff !== null);

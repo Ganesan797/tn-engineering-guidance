@@ -1,4 +1,5 @@
 import type { StudentPreferenceContext } from "./types.ts";
+import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 
 // Coarse labels only: no raw personal statements or identifiers are retained.
 const concepts = {
@@ -14,10 +15,11 @@ const CLEAR_GOVT_CONSTRAINT_RE =
   /\b(?:any|all)\s+(?:types?\s+of\s+)?(?:college\s+)?(?:types?|colleges?)\b|(?:எல்லா|அனைத்து)\s*(?:type|வகை(?:யான)?)\s*(?:colleges?|கல்லூரி)|எந்த\s*வகை\s*கல்லூரி|\b(?:not|no|never|don't|didn't|did\s+not|without|avoid)\b[^.;,!?]{0,28}\b(?:govt\.?|government)\b|\b(?:govt\.?|government)\s*(?:college|clg)?[^.;,!?]{0,28}(?:சொல்லவே\s*இல்ல(?:ை)?|சொல்லல|கேட்கவில்லை|கேக்கல|வேண்டாம்|இல்லை|இல்ல|not|vendaam)|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?கல்லூரி[^.;,!?]{0,24}(?:வேண்டாம்|இல்லை|இல்ல|சொல்லவே\s*இல்ல(?:ை)?|கேட்கவில்லை|கேக்கல)/i;
 
 export function updateM9Preferences(prior: StudentPreferenceContext, question: string, edited?: StudentPreferenceContext): StudentPreferenceContext {
+  const normalizedQuestion = toNormalizedMentorText(question);
   const result: Record<string, string> = {};
-  const clearGovt = !edited && CLEAR_GOVT_CONSTRAINT_RE.test(question);
+  const clearGovt = !edited && CLEAR_GOVT_CONSTRAINT_RE.test(normalizedQuestion);
   for (const [field, choices] of Object.entries(concepts)) {
-    const rawInput = edited ? String(edited[field as keyof StudentPreferenceContext] ?? "") : question;
+    const rawInput = edited ? String(edited[field as keyof StudentPreferenceContext] ?? "") : normalizedQuestion;
     const input = field === "constraints" && !edited ? rawInput.replace(SCHOOL_HISTORY_RE, " ") : rawInput;
     // In a correction, the discarded preference must not be read as a fresh interest.
     const interestInput = field === "interests" && !edited
