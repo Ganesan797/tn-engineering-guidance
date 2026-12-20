@@ -202,3 +202,34 @@ test("Five shared Mentor fixes: no static branch hijack, career-safe allowed, GC
   );
   assert.equal(continuity?.prior_cues[0]?.topic_label, "Engineering vs B.Sc. comparison");
 });
+
+test("All 10 MentorSiteActionKind buttons have live UI click handlers and GCT placements returns valid OPEN_COLLEGE", async () => {
+  const gctRes = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "gct-open-college", question: "GCT coimbatore placements?", language: "ta" },
+    { env: mockEnv, sessionStore: new MentorSessionStore() }
+  );
+  const openAction = (gctRes.suggestedActions ?? []).find((a) => a.actionKind === "OPEN_COLLEGE");
+  assert.ok(openAction, "GCT placements query must emit an OPEN_COLLEGE action");
+  assert.equal(openAction?.canonicalIds.collegeCode, "2005");
+  assert.equal(openAction?.validationResult, "VALID");
+
+  const viewSrc = readFileSync("src/ui/m5-guidance-view.ts", "utf-8");
+  const allActionKinds = [
+    "OPEN_COLLEGE",
+    "VIEW_OTHER_BRANCHES",
+    "VIEW_OTHER_COLLEGES_FOR_BRANCH",
+    "SHOW_BRANCH_DETAILS",
+    "SHOW_HISTORICAL_EVIDENCE",
+    "SHOW_OFFICIAL_GUIDANCE",
+    "OPEN_OFFICIAL_SOURCE",
+    "REQUEST_FILTER_VIEW",
+    "OPEN_SHORTLIST",
+    "RESET_TOPIC",
+  ];
+  for (const kind of allActionKinds) {
+    assert.ok(
+      viewSrc.includes(`a.actionKind==='${kind}'`),
+      `Mentor UI click handler must handle actionKind=${kind}`
+    );
+  }
+});
