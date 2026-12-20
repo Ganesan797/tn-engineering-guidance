@@ -175,7 +175,8 @@ test("mission paths keep guidance primary and pending content traversable withou
   assert.doesNotMatch(branch,/Example introduction|journey\?step=explore/);
   assert.match(render("lang=en&view=branch&branch=NOT-A-CODE"),/Back to programme names/);
   const college=render("lang=en&view=college&college=1");
-  assert.ok(college.indexOf("Listed programmes") < college.indexOf("More college details"));
+  assert.ok(college.indexOf("Address &amp; college details") !== -1 || college.indexOf("Address & college details") !== -1);
+  assert.ok(college.indexOf("college-metadata") < college.indexOf("Listed programmes"));
   assert.match(college,/href="#college-metadata"/);
   assert.doesNotMatch(render("lang=en&view=college&college=1102"),/href="#college-metadata"/);
   const detail=render("lang=en&view=detail&college=1&programme=CM");
