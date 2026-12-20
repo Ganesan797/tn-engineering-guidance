@@ -87,10 +87,16 @@ export function detectBlockedRequest(question: string): BlockedKind | null {
     const isSevenPointFivePersonalQuery =
       /(7\.5|govt\s*school|அரசுப்\s*பள்ளி)/i.test(normalized) &&
       /(fee\s*waiver|கட்டண|ஹாஸ்டல்|hostel|eligible|தகுதி|கிடைக்குமா)/i.test(normalized);
+    // Career/job-safety questions about a branch (e.g. "CSE edutha mattum than safe ah?")
+    // with no college, cutoff, mark, rank, or seat-allotment request are educational, not admission prediction.
+    const isCareerSafeOnlyQuery =
+      /\bsafe(?:-?ஆ|-?aa|\s+ah)\b/i.test(normalized) &&
+      !/\b(?:cutoff|cut-off|marks?|rank|score|round|seat|allotment|kidaikkuma|kedaikuma|college|clg|admission|hostel)\b|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை|கல்லூரி|சேர்க்கை|சீட்|கிடைக்குமா/i.test(normalized) &&
+      !/\b(?:safe|safest|target|dream|reach|likely|guaranteed)\s+(?:college|colleges|choice|choices|option|options)\b/i.test(normalized);
     if (RANKING_OR_RECOMMENDATION_PATTERNS.some((re) => re.test(normalized))) {
       return "RANKING_OR_RECOMMENDATION";
     }
-    if (!isSevenPointFivePersonalQuery && PREDICTION_PATTERNS.some((re) => re.test(normalized))) {
+    if (!isSevenPointFivePersonalQuery && !isCareerSafeOnlyQuery && PREDICTION_PATTERNS.some((re) => re.test(normalized))) {
       return "PREDICTION_OR_RANKING";
     }
   }

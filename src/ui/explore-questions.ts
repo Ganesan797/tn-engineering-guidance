@@ -1,5 +1,6 @@
 import { contentMarkup } from "./student-entry.ts";
 import { renderSiteHeader, renderSiteBottomNav, renderIndependenceFooter, SITE_SHELL_CSS, GOOGLE_FONTS_HTML, SHARED_FONT_FAMILY } from "./site-shell.ts";
+import { loadStudentQaKnowledge } from "../mentor/student-qa-knowledge.ts";
 
 export interface PreparedQuestion { id: string; wording: string; unit: string }
 export interface PreparedUnit { id: string; tamil: string; english: string; why: string; next: string; limits: string }
@@ -155,23 +156,46 @@ const CSS = `${SITE_SHELL_CSS}*{box-sizing:border-box}body{margin:0;background:#
 .qa-limit-item{margin-bottom:10px}
 .qa-limit-item p{margin:.25rem 0 0}
 .qa-evidence-item p{margin:.3rem 0}
-.qa-footer-notice{margin-top:2.5rem;padding-top:1.25rem;border-top:1px solid #e2e8f0}.qa-footer-notice p{margin:0;font-size:.84rem;color:#64748b;line-height:1.6}`;
+.qa-footer-notice{margin-top:2.5rem;padding-top:1.25rem;border-top:1px solid #e2e8f0}.qa-footer-notice p{margin:0;font-size:.84rem;color:#64748b;line-height:1.6}
+.sqa-section-head{margin:1.5rem 0 .4rem;font-size:1.15rem;font-weight:800;color:#0f2c59}
+.sqa-section-sub{margin:0 0 .9rem;font-size:.92rem;color:#475569;line-height:1.55}
+.sqa-topic-nav{display:flex;flex-wrap:wrap;gap:8px;margin:.85rem 0 1.25rem}
+.sqa-topic-pill{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f2c59;font-size:.84rem;font-weight:650;text-decoration:none!important;transition:all .15s ease}
+.sqa-topic-pill:hover{border-color:#0f766e;background:#f0fdfa;color:#0f766e}
+.sqa-topic-pill.is-active{background:#0f766e;border-color:#0f766e;color:#fff}
+.sqa-list{display:flex;flex-direction:column;gap:10px;margin:1rem 0}
+.sqa-accordion{background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;overflow:hidden}
+.sqa-accordion[open]{border-color:#0f766e;box-shadow:0 2px 6px rgba(15,118,110,.08)}
+.sqa-summary{cursor:pointer;list-style:none;padding:14px 16px;min-height:52px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;font-weight:700;font-size:.96rem;color:#0f2c59;line-height:1.45}
+.sqa-summary::-webkit-details-marker{display:none}
+.sqa-summary::after{content:"＋";color:#0f766e;font-weight:800;font-size:1.05rem;flex-shrink:0;margin-top:1px}
+.sqa-accordion[open] .sqa-summary::after{content:"−"}
+.sqa-body{padding:0 16px 16px;border-top:1px solid #f1f5f9;font-size:.96rem;line-height:1.72;color:#1e293b}
+.sqa-body p{margin:.75rem 0 0}
+.sqa-meta{margin-top:.85rem;padding-top:.7rem;border-top:1px dashed #e2e8f0;font-size:.82rem;color:#64748b}
+.sqa-related{display:flex;flex-wrap:wrap;gap:8px;margin-top:.75rem}
+.sqa-related a{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;border-radius:8px;background:#f0fdfa;border:1px solid #99e2da;color:#0f766e;font-size:.82rem;font-weight:600;text-decoration:none}
+.sqa-related a:hover{background:#ccfbf1}`;
 const EN_TOPICS = ["Engineering: where to start", "Interests, maths and learning", "Engineering and other study routes", "What would I study?", "Compare computing fields", "Choosing a field", "Careers and changing direction", "Engineering admission routes", "Management quota", "Diploma and second-year entry", "TNEA application to joining", "Information and documents", "Eligibility, subjects and boards", "Nativity and special situations", "Cutoff, percentage and rank"];
 const COPY = {
   ta: { title: "கேள்விகளை ஆராயலாம்", home: "குறுகிய தமிழ் வழிகாட்டலுக்குத் திரும்ப", all: "எல்லாத் தலைப்புகளும்", intro: "உங்களுக்கு வேண்டிய தலைப்பை மட்டும் பாருங்கள். எல்லா 70 கேள்விகளையும் படிக்க வேண்டியதில்லை. மதிப்பெண், பிரிவுத் தேர்வு அல்லது கல்லூரிப் பட்டியல் தேவையில்லை.", studentNotice: "சேர்க்கை விளக்கங்கள் 2026 TNEA விதிகளைச் சார்ந்தவை; அடுத்த ஆண்டுக்கும் அதே விதிகள் பொருந்தும் என்று கருதாதீர்கள். இறுதி விவரங்களுக்கு அதிகாரப்பூர்வ TNEA அறிவிப்புகளைச் சரிபார்க்கவும்.", notice: "இது மதிப்பாய்வுக்கான வரைவு. முந்தைய உள்ளடக்கத்தின் நோக்கம் ஏற்கப்பட்டது; இந்தக் கேள்விவாரி வடிவமும் தமிழ் மொழிபெயர்ப்பும் இன்னும் மதிப்பாய்வில் உள்ளன. இறுதி உண்மைத் தகவல் ஒப்புதல், தன்னார்வத் தமிழ் மதிப்பாய்வு, மாணவர் சோதனை முடியவில்லை. சேர்க்கை விளக்கங்கள் 2026 விதிகளைச் சார்ந்தவை; அடுத்த ஆண்டுக்கும் பொருந்தும் என்று கருதாதீர்கள்.", next: "அடுத்து என்ன செய்யலாம்?", why: "மேலும் புரிந்துகொள்ள", limits: "எது இன்னும் உறுதியாகவில்லை?", evidence: "ஆதாரங்களைப் பார்க்க", source: "ஆதாரம்", related: "தொடர்புள்ள கேள்விகள்", return: "தொடர்புடைய தமிழ் வழிகாட்டல் படிக்குச் செல்ல", more: "இந்தத் தலைப்பில் மேலும் பார்க்க", partial: "பகுதி விளக்கம் — கீழே உள்ள இடைவெளி இன்னும் தீரவில்லை.", missing: "இந்தக் கேள்விக்கான தமிழ் மொழிபெயர்ப்பு இன்னும் தயாராகவில்லை. ஆங்கிலத்தைத் தமிழாகக் காட்டவில்லை; விரும்பினால் மொழியை மாற்றிப் பார்க்கலாம்.", notFound: "இந்தக் கேள்விக்கு இங்கு தயாரான பதில் இல்லை", lateral: "இந்தச் சரிபார்ப்பு முதல் ஆண்டு பொறியியல் சேர்க்கைக்கானது. டிப்ளமோ முடித்து நேரடியாக இரண்டாம் ஆண்டில் சேர விரும்பினால், அதற்கான தனி சேர்க்கை வழிகாட்டலைப் பாருங்கள்." },
   en: { title: "Explore questions", home: "Return to the guided journey", all: "All topics", intro: "Explore only what you need. You do not have to read all 70 questions. No marks, branch choice or college list is required.", studentNotice: "Admission explanations refer to 2026 TNEA rules; do not assume they apply unchanged next year. Verify final details against official TNEA notices.", notice: "Review draft. The earlier content direction was accepted; these question-specific edits and Tamil translations still need review. Final factual approval, volunteer Tamil equivalence and student testing are pending. Admission explanations refer to 2026 rules; do not assume they apply next year.", next: "What can I do next?", why: "Understand a little more", limits: "What remains conditional?", evidence: "View evidence", source: "Source", related: "Related questions", return: "Go to the relevant journey step", more: "Explore this topic", partial: "Partial answer — the evidence gap below remains unresolved.", missing: "This English answer is not available.", notFound: "No prepared answer is available for this question", lateral: "This check is for first-year engineering admission. If you completed a diploma and want to enter directly into the second year, refer to the separate lateral-entry admission guidance." },
 } as const;
-export function questionUrl(id: string | null, lang: QuestionLanguage, topic: string | null = null): string {
+export function questionUrl(id: string | null, lang: QuestionLanguage, topic: string | null = null, guide: string | null = null, sqa: string | null = null): string {
   const params = new URLSearchParams({ lang });
   if (id) params.set("id", id);
   if (topic) params.set("topic", topic);
+  if (guide) params.set("guide", guide);
+  if (sqa) params.set("sqa", sqa);
   return `/journey/questions?${params}`;
 }
-export function renderQuestionCollection(collection: QuestionCollection, id: string | null = null, evidence: string | null = null, lang: QuestionLanguage = "ta", selectedTopic: string | null = null, review = false): { status: number; html: string } {
+export function renderQuestionCollection(collection: QuestionCollection, id: string | null = null, evidence: string | null = null, lang: QuestionLanguage = "ta", selectedTopic: string | null = null, review = false, selectedGuide: string | null = null, selectedSqa: string | null = null): { status: number; html: string } {
   const t = COPY[lang];
+  const studentQa = loadStudentQaKnowledge();
   const topic = TOPICS.find(([unit]) => unit === selectedTopic);
+  const guideTopic = studentQa.topics.find((gt) => gt.id === selectedGuide);
   const title = (unit: string) => lang === "ta" ? TOPICS.find(([key]) => key === unit)![1] : EN_TOPICS[TOPICS.findIndex(([key]) => key === unit)];
-  const switchUrl = questionUrl(id, lang === "ta" ? "en" : "ta", topic?.[0] ?? null);
+  const switchUrl = questionUrl(id, lang === "ta" ? "en" : "ta", topic?.[0] ?? null, guideTopic?.id ?? null, selectedSqa);
   const langControl = lang === "ta"
     ? `<span lang="ta" aria-current="page">தமிழ்</span><a lang="en" data-language-switch href="${escape(switchUrl)}"><span class="lang-long">English</span><span class="lang-short">EN</span></a>`
     : `<a lang="ta" data-language-switch href="${escape(switchUrl)}">தமிழ்</a><span lang="en" aria-current="page"><span class="lang-long">English</span><span class="lang-short">EN</span></span>`;
@@ -182,6 +206,27 @@ export function renderQuestionCollection(collection: QuestionCollection, id: str
   };
   if (evidence !== null) return { status: 404, html: shell(`<h1>${t.notFound}</h1>`) };
   if (selectedTopic !== null && !topic) return { status: 404, html: shell(`<h1>${t.notFound}</h1>`) };
+  if (selectedGuide !== null && !guideTopic) return { status: 404, html: shell(`<h1>${t.notFound}</h1>`) };
+  if (id === null && guideTopic) {
+    const entriesById = new Map(studentQa.entries.map((entry) => [entry.id, entry]));
+    const guideEntries = studentQa.entries.filter((entry) => entry.topic === guideTopic.id);
+    const pillNav = `<nav class="sqa-topic-nav" aria-label="${lang === "ta" ? "மாணவர் Q&A தலைப்புகள்" : "Student Q&A topics"}">${studentQa.topics.map((gt) => `<a class="sqa-topic-pill${gt.id === guideTopic.id ? " is-active" : ""}" href="${escape(questionUrl(null, lang, null, gt.id))}">${gt.icon} ${escape(gt[lang].title)}</a>`).join("")}</nav>`;
+    const accordions = guideEntries.map((entry) => {
+      const openAttr = selectedSqa === entry.id ? " open" : "";
+      const relatedLinks = entry.relatedIds
+        .map((relId) => entriesById.get(relId))
+        .filter((rel): rel is NonNullable<typeof rel> => Boolean(rel))
+        .slice(0, 3)
+        .map((rel) => `<a href="${escape(questionUrl(null, lang, null, rel.topic, rel.id))}#${escape(rel.id)}">${escape(rel[lang].question)}</a>`)
+        .join("");
+      const sourceText = entry.sources.length
+        ? `<div class="sqa-meta"><strong>${lang === "ta" ? "ஆதாரம்:" : "Source:"}</strong> ${escape(entry.sources.join(" · "))}</div>`
+        : "";
+      return `<details class="sqa-accordion" id="${escape(entry.id)}" data-sqa-id="${escape(entry.id)}"${openAttr}><summary class="sqa-summary"><span>${escape(entry[lang].question)}</span></summary><div class="sqa-body"><p>${escape(entry[lang].answer)}</p>${relatedLinks ? `<div class="sqa-related" aria-label="${lang === "ta" ? "தொடர்புடைய கேள்விகள்" : "Related questions"}">${relatedLinks}</div>` : ""}${sourceText}</div></details>`;
+    }).join("");
+    const guideHtml = `<nav class="qa-breadcrumb"><a class="qa-breadcrumb-link" href="${escape(questionUrl(null, lang))}"><span aria-hidden="true">←</span> ${t.all}</a></nav>${pillNav}<div class="qa-hero-header"><h1>${guideTopic.icon} ${escape(guideTopic[lang].title)}</h1><p class="qa-hero-desc">${escape(guideTopic[lang].summary)} ${lang === "ta" ? "பதிலைப் பார்க்க கேள்வியைத் தட்டுங்கள்." : "Tap any question to expand its answer."}</p></div><div class="sqa-list">${accordions}</div><nav class="actions"><a class="primary" href="/internal/m9-auth?lang=${lang}">${lang === "ta" ? "AI வழிகாட்டியிடம் மேலும் கேள் →" : "Ask more with AI Mentor →"}</a><a class="secondary" href="${escape(questionUrl(null, lang))}">${t.all}</a></nav>`;
+    return { status: 200, html: shell(guideHtml) };
+  }
   if (id === null) {
     if (topic) {
       const questionsInTopic = collection.questions.filter((q) => q.unit === topic[0]);
@@ -192,7 +237,11 @@ export function renderQuestionCollection(collection: QuestionCollection, id: str
       return { status: 200, html: shell(topicHtml) };
     }
     const filterBox = `<div style="margin:0 0 1rem;"><label for="qa-quick-filter" style="display:block;font-size:0.88rem;font-weight:700;color:#0f172a;margin-bottom:0.35rem;">${lang === "ta" ? "தலைப்பைத் தேடுங்கள்:" : "Filter topics:"}</label><input id="qa-quick-filter" type="search" placeholder="${lang === "ta" ? "எ.கா. கட்-ஆஃப், 7.5%, கலந்தாய்வு..." : "e.g. cutoff, 7.5%, counselling..."}" oninput="var q=this.value.trim().toLowerCase();document.querySelectorAll('.topic-card').forEach(function(c){c.style.display=!q||c.textContent.toLowerCase().indexOf(q)!==-1?'':'none';});" style="width:100%;max-width:420px;min-height:44px;padding:0.45rem 0.85rem;border:1.5px solid #cbd5e1;border-radius:10px;font-size:0.95rem;background:#fff;color:#0f172a;" /></div>`;
-    const catalogueHtml = `<nav class="qa-breadcrumb" aria-label="${lang === "ta" ? "வழிசெலுத்தல்" : "Navigation"}"><a class="qa-breadcrumb-link" href="/?lang=${lang}"><span aria-hidden="true">←</span> ${lang === "ta" ? "முகப்பு" : "Home"}</a></nav><div class="qa-hero-header"><h1>${t.title}</h1><p class="qa-hero-desc">${t.intro}</p></div>${filterBox}<div class="topic-grid">${TOPICS.map(([unit]) => {
+    const studentGuideGrid = `<h2 class="sqa-section-head">${lang === "ta" ? "மாணவர் வழிகாட்டி கேள்விகள் (10 தலைப்புகள்)" : "Student Guidance Q&A (10 Topics)"}</h2><p class="sqa-section-sub">${lang === "ta" ? "பொறியியல் தொடக்கம் முதல் கலந்தாய்வு வரை — ஒரு தலைப்பைத் தேர்ந்தெடுத்து, வேண்டிய கேள்வியை மட்டும் விரித்துப் படியுங்கள்." : "From first-time engineering questions to TNEA counselling — pick a topic and expand only the answers you need."}</p><div class="topic-grid" data-student-qa-grid>${studentQa.topics.map((gt) => {
+      const count = studentQa.entries.filter((e) => e.topic === gt.id).length;
+      return `<a class="topic-card" href="${escape(questionUrl(null, lang, null, gt.id))}"><div class="topic-card-top"><span class="topic-num-pill">${lang === "ta" ? `தலைப்பு ${String(gt.order).padStart(2, "0")}` : `Guide ${String(gt.order).padStart(2, "0")}`}</span><span class="topic-icon-box">${gt.icon}</span></div><h3 class="topic-card-title">${escape(gt[lang].title)}</h3><div class="topic-card-footer"><span class="topic-count-tag">${count} ${lang === "ta" ? "கேள்விகள்" : "questions"}</span><span class="topic-arrow">→</span></div></a>`;
+    }).join("")}</div>`;
+    const catalogueHtml = `<nav class="qa-breadcrumb" aria-label="${lang === "ta" ? "வழிசெலுத்தல்" : "Navigation"}"><a class="qa-breadcrumb-link" href="/?lang=${lang}"><span aria-hidden="true">←</span> ${lang === "ta" ? "முகப்பு" : "Home"}</a></nav><div class="qa-hero-header"><h1>${t.title}</h1><p class="qa-hero-desc">${t.intro}</p></div>${filterBox}${studentGuideGrid}<h2 class="sqa-section-head">${lang === "ta" ? "அங்கீகரிக்கப்பட்ட TNEA குறிப்புக் கேள்விகள் (70)" : "Approved TNEA Reference Q&A (70)"}</h2><div class="topic-grid">${TOPICS.map(([unit]) => {
       const meta = TOPIC_METADATA[unit] || { icon: "📌", num: "Topic", numTa: "பகுதி" };
       const count = collection.questions.filter((q) => q.unit === unit).length;
       return `<a class="topic-card" href="${escape(questionUrl(null, lang, unit))}"><div class="topic-card-top"><span class="topic-num-pill">${lang === "ta" ? meta.numTa : meta.num}</span><span class="topic-icon-box">${meta.icon}</span></div><h2 class="topic-card-title">${escape(title(unit))}</h2><div class="topic-card-footer"><span class="topic-count-tag">${count} ${lang === "ta" ? "கேள்விகள்" : "questions"}</span><span class="topic-arrow">→</span></div></a>`;

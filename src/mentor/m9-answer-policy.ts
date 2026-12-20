@@ -81,14 +81,32 @@ export function selectM9AnswerPolicy(input: M9AnswerPolicyInput): M9AnswerPolicy
   if (specificReasoning && !input.hasAmbiguousInstitutionReference && !input.hasUnresolvedInstitutionReference) {
     return "LLM_GROUNDED_EXPLANATION";
   }
-  const isLongTermTransferableSkillsQuestion = /\b(?:after\s+(?:four|4)\s+years|four[- ]year|transferable\s+skills?|long[- ]?term\s+skills?|future[- ]proof)\b|நாலு\s*வருட|நான்கு\s*ஆண்டு/i.test(q);
+  const isLongTermTransferableSkillsQuestion = /\b(?:after\s+(?:four|4)\s+years|four[- ]year|transferable\s+skills?|long[- ]?term\s+skills?|future[- ]proof)\b|நாலு\s*வருட|நான்கு\s*ஆண்டு|நான்கு\s*வருட/i.test(q);
+  // Prevent the static reviewed-branch overview card from hijacking follow-up questions about
+  // pre-college preparation, peer/parental pressure, AI/job safety, cross-branch differences,
+  // or choosing which branches to explore next.
+  const isNonOverviewFollowUp =
+    /\b(?:before\s+joining|start\s+learning|prepare|preparation|friends?|peers?|parents?|family|ai\b|artificial\s+intelligence|different\s+from|jobs?|future|safe|worth|better|good\s+choice|next\s+branch|explore\s+next|which\s+branch|what\s+should\s+i)\b|சேர்வதற்கு\s*முன்|முன்பே\s*கற்று|நண்பர்கள்|பெற்றோர்|வீட்டில்|செயற்கை\s*நுண்ணறிவு|வேறுபடுகிறது|நல்லதா|வேலை\s*இருக்குமா|வேலைவாய்ப்பு|நான்கு\s*வருட|எந்தப்?\s*படிப்புகளை|எந்தப்?\s*பிரிவுகளை|எதைத்?\s*தேர்ந்தெடு|அடுத்து\s*எந்த/i.test(q);
+  const isExplicitSingleBranchOverviewAsk =
+    requestedCodes.length === 1 &&
+    !isNonOverviewFollowUp &&
+    !input.hasNamedCollege &&
+    /\b(?:what\s+is|what\s+(?:do|will)\b.{0,40}\b(?:study|learn)|career\s+paths?|tell\s+me\s+about|subjects?|syllabus|overview|no\s+coding|don't\s+know\s+coding|beginner)\b|என்றால்\s*என்ன|என்ன\s*படிப்ப|கற்றல்\s*என்ன|பற்றி\s*சொல்லு|பாடங்கள்|பாடத்திட்டம்|coding\s*தெரியாது|நிரலாக்கம்\s*தெரியாது/i.test(q);
+  const isExplicitMultiBranchCompare =
+    requestedCodes.length >= 2 &&
+    !isNonOverviewFollowUp &&
+    !input.hasNamedCollege &&
+    /\b(?:vs\.?|versus|compare|difference|differ)\b|வித்தியாச|வேறுபாடு|ஒப்பிடு/i.test(q);
+  const isRetainedHigherStudyAsk =
+    requestedCodes.length === 0 &&
+    Boolean(input.hasRetainedReviewedBranchContext) &&
+    /\bhigher[- ]?stud(?:y|ies)\s+preparation\b|\badhula\b.{0,20}\bcareer\s+paths?\b|அதில்\s*வேலை\s*வாய்ப்புகள்/i.test(q);
   if (allRequestedBranchesReviewed && input.hasReviewedBranchContent &&
-      (input.hasExplicitReviewedBranchQuestion || (requestedCodes.length === 0 && input.hasRetainedReviewedBranchContext)) &&
-      (EDUCATIONAL_QUESTION.test(q) || input.intent === "DIRECTORY_SEARCH") &&
+      (isExplicitSingleBranchOverviewAsk || isExplicitMultiBranchCompare || isRetainedHigherStudyAsk) &&
       !input.hasExplicitDirectoryRequest && !personalized && !isLongTermTransferableSkillsQuestion) {
     return "REVIEWED_EDUCATIONAL";
   }
-  if (input.hasNamedCollege && input.hasGovernedDirectoryMatch && !personalized) {
+  if (input.hasNamedCollege && input.hasGovernedDirectoryMatch && !personalized && !generalAdviceWithCollege) {
     return "REVIEWED_EDUCATIONAL";
   }
   if (input.intent === "DIRECTORY_SEARCH") {

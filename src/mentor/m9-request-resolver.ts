@@ -21,7 +21,7 @@ function explicitDirectoryActionPhrase(question: string): boolean {
 }
 
 function educationalQuestion(question: string): boolean {
-  return /\b(?:careers?|job|jobs|study|learn|branch|field|difference|skills?|higher study|interest|interested|prefer|design|machines?|electronics|engineering(?!\s+colleges?\b)|what\s+is|what\s+does\b.*\bmean\b|meaning|explain|tell\s+me\s+about|why|how\s+(?:do|does|is|are|to|can|hard|should)|should\s+i|what\s+should\s+i\s+ask|will\s+i|do\s+i\s+need|is\s+it|are\s+they|confuse|near\s+home|city\s+hub|affiliated|autonomous|epdi|eppadi|yen|ethukku|puriyala|pathi\s+simple|simple\s+ah\s+sollu)\b|வேலை|படிக்க|படிப்ப|கற்க|கற்றல்|கற்பார|பிரிவின்|துறை|வித்தியாசம்|ஆர்வம்|பிடிக்கும்|விருப்பம்|பொறியியல் என்றால்|என்ன அர்த்தம்|விளக்கு|பற்றி\s*சொல்லு|ஏன்|எப்படி|யோசிக்கணும்|முக்கியம்|முக்கியமா|கட்டாயமா|சமாளிக்க|தங்கிப்?\s*படிக்க|புரியல|எதைக்?\s*கேட்கணும்|உதாரணம்|எடுத்துக்காட்டு/i.test(question);
+  return /\b(?:careers?|job|jobs|study|learn|branch|field|difference|skills?|higher study|interest|interested|prefer|design|machines?|electronics|engineering(?!\s+colleges?\b)|what\s+is|what\s+does\b.*\bmean\b|meaning|explain|tell\s+me\s+about|why|how\s+(?:do|does|is|are|to|can|hard|should)|should\s+i|what\s+should\s+i\s+ask|will\s+i|do\s+i\s+need|is\s+it|are\s+they|confuse|near\s+home|city\s+hub|affiliated|autonomous|worried|scared|afraid|anxious|epdi|eppadi|yen|ethukku|puriyala|pathi\s+simple|simple\s+ah\s+sollu)\b|வேலை|படிக்க|படிப்ப|கற்க|கற்றல்|கற்பார|பிரிவின்|துறை|வித்தியாசம்|ஆர்வம்|பிடிக்கும்|விருப்பம்|பொறியியல் என்றால்|என்ன அர்த்தம்|விளக்கு|பற்றி\s*சொல்லு|ஏன்|எப்படி|யோசிக்கணும்|முக்கியம்|முக்கியமா|கட்டாயமா|சமாளிக்க|தங்கிப்?\s*படிக்க|புரியல|எதைக்?\s*கேட்கணும்|உதாரணம்|எடுத்துக்காட்டு|தெரிந்துகொள்வது|சரிபார்ப்பது|முடிவு\s*எடுப்பது|பயமாக|கவலை/i.test(question);
 }
 
 function isNonLocationWordAfterPrep(word: string): boolean {
@@ -45,6 +45,16 @@ function compareQuestion(question: string): boolean {
     /(?:round\s*1|ரவுண்ட்\s*1|முதல்\s*சுற்று).*(?:round\s*2|ரவுண்ட்\s*2|இரண்டாம்\s*சுற்று)|(?:round\s*2|ரவுண்ட்\s*2|இரண்டாம்\s*சுற்று).*(?:மாற|shift|move|change|switch)/i.test(question) &&
     !/\b(?:cut[\s-]?off|marks?|rank|OC|BCM?|MBC|SCA?|ST)\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை/i.test(question);
   if (isRoundTransitionOnly) return false;
+  // Emotional worries ("my cutoff is low, I am worried") or conceptual how-to-compare questions
+  // without any numeric cutoff, community, or round are educational guidance, not historical search.
+  const hasNumericOrCategory =
+    /\b\d{2,3}(?:\.\d{1,2})?\b|\b(?:OC|BCM?|MBC|SCA?|ST)\b|\bround\s*[1-3]\b|சுற்று\s*[1-3]/i.test(question);
+  if (
+    !hasNumericOrCategory &&
+    /\b(?:worried|scared|afraid|anxious|low|nervous|how\s+(?:do|can|should)\s+i\s+(?:compare|use|read|check))\b|பயம்|பயமாக|கவலை|குறைவாக|எப்படி\s*ஒப்பி/i.test(question)
+  ) {
+    return false;
+  }
   return /\b(?:cut[\s-]?off|marks?|rank|round|allotment|historical|past\s+admission|previous[- ]year)\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை|சுற்று|ஒதுக்கீடு|வரலாற்று/i.test(question) ||
     (/\b(?:compare|comparison)\b/i.test(question) && /\b(?:cutoff|cut-off|marks?|rank|round|allotment|historical|previous[- ]year)\b/i.test(question)) ||
     (/(?:\b\d{2,3}(?:\.\d{1,2})?\b[\s\S]*\b(?:OC|BCM?|MBC|SCA?|ST)\b|\b(?:OC|BCM?|MBC|SCA?|ST)\b[\s\S]*\b\d{2,3}(?:\.\d{1,2})?\b)/i.test(question)) ||
@@ -85,7 +95,7 @@ export function resolveM9EffectiveRequest(input: {
   const isExplicitOfferingOrAttributeQuery =
     /\b(?:offer|list|have|available|fees?|tuition|hostel|placement|salary|package|labs?|laborator(?:y|ies)|facilities|syllabus|curriculum|subjects?|good\s+choice)\b|உள்ளதா|இருக்கிறதா|கிடைக்கிறதா|கட்டணம்|விடுதி|வேலைவாய்ப்பு|ஆய்வகம்|பாடத்திட்டம்/i.test(q);
   const isNamedCollegeGeneralAdvice =
-    /\b(?:what\s+should\s+i\s+ask|my\s+(?:cousin|friend|brother|sister)|people\s+confuse|explain\s+what\b.*\bin\s+the\s+directory)\b/i.test(q);
+    /\b(?:what\s+should\s+i\s+ask|how\s+(?:can|do|should)\s+i\s+(?:find\s+out|check|verify)|my\s+(?:cousin|friend|brother|sister)|people\s+confuse|explain\s+what\b.*\bin\s+the\s+directory)\b|எதைக்?\s*கேட்கணும்|எப்படி\s*(?:தெரிந்துகொள்வது|சரிபார்ப்பது)/i.test(q);
   const collegeEvidence = !conceptualScope && collegeEvidenceQuestion(q, Boolean(detected.branch)) &&
     !isNamedCollegeGeneralAdvice &&
     (!isEducationalPhrase || Boolean(detected.branch) || isExplicitOfferingOrAttributeQuery);
@@ -94,7 +104,10 @@ export function resolveM9EffectiveRequest(input: {
   const hasPriorSearch = Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType);
   const isShortFollowUpFilter = hasPriorSearch && !isEducationalPhrase && q.trim().length <= 40 &&
     (detected.districts.length > 0 || Boolean(detected.branch) || Boolean(detected.type));
-  const searchQualified = !conceptualScope && (isExplicitDirectoryAction || explicitSearchPhrase(q) || collegeEvidence || compare || isShortFollowUpFilter ||
+  const isGeneralVerificationHowTo =
+    /\bhow\s+(?:can|do|should)\s+i\s+(?:find\s+out|check|verify|know|compare)\b|எப்படி\s*(?:தெரிந்துகொள்வது|சரிபார்ப்பது|ஒப்பி)/i.test(q) &&
+    detectM9NamedCollegeCodes(q).length === 0;
+  const searchQualified = !conceptualScope && !isGeneralVerificationHowTo && (isExplicitDirectoryAction || explicitSearchPhrase(q) || collegeEvidence || compare || isShortFollowUpFilter ||
     (detected.districts.length > 0 && Boolean(detected.branch) && !isEducationalPhrase) ||
     Boolean(input.explicitPreferences?.location?.trim()));
   const type = detected.type === "CONSTITUENT" ? "UNIVERSITY" : detected.type;

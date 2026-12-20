@@ -21,7 +21,7 @@ export interface M9PracticalGuidanceInput {
   readonly asksForOutcomes?: boolean;
 }
 
-const PRACTICAL_QUESTION = /\b(?:fee|fees|tuition|scholarship|concession|waiver|hostel|mess|transport|bus|cost|placement|placed|salary|package|recruiters?|internships?|labs?|laborator(?:y|ies)|projects?|compare|comparison|versus|\bvs\b|career|jobs?)\b|கட்டணம்|உதவித்தொகை|சலுகை|விடுதி|உணவு|போக்குவரத்து|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி|ஒப்பிட|வித்தியாசம்/i;
+const PRACTICAL_QUESTION = /\b(?:fee|fees|tuition|scholarship|concession|waiver|hostel|mess|transport|bus|cost|placement|placed|salary|package|recruiters?|internships?|labs?|laborator(?:y|ies)|projects?|compare|comparison|difference|versus|\bvs\b|career|jobs?|tell\s+me\s+(?:a\s+few\s+things\s+)?about)\b|கட்டணம்|உதவித்தொகை|சலுகை|விடுதி|உணவு|போக்குவரத்து|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி|ஒப்பிட|வித்தியாசம்|பற்றி/i;
 const FEE_QUESTION = /\b(?:fee|fees|tuition|scholarship|concession|waiver|hostel|mess|transport|bus|cost)\b|கட்டணம்|உதவித்தொகை|சலுகை|விடுதி|உணவு|போக்குவரத்து/i;
 const OUTCOME_QUESTION = /\b(?:placements?|placed|salary|package|recruiters?|internships?|labs?|laborator(?:y|ies)|projects?|career|jobs?)\b|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி/i;
 
@@ -144,6 +144,13 @@ export function buildM9PracticalGuidance(input: M9PracticalGuidanceInput): M9Pra
     replyParts.push(ta
       ? "எந்தப் பாடப்பிரிவு என்பதைச் சொன்னால், அதன் பொதுவான படிப்பு/தொழில் வழிகளையும் சரிபார்க்க வேண்டிய கல்லூரி விவரங்களையும் பிரித்துக் கூறலாம்."
       : "If you name the branch, I can separate its general study and career directions from the college-specific details that need checking.");
+  }
+  // Single governed college "tell me about <college>" overview: give actual governed directory facts + honest unknowns.
+  if (input.colleges.length === 1 && !isFee && !isOutcome && !isCompare) {
+    replyParts.push(ta
+      ? "இங்கு உறுதிப்படுத்தப்பட்டவை மேலே உள்ள பெயர், குறியீடு, மாவட்டம், கல்லூரி வகை மற்றும் பட்டியலிடப்பட்ட பாடப்பிரிவுகள் மட்டுமே. பாடத்திட்டம், ஆய்வகங்கள், விடுதி, கட்டணம் மற்றும் வேலைவாய்ப்பு விவரங்கள் இங்கு சரிபார்க்கப்படவில்லை — அவற்றை கல்லூரியின் அதிகாரப்பூர்வ இணையதளம் மற்றும் TNEA கையேட்டில் சரிபார்க்கவும்."
+      : "Verified here: only the college name, code, district, institution type, and listed programmes shown above. Detailed syllabus, labs, hostel, fees, and placement records are not verified here — check the college's official website and TNEA brochure separately.");
+    if (!categories.includes("UNKNOWN")) categories.push("UNKNOWN");
   }
   const reply = replyParts.filter(Boolean).join("\n\n");
   const boundedReply = reply.length <= MAX_RESPONSE_LENGTH

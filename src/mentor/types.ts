@@ -57,6 +57,8 @@ export interface M9SearchState {
   readonly districts?: readonly string[];
   readonly branch?: string;
   readonly institutionType?: string;
+  /** Public governed 4-digit college codes referenced in the previous turn for anaphora ("that college"). */
+  readonly lastCollegeCodes?: readonly string[];
 }
 /** Only non-sensitive intent and governed search slots are retained for the bounded session. */
 export interface M9PendingTask {
@@ -264,6 +266,8 @@ export interface ConversationTurnRecord {
   readonly role: "student" | "mentor";
   readonly text: string;
   readonly status: MentorResponseStatus;
+  /** Coarse static canonical topic label for privacy-safe follow-up continuity (no raw text or marks). */
+  readonly topicLabel?: string;
 }
 
 export interface TemporaryConversationState {
@@ -490,6 +494,8 @@ export interface ContinuityTurnCue {
   readonly referenced_canonical_ids?: readonly string[];
   readonly mentioned_branch_codes?: readonly string[];
   readonly prior_mentor_topic?: string;
+  /** Coarse static canonical topic label (never raw student text or numbers). */
+  readonly topic_label?: string;
 }
 
 export interface UntrustedConversationContext {

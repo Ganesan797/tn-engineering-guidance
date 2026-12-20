@@ -394,7 +394,7 @@ const server = createServer(async (request, response) => {
     }
   }
   if (request.method === "GET" && url.pathname === "/journey/questions") {
-    const page = renderQuestionCollection(questions, url.searchParams.get("id"), url.searchParams.get("evidence"), language, url.searchParams.get("topic"), url.searchParams.get("review") === "1");
+    const page = renderQuestionCollection(questions, url.searchParams.get("id"), url.searchParams.get("evidence"), language, url.searchParams.get("topic"), url.searchParams.get("review") === "1", url.searchParams.get("guide"), url.searchParams.get("sqa"));
     send(response, page.status, page.html);
     return;
   }

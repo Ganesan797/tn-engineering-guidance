@@ -8,6 +8,7 @@ import {
   type M9PendingTask,
 } from "./types.ts";
 import type { PendingOffer } from "./offered-question.ts";
+import { classifyTopicLabel } from "./continuity-context.ts";
 
 export interface ServerSessionRecord {
   readonly maxTurns?: number;
@@ -36,6 +37,7 @@ const DEFAULT_MAX_REQUESTS_PER_SESSION_MINUTE = 15;
 export class MentorSessionStore {
   private readonly sessions = new Map<string, ServerSessionRecord>();
   private readonly rateHits = new Map<string, number[]>();
+  private readonly askedQaIds = new Map<string, Set<string>>();
 
   public checkSessionRateLimit(
     sessionId: string | undefined,
@@ -81,6 +83,7 @@ export class MentorSessionStore {
     if (!input.sessionId || input.resetRequested) {
       if (input.sessionId && input.resetRequested) {
         this.sessions.delete(input.sessionId);
+        this.askedQaIds.delete(input.sessionId);
       }
       return {
         topicId: input.nextTopicId,
@@ -167,6 +170,20 @@ export class MentorSessionStore {
 
   public clearSession(sessionId: string): void {
     this.sessions.delete(sessionId);
+    this.askedQaIds.delete(sessionId);
+  }
+
+  public getAskedQaIds(sessionId: string | undefined): string[] {
+    if (!sessionId) return [];
+    const set = this.askedQaIds.get(sessionId);
+    return set ? [...set] : [];
+  }
+
+  public recordAskedQaIds(sessionId: string | undefined, ids: readonly string[]): void {
+    if (!sessionId || ids.length === 0) return;
+    const set = this.askedQaIds.get(sessionId) ?? new Set<string>();
+    for (const id of ids) set.add(id);
+    this.askedQaIds.set(sessionId, set);
   }
 
   public pendingOffer(sessionId: string, now = Date.now()): PendingOffer | null {
@@ -203,9 +220,15 @@ export function recordServerTurn(
 ): TemporaryConversationState {
   const limit = state.maxTurns ?? MAX_CONVERSATION_TURNS;
   const nextTurnCount = Math.min(limit, state.turnCount + 1);
+  const topicLabel = state.maxTurns === 8 ? classifyTopicLabel(studentText) : undefined;
   const nextTurns: ConversationTurnRecord[] = [
     ...state.recentTurns,
-    { role: "student" as const, text: state.maxTurns === 8 ? (/why|ஏன்/i.test(studentText) ? "why?" : /simpl|எளிமை/i.test(studentText) ? "simpler" : "general followup") : studentText, status },
+    {
+      role: "student" as const,
+      text: state.maxTurns === 8 ? (/why|ஏன்/i.test(studentText) ? "why?" : /simpl|எளிமை/i.test(studentText) ? "simpler" : "general followup") : studentText,
+      status,
+      ...(topicLabel ? { topicLabel } : {}),
+    },
     { role: "mentor" as const, text: state.maxTurns === 8 ? "" : mentorText, status },
   ].slice(-limit * 2);
 

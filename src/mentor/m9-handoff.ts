@@ -100,7 +100,12 @@ const PRECOMPILED_COLLEGE_MATCHERS: readonly {
       const normalized = label.trim().toLocaleLowerCase();
       if (normalized.length < 2) continue;
       const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const regex = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${escaped})(?=$|[^\\p{L}\\p{N}])`, "giu");
+      // Allow Tamil case suffixes attached directly to Latin college aliases (e.g. "GCTக்கும்", "PSG Techக்கும்").
+      const hasTamil = /[\u0B80-\u0BFF]/.test(normalized);
+      const trailingBoundary = hasTamil
+        ? `(?=$|[^\\p{L}\\p{N}])`
+        : `(?=$|[^\\p{L}\\p{N}]|[\\u0B80-\\u0BFF])`;
+      const regex = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${escaped})${trailingBoundary}`, "giu");
       list.push({ code, needle: normalized, regex });
     }
   }
@@ -608,14 +613,21 @@ export function detectM9Stage3Handoff(
     ? clarificationOnly ? null : educationalOnly ? extractBranch(question, preferences, isRawSubjectMarksQuery, explicitCollegeCodes) : effectiveFilters?.branch ?? null
     : extractBranch(question, preferences, isRawSubjectMarksQuery, explicitCollegeCodes);
 
+  const isCutoffConceptOrWorryOnly =
+    cutoff === null &&
+    community === null &&
+    !isRawSubjectMarksQuery &&
+    effectiveRequest?.intent !== "DIRECTORY_SEARCH" &&
+    (/\b(?:worried|scared|afraid|anxious|low|nervous|how\s+(?:do|can|should)\s+i\s+compare|what\s+does|why\s+is|meaning|explain)\b|பயம்|பயமாக|கவலை|குறைவாக|எப்படி\s*ஒப்பி|என்ன\s*அர்த்தம்/i.test(question));
   const isCutoffOrCommunityQuery =
-    effectiveRequest?.intent === "HISTORICAL_COMPARISON" ||
-    isRawSubjectMarksQuery ||
-    cutoff !== null ||
-    /\bcut[\s-]?off\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|கட் ஆப்|cutoff\s*(?:enna|evlo|evalo|how\s+much)/i.test(question) ||
-    (community !== null &&
-      (/\b(?:cutoff|cut-off|marks?|compare|eligible|list|colleges?)\b|கட்-?ஆஃப்|மதிப்பெண்|கல்லூரி|ஒப்பிடு/i.test(question) ||
-        question.trim().length <= 24));
+    !isCutoffConceptOrWorryOnly &&
+    (effectiveRequest?.intent === "HISTORICAL_COMPARISON" ||
+      isRawSubjectMarksQuery ||
+      cutoff !== null ||
+      /\bcut[\s-]?off\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|கட் ஆப்|cutoff\s*(?:enna|evlo|evalo|how\s+much)/i.test(question) ||
+      (community !== null &&
+        (/\b(?:cutoff|cut-off|marks?|compare|eligible|list|colleges?)\b|கட்-?ஆஃப்|மதிப்பெண்|கல்லூரி|ஒப்பிடு/i.test(question) ||
+          question.trim().length <= 24)));
 
   const isCollegeFilterQuery =
     (districts.length > 0 || type !== null || explicitCollegeCodes.length > 0) &&
@@ -1257,7 +1269,9 @@ export function buildM9DirectoryGrounding(input: {
   branchOverviews: M9ApprovedBranchOverview[];
 } {
   const { signal, question, preferences, language } = input;
-  const explicitlyNamedColleges = detectM9NamedCollegeCodes(question);
+  const explicitlyNamedColleges = signal.explicitCollegeCodes.length > 0
+    ? signal.explicitCollegeCodes
+    : detectM9NamedCollegeCodes(question);
   const asksColleges =
     signal.districts.length > 0 ||
     signal.type !== null ||

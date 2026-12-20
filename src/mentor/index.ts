@@ -17,6 +17,7 @@ import {
   proposeM9FollowUps,
   proposeM9HandoffActions,
 } from "./m9-handoff.ts";
+import { findMatchingStudentQaIds, selectContextualQaSuggestions } from "./student-qa-knowledge.ts";
 import { buildVettedFallbackReply } from "./fallback-replies.ts";
 import { selectM9AnswerPolicy } from "./m9-answer-policy.ts";
 import { buildM9PracticalGuidance } from "./m9-practical-guidance.ts";
@@ -380,7 +381,12 @@ function resolveAuthoritativeContext(
     ...temporaryConversation,
     maxTurns: 8,
     preferences: explicitPreferences,
-    m9Search: effectiveRequest.activeSearch,
+    m9Search: {
+      ...effectiveRequest.activeSearch,
+      ...(temporaryConversation.m9Search?.lastCollegeCodes?.length
+        ? { lastCollegeCodes: temporaryConversation.m9Search.lastCollegeCodes }
+        : {}),
+    },
     m9PendingTask: effectiveRequest.pendingTask ?? undefined,
   };
   const separated: SeparatedMentorContext = {
@@ -420,14 +426,59 @@ function buildM9EffectivePayload(
   separated: SeparatedMentorContext
 ): Pick<MentorResponse, "m9Effective"> {
   if (!request.m9Mode || !separated.effectiveRequest) return {};
+  const { lastCollegeCodes: _omitLast, ...cleanActiveSearch } = separated.effectiveRequest.activeSearch;
   return {
     m9Effective: {
       intent: separated.effectiveRequest.intent,
-      activeSearch: separated.effectiveRequest.activeSearch,
+      activeSearch: cleanActiveSearch,
       operations: separated.effectiveRequest.operations,
       explicitCurrentFilters: separated.effectiveRequest.explicitCurrentFilters,
     },
   };
+}
+
+function buildContextualFollowUps(input: {
+  signal: ReturnType<typeof detectM9Stage3Handoff>;
+  question: string;
+  separated: SeparatedMentorContext;
+  language: "ta" | "en";
+  turnCount: number;
+  sessionStore: MentorSessionStore;
+  sessionId?: string;
+}): string[] {
+  const { signal, question, separated, language, turnCount, sessionStore, sessionId } = input;
+  if (turnCount >= 8) return [];
+  const currentMatchedIds = findMatchingStudentQaIds(question);
+  if (currentMatchedIds.length > 0) {
+    sessionStore.recordAskedQaIds(sessionId, currentMatchedIds);
+  }
+  const activeBranches = [
+    ...(signal.branch ? [signal.branch] : []),
+    ...((separated.explicitPreferences.branchInterest ?? "").split(",").map((b) => b.trim()).filter(Boolean)),
+  ];
+  const lastTopicLabel = [...separated.temporaryConversation.recentTurns]
+    .reverse()
+    .find((t) => t.role === "student" && t.topicLabel)?.topicLabel ?? null;
+  const qaMatches = selectContextualQaSuggestions({
+    question,
+    language,
+    activeIntent: separated.effectiveRequest?.intent ?? null,
+    activeBranches: [...new Set(activeBranches)],
+    activeColleges: signal.explicitCollegeCodes,
+    studentInterests: separated.explicitPreferences.interests ?? null,
+    excludedIds: sessionStore.getAskedQaIds(sessionId),
+    topicLabel: lastTopicLabel,
+    turnCount,
+    maxSuggestions: 3,
+  });
+  if (qaMatches.length > 0) return qaMatches;
+  return proposeM9FollowUps({
+    signal,
+    question,
+    preferences: separated.explicitPreferences,
+    language,
+    turnCount,
+  }).slice(0, 3);
 }
 
 function handleNonExplanationOrLimit(
@@ -661,34 +712,53 @@ function handleNonExplanationOrLimit(
     const unresolvedCollegeMention = m9HandoffEarly
       ? hasSpecificUnresolvedCollegeReference(minimizedQuestion, m9HandoffEarly.explicitCollegeCodes)
       : false;
-    const m9EarlyGrounding = request.m9Mode && m9HandoffEarly && context.selected_evidence.length === 0
-      ? buildM9DirectoryGrounding({ signal: m9HandoffEarly, question: minimizedQuestion, language })
-      : null;
-    const allowEarlyPractical =
-      request.m9Mode &&
-      m9HandoffEarly &&
-      !isSystemOrGeneralCollegeQuery &&
-      (m9HandoffEarly.explicitCollegeCodes.length > 0 ||
-        (routed.route === "INSUFFICIENT_EVIDENCE" && routed.insufficientReason === "UNSUPPORTED_FACT_DOMAIN"));
-    const m9EarlyPractical = allowEarlyPractical
-      ? buildM9PracticalGuidance({
-          question: rawEarlyQuestion,
-          language,
-          colleges: (m9EarlyGrounding?.directoryMatches ?? []).filter((college) =>
-            m9HandoffEarly.explicitCollegeCodes.includes(college.college_code)
-          ),
-          branchOverviews: m9EarlyGrounding?.branchOverviews ?? [],
-          hasUnresolvedCollegeReference: Boolean(unresolvedCollegeMention),
-          asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|career|jobs?|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி/i.test(rawEarlyQuestion),
-        })
-      : null;
-    const replyText = m9EarlyPractical?.reply ?? routed.canonicalAnswer ?? "";
-    const nextConv = recordServerTurn(
-      temporaryConversation,
-      minimizedQuestion,
-      replyText,
-      responseStatus
-    );
+  const lastCollegeCodes = temporaryConversation.m9Search?.lastCollegeCodes ?? [];
+  const hasCollegeAnaphora =
+    /\b(?:that\s+college|this\s+college|there)\b|அந்தக்?\s*கல்லூரி|இந்தக்?\s*கல்லூரி|அங்கு(?:ள்ள)?/i.test(minimizedQuestion);
+  const resolvedEarlyCollegeCodes = (() => {
+    const explicit = m9HandoffEarly?.explicitCollegeCodes ?? [];
+    if (explicit.length > 0) return explicit;
+    return hasCollegeAnaphora ? [...lastCollegeCodes] : [];
+  })();
+  const m9EarlyGrounding = request.m9Mode && m9HandoffEarly && context.selected_evidence.length === 0
+    ? buildM9DirectoryGrounding({
+        signal: { ...m9HandoffEarly, explicitCollegeCodes: resolvedEarlyCollegeCodes },
+        question: minimizedQuestion,
+        language,
+      })
+    : null;
+  const allowEarlyPractical =
+    request.m9Mode &&
+    m9HandoffEarly &&
+    !isSystemOrGeneralCollegeQuery &&
+    (resolvedEarlyCollegeCodes.length > 0 ||
+      (routed.route === "INSUFFICIENT_EVIDENCE" && routed.insufficientReason === "UNSUPPORTED_FACT_DOMAIN"));
+  const m9EarlyPractical = allowEarlyPractical
+    ? buildM9PracticalGuidance({
+        question: rawEarlyQuestion,
+        language,
+        colleges: (m9EarlyGrounding?.directoryMatches ?? []).filter((college) =>
+          resolvedEarlyCollegeCodes.includes(college.college_code)
+        ),
+        branchOverviews: m9EarlyGrounding?.branchOverviews ?? [],
+        hasUnresolvedCollegeReference: Boolean(unresolvedCollegeMention) && resolvedEarlyCollegeCodes.length === 0,
+        asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|career|jobs?|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி/i.test(rawEarlyQuestion),
+      })
+    : null;
+  const replyText = m9EarlyPractical?.reply ?? routed.canonicalAnswer ?? "";
+  const convWithLastCollege =
+    request.m9Mode && resolvedEarlyCollegeCodes.length > 0
+      ? {
+          ...temporaryConversation,
+          m9Search: { ...temporaryConversation.m9Search, lastCollegeCodes: resolvedEarlyCollegeCodes.slice(0, 2) },
+        }
+      : temporaryConversation;
+  const nextConv = recordServerTurn(
+    convWithLastCollege,
+    minimizedQuestion,
+    replyText,
+    responseStatus
+  );
     sessionStore.saveTurn(request.sessionId, nextConv);
     const allowEarlyHandoffActions = Boolean(
       request.m9Mode &&
@@ -732,12 +802,14 @@ function handleNonExplanationOrLimit(
       }),
       ...(request.m9Mode && m9HandoffEarly
         ? {
-            suggestedFollowUps: proposeM9FollowUps({
+            suggestedFollowUps: buildContextualFollowUps({
               signal: m9HandoffEarly,
               question: minimizedQuestion,
-              preferences: separated.explicitPreferences,
+              separated,
               language,
               turnCount: nextConv.turnCount,
+              sessionStore,
+              sessionId: request.sessionId,
             }),
           }
         : {}),
@@ -1173,12 +1245,14 @@ async function explainWithMentorCore(
         includeReset: temporaryConversation.turnCount >= 1,
         extraActions: extraM9Actions,
       }),
-      suggestedFollowUps: proposeM9FollowUps({
+      suggestedFollowUps: buildContextualFollowUps({
         signal: m9Handoff,
         question: minimizedQuestion,
-        preferences: separated.explicitPreferences,
+        separated,
         language,
         turnCount: nextConv.turnCount,
+        sessionStore,
+        sessionId: request.sessionId,
       }),
       officialEscalation: null,
       conversationState: nextConv,
@@ -1568,7 +1642,7 @@ async function explainWithMentorCore(
               (sentence) =>
                 /first.year|year.one|முதல(?:ாம்)?\s*(வருட|ஆண்ட)/i.test(sentence) &&
                 /teach|taught|கற்றுக்கொ|கற்பி/i.test(sentence) &&
-                !/\bnot\b|cannot|முடியாது|இல்லை/i.test(sentence)
+                !/\b(?:not|cannot|ask|check|verify|whether|what)\b|முடியாது|இல்லை|கேட்க|சரிபார்க்க|என்ன/i.test(sentence)
             )
         ) {
           throw new UnsafeModelOutputError("Unsupported teaching sequence", "OTHER_VALIDATOR_ERROR");
@@ -1596,8 +1670,18 @@ async function explainWithMentorCore(
       );
     }
 
+    const convToSave =
+      request.m9Mode && m9Handoff && m9Handoff.explicitCollegeCodes.length > 0
+        ? {
+            ...temporaryConversation,
+            m9Search: {
+              ...temporaryConversation.m9Search,
+              lastCollegeCodes: m9Handoff.explicitCollegeCodes.slice(0, 2),
+            },
+          }
+        : temporaryConversation;
     const nextConv = recordServerTurn(
-      temporaryConversation,
+      convToSave,
       minimizedQuestion,
       reply,
       responseStatus
@@ -1638,12 +1722,14 @@ async function explainWithMentorCore(
       }),
       ...(request.m9Mode && m9Handoff
         ? {
-            suggestedFollowUps: proposeM9FollowUps({
+            suggestedFollowUps: buildContextualFollowUps({
               signal: m9Handoff,
               question: minimizedQuestion,
-              preferences: separated.explicitPreferences,
+              separated,
               language,
               turnCount: nextConv.turnCount,
+              sessionStore,
+              sessionId: request.sessionId,
             }),
           }
         : {}),
@@ -1731,12 +1817,14 @@ async function explainWithMentorCore(
       }),
       ...(request.m9Mode && m9Handoff
         ? {
-            suggestedFollowUps: proposeM9FollowUps({
+            suggestedFollowUps: buildContextualFollowUps({
               signal: m9Handoff,
               question: minimizedQuestion,
-              preferences: separated.explicitPreferences,
+              separated,
               language,
               turnCount: nextConv.turnCount,
+              sessionStore,
+              sessionId: request.sessionId,
             }),
           }
         : {}),

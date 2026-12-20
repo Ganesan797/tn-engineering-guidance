@@ -292,6 +292,15 @@ export function routeMentorRequest(
   // 6. Deterministic branch/programme listing for a governed college
   if (BRANCH_LIST_QUERY_RE.test(question)) {
     const resolved = resolveCollegeForBranchList(question, context);
+    const hasCollegeOrCodeContext =
+      Boolean(resolved.meta) ||
+      resolved.requestedUnknown ||
+      /\b(?:at|in|of|does|college|institute|university|campus)\b|கல்லூரி/i.test(question);
+    const isOpenCareerBranchExplore =
+      !resolved.meta &&
+      !resolved.requestedUnknown &&
+      /\b(?:explore|interest|interested|like|enjoy|suitable|fit|career|start)\b|ஆர்வம்|பிடிக்கும்|ஆராய/i.test(question);
+    if (hasCollegeOrCodeContext && !isOpenCareerBranchExplore) {
     if (resolved.requestedUnknown) {
       return {
         route: "INSUFFICIENT_EVIDENCE",
@@ -322,13 +331,14 @@ export function routeMentorRequest(
           : `${resolved.meta.name} (${resolved.meta.code}, ${resolved.meta.district}) — ${offerings.length} governed programmes: ${offerings.map((o) => `${o.programmeName} (${o.programmeCode})`).join(", ")}.`,
       };
     }
-    return {
-      route: "INSUFFICIENT_EVIDENCE",
-      insufficientReason: "NO_SELECTED_CONTEXT",
-      canonicalAnswer: ta
-        ? "படிப்புகளின் பட்டியலைப் பார்க்க ஒரு கல்லூரியின் பெயர் அல்லது குறியீட்டைத் தேர்ந்தெடுக்கவும்."
-        : "Please specify or select a governed college name or code to list its programmes.",
-    };
+      return {
+        route: "INSUFFICIENT_EVIDENCE",
+        insufficientReason: "NO_SELECTED_CONTEXT",
+        canonicalAnswer: ta
+          ? "படிப்புகளின் பட்டியலைப் பார்க்க ஒரு கல்லூரியின் பெயர் அல்லது குறியீட்டைத் தேர்ந்தெடுக்கவும்."
+          : "Please specify or select a governed college name or code to list its programmes.",
+      };
+    }
   }
 
   // 7. Unsupported factual domains -> INSUFFICIENT_EVIDENCE (never substitute cutoff data)
@@ -409,8 +419,13 @@ export function routeMentorRequest(
   // Allow general academic branch-vs-branch questions (e.g. "ECE vs EEE") even with 1 item selected.
   const isAcademicBranchComparison =
     /\b(ece|eee|cse|mech|civil|it)\b.*(vs|வித்தியாசம்)/i.test(question);
+  const isHowToCompareConcept =
+    Boolean(request.m9Mode) &&
+    context.selected_evidence.length === 0 &&
+    /\bhow\s+(?:do|can|should)\s+i\s+compare\b|எப்படி\s*ஒப்பி/i.test(question);
   const isCompareRequest =
     !isAcademicBranchComparison &&
+    !isHowToCompareConcept &&
     (request.intent === "COMPARE_SELECTED_OPTIONS" ||
       /\bcompare\b.*(selected|options|colleges)|ஒப்பிடு/i.test(question));
   if (isCompareRequest && context.selected_evidence.length < 2) {
