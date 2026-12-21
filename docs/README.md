@@ -1,20 +1,20 @@
 # Documentation guide
 
-For the owner-facing runtime, services, commands and maintenance inventory, see the [Project technical handbook](operations/technical_handbook.md) (reviewed against `origin/main` on 2026-12-20).
+For the owner-facing runtime, services, commands and maintenance inventory, see the [Project technical handbook](operations/technical_handbook.md) (code baseline `46be59e`, operational review 2026-12-21).
 
 For controlled admission-year and counselling-round maintenance, use the [Annual TNEA update runbook](operations/annual_update_runbook.md). It illustrates a 2026-to-2027 transition without claiming unpublished 2027 facts.
 
-**Current planning (2026-12-18):** [M7 Wave 2 five-student feedback](planning/m7_wave_2_5student_feedback_report_v1.md) and the [single P0 sequential implementation plan](planning/m7_wave_2_implementation_plan_v1.md) record the Wave 2 follow-up. SF-01 is separately owner-authorized and in progress; SF-02–SF-06 remain `PLANNED` and not authorized. See [Project Status](../PROJECT_STATUS.md) for the later integrated M10 engineering state and separate owner, pilot-access and student-AI gates; older snapshots below are preserved as historical records.
+**Current planning (2026-12-21):** [M7 Wave 2 five-student feedback](planning/m7_wave_2_5student_feedback_report_v1.md) and the [single P0 sequential implementation plan](planning/m7_wave_2_implementation_plan_v1.md) record the Wave 2 follow-up. SF-01–SF-05 are owner accepted with documented limitations where applicable; SF-06 remains `PLANNED / NOT_AUTHORIZED`. See [Project Status](../PROJECT_STATUS.md) for exact decisions, integrated M10 engineering state, and separate owner, pilot-access and student-AI gates; older snapshots below are historical records.
 
-**Current baseline (2026-12-10):** See [Project Status](../PROJECT_STATUS.md) (`main` at `8e0873dd07afa55e9380696717aed8d74aeae0ea`) for the current integrated state (UX Modernization, M7 Mobile UX Cleanup, Batch 1 + 2A branch explanations, and M8-T09A + U1–U6 fee/concession/TFC Mentor guidance).
+**Historical integrated snapshot (2026-12-10):** `main` was at `8e0873dd07afa55e9380696717aed8d74aeae0ea` with UX Modernization, M7 Mobile UX Cleanup, Batch 1 + 2A branch explanations, and M8-T09A + U1–U6 fee/concession/TFC Mentor guidance. See [Project Status](../PROJECT_STATUS.md) for current state.
 
 **Historical M4 experience baseline (2026-11-15):** `f3c83d6499302bd49d8a33d4d067437e86cfba61` on `origin/main`. `M4_ACCEPTANCE = PASS`; `M4_TECHNICAL_CLOSEOUT = COMPLETE`; `M0_M4_EXPERIENCE_REFINEMENT = PASS`. Full test baseline 333/333 PASS; typecheck PASS. Governance remains 41 approved profiles / 116 codes; 38 identity, 26 delivery-variant, five evidence and six scope holds; family navigation INACTIVE. `REAL_STUDENT_VALIDATION = NOT_RUN`. Acceptance tag `v0.4.0-m4-acceptance` remains at `7458cc8`; no tag movement. Milestone M5 is in a bounded planning and authorization-reconciliation state.
 
 Start with [Project Status](../PROJECT_STATUS.md) for the project state and [Current execution plan](planning/current_execution_plan.md) for the single current task map, owners, dependencies, authorization and next decisions.
 
-The current M4 authority is the [Option A owner decision](../review-evidence/m4-bounded-pilot/comprehensive-41-owner-decision.md). It accepts 41 programme-level bilingual profiles. The technical closeout links the unchanged 35-profile catalogue blob to the six existing immutable copies while retaining the nine exact college-offering associations, all holds and inactive family navigation. The [directory package](../experiments/m4-governance-census/directory-candidates-2026/README.md) remains dated source evidence, not current availability or admission evidence.
+**Historical M4 authority:** The [Option A owner decision](../review-evidence/m4-bounded-pilot/comprehensive-41-owner-decision.md) accepted 41 programme-level bilingual profiles. The technical closeout linked the unchanged 35-profile catalogue blob to the six existing immutable copies while retaining the nine exact college-offering associations, all holds and inactive family navigation. The [directory package](../experiments/m4-governance-census/directory-candidates-2026/README.md) remains dated source evidence, not current availability or admission evidence.
 
-The guided journey remains primary; governed Q&A is optional exploration. M2, M3 and M4 retain their recorded bounded acceptance. `REAL_STUDENT_VALIDATION = NOT_RUN`, pilot readiness is not approved, M5 is in planning reconciliation, Gemini remains paused and future conversational work remains separate from the frozen roadmap.
+**Historical M4-era note:** The guided journey remained primary; governed Q&A was optional exploration. M2, M3 and M4 retained their recorded bounded acceptance. At that time `REAL_STUDENT_VALIDATION = NOT_RUN`, pilot readiness was not approved, M5 was in planning reconciliation, Gemini was paused and future conversational work was separate from the frozen roadmap. Current gates are in [Project Status](../PROJECT_STATUS.md).
 
 ## Milestone M5 Planning & Identity Records
 

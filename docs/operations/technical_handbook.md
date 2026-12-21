@@ -48,7 +48,7 @@ Key year-dependent inputs include [admission year constant](../../src/domain/con
 
 ### Service dashboards and recovery
 
-Dashboard links below are provider entry points, **not evidence of access to Ganesan's account**. Review only the intended project/resource; record the date, plan, region, usage and invoice without copying keys or student content into the repository.
+Dashboard links below are provider entry points, **not evidence of access to the project owner's account**. Review only the intended project/resource; record the date, plan, region, usage and invoice without copying keys or student content into the repository.
 
 | Service and dashboard | Configuration, monitoring, expected cost | Failure and first recovery step |
 | --- | --- | --- |
@@ -115,7 +115,7 @@ The full test command is specified in [package.json](../../package.json); it inc
 
 ### Owner account-verification checklist
 
-`PENDING_VERIFICATION` — Ganesan must inspect the actual dashboards and record: (1) GitHub plan, repository visibility/collaborators, branch rules, Actions status, billing and recovery access; (2) Render service plan/region, linked branch, auto-deploy policy, live SHA, Environment variable **names and enabled/disabled states**, logs, usage, billing and rollback option; (3) Gemini project/key association, model, tier, RPM/TPM/RPD, usage, invoice, project spend cap and minors/provider terms; (4) Azure Speech resource region/tier, Fast Transcription usage, quotas, charges, alerts and data-handling terms; (5) Upstash database region/plan, current-month commands/storage/cost, voice quota key, budget and recovery access. Confirm which person receives alerts and can rotate each secret. Record conclusions without credential values.
+`PENDING_VERIFICATION` — The project owner must inspect the actual dashboards and record: (1) GitHub plan, repository visibility/collaborators, branch rules, Actions status, billing and recovery access; (2) Render service plan/region, linked branch, auto-deploy policy, live SHA, Environment variable **names and enabled/disabled states**, logs, usage, billing and rollback option; (3) Gemini project/key association, model, tier, RPM/TPM/RPD, usage, invoice, project spend cap and minors/provider terms; (4) Azure Speech resource region/tier, Fast Transcription usage, quotas, charges, alerts and data-handling terms; (5) Upstash database region/plan, current-month commands/storage/cost, voice quota key, budget and recovery access. Confirm which person receives alerts and can rotate each secret. Record conclusions without credential values.
 
 **Access check:** inspect `M9_PUBLIC_PREVIEW_ENABLED`, `M9_OWNER_ENABLED`, `MENTOR_QA_ENABLED`, `MENTOR_QA_PROVIDER`, `MENTOR_STAGING_AUTHORIZED` and the owner-secret presence in Render. Test the intended restricted boundary from a signed-out browser under the appropriate authorization; do not infer it from `noindex, nofollow`, an invite-only URL or a status statement. The code can open M9 preview by default on Render when both M9 and Mentor flags are enabled (see [access logic](../../scripts/mvp-server.mjs)); the live setting is unverified. `noindex, nofollow` is a crawler instruction, **not authentication**.
 
