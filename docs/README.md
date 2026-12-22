@@ -1,5 +1,29 @@
 # Documentation guide
 
+## Start here: five living documents
+
+| Document | Update when… |
+| --- | --- |
+| [Root README](../README.md) | Student-visible capabilities, stack or local commands change. |
+| [Project Status](../PROJECT_STATUS.md) | A decision, verified source/deployed SHA, acceptance gate, test result or pilot limitation changes. Preserve dated evidence below the current summary. |
+| [This guide](README.md) | The documentation map or maintenance rule changes. |
+| [Technical handbook](operations/technical_handbook.md) | Runtime, service configuration, quotas, monitoring or recovery procedures change. Mark account settings pending until checked. |
+| [Annual TNEA update runbook](operations/annual_update_runbook.md) | The controlled official-source, year transition, validation or release procedure changes. |
+
+Keep these five current for their respective subjects. Do not rewrite frozen contracts or remove historical decisions to make a summary shorter. The [current execution plan](planning/current_execution_plan.md) holds task sequencing and owner gates.
+
+## Authority and preserved evidence
+
+- **Frozen product:** [Mission](product/product_mission.md), [Student Journey](product/student_journey_v1.md) and [Input/Output contract](product/student_input_output_v1.md).
+- **Architecture and governed data:** [architecture/](architecture/), [M5 contract](planning/m5_contract_spec_v1.md), [D5 methodology](planning/m5_derived_methodology_spec_v1.md), acceptance manifests and source records in [planning/](planning/).
+- **Dated review history:** [planning/](planning/), [content/](content/), [research/](research/), [experiments/](experiments/), [observation/](observation/) and repository [review-evidence/](../review-evidence/). A dated report describes its own baseline; it does not override newer accepted decisions.
+
+Run `npm run check:docs` from the repository root to verify local links and credential patterns in the five living documents. Historical documents retain their original content and are outside this recurring check.
+
+<details>
+<summary>Earlier documentation index and milestone snapshots (preserved)</summary>
+
+
 For the owner-facing runtime, services, commands and maintenance inventory, see the [Project technical handbook](operations/technical_handbook.md) (code baseline `46be59e`, operational review 2026-12-21).
 
 For controlled admission-year and counselling-round maintenance, use the [Annual TNEA update runbook](operations/annual_update_runbook.md). It illustrates a 2026-to-2027 transition without claiming unpublished 2027 facts.
@@ -69,3 +93,5 @@ The original [A01–A07 V1 response](content/awareness/student_pov_awareness_bat
 ## Adding documents
 
 Place new work in the matching folder and link review-ready content from this index. Keep descriptive filenames and version suffixes. Update repository references when a file moves, including code or data that loads a document. Keep PROJECT_STATUS.md at the repository root as the current project entry point.
+
+</details>

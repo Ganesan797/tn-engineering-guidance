@@ -1,5 +1,25 @@
 # TN Engineering Guidance — Project Status
 
+## Current state (2026-12-21)
+
+| Control | Verified state |
+| --- | --- |
+| Latest source baseline | `origin/main = dbae5d7fc5c5d2bd316350b532dbf878e9c922ee` before this DOC-06 review branch. |
+| Deployed SHA | `PENDING_VERIFICATION`. The last read-only `/api/version` request timed out; source integration does not establish a Render deployment. |
+| Product | Tamil-first guided learning, governed 300-college / 2,628-offering discovery, deterministic eligibility/cutoff, labelled 2024–2026 derived historical comparison, manual shortlist, optional Mentor and voice paths. No admission prediction or automatic choice ordering. |
+| Completed milestones | M0–M6 have recorded acceptance. M10 engineering evaluation recorded 16/16 primary conversations and 8/8 held-out PASS; its final owner pilot walkthrough/closure remains pending. These are separate from student validation. |
+| M7 student feedback | Wave 1 validation remains `IN_PROGRESS`. Five Wave 2 qualitative accounts informed SF-01–SF-06. SF-01–SF-05 are `OWNER_ACCEPTED` with documented limitations where applicable; SF-06 is `PLANNED / NOT_AUTHORIZED`. See the [Wave 2 tracker](docs/planning/m7_wave_2_implementation_plan_v1.md). |
+| Publication and privacy | `PUBLICATION = NOT_AUTHORIZED`; real-student Gemini access remains unauthorized pending provider/minors/privacy review. `ONEDRIVE_PRIVACY_STATUS = OPEN`. Voice student validation is not established as complete. |
+| Latest engineering checks | DOC-06 review branch from `dbae5d7`: strict typecheck PASS; complete offline test list `562/562 PASS` with bounded runner concurrency (`--test-concurrency=2`); `check:docs` passed for five living files with 257 local links and zero credential-pattern matches. The default-concurrency `npm test` run stalled under local process load and was stopped; the same test list passed with bounded concurrency. These checks do not verify the deployed build. The earlier SF-05 candidate had `540/540` PASS at `1de566e1e458060bd20452fc2eca58d8ab7b8da1`. |
+
+**Pending owner actions:** Authorize SF-06 separately; complete the M10 owner phone walkthrough; verify live Render SHA and access flags, provider terms/costs, media rights and physical-device video; close the carried-forward SF-02/03/04 validation gates and decide on student revalidation. No documentation change grants deployment, public AI access or new admission-year authority.
+
+This file keeps its dated decisions below for audit. Read the table above and the [current execution plan](docs/planning/current_execution_plan.md) for present status; headings such as “current” inside the archive describe their original date.
+
+<details>
+<summary>Historical decisions and dated status snapshots (preserved)</summary>
+
+
 ## Current planning — M7 Wave 2 feedback follow-up (2026-12-18)
 
 Five qualitative student accounts `S01`–`S05` are recorded in the [Wave 2 report](docs/planning/m7_wave_2_5student_feedback_report_v1.md), separate from Wave 1. The owner assigns **P0 to every correction task SF-01–SF-06** and requires sequential, individually authorized execution; the [single implementation plan](docs/planning/m7_wave_2_implementation_plan_v1.md) records each task and gate. `SF-01 = OWNER_ACCEPTED` (`8593c84` / handover `c69406a9728a2d72f6f331e2a8a4901dd911a860`); `SF-02 = OWNER_ACCEPTED` (`202dabfb9e76e51df8ca2c34b03999215471a146`, frozen); `SF-03 = OWNER_ACCEPTED` (`a9f4cf017292fcf3e5417802ef88d71253a7a446` / `28c1b61be3ce699811a42700f39f023cc703cdca`, frozen, manual walkthrough deferred to **SF-06**); **`SF-04 = OWNER_ACCEPTED`** (`ACCEPT_WITH_DOCUMENTED_LIMITATIONS` on 2026-12-19; execution owner: `Antigravity`; implementation **frozen** on `feat/m7-sf04-ai-response-performance` at `6b5113777ef446b5b140725375bf8d95d6daca31` / handover `9049c3cfc36f4c7e3e632f10ced2ee404e7973c4`, `FULL_REGRESSION = 538/538 PASS` — see [SF-04 Verification Record](docs/planning/m7_sf04_verification_v1.md)); **`SF-05 = OWNER_ACCEPTED`** (`ACCEPT_WITH_DOCUMENTED_LIMITATIONS` on 2026-12-19; execution owner: `Antigravity`; implementation **frozen** at `1de566e1e458060bd20452fc2eca58d8ab7b8da1` on `feat/m7-sf05-orientation-video`, `FULL_REGRESSION = 540/540 PASS`, `TYPECHECK = PASS`, HTTP `206` Range streaming, `preload="none"`, `ta`/`en` WebVTT subtitles & `/assets/transcript-ta|en.txt` text alternatives served without restoring the removed homepage drawer; main integration conditionally authorized — see [SF-05 Verification Record](docs/planning/m7_sf05_verification_v1.md)); `SF-06 = PLANNED / NOT_AUTHORIZED`. Mandatory final integrated validation, Gemini media rights check, physical-device video/VTT playback, SF-02/03/04 carried-forward gates, and student revalidation remain retained. M10's 16/16 engineering result and integrated product remain intact; the recorded final owner walkthrough/closure decision is still pending. Wave 1 formal student-validation work remains `IN_PROGRESS`; five Wave 2 accounts are feedback, not a new validation pass. `PUBLICATION = NOT_AUTHORIZED`; `ONEDRIVE_PRIVACY_STATUS = OPEN`; provider/minors/privacy requirements remain open. No deployment, public publication, SF-06 start, or access change follows without separate authorization.
@@ -789,3 +809,5 @@ Historical test counts below and above refer to their named milestones. The boun
 ## Next review point
 
 M3 bounded acceptance is PASS at `f545e01c0091f4722a427d0bfb1772a60615bbfe`; the M4 discovery contract is approved for planning only. Next, prepare the separately tasked data-governance feasibility census. T04 remains mandatory later before pilot readiness under the October 11 amendment. Live LLM and conversational work remain separate and authorization-controlled.
+
+</details>

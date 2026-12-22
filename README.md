@@ -1,8 +1,41 @@
 # TN Engineering Guidance
 
-A deterministic, source-backed 2026 engineering-admission guidance MVP for a five-college Tamil Nadu pilot.
+Tamil-first engineering education and TNEA guidance for students starting with little admission knowledge. The site supports guided learning before personal comparison; admission rules and governed evidence remain deterministic, missing facts stay unknown, and students control their choice order. See the frozen [Product Mission](docs/product/product_mission.md) and [Student Journey](docs/product/student_journey_v1.md).
 
-## Current Project Phase
+## Current product and status
+
+- Guided Tamil/English entry, branch learning, college exploration, a cutoff calculator, factual historical comparison and a manually ordered shortlist. The governed 2026 directory covers **300 colleges and 2,628 offerings**; historical figures are labelled derived provisional-allotment observations, not official closing cutoffs or admission predictions.
+- The optional Mentor uses reviewed knowledge and governed TNEA facts, with bounded Gemini explanation when enabled. Optional speech-to-text uses Azure Speech and a separate Upstash-backed voice quota when configured. These paths have access, privacy and provider-compliance gates; real-student Gemini use and publication are not authorized by the repository documentation.
+- The M7 Wave 2 SF-01–SF-05 changes are owner accepted with documented limitations. SF-06 integrated validation is planned and requires separate authorization. Current decisions, acceptance evidence and the distinction between source and deployed SHAs are in [Project Status](PROJECT_STATUS.md).
+
+## Technology and local checks
+
+Node.js `>=22.6.0`, native HTTP/ESM and TypeScript power the server. There is no application framework or runtime package dependency. GitHub hosts source and review; the restricted pilot has used Render. Gemini, Azure Speech and Upstash Redis are optional service integrations; current cloud settings and costs need account verification. See the [technical handbook](docs/operations/technical_handbook.md).
+
+```powershell
+npm ci
+npm run check:docs
+npm run typecheck
+npm test
+npm start
+```
+
+Open `http://127.0.0.1:3000/` locally. `GET /api/version` reports the served commit when resolvable; it is not a dependency-health endpoint. Do not put real student data or credentials in local tests.
+
+## Essential documents
+
+- [Documentation guide](docs/README.md) — living documents, frozen contracts and historical evidence.
+- [Current execution plan](docs/planning/current_execution_plan.md) — task sequence and owner gates.
+- [Annual TNEA update runbook](docs/operations/annual_update_runbook.md) — source acquisition, review, validation and release for a new admission year.
+- [Technical handbook](docs/operations/technical_handbook.md) — architecture, services, monitoring and recovery.
+
+## Historical M1 snapshot (preserved)
+
+The following notes describe the earlier five-college local pilot. Use [Project Status](PROJECT_STATUS.md) for current scope.
+
+<details>
+<summary>Earlier local pilot instructions and limitations</summary>
+
 
 M0/M1 and bounded M2/M3 are accepted. M4-A1 is accepted for synthetic fixtures. The owner has authorized the synthetic-only M4-A2/A3 review journey at `/journey?step=explore` (Tamil default; add `&lang=en` for English). It supports branch-first and college-first exploration, evidence and next actions. Real-data ingestion and profile publication await separate approval. Gemini remains paused; the Live LLM Gate remains partial. See [Project Status](PROJECT_STATUS.md) for current scope and expansion gates.
 
@@ -73,3 +106,5 @@ Only the explicitly labelled `/demo` path links to ELIGIBLE, INELIGIBLE, NEEDS_R
 - Vacancy, sanctioned-intake, and quota-vacancy guidance remains unknown until separately sourced authoritative `AdmissionSeatFact` snapshots are published and ingested.
 - There is no admission probability, ranking, historical prediction, AI/LLM recommendation, authentication, saved profile, database, or deployment configuration.
 - The local server is development/demo tooling, not production infrastructure.
+
+</details>
