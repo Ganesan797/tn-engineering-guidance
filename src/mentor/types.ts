@@ -51,6 +51,22 @@ export interface ActiveFilterContext {
 export type M9SlotOperation = "SET" | "REPLACE" | "CLEAR" | "KEEP" | "UNSPECIFIED";
 export type M9Intent = "EDUCATIONAL_EXPLORATION" | "COLLEGE_EVIDENCE" | "DIRECTORY_SEARCH" | "HISTORICAL_COMPARISON" | "CANONICAL_RULE" | "CLARIFICATION";
 export type M9PendingSlot = "district" | "branch" | "institutionType" | "cutoff" | "community" | "college" | "programme" | "metricType";
+export interface MentorComparisonOptionState {
+  readonly collegeCode?: string;
+  readonly institutionType?: "GOVERNMENT" | "AIDED" | "SFC" | "UNIVERSITY" | "CONSTITUENT";
+  readonly branchCode?: string;
+}
+
+export interface MentorComparisonContext {
+  readonly options: readonly MentorComparisonOptionState[];
+  readonly kind:
+    | "C01_SAME_BRANCH"
+    | "C02_DIFFERENT_BRANCHES"
+    | "C03_CROSS_COLLEGE_BRANCH"
+    | "C04_REGULAR_AIDED_SS"
+    | "C05_HISTORICAL";
+}
+
 export interface M9SearchState {
   readonly district?: string;
   /** Explicit multi-district scope retained separately; never coerced to one district. */
@@ -59,6 +75,8 @@ export interface M9SearchState {
   readonly institutionType?: string;
   /** Public governed 4-digit college codes referenced in the previous turn for anaphora ("that college"). */
   readonly lastCollegeCodes?: readonly string[];
+  /** Non-sensitive governed comparison context retained across follow-up turns (never stores marks/community). */
+  readonly comparisonContext?: MentorComparisonContext;
 }
 /** Only non-sensitive intent and governed search slots are retained for the bounded session. */
 export interface M9PendingTask {

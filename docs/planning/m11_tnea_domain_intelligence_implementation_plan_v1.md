@@ -2,7 +2,7 @@
 
 - **Proposed Milestone ID:** `M11`
 - **Milestone Plan Status:** `OWNER_ACCEPTED` (accepted `2026-12-22`, baseline doc commit `89b6ebde09870f8fa2a23bc06c4b80ccb9705a25`)
-- **Milestone Execution Status:** `M11-T01 = OWNER_ACCEPTED` (`7913f24c19448309efb93b1b06ca1b761262c0e3`); `M11-T02 = OWNER_ACCEPTED` (`443c7001` / handover `1065237c`); **`GATE_A = PASS` & `M11-T03 = OWNER_ACCEPTED`** (`e1ef22c8f4debe1e36254eac064de87615abb88f`); **`M11-T04 = AUTHORIZED / IN_PROGRESS (P0)`** (`feat/m11-t04-college-branch-comparison`); `M11-T05`–`M11-T07 = PLANNED / NOT_AUTHORIZED`
+- **Milestone Execution Status:** `M11-T01 = OWNER_ACCEPTED` (`7913f24c19448309efb93b1b06ca1b761262c0e3`); `M11-T02 = OWNER_ACCEPTED` (`443c7001` / handover `1065237c`); `GATE_A = PASS` & `M11-T03 = OWNER_ACCEPTED` (`e1ef22c8` / handover `f268d7b0`); **`M11-T04 = READY_FOR_OWNER_ACCEPTANCE (P0)`** (`feat/m11-t04-college-branch-comparison`); `M11-T05`–`M11-T07 = PLANNED / NOT_AUTHORIZED`
 - **Owner Implementation Priority Decision (`2026-12-22`):** **P0 mandatory implementation requirement for all ten confirmed M11 gaps** (`GAP-01`, `GAP-02`, `GAP-03`, `GAP-04A`, `GAP-04B`, `GAP-05`, `GAP-06`, `GAP-07`, `GAP-08`, `GAP-09`). No gap may be deferred as an optional enhancement; M11 acceptance requires verified closure of all ten gaps. Original T01 diagnostic severity ratings (`3` P0, `6` P1, `1` P2) and frozen T01 evaluation evidence are preserved unchanged for historical traceability.
 - **Document Date:** `2026-12-22`
 - **Verified Repository Baseline (`origin/main`):** `5c8934407d99f8b509520ca35513423257324295`
@@ -63,7 +63,7 @@ M11 follows the project's established single-cycle task workflow:
 | `M11-T01` | Domain Research and Baseline Assessment | Owner authorization of M11-T01 | 40-turn multilingual domain benchmark + baseline gap report | `OWNER_ACCEPTED` |
 | `M11-T02` | Official TNEA Knowledge Enrichment | `M11-T01` (OWNER_ACCEPTED) | Verified bilingual procedural, financial, eligibility & post-allotment knowledge cards (`K01`–`K12`, [T02 Verification](m11_t02_verification_v1.md)) | `OWNER_ACCEPTED` (`443c7001`, P0) |
 | `M11-T03` | Governed Admission Data Integration | `M11-T01` (OWNER_ACCEPTED) | Deterministic multi-year/multi-round/7.5% retrieval, general held-data governance & Gate A PASS ([T03 Verification](m11_t03_verification_v1.md)) | `OWNER_ACCEPTED` (`e1ef22c8`, P0) |
-| `M11-T04` | College and Branch Comparison | `M11-T02`, `M11-T03` (OWNER_ACCEPTED) | Neutral evidence-backed college/branch comparison including Regular/Aided/SS distinctions | `AUTHORIZED / IN_PROGRESS (P0)` |
+| `M11-T04` | College and Branch Comparison | `M11-T02`, `M11-T03` (OWNER_ACCEPTED) | Neutral evidence-backed college/branch comparison (`C01`–`C07`, Regular/Aided/SS, multi-turn continuity, [T04 Verification](m11_t04_verification_v1.md)) | `READY_FOR_OWNER_ACCEPTANCE (P0)` |
 | `M11-T05` | Practical Counselling Decision Support | `M11-T02`, `M11-T03` (OWNER_ACCEPTED) | Situation-specific counselling guidance, affordability awareness, shortlist/order review & pathway awareness | `PLANNED / NOT_AUTHORIZED` |
 | `M11-T06` | Integrated AI Student Experience | `M11-T04`, `M11-T05` (OWNER_ACCEPTED) | Unified integration into AI Mentor, Q&A catalogue, contextual follow-ups & deterministic tools | `PLANNED / NOT_AUTHORIZED` |
 | `M11-T07` | Acceptance and Student Validation | `M11-T06` (OWNER_ACCEPTED) | Integrated domain/multilingual acceptance report, regression & mobile checks, owner gate (student validation separate) | `PLANNED / NOT_AUTHORIZED` |

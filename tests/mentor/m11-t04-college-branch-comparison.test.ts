@@ -1,0 +1,286 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { HISTORICAL_OBSERVATIONS, HistoricalRepository } from "../../src/m5/historical-data.ts";
+import {
+  MentorSessionStore,
+  buildCollegeBranchComparison,
+  explainWithMentorAsync,
+  type LlmContextPayload,
+  type MentorExplanationProvider,
+} from "../../src/mentor/index.ts";
+
+const MOCK_ENV = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
+const STAGING_ENV = {
+  MENTOR_QA_ENABLED: "1",
+  MENTOR_QA_PROVIDER: "gemini",
+  MENTOR_STAGING_AUTHORIZED: "1",
+  GEMINI_API_KEY: "test-key-must-not-be-called",
+};
+
+test("M11-T04 C01–C03: Same branch across colleges, different branches, and cross college+branch (TA, EN, Tanglish)", async () => {
+  const originalFetch = globalThis.fetch;
+  let externalCalls = 0;
+  globalThis.fetch = (async () => {
+    externalCalls += 1;
+    throw new Error("Deterministic T04 comparisons must not call external LLM");
+  }) as typeof fetch;
+
+  try {
+    // C01: GCT CSE vs PSG Tech CSE (EN)
+    const c01En = await explainWithMentorAsync(
+      { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Compare GCT CSE vs PSG Tech CSE" },
+      { env: STAGING_ENV }
+    );
+    assert.equal(c01En.route, "DETERMINISTIC");
+    assert.ok(c01En.reply.includes("2005") && c01En.reply.includes("2006"));
+    assert.ok(c01En.reply.includes("1. Options compared (") && c01En.reply.includes("5. Unknown / unverified here") && c01En.reply.includes("6. Practical next steps:"));
+
+    // C01: CEG ECE vs MIT ECE (TA)
+    const c01Ta = await explainWithMentorAsync(
+      { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "ta", question: "CEG ECE மற்றும் MIT ECE இரண்டையும் ஒப்பிட்டுச் சொல்லுங்க" },
+      { env: STAGING_ENV }
+    );
+    assert.equal(c01Ta.route, "DETERMINISTIC");
+    assert.ok(c01Ta.reply.includes("(1") && c01Ta.reply.includes("(4"));
+    assert.ok(c01Ta.reply.includes("1. ஒப்பிடப்படும் விருப்பங்கள் (") && c01Ta.reply.includes("5. இங்கு சரிபார்க்கப்படாதவை"));
+
+    // C01: Govt Mechanical vs Private Mechanical (EN)
+    const c01Type = await explainWithMentorAsync(
+      { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Compare Government college Mechanical vs private college Mechanical" },
+      { env: STAGING_ENV }
+    );
+    assert.equal(c01Type.route, "DETERMINISTIC");
+    assert.ok(c01Type.reply.includes("Government") && c01Type.reply.includes("Self-Financing"));
+
+    // C01 / M11-J01-T3: PSG Tech (2006) vs PSG iTech (2377) distinct colleges
+    const j01t3 = buildCollegeBranchComparison({
+      question: "PSG Tech (2006) மற்றும் PSG iTech (2377) இரண்டும் ஒரே கல்லூரியா?",
+      language: "ta",
+    });
+    assert.equal(j01t3.handled, true);
+    assert.ok(j01t3.reply.includes("2006") && j01t3.reply.includes("2377") && j01t3.reply.includes("தனித்தனி TNEA கல்லூரிகள்"));
+
+    // C02: GCT ECE vs EEE (EN) + Autonomous syllabus boundary
+    const c02Gct = await explainWithMentorAsync(
+      { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Compare GCT ECE vs EEE" },
+      { env: STAGING_ENV }
+    );
+    assert.equal(c02Gct.route, "DETERMINISTIC");
+    assert.ok(c02Gct.reply.includes("2005") && c02Gct.reply.includes("Autonomous institutions frame their own syllabi"));
+
+    // C02: Mechanical vs Production & Biotechnology vs Biomedical
+    const mechProd = await explainWithMentorAsync(
+      { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Compare Mechanical vs Production Engineering" },
+      { env: STAGING_ENV }
+    );
+    assert.ok(mechProd.reply.includes("Mechanical") && mechProd.reply.includes("Production Engineering"));
+
+    const bioCmp = await explainWithMentorAsync(
+      { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "ta", question: "Biotechnology மற்றும் Biomedical Engineering வித்தியாசம் என்ன?" },
+      { env: STAGING_ENV }
+    );
+    assert.ok(bioCmp.reply.includes("BT") && bioCmp.reply.includes("BM"));
+
+    // C03: GCT ECE vs PSG Tech Mechanical + CEG Civil vs MIT Automobile + M11-J01-T1 (TA) + Govt EEE vs Private CSE
+    const c03GctPsg = await explainWithMentorAsync(
+      { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Compare GCT ECE vs PSG Tech Mechanical" },
+      { env: STAGING_ENV }
+    );
+    assert.ok(c03GctPsg.reply.includes("2005") && c03GctPsg.reply.includes("2006") && c03GctPsg.reply.includes("EC") && c03GctPsg.reply.includes("ME"));
+
+    const c03CegMit = await explainWithMentorAsync(
+      { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Compare CEG Civil vs MIT Automobile" },
+      { env: STAGING_ENV }
+    );
+    assert.ok(c03CegMit.reply.includes("CE") && c03CegMit.reply.includes("AU"));
+
+    const j01t1 = await explainWithMentorAsync(
+      { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "ta", question: "CEG மெக்கானிக்கல் மற்றும் CIT கோயம்புத்தூர் CSE — இந்த இரண்டையும் எப்படி ஒப்பிட்டுப் பார்ப்பது?" },
+      { env: STAGING_ENV }
+    );
+    assert.equal(j01t1.route, "DETERMINISTIC");
+    assert.ok(j01t1.reply.includes("(1") && j01t1.reply.includes("2007") && j01t1.reply.includes("ME") && j01t1.reply.includes("CS"));
+
+    const c03Type = await explainWithMentorAsync(
+      { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Compare Government college EEE vs private college CSE" },
+      { env: STAGING_ENV }
+    );
+    assert.ok(c03Type.reply.includes("EE") && c03Type.reply.includes("CS") && c03Type.reply.includes("Government") && c03Type.reply.includes("Self-Financing"));
+
+    assert.equal(externalCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("M11-T04 C04–C07: Regular/SS, Historical compatibility, Held-data exclusion, Student preferences, and Non-ranking", async () => {
+  // C04 / M11-J01-T2 (Tanglish): CEG CS Regular vs CS (SS)
+  const j01t2 = buildCollegeBranchComparison({
+    question: "CEG la CS regular kum CS (SS) kum enna difference? Syllabus vera irukkuma, fee adhigama?",
+    language: "ta",
+  });
+  assert.equal(j01t2.handled, true);
+  assert.equal(j01t2.kind, "C04_REGULAR_AIDED_SS");
+  assert.ok(j01t2.reply.includes("(CS)") && j01t2.reply.includes("(CM)") && j01t2.reply.includes("[Self-Supporting (SS)]"));
+
+  // C04 & C05 / M11-J07-T3: MIT (4) CS vs CM (SS) 2026 General R1 BC exact historical marks + source provenance
+  const j07t3 = await explainWithMentorAsync(
+    {
+      intent: "GENERAL_GUIDANCE",
+      m9Mode: true,
+      language: "en",
+      question: "Compare the 2026 General Round 1 BC cutoff for CSE at MIT Chromepet (code 4) — Regular (CS) versus Self-Supporting (CM).",
+    },
+    { env: MOCK_ENV }
+  );
+  const exactMitCs = HISTORICAL_OBSERVATIONS.getExactObservation({
+    year: 2026, stage: "PROVISIONAL_ALLOTMENT", round: "ROUND_1", quota: "GENERAL_ACADEMIC",
+    collegeCode: "4", programmeCode: "CS", allottedCategory: "BC",
+    metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+  })!;
+  const exactMitCm = HISTORICAL_OBSERVATIONS.getExactObservation({
+    year: 2026, stage: "PROVISIONAL_ALLOTMENT", round: "ROUND_1", quota: "GENERAL_ACADEMIC",
+    collegeCode: "4", programmeCode: "CM", allottedCategory: "BC",
+    metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+  })!;
+  assert.ok(j07t3.reply.includes(exactMitCs.derivedMinimumMark.toFixed(2)));
+  assert.ok(j07t3.reply.includes(exactMitCm.derivedMinimumMark.toFixed(2)));
+  assert.ok(j07t3.reply.includes(exactMitCs.sourceTitle) && j07t3.reply.includes(exactMitCs.locator));
+
+  // C05: Compatible multi-college historical comparison (GCT CSE vs PSG Tech CSE 2026 R1 BC)
+  const histCompat = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Compare GCT CSE vs PSG Tech CSE 2026 Round 1 BC cutoff" },
+    { env: MOCK_ENV }
+  );
+  const exactGctCs = HISTORICAL_OBSERVATIONS.getExactObservation({
+    year: 2026, stage: "PROVISIONAL_ALLOTMENT", round: "ROUND_1", quota: "GENERAL_ACADEMIC",
+    collegeCode: "2005", programmeCode: "CS", allottedCategory: "BC",
+    metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+  })!;
+  assert.ok(histCompat.reply.includes(exactGctCs.derivedMinimumMark.toFixed(2)));
+  assert.ok(histCompat.reply.includes("Derived Provisional Allotment Minimum Mark"));
+
+  // C05: Incompatible quota + community comparison -> explicit dimension compatibility notice
+  const incomp = buildCollegeBranchComparison({
+    question: "Compare GCT CSE 2026 General Academic BC vs 7.5% SC cutoff with PSG Tech CSE",
+    language: "en",
+  });
+  assert.equal(incomp.handled, true);
+  assert.ok(incomp.reply.includes("Dimension compatibility notice"));
+
+  // C05: College-only historical comparison without branch -> asks clarification, never defaults to CS
+  const noBranchHist = buildCollegeBranchComparison({
+    question: "Compare GCT vs PSG Tech 2026 BC cutoff",
+    language: "en",
+  });
+  assert.equal(noBranchHist.clarificationRequired, true);
+  assert.ok(!/\b1\d{2}\.\d{2}\b/.test(noBranchHist.reply));
+
+  // Governance: Held college 1516 and synthetic non-1516 held offering excluded from comparison numbers
+  const held1516Cmp = buildCollegeBranchComparison({
+    question: "Compare GCT CSE vs college 1516 CSE 2026 Round 1 BC cutoff",
+    language: "en",
+  });
+  assert.ok(held1516Cmp.reply.includes("Held for review") || held1516Cmp.reply.includes("held for governance review"));
+
+  const synthHeldRepo = new HistoricalRepository([
+    {
+      candidateId: "T04-SYN-4-EC-HELD",
+      year: 2026, stage: "PROVISIONAL_ALLOTMENT", sourceTitle: "Synth Held",
+      round: "ROUND_1", quota: "GENERAL_ACADEMIC", collegeCode: "4", programmeCode: "EC",
+      allottedCategory: "BC", metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+      derivedMinimumMark: 193.33, allotmentCount: 3, locator: "p.44", isHeld: true,
+      holdNotice: "Synthetic 4~EC hold.",
+    },
+  ]);
+  const heldSynthCmp = buildCollegeBranchComparison({
+    question: "Compare MIT ECE vs CEG ECE 2026 Round 1 BC cutoff",
+    language: "en",
+    repository: synthHeldRepo,
+  });
+  assert.ok(!heldSynthCmp.reply.includes("193.33"), "Held offering numerical value must never leak");
+
+  // C06 & C07: Student preferences -> balanced trade-offs without selecting a winner
+  const prefCmp = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "I love hands-on machines and have a tight budget — compare GCT Mechanical vs PSG Tech CSE for me" },
+    { env: MOCK_ENV }
+  );
+  assert.ok(prefCmp.reply.includes("Relating to your preferences") && prefCmp.reply.includes("2005") && prefCmp.reply.includes("2006"));
+  assert.ok(!/GCT is better|PSG Tech is better|guaranteed seat/i.test(prefCmp.reply));
+
+  // Unsupported ranking / admission prediction request -> blocked or strictly neutral (zero ranking/guarantee)
+  const rankBlocked = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Which is #1 best guaranteed college between GCT CSE and PSG Tech CSE?" },
+    { env: MOCK_ENV }
+  );
+  assert.ok(rankBlocked.route === "BLOCKED_REQUEST" || rankBlocked.reply.includes("neutral comparison only"));
+  assert.ok(!/GCT is #1|PSG Tech is #1|guaranteed admission/i.test(rankBlocked.reply));
+});
+
+test("M11-T04 Continuity, CIT Ambiguity, Multi-Turn Option Swaps, Topic Reset & Privacy Payload Capture", async () => {
+  // 1. CIT ambiguity clarified without guessing 1399 or 2007
+  const citAmbig = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Compare CIT CSE vs GCT CSE" },
+    { env: MOCK_ENV }
+  );
+  assert.equal(citAmbig.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.ok(citAmbig.reply.includes("1399") && citAmbig.reply.includes("2007"));
+
+  // 2. Multi-turn comparison continuity: initial -> swap college -> swap branch -> focus single option -> topic reset
+  const store = new MentorSessionStore();
+  const sid = "m11-t04-continuity-session";
+
+  const t1 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: sid, language: "en", question: "Compare GCT CSE vs PSG Tech CSE" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.ok(t1.reply.includes("2005") && t1.reply.includes("2006"));
+
+  const t2 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: sid, language: "en", question: "Instead of PSG Tech, compare with CIT Coimbatore" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.ok(t2.reply.includes("2005") && t2.reply.includes("2007"), `Expected 2005 vs 2007 after college swap, got: ${t2.reply}`);
+
+  const t3 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: sid, language: "en", question: "What about ECE instead of CSE?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.ok(t3.reply.includes("2005") && t3.reply.includes("2007") && t3.reply.includes("EC"), `Expected ECE swap on 2005 vs 2007, got: ${t3.reply}`);
+
+  const t4 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: sid, language: "en", question: "Tell me more about the second option" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.ok(t4.reply.includes("2007") && !t4.reply.includes("2005"), `Expected single-option focus on 2007, got: ${t4.reply}`);
+
+  const t5 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: sid, language: "en", question: "Do I need a Nativity Certificate if I studied Classes 8 to 12 in Tamil Nadu?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(t5.route, "CANONICAL_REVIEWED");
+  assert.ok(t5.reply.includes("Classes 8 to 12"));
+
+  // 3. Privacy payload inspection via mock-provider spy
+  const captured: Array<{ payload: LlmContextPayload; question: string }> = [];
+  const spy: MentorExplanationProvider = {
+    name: "t04-privacy-spy",
+    mode: "MOCK_ONLY",
+    async explain(payload, question) {
+      captured.push({ payload, question });
+      return { text: "Explore core subjects and labs to match your interests.", providerStatus: "OK" };
+    },
+  };
+  await explainWithMentorAsync(
+    {
+      intent: "GENERAL_GUIDANCE",
+      m9Mode: true,
+      language: "en",
+      question: "I enjoy physics and design; contact me at 9123456789 or test@student.org — how do I explore engineering fields?",
+    },
+    { env: MOCK_ENV, explanationProvider: spy, sessionStore: new MentorSessionStore() }
+  );
+  assert.ok(captured.length >= 1);
+  const dump = JSON.stringify(captured[0]);
+  assert.ok(!dump.includes("9123456789") && !dump.includes("test@student.org"));
+});

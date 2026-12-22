@@ -1,0 +1,629 @@
+import { getApprovedCollegeFields } from "../m4/approved-college-fields.ts";
+import { APPROVED_BRANCH_COPY, isReleasedBranchCopy } from "../m4/branch-copy.ts";
+import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
+import { HISTORICAL_OBSERVATIONS, HistoricalRepository } from "../m5/historical-data.ts";
+import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
+import type { AllotmentRound, CommunityCategory, QuotaStream } from "../m5/types.ts";
+import {
+  extractExplicitVariantProgrammeCodes,
+  extractRequestedRounds,
+  extractRequestedYears,
+  formatGovernedHistoricalReply,
+  retrieveGovernedHistoricalRecords,
+} from "./governed-admission-retrieval.ts";
+import {
+  buildM9CollegeClarification,
+  detectM9EducationalBranchCodes,
+  detectM9NamedCollegeCodes,
+  formatM9BranchLabel,
+  hasAmbiguousM9CollegeMention,
+} from "./m9-handoff.ts";
+import { getOfficialKnowledgeText } from "./official-tnea-knowledge.ts";
+import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
+import type {
+  MentorComparisonContext,
+  MentorComparisonOptionState,
+  MentorSiteAction,
+} from "./types.ts";
+
+export type ComparisonCapabilityKind =
+  | "C01_SAME_BRANCH"
+  | "C02_DIFFERENT_BRANCHES"
+  | "C03_CROSS_COLLEGE_BRANCH"
+  | "C04_REGULAR_AIDED_SS"
+  | "C05_HISTORICAL";
+
+export interface CollegeBranchComparisonResult {
+  readonly handled: boolean;
+  readonly kind?: ComparisonCapabilityKind;
+  readonly reply: string;
+  readonly clarificationRequired?: boolean;
+  readonly updatedContext?: MentorComparisonContext | null;
+  readonly actions?: readonly MentorSiteAction[];
+  readonly evidenceCategories?: readonly ("VERIFIED" | "GENERAL_GUIDANCE" | "UNKNOWN")[];
+}
+
+const RELEASED_BRANCH_MAP = new Map(
+  APPROVED_BRANCH_COPY.filter(isReleasedBranchCopy).map((entry) => [entry.id.toUpperCase(), entry])
+);
+
+const COMPARISON_INTENT_RE =
+  /\b(?:compare|comparison|versus|vs\.?|difference|differ|better|best|rank|ranking|which\s+(?:one|is|should)|between|instead\s+of|swap|replace)\b|ஒப்பிட|வித்தியாசம்|வேறுபாடு|இரண்டையும்|இரண்டும்\s*ஒரே|எது\s*(?:சிறந்தது|நல்லது|பொருத்தம்)|பதில்|எடுக்கலாமா/i;
+
+const HISTORICAL_INTENT_RE =
+  /\b(?:cut[- ]?off|historical|allotment|round\s*[123]|r[123]|2024|2025|2026|2027|7\.5%)\b|கட்-?ஆஃப்|வரலாற்று|ஒதுக்கீட்|சுற்று/i;
+
+const SS_VARIANT_RE = /(?:self[\s-]*supporting|\(ss\)|\bCM\b|\bEM\b|\bIM\b|செல்ஃப்\s*சப்போர்ட்டிங்)/i;
+
+const STUDENT_PREFERENCE_RE =
+  /\b(?:interest|interested|like|enjoy|passion|maths?|physics|coding|budget|afford|fee|fees|cost|commute|bus|travel|hostel|near|home|career|higher\s*stud|gate|m\.?tech|hands[- ]?on|practical)\b|ஆர்வம்|பிடிக்கும்|செலவு|கட்டண|பயணம்|வீடு|வேலை|மேற்படிப்பு/i;
+
+const NON_COMPARISON_TOPIC_RESET_RE =
+  /\b(?:nativity|first\s+graduate|pudhumai\s+penn|tamil\s+pudhalvan|upward\s+movement|tfc|required\s+documents?|improvement\s+exam|normalization)\b|இருப்பிடச்\s*சான்றிதழ்|முதல்\s*பட்டதாரி|புதுமைப்\s*பெண்|தமிழ்\s*புதல்வன்|மேல்நோக்கிய\s*நகர்வு/i;
+
+function formatInstitutionType(type: string, lang: SupportedLanguage): string {
+  const upper = type.toUpperCase();
+  if (lang === "ta") {
+    const map: Record<string, string> = {
+      GOVERNMENT: "அரசுப் பொறியியல் கல்லூரி (Government)",
+      UNIVERSITY: "பல்கலைக்கழக வளாகம் (University Campus)",
+      CONSTITUENT: "பல்கலைக்கழக உறுப்புக் கல்லூரி (Constituent)",
+      AIDED: "அரசு உதவி பெறும் கல்லூரி (Government-Aided)",
+      SFC: "சுயநிதி கல்லூரி (Self-Financing / Private)",
+    };
+    return map[upper] ?? upper;
+  }
+  const map: Record<string, string> = {
+    GOVERNMENT: "Government",
+    UNIVERSITY: "University Campus",
+    CONSTITUENT: "University Constituent",
+    AIDED: "Government-Aided",
+    SFC: "Self-Financing (Private)",
+  };
+  return map[upper] ?? upper;
+}
+
+function detectCollegeCodesInText(text: string): string[] {
+  const found = new Set(detectM9NamedCollegeCodes(text));
+  const codeRe = /(?:\b(?:college|code|tnea)\s*#?\s*|\()(\d{1,4})(?:\)|\b)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = codeRe.exec(text)) !== null) {
+    const code = m[1]!;
+    if (COHORT_300_METADATA[code]) found.add(code);
+  }
+  return [...found];
+}
+
+function detectInstitutionTypeMention(text: string): MentorComparisonOptionState["institutionType"] | undefined {
+  if (/\b(?:govt\.?\s*)?aided\b|அரசு\s*உதவி/i.test(text)) return "AIDED";
+  if (/\b(?:private|self[- ]?financing|sfc)\b|தனியார்|சுயநிதி/i.test(text)) return "SFC";
+  if (/\b(?:university\s+campus|constituent)\b|பல்கலைக்கழக/i.test(text)) return "UNIVERSITY";
+  if (/\b(?:govt\.?|government)\s*(?:college|engineering)?\b|அரசுப்?\s*கல்லூரி/i.test(text)) return "GOVERNMENT";
+  return undefined;
+}
+
+function detectExtraBranchCodes(text: string): string[] {
+  const found = new Set(detectM9EducationalBranchCodes(text));
+  const norm = toNormalizedMentorText(text);
+  if (/\bproduction(?:\s+engineering)?\b|ப்ரொடக்ஷன்|உற்பத்திப்?\s*பொறியியல்/i.test(norm)) found.add("PR");
+  if (/\b(?:biotech|biotechnology)\b|பயோடெக்|உயிரித்\s*தொழில்நுட்ப/i.test(norm)) found.add("BT");
+  if (/\bbiomedical\b|பயோமெடிக்கல்|உயிர்மருத்துவ/i.test(norm)) found.add("BM");
+  if (/\bautomobile\b|ஆட்டோமொபைல்|வாகனப்?\s*பொறியியல்/i.test(norm)) found.add("AU");
+  return [...found];
+}
+
+function extractBranchSummary(code: string, lang: SupportedLanguage): string {
+  const profile = RELEASED_BRANCH_MAP.get(code.toUpperCase());
+  if (profile) {
+    const raw = lang === "ta" ? profile.copy.ta : profile.copy.en;
+    const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
+    const body = lines.slice(1, 3).join(" ").trim() || lines[0] || "";
+    return body.length > 240 ? `${body.slice(0, 237).trim()}...` : body;
+  }
+  if (code.toUpperCase() === "PR") {
+    return lang === "ta"
+      ? "உற்பத்திப் பொறியியல் (Production Engineering): தொழிற்சாலை உற்பத்தி முறைகள், இயந்திர உற்பத்தி, தரக் கட்டுப்பாடு, ஆட்டோமேஷன் மற்றும் செயல்முறைத் திட்டமிடல் ஆகியவற்றில் கவனம் செலுத்துகிறது."
+      : "Production Engineering focuses on manufacturing processes, machining, quality control, industrial automation, and production planning.";
+  }
+  return lang === "ta"
+    ? `${formatM9BranchLabel(code, "ta")} — பொதுவான பாடத்திட்ட விவரங்களை அண்ணா பல்கலைக்கழகம் / கல்லூரியின் அதிகாரப்பூர்வ பாடத்திட்டத்தில் சரிபார்க்கவும்.`
+    : `${formatM9BranchLabel(code, "en")} — verify detailed subjects and labs in the official Anna University / institution syllabus.`;
+}
+
+function splitComparisonClauses(question: string): string[] {
+  const cleaned = toNormalizedMentorText(question);
+  const parts = cleaned
+    .split(/\b(?:vs\.?|versus|compared\s+to|compare\s+with)\b|மற்றும்|அல்லது|\b(?:and|or)\b(?=\s+(?:GCT|PSG|CEG|MIT|CIT|TCE|SSN|RMD|Govt|Government|Private|Aided|CSE|CS|ECE|EC|EEE|EE|ME|Mech|Mechanical|Production|Civil|IT|Biotech|Biomedical|Automobile|Self))/i)
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 2);
+  return parts.length >= 2 ? parts : [cleaned];
+}
+
+function extractAllCommunities(question: string): CommunityCategory[] {
+  const found = new Set<CommunityCategory>();
+  const matches = question.matchAll(/\b(OC|BC|BCM|MBC|SC|SCA|ST)\b(?!\.)/gi);
+  for (const m of matches) {
+    found.add(m[1]!.toUpperCase() as CommunityCategory);
+  }
+  return [...found];
+}
+
+function extractAllQuotas(question: string): QuotaStream[] {
+  const quotas: QuotaStream[] = [];
+  if (/(?:7\.5%|7\.5\s*percent|govt\.?\s*school\s*quota|அரசுப்\s*பள்ளி\s*ஒதுக்கீடு)/i.test(question)) {
+    quotas.push("GOVT_SCHOOL_7_5");
+  }
+  if (/\b(?:general\s*academic|general\s*quota|பொதுக்?\s*கலந்தாய்வு)\b/i.test(question)) {
+    quotas.push("GENERAL_ACADEMIC");
+  }
+  return quotas.length > 0 ? quotas : ["GENERAL_ACADEMIC"];
+}
+
+function buildCollegeActions(collegeCodes: readonly string[], lang: SupportedLanguage): MentorSiteAction[] {
+  const ta = lang === "ta";
+  const actions: MentorSiteAction[] = [];
+  for (const code of collegeCodes.slice(0, 2)) {
+    const meta = COHORT_300_METADATA[code];
+    if (!meta) continue;
+    actions.push({
+      actionKind: "OPEN_COLLEGE",
+      canonicalIds: { collegeCode: code },
+      payload: { collegeCode: code },
+      displayLabel: ta
+        ? `${meta.name} (${code}) — கல்லூரி விவரங்கள் →`
+        : `Open ${meta.name} (${code}) details →`,
+      requiresConfirmation: false,
+      validationResult: "VALID",
+    });
+  }
+  return actions;
+}
+
+/**
+ * Pure, deterministic, bilingual college & branch comparison engine for M11-T04 (C01–C07).
+ * Reuses COHORT_300_METADATA, APPROVED_BRANCH_COPY, T02 official knowledge (K05),
+ * and T03 governed historical retrieval with zero fabricated claims, zero silent defaults,
+ * and zero held-data leakage.
+ */
+export function buildCollegeBranchComparison(input: {
+  readonly question: string;
+  readonly language: SupportedLanguage;
+  readonly priorContext?: MentorComparisonContext;
+  readonly repository?: HistoricalRepository;
+}): CollegeBranchComparisonResult {
+  const { question, language, priorContext, repository = HISTORICAL_OBSERVATIONS } = input;
+  const ta = language === "ta";
+  const q = toNormalizedMentorText(question).trim();
+  if (!q) return { handled: false, reply: "" };
+
+  // Topic change away from comparison resets prior comparison context cleanly
+  if (NON_COMPARISON_TOPIC_RESET_RE.test(q) && !COMPARISON_INTENT_RE.test(q)) {
+    return { handled: false, reply: "", updatedContext: null };
+  }
+
+  // Handle single-option follow-up on an active comparison ("Tell me more about PSG / the first option / second option")
+  const asksSingleFollowUp =
+    Boolean(priorContext && priorContext.options.length >= 2) &&
+    /(?:tell\s+me\s+more|more\s+about|focus\s+on|what\s+about\s+(?:the\s+)?(?:first|second)|முதல்\s*விருப்பம்|இரண்டாம்\s*விருப்பம்|பற்றி\s*மேலும்)/i.test(q) &&
+    !COMPARISON_INTENT_RE.test(q);
+
+  if (asksSingleFollowUp && priorContext) {
+    const mentionedColleges = detectCollegeCodesInText(q);
+    const mentionedBranches = detectExtraBranchCodes(q);
+    const pickSecond = /\b(?:second|2nd|latter)\b|இரண்டாம்|இரண்டாவது/i.test(q);
+    const picked =
+      priorContext.options.find(
+        (o) =>
+          (o.collegeCode && mentionedColleges.includes(o.collegeCode)) ||
+          (o.branchCode && mentionedBranches.includes(o.branchCode))
+      ) ?? (pickSecond ? priorContext.options[1] : priorContext.options[0]);
+    if (picked) {
+      const meta = picked.collegeCode ? COHORT_300_METADATA[picked.collegeCode] : undefined;
+      const isHeld = picked.collegeCode ? repository.isCollegeHeld(picked.collegeCode) : false;
+      const header = meta
+        ? `${meta.name} (${meta.code}), ${meta.district} — ${formatInstitutionType(meta.type, language)}`
+        : picked.branchCode
+          ? formatM9BranchLabel(picked.branchCode, language)
+          : "";
+      const branchSummary = picked.branchCode ? extractBranchSummary(picked.branchCode, language) : "";
+      const websiteUrl = picked.collegeCode ? getApprovedCollegeFields(picked.collegeCode)?.officialWebsite?.href ?? null : null;
+      const siteLine = websiteUrl
+        ? ta
+          ? `அதிகாரப்பூர்வ இணையதளம்: ${websiteUrl}`
+          : `Official website: ${websiteUrl}`
+        : "";
+      const holdLine = isHeld
+        ? ta
+          ? "குறிப்பு: இந்தக் கல்லூரியின் வரலாற்று ஒதுக்கீட்டுத் தரவு தற்போது நிறுத்திவைக்கப்பட்டுள்ளது (Held for review)."
+          : "Note: Historical allotment data for this college is currently held for review."
+        : "";
+      const unknownLine = ta
+        ? "சரிபார்க்கப்படாதவை: கல்லூரி-குறிப்பிட்ட கட்டணம், விடுதி, ஆய்வகத் தரம் மற்றும் வேலைவாய்ப்பு விவரங்கள் இங்கு உறுதிப்படுத்தப்படவில்லை — கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் நேரடியாகச் சரிபார்க்கவும்."
+        : "Unverified here: college-specific fees, hostel costs, lab facilities, and placement percentages — verify directly on the college's official website.";
+      return {
+        handled: true,
+        kind: priorContext.kind,
+        reply: [header, branchSummary, siteLine, holdLine, unknownLine].filter(Boolean).join("\n\n"),
+        updatedContext: priorContext,
+        actions: picked.collegeCode ? buildCollegeActions([picked.collegeCode], language) : [],
+        evidenceCategories: ["VERIFIED", "GENERAL_GUIDANCE", "UNKNOWN"],
+      };
+    }
+  }
+
+  // Handle follow-up swap/replacement on an active comparison ("Instead of PSG, compare with CIT Coimbatore" / "What about EEE instead of ECE?")
+  const isFollowUpSwap =
+    Boolean(priorContext && priorContext.options.length >= 2) &&
+    /\b(?:instead\s+of|replace|swap|change|what\s+about|compare\s+with)\b|பதிலாக|மாற்றி|பதில்/i.test(q);
+
+  // Ambiguous college check (e.g., bare "CIT" or bare "PSG" without city/code)
+  if (hasAmbiguousM9CollegeMention(q) && (COMPARISON_INTENT_RE.test(q) || isFollowUpSwap)) {
+    const namedCodes = detectM9NamedCollegeCodes(q);
+    const clarification = buildM9CollegeClarification(q, namedCodes, language);
+    if (clarification) {
+      return {
+        handled: true,
+        clarificationRequired: true,
+        reply: clarification,
+        updatedContext: priorContext ?? null,
+        evidenceCategories: ["VERIFIED"],
+      };
+    }
+  }
+
+  // Resolve options from current turn or merge with priorContext on follow-up swap
+  const allNamedColleges = detectCollegeCodesInText(q);
+  const allBranches = detectExtraBranchCodes(q);
+  const clauses = splitComparisonClauses(q);
+
+  let options: MentorComparisonOptionState[] = [];
+
+  if (isFollowUpSwap && priorContext) {
+    const [optA, optB] = priorContext.options;
+    const newColleges = allNamedColleges.filter((c) => c !== optA?.collegeCode && c !== optB?.collegeCode);
+    const mentionedExistingCollege = allNamedColleges.find((c) => c === optA?.collegeCode || c === optB?.collegeCode);
+    const newBranches = allBranches.filter((b) => b !== optA?.branchCode && b !== optB?.branchCode);
+    const mentionedExistingBranch = allBranches.find((b) => b === optA?.branchCode || b === optB?.branchCode);
+
+    if (newColleges.length > 0 && optA && optB) {
+      const replaceFirst = mentionedExistingCollege === optA.collegeCode;
+      options = replaceFirst
+        ? [{ ...optA, collegeCode: newColleges[0] }, optB]
+        : [optA, { ...optB, collegeCode: newColleges[0] }];
+    } else if (newBranches.length > 0 && optA && optB) {
+      const replaceFirst = mentionedExistingBranch === optA.branchCode;
+      options = replaceFirst
+        ? [{ ...optA, branchCode: newBranches[0] }, optB]
+        : [optA, { ...optB, branchCode: newBranches[0] }];
+    }
+  }
+
+  if (options.length === 0) {
+    // Check C04: Same-college Regular vs Self-Supporting (SS) comparison (e.g., "CEG CS regular vs CS (SS)", "MIT CS vs CM")
+    if (allNamedColleges.length === 1 && SS_VARIANT_RE.test(q) && (COMPARISON_INTENT_RE.test(q) || HISTORICAL_INTENT_RE.test(q))) {
+      const collegeCode = allNamedColleges[0]!;
+      const variantCheck = extractExplicitVariantProgrammeCodes(q, collegeCode, allBranches[0] ?? null, repository);
+      const dualPairs = repository.getDualVariantOfferings(collegeCode);
+      const matchedPair = dualPairs.find(
+        (p) =>
+          variantCheck.codes.includes(p.regular.programmeCode) ||
+          variantCheck.codes.includes(p.selfSupporting.programmeCode) ||
+          allBranches.includes(p.regular.programmeCode)
+      );
+      if (matchedPair) {
+        options = [
+          { collegeCode, branchCode: matchedPair.regular.programmeCode },
+          { collegeCode, branchCode: matchedPair.selfSupporting.programmeCode },
+        ];
+      }
+    }
+  }
+
+  if (options.length === 0 && COMPARISON_INTENT_RE.test(q)) {
+    // Parse paired clauses first (handles C03 "GCT ECE vs PSG Mechanical", "CEG Mech vs CIT Coimbatore CSE", "Govt EEE vs Private CSE")
+    if (clauses.length >= 2) {
+      const parsedClauses: MentorComparisonOptionState[] = [];
+      for (const clause of clauses.slice(0, 2)) {
+        const cCodes = detectCollegeCodesInText(clause);
+        const bCodes = detectExtraBranchCodes(clause);
+        const iType = cCodes.length === 0 ? detectInstitutionTypeMention(clause) : undefined;
+        if (cCodes.length > 0 || bCodes.length > 0 || iType) {
+          parsedClauses.push({
+            ...(cCodes[0] ? { collegeCode: cCodes[0] } : {}),
+            ...(iType ? { institutionType: iType } : {}),
+            ...(bCodes[0] ? { branchCode: bCodes[0] } : {}),
+          });
+        }
+      }
+      if (parsedClauses.length === 2) {
+        // Inherit shared branch in C01 ("GCT vs PSG for CSE" or "GCT CSE vs PSG")
+        const [a, b] = parsedClauses;
+        if (a!.branchCode && !b!.branchCode && (b!.collegeCode || b!.institutionType)) {
+          options = [a!, { ...b!, branchCode: a!.branchCode }];
+        } else if (!a!.branchCode && b!.branchCode && (a!.collegeCode || a!.institutionType)) {
+          options = [{ ...a!, branchCode: b!.branchCode }, b!];
+        } else if (a!.collegeCode && !b!.collegeCode && !b!.institutionType && a!.branchCode && b!.branchCode) {
+          // Same-college two branches ("GCT ECE vs EEE")
+          options = [a!, { collegeCode: a!.collegeCode, branchCode: b!.branchCode }];
+        } else {
+          options = parsedClauses;
+        }
+      }
+    }
+
+    // Fallback: two named colleges + optional shared branch (e.g. "Compare GCT and PSG Tech CSE", "PSG Tech 2006 vs PSG iTech 2377")
+    if (options.length < 2 && allNamedColleges.length >= 2) {
+      const sharedBranch = allBranches.length === 1 ? allBranches[0] : undefined;
+      options = [
+        { collegeCode: allNamedColleges[0], ...(sharedBranch ? { branchCode: sharedBranch } : allBranches[0] ? { branchCode: allBranches[0] } : {}) },
+        { collegeCode: allNamedColleges[1], ...(sharedBranch ? { branchCode: sharedBranch } : allBranches[1] ? { branchCode: allBranches[1] } : {}) },
+      ];
+    }
+
+    // Fallback: two distinct branches (same college or general, e.g. "Mechanical vs Production", "Biotechnology vs Biomedical")
+    if (options.length < 2 && allBranches.length >= 2) {
+      const sharedCollege = allNamedColleges.length === 1 ? allNamedColleges[0] : undefined;
+      options = [
+        { ...(sharedCollege ? { collegeCode: sharedCollege } : {}), branchCode: allBranches[0] },
+        { ...(sharedCollege ? { collegeCode: sharedCollege } : {}), branchCode: allBranches[1] },
+      ];
+    }
+  }
+
+  // Must have at least 2 distinct options to treat as a structured T04 comparison
+  if (options.length < 2) {
+    return { handled: false, reply: "" };
+  }
+
+  const [opt1, opt2] = options;
+  const sameCollege = Boolean(opt1!.collegeCode && opt1!.collegeCode === opt2!.collegeCode);
+  const differentColleges =
+    Boolean(opt1!.collegeCode && opt2!.collegeCode && opt1!.collegeCode !== opt2!.collegeCode) ||
+    Boolean(opt1!.institutionType && opt2!.institutionType && opt1!.institutionType !== opt2!.institutionType);
+  const sameBranch = Boolean(opt1!.branchCode && opt1!.branchCode === opt2!.branchCode);
+  const differentBranches = Boolean(opt1!.branchCode && opt2!.branchCode && opt1!.branchCode !== opt2!.branchCode);
+  const isHistorical = HISTORICAL_INTENT_RE.test(q);
+  const isRegularVsSS =
+    sameCollege &&
+    differentBranches &&
+    (SS_VARIANT_RE.test(q) ||
+      Boolean(
+        opt1!.collegeCode &&
+          repository
+            .getDualVariantOfferings(opt1!.collegeCode)
+            .some(
+              (p) =>
+                (p.regular.programmeCode === opt1!.branchCode && p.selfSupporting.programmeCode === opt2!.branchCode) ||
+                (p.regular.programmeCode === opt2!.branchCode && p.selfSupporting.programmeCode === opt1!.branchCode)
+            )
+      ));
+
+  const kind: ComparisonCapabilityKind = isRegularVsSS
+    ? "C04_REGULAR_AIDED_SS"
+    : isHistorical
+      ? "C05_HISTORICAL"
+      : differentColleges && differentBranches
+        ? "C03_CROSS_COLLEGE_BRANCH"
+        : differentColleges
+          ? "C01_SAME_BRANCH"
+          : "C02_DIFFERENT_BRANCHES";
+
+  // Check for college-only historical comparison where NO branch was specified (preserve F02 rule: never default to CS!)
+  if (isHistorical && !opt1!.branchCode && !opt2!.branchCode && opt1!.collegeCode && opt2!.collegeCode) {
+    const lines = [opt1!.collegeCode, opt2!.collegeCode].map((cCode) => {
+      const meta = COHORT_300_METADATA[cCode];
+      const offs = repository
+        .getAllGovernedOfferings()
+        .filter((o) => o.collegeCode === cCode)
+        .sort((a, b) => a.programmeCode.localeCompare(b.programmeCode))
+        .slice(0, 8)
+        .map((o) => `${o.programmeCode} (${o.programmeName})`)
+        .join(", ");
+      return `• ${meta ? `${meta.name} (${cCode})` : cCode}: ${offs}`;
+    });
+    return {
+      handled: true,
+      kind: "C05_HISTORICAL",
+      clarificationRequired: true,
+      reply: ta
+        ? `இரண்டு கல்லூரிகளின் வரலாற்று கட்-ஆஃப்பை ஒப்பிட, எந்தப் பாடப்பிரிவை (எ.கா. CSE, ECE, ME) ஒப்பிட வேண்டும் என்பதைக் குறிப்பிடுங்கள்; ஒரு பிரிவை முழுக் கல்லூரிக்கும் பிரதிநிதியாக எடுக்க முடியாது.\n${lines.join("\n")}`
+        : `To compare historical cutoffs between two colleges, please specify which engineering programme you want to compare; no single branch can represent an entire college.\n${lines.join("\n")}`,
+      updatedContext: { options, kind: "C05_HISTORICAL" },
+      evidenceCategories: ["VERIFIED"],
+    };
+  }
+
+  // Build the structured 6-part mobile-friendly bilingual comparison
+  const sections: string[] = [];
+  const optionLabel = (opt: MentorComparisonOptionState): string => {
+    const parts: string[] = [];
+    if (opt.collegeCode) {
+      const meta = COHORT_300_METADATA[opt.collegeCode];
+      const off = opt.branchCode ? repository.getGovernedOffering(opt.collegeCode, opt.branchCode) : undefined;
+      parts.push(meta ? `${meta.name} (${meta.code}, ${meta.district} — ${formatInstitutionType(meta.type, language)})` : `College ${opt.collegeCode}`);
+      if (opt.branchCode) {
+        const isSS = off ? /\(SS\)\s*$/i.test(off.programmeName) : false;
+        parts.push(
+          off
+            ? `${off.programmeName} (${off.programmeCode})${isSS ? " [Self-Supporting (SS)]" : " [Regular]"}`
+            : `${formatM9BranchLabel(opt.branchCode, language)} (${ta ? "பட்டியலில் இல்லை" : "not listed in governed offerings"})`
+        );
+      }
+    } else {
+      if (opt.institutionType) parts.push(formatInstitutionType(opt.institutionType, language));
+      if (opt.branchCode) parts.push(formatM9BranchLabel(opt.branchCode, language));
+    }
+    return parts.join(" — ");
+  };
+
+  // 1. Identify the options
+  const opt1Str = optionLabel(opt1!);
+  const opt2Str = optionLabel(opt2!);
+  const rankingNeutrality = /\b(?:best|better|rank|ranking|winner|#1|guarantee)\b|சிறந்தது|உறுதி/i.test(q)
+    ? ta
+      ? " (குறிப்பு: இது நடுநிலையான ஒப்பீடு மட்டுமே — தரவரிசை அல்லது சேர்க்கை உத்தரவாதம் அல்ல.)"
+      : " (Note: This is a neutral comparison only — not a college ranking or admission guarantee.)"
+    : "";
+  sections.push(
+    ta
+      ? `1. ஒப்பிடப்படும் விருப்பங்கள் (${opt1Str} vs ${opt2Str}):${rankingNeutrality}\n• விருப்பம் A: ${opt1Str}\n• விருப்பம் B: ${opt2Str}`
+      : `1. Options compared (${opt1Str} vs. ${opt2Str}):${rankingNeutrality}\n• Option A: ${opt1Str}\n• Option B: ${opt2Str}`
+  );
+
+  // 2. Explain important differences (Branch-level, College-level, or Regular vs SS)
+  const diffParts: string[] = [];
+  if (isRegularVsSS) {
+    diffParts.push(getOfficialKnowledgeText("K05", language));
+  }
+  if (differentBranches && !isRegularVsSS && opt1!.branchCode && opt2!.branchCode) {
+    diffParts.push(
+      `• ${formatM9BranchLabel(opt1!.branchCode, language)}: ${extractBranchSummary(opt1!.branchCode, language)}`
+    );
+    diffParts.push(
+      `• ${formatM9BranchLabel(opt2!.branchCode, language)}: ${extractBranchSummary(opt2!.branchCode, language)}`
+    );
+    diffParts.push(
+      ta
+        ? "பாடத்திட்ட எச்சரிக்கை: மேலே உள்ளவை பொதுவான பாடப்பிரிவு விளக்கங்கள் மட்டுமே; தன்னாட்சி (Autonomous) கல்லூரிகள் அண்ணா பல்கலைக்கழக R2025 பொதுப் பாடத்திட்டத்திலிருந்து மாறுபட்ட தனிப் பாடத்திட்டம் மற்றும் ஆய்வக அமைப்பைப் பின்பற்றலாம்."
+        : "Curriculum boundary: These are general branch overviews, not college-specific syllabi; Autonomous institutions frame their own syllabi and lab structure and should not be assumed identical to Anna University's affiliated R2025 syllabus."
+    );
+  } else if (differentColleges && opt1!.collegeCode && opt2!.collegeCode) {
+    const m1 = COHORT_300_METADATA[opt1!.collegeCode];
+    const m2 = COHORT_300_METADATA[opt2!.collegeCode];
+    if (m1 && m2) {
+      diffParts.push(
+        ta
+          ? `இரண்டும் தனித்தனி TNEA கல்லூரிகள்: ${m1.name} (${m1.code}, ${m1.district}, ${formatInstitutionType(m1.type, "ta")}) மற்றும் ${m2.name} (${m2.code}, ${m2.district}, ${formatInstitutionType(m2.type, "ta")}). கல்லூரி வகையை மட்டுமே வைத்து கல்வித் தரம் அல்லது கட்டணத்தை ஊகிக்க வேண்டாம்.`
+          : `These are two distinct TNEA institutions: ${m1.name} (${m1.code}, ${m1.district}, ${formatInstitutionType(m1.type, "en")}) and ${m2.name} (${m2.code}, ${m2.district}, ${formatInstitutionType(m2.type, "en")}). Do not infer teaching quality or exact fees from institution type alone.`
+      );
+    }
+  } else if (opt1!.institutionType && opt2!.institutionType && opt1!.institutionType !== opt2!.institutionType) {
+    diffParts.push(
+      ta
+        ? `கல்லூரி வகை வேறுபாடு: ${formatInstitutionType(opt1!.institutionType, "ta")} vs ${formatInstitutionType(opt2!.institutionType, "ta")} — நிதி அமைப்பு, கட்டண வரம்பு மற்றும் வளாக வசதிகள் கல்லூரி வாரியாக மாறும்; வகையை மட்டுமே வைத்துத் தரத்தை ஊகிக்கக் கூடாது.`
+        : `Institution-type difference: ${formatInstitutionType(opt1!.institutionType, "en")} vs. ${formatInstitutionType(opt2!.institutionType, "en")} — funding structure, fee schedules, and campus facilities vary by institution; never infer quality from college type alone.`
+    );
+  }
+  if (diffParts.length > 0) {
+    sections.push(
+      ta ? `2. முக்கிய வேறுபாடுகள்:\n${diffParts.join("\n")}` : `2. Key differences:\n${diffParts.join("\n")}`
+    );
+  }
+
+  // 3. Verified comparison facts (directory availability, official website, and C05 T03 historical comparison)
+  const factLines: string[] = [];
+  const uniqueCollegeCodes = [...new Set([opt1!.collegeCode, opt2!.collegeCode].filter((c): c is string => Boolean(c)))];
+  for (const opt of [opt1!, opt2!]) {
+    if (!opt.collegeCode) continue;
+    const meta = COHORT_300_METADATA[opt.collegeCode];
+    if (!meta) continue;
+    const websiteUrl = getApprovedCollegeFields(opt.collegeCode)?.officialWebsite?.href ?? null;
+    const sitePart = websiteUrl
+      ? ta
+        ? `இணையதளம்: ${websiteUrl}`
+        : `Official website: ${websiteUrl}`
+      : ta
+        ? "அதிகாரப்பூர்வ இணையதளம் தரவில் இல்லை"
+        : "Official website not listed in governed metadata";
+    const availPart = opt.branchCode
+      ? repository.getGovernedOffering(opt.collegeCode, opt.branchCode)
+        ? ta
+          ? `${opt.branchCode} பட்டியலில் உள்ளது`
+          : `${opt.branchCode} listed`
+        : ta
+          ? `${opt.branchCode} ஆளுகைப் பட்டியலில் இல்லை`
+          : `${opt.branchCode} NOT listed in governed offerings`
+      : "";
+    factLines.push(`• ${meta.name} (${meta.code}) — ${meta.district}, ${formatInstitutionType(meta.type, language)}${availPart ? ` | ${availPart}` : ""} | ${sitePart}`);
+  }
+
+  // C01 explicit directory-listing summary when two colleges are compared for the same branch
+  if (sameBranch && opt1!.branchCode && uniqueCollegeCodes.length >= 2) {
+    const bLabel = formatM9BranchLabel(opt1!.branchCode, language);
+    const listedCols = uniqueCollegeCodes
+      .filter((code) => Boolean(repository.getGovernedOffering(code, opt1!.branchCode!)))
+      .map((code) => `${COHORT_300_METADATA[code]?.name ?? code} (${code})`);
+    const unlistedCols = uniqueCollegeCodes
+      .filter((code) => !repository.getGovernedOffering(code, opt1!.branchCode!))
+      .map((code) => `${COHORT_300_METADATA[code]?.name ?? code} (${code})`);
+    factLines.push(
+      ta
+        ? `ஆளுகைப்பட்ட படிப்புப் பட்டியலில் ${bLabel}${listedCols.length ? ` ${listedCols.join(", ")}-இல் உள்ளது` : " எதிலும் இல்லை"}${unlistedCols.length ? `; ${unlistedCols.join(", ")}-இல் பட்டியலிடப்படவில்லை` : ""}.`
+        : `The governed programme directory lists ${bLabel}${listedCols.length ? ` at ${listedCols.join(" and ")}` : " at neither college"}${unlistedCols.length ? `; it does not list this programme at ${unlistedCols.join(" and ")}` : ""}.`
+    );
+  }
+
+  // C05 Historical Admission Comparison (reusing T03 retrieval + incompatible dimension protection)
+  if (isHistorical && uniqueCollegeCodes.length > 0 && (opt1!.branchCode || opt2!.branchCode)) {
+    const yearParse = extractRequestedYears(q, repository.getAvailableYears());
+    const quotas = extractAllQuotas(q);
+    const communities = extractAllCommunities(q);
+    const incompatibleDimensions = quotas.length > 1 || communities.length > 1;
+    if (incompatibleDimensions) {
+      factLines.push(
+        ta
+          ? "எச்சரிக்கை (பொருந்தாத பரிமாணங்கள்): வெவ்வேறு ஒதுக்கீடுகள் (General vs 7.5%) அல்லது வெவ்வேறு சமூகப் பிரிவுகளை ஒரே கட்-ஆஃப் எண்ணாக இணைக்க முடியாது; ஒவ்வொரு பிரிவும் தனித்தனியே கீழே காட்டப்படுகிறது."
+          : "Dimension compatibility notice: Different quotas (General vs. 7.5%) or different community categories cannot be combined into a single cutoff; each compatible bucket is shown separately below."
+      );
+    }
+
+    for (const quota of quotas) {
+      const rounds: readonly AllotmentRound[] | "ALL" = extractRequestedRounds(q, quota);
+      for (const opt of [opt1!, opt2!]) {
+        if (!opt.collegeCode || !opt.branchCode) continue;
+        const govQuery = {
+          collegeCodes: [opt.collegeCode],
+          programmeCodes: [opt.branchCode],
+          years: yearParse.years,
+          unsupportedYears: yearParse.unsupportedYears,
+          rounds,
+          quota,
+          communities,
+          communityExplicit: communities.length > 0,
+          language,
+        };
+        const res = retrieveGovernedHistoricalRecords(govQuery, repository);
+        factLines.push(formatGovernedHistoricalReply(res, govQuery));
+      }
+    }
+  }
+
+  if (factLines.length > 0) {
+    sections.push(
+      ta ? `3. சரிபார்க்கப்பட்ட ஒப்பீட்டுத் தகவல்கள்:\n${factLines.join("\n")}` : `3. Verified comparison facts:\n${factLines.join("\n")}`
+    );
+  }
+
+  // 4. Balanced trade-offs & Student-centred considerations (C07)
+  const prefNote = STUDENT_PREFERENCE_RE.test(q)
+    ? ta
+      ? "உங்கள் விருப்பங்கள்/சூழலைப் பொறுத்து: உங்களுக்குப் பிடித்த பாடங்கள், நடைமுறைக் கற்றல் பாணி, குடும்பத்தின் 4-ஆண்டு மொத்தச் செலவு வரம்பு, தினசரிப் பயணம்/விடுதி வசதி மற்றும் நீண்டகால இலக்கு ஆகியவற்றை இரு விருப்பங்களுக்கும் சமமாகப் பொருத்திப் பாருங்கள்."
+      : "Relating to your preferences: weigh your preferred subjects, hands-on vs. theoretical learning style, 4-year family affordability, daily commute/hostel comfort, and career/higher-study goals equally across both options."
+    : ta
+      ? "சமநிலையான பரிசீலனை (இது தரவரிசை அல்ல): இரு விருப்பங்களுக்கும் தனித்தனி பலங்களும் வரம்புகளும் உள்ளன — உங்களுக்குப் பிடித்த பாடப்பிரிவு ஆர்வம், 4-ஆண்டு மொத்தச் செலவு, இருப்பிடம்/பயணம் மற்றும் பாடத்திட்ட ஆழம் ஆகியவற்றை ஒப்பிட்டு உங்கள் சொந்த முன்னுரிமையை முடிவு செய்யுங்கள்."
+      : "Balanced trade-offs (not a ranking): each option carries distinct academic and practical trade-offs — compare your genuine subject interest, 4-year total affordability, location/commute, and curriculum depth before setting your own priority.";
+  sections.push(ta ? `4. சமநிலையான பரிசீலனைகள்:\n${prefNote}` : `4. Balanced trade-offs:\n${prefNote}`);
+
+  // 5. Unknown / unverified information + practical college verification checklist (C06)
+  sections.push(
+    ta
+      ? "5. இங்கு சரிபார்க்கப்படாதவை (கல்லூரியில் கேட்க வேண்டியவை): துல்லியமான கல்வி/விடுதி/உணவு/பேருந்து கட்டணங்கள், ஆய்வக வசதிகள், ஆசிரியர் விவரம், வேலைவாய்ப்பு சதவீதம் மற்றும் சம்பளத் தொகுப்புகள் இங்கு உறுதிப்படுத்தப்படவில்லை. ஒவ்வொரு கல்லூரியிலும் கேட்க வேண்டியவை: (அ) 4-ஆண்டு முழு எழுத்துப்பூர்வ கட்டணப் பட்டியல், (ஆ) பாடத்திட்டம் மற்றும் ஆய்வக வசதிகள், (இ) துறைவாரியான அதிகாரப்பூர்வ வேலைவாய்ப்பு/NIRF அறிக்கை, (ஈ) விடுதி/பேருந்து மற்றும் உதவித்தொகைப் பொருத்தம்."
+      : "5. Unknown / unverified here (questions to ask each college): Exact tuition/hostel/mess/transport fees, lab quality, faculty strength, placement percentages, and salary packages are not verified here. Checklist to ask both colleges: (a) written 4-year total fee breakdown, (b) current department syllabus & lab access, (c) branch-wise official placement/NIRF data, (d) hostel/commute and verified scholarship applicability."
+  );
+
+  // 6. Practical next steps
+  sections.push(
+    ta
+      ? "6. அடுத்த நடைமுறைப் படிகள்: கீழே உள்ள கல்லூரி விவரங்களைத் திறந்து அதிகாரப்பூர்வ இணையதளப் பாடத்திட்டத்தை ஒப்பிடுங்கள்; 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவை Choice Planner-ல் சரிபார்த்து உங்கள் விருப்பப் பட்டியலை நீங்களே வரிசைப்படுத்துங்கள்."
+      : "6. Practical next steps: Open the governed college details below to review official websites and syllabi, inspect 2024–2026 historical observations in the Choice Planner, and set your own preference order."
+  );
+
+  return {
+    handled: true,
+    kind,
+    reply: sections.join("\n\n"),
+    updatedContext: { options, kind },
+    actions: buildCollegeActions(uniqueCollegeCodes, language),
+    evidenceCategories: ["VERIFIED", "GENERAL_GUIDANCE", "UNKNOWN"],
+  };
+}

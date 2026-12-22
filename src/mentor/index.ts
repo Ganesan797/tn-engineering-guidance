@@ -21,6 +21,7 @@ import { findMatchingStudentQaIds, selectContextualQaSuggestions } from "./stude
 import { buildVettedFallbackReply } from "./fallback-replies.ts";
 import { selectM9AnswerPolicy } from "./m9-answer-policy.ts";
 import { buildM9PracticalGuidance } from "./m9-practical-guidance.ts";
+import { buildCollegeBranchComparison } from "./college-branch-comparison.ts";
 import { buildM10GuidanceReply, classifyM10GuidanceScope } from "./m10-guidance-scope.ts";
 import {
   buildMentorWorkspaceContext,
@@ -73,6 +74,7 @@ export * from "./mock-provider.ts";
 export * from "./faq-registry.ts";
 export * from "./official-tnea-knowledge.ts";
 export * from "./governed-admission-retrieval.ts";
+export * from "./college-branch-comparison.ts";
 export * from "./output-validator.ts";
 export * from "./gemini-staging-provider.ts";
 export * from "./conversation-state.ts";
@@ -388,6 +390,11 @@ function resolveAuthoritativeContext(
       ...(temporaryConversation.m9Search?.lastCollegeCodes?.length
         ? { lastCollegeCodes: temporaryConversation.m9Search.lastCollegeCodes }
         : {}),
+      ...(temporaryConversation.m9Search?.comparisonContext &&
+        !request.resetTopic &&
+        !temporaryConversation.resetTriggered
+        ? { comparisonContext: temporaryConversation.m9Search.comparisonContext }
+        : {}),
     },
     m9PendingTask: effectiveRequest.pendingTask ?? undefined,
   };
@@ -572,7 +579,15 @@ function handleNonExplanationOrLimit(
     };
   }
 
-  if (request.m9Mode && separated.effectiveRequest?.clarification) {
+  const rawQForClarify = String(request.question ?? minimizedQuestion);
+  const isT04ComparisonBypassClarify =
+    !hasAmbiguousM9CollegeMention(rawQForClarify) &&
+    (Boolean(temporaryConversation.m9Search?.comparisonContext) ||
+      (/\b(?:compare|vs\.?|versus)\b|ஒப்பிட|வித்தியாசம்/i.test(rawQForClarify) &&
+        (/\b(?:govt\.?|government)\b.*\b(?:private|self[- ]?financing|sfc)\b|அரசு.*(?:தனியார்|சுயநிதி)/i.test(rawQForClarify) ||
+          (detectM9NamedCollegeCodes(rawQForClarify).length >= 2 &&
+            detectM9ExplicitProgrammeCodes(rawQForClarify).length + detectRequestedBranchCodes(rawQForClarify).length >= 1))));
+  if (request.m9Mode && separated.effectiveRequest?.clarification && !isT04ComparisonBypassClarify) {
     const collegeClarification = buildM9CollegeClarification(
       minimizedQuestion,
       detectM9NamedCollegeCodes(minimizedQuestion),
@@ -622,7 +637,12 @@ function handleNonExplanationOrLimit(
   }
 
   const rawQuestionForScope = String(request.question ?? minimizedQuestion);
-  const m10Scope = request.m9Mode
+  const isT04StructuredCompare =
+    /\b(?:compare|vs\.?|versus)\b|ஒப்பிட|வித்தியாசம்/i.test(rawQuestionForScope) &&
+    (/\b(?:govt\.?|government)\b.*\b(?:private|self[- ]?financing|sfc)\b|அரசு.*(?:தனியார்|சுயநிதி)/i.test(rawQuestionForScope) ||
+      (detectM9NamedCollegeCodes(rawQuestionForScope).length >= 2 &&
+        detectM9ExplicitProgrammeCodes(rawQuestionForScope).length + detectRequestedBranchCodes(rawQuestionForScope).length >= 1));
+  const m10Scope = request.m9Mode && !isT04StructuredCompare
     ? classifyM10GuidanceScope(minimizedQuestion, separated.effectiveRequest?.pendingTask?.missingSlots.includes("metricType"))
     : null;
   if (m10Scope) {
@@ -1204,6 +1224,121 @@ async function explainWithMentorCore(
       latency_ms: Date.now() - started,
     });
     return res;
+  }
+
+  // M11-T04: Structured College & Branch Comparison (C01–C07) with session continuity.
+  // Preserves existing GQ-04B fees/placements practical guidance and bare two-college directory comparison.
+  const rawQuestionForT04 = String(request.question ?? minimizedQuestion);
+  const isFeesOrPlacementsPracticalQuery =
+    /\b(?:fee|fees|tuition|hostel|mess|placement|placed|salary|package|recruiters?|internships?)\b|கட்டணம்|விடுதி|வேலைவாய்ப்பு|சம்பளம்/i.test(rawQuestionForT04) &&
+    !/(?:self[\s-]*supporting|\(ss\)|\bCM\b|\bEM\b|\bIM\b|cut[- ]?off|2024|2025|2026|round\s*[123])/i.test(rawQuestionForT04);
+  const isBareTwoCollegeCompareWithoutBranch =
+    (m9Handoff?.explicitCollegeCodes.length ?? 0) >= 2 &&
+    !m9Handoff?.branch &&
+    !/\b(?:cut[- ]?off|2024|2025|2026|round\s*[123]|self[\s-]*supporting|\(ss\)|production|biotech|biomedical|automobile|mech|civil|ece|eee|cse|cs|it)\b|கட்-?ஆஃப்|மெக்கானிக்கல்|சிவில்|பயோடெக்/i.test(rawQuestionForT04) &&
+    !temporaryConversation.m9Search?.comparisonContext;
+
+  const isPersonalizedNoCollegeBranchQuery =
+    (m9Handoff?.explicitCollegeCodes.length ?? 0) === 0 &&
+    !temporaryConversation.m9Search?.comparisonContext &&
+    (/\bbased\s+on\s+my\s+interests?\s+and\s+strengths?\b/i.test(rawQuestionForT04) ||
+      /\bece\b.*\beee\b|\beee\b.*\bece\b/i.test(rawQuestionForT04));
+
+  if (
+    request.m9Mode &&
+    context.selected_evidence.length === 0 &&
+    !isFeesOrPlacementsPracticalQuery &&
+    !isBareTwoCollegeCompareWithoutBranch &&
+    !isPersonalizedNoCollegeBranchQuery
+  ) {
+    const t04Cmp = buildCollegeBranchComparison({
+      question: rawQuestionForT04,
+      language,
+      priorContext: temporaryConversation.m9Search?.comparisonContext,
+    });
+    if (t04Cmp.updatedContext === null && temporaryConversation.m9Search?.comparisonContext) {
+      // Persist cleared comparison context immutably on topic change
+      sessionStore.saveTurn(request.sessionId, {
+        ...temporaryConversation,
+        m9Search: { ...temporaryConversation.m9Search, comparisonContext: undefined },
+      });
+    }
+    if (t04Cmp.handled) {
+      const responseStatus: MentorResponseStatus = t04Cmp.clarificationRequired
+        ? "CLARIFICATION_REQUIRED"
+        : "DETERMINISTIC";
+      const convWithCmp = {
+        ...temporaryConversation,
+        m9Search: {
+          ...temporaryConversation.m9Search,
+          comparisonContext: t04Cmp.updatedContext ?? undefined,
+        },
+      };
+      const nextConv = recordServerTurn(convWithCmp, minimizedQuestion, t04Cmp.reply, responseStatus);
+      sessionStore.saveTurn(request.sessionId, nextConv);
+      const cmpPacket = buildMentorGroundingPacket(separated, context, { retrievalStatus: "NOT_INVOKED" });
+      const isPureBranchComparison =
+        t04Cmp.kind === "C02_DIFFERENT_BRANCHES" &&
+        !(t04Cmp.updatedContext?.options.some((o) => Boolean(o.collegeCode)));
+      const res: MentorResponse = {
+        status: "ok",
+        responseStatus,
+        answerPolicy: t04Cmp.clarificationRequired
+          ? "CLARIFICATION"
+          : isPureBranchComparison
+            ? "REVIEWED_EDUCATIONAL"
+            : "GOVERNED_DETERMINISTIC",
+        mentorMode: providerMode,
+        providerMode,
+        explanationSource: isPureBranchComparison ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC",
+        evidenceCategories: t04Cmp.evidenceCategories ?? ["VERIFIED", "GENERAL_GUIDANCE", "UNKNOWN"],
+        provider: "none",
+        route: "DETERMINISTIC",
+        contextOutcome: context.context_outcome,
+        language,
+        disclosure,
+        provenance,
+        reply: t04Cmp.reply,
+        contextCount: context.selected_evidence.length,
+        provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+        suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+          includeShortlist: governedWorkspace.shortlistIdsInOrder.length > 0,
+          includeReset: nextConv.turnCount >= 1,
+          extraActions: (t04Cmp.actions && t04Cmp.actions.length > 0 ? [...t04Cmp.actions] : extraM9Actions).slice(0, 4),
+        }),
+        suggestedFollowUps: m9Handoff
+          ? buildContextualFollowUps({
+              signal: m9Handoff,
+              question: minimizedQuestion,
+              separated,
+              language,
+              turnCount: nextConv.turnCount,
+              sessionStore,
+              sessionId: request.sessionId,
+            })
+          : [],
+        officialEscalation: null,
+        conversationState: nextConv,
+        groundingPacket: cmpPacket,
+        fallbackSource: null,
+        validatorError: null,
+        ...m9EffectivePayload,
+      };
+      options.onEvent?.({
+        mentor_route: res.route,
+        mentor_status: res.status,
+        mentor_mode: providerMode,
+        provider: res.provider,
+        response_status: responseStatus,
+        validation_result: "BYPASS",
+        retrieval_status: "NOT_USED",
+        fallback_source: null,
+        validator_category: null,
+        provider_status: "NONE",
+        latency_ms: Date.now() - started,
+      });
+      return res;
+    }
   }
 
   if (
