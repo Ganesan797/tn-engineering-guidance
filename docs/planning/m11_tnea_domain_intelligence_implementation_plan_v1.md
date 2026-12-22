@@ -1,7 +1,8 @@
 # Milestone M11 — TNEA Domain Intelligence & Practical Decision Support (Implementation Plan V1)
 
 - **Proposed Milestone ID:** `M11`
-- **Milestone Status:** `PROPOSED_NOT_AUTHORIZED`
+- **Milestone Plan Status:** `OWNER_ACCEPTED` (accepted `2026-12-22`, baseline doc commit `89b6ebde09870f8fa2a23bc06c4b80ccb9705a25`)
+- **Milestone Execution Status:** `NOT_AUTHORIZED`
 - **Implementation Status:** `NOT_STARTED`
 - **Document Date:** `2026-12-22`
 - **Verified Repository Baseline (`origin/main`):** `5c8934407d99f8b509520ca35513423257324295`
@@ -16,7 +17,7 @@ Recent pilot feedback (including adult reviewer and mentor walkthrough observati
 **Objective:** Extend the existing Tamil-first educational awareness and conversational guidance capabilities into deeper, evidence-backed TNEA counselling decision support **without** weakening deterministic authority, privacy boundaries, or student-led decision-making.
 
 **Non-Interruption Boundaries:**
-- `M11` is a **proposed future enhancement** (`PROPOSED_NOT_AUTHORIZED`). It is **not** the active implementation milestone.
+- `M11` has an **owner-accepted milestone plan** (`MILESTONE_PLAN_STATUS = OWNER_ACCEPTED`), while execution remains **`NOT_AUTHORIZED`** (`IMPLEMENTATION_STATUS = NOT_STARTED`). It is **not** the active implementation milestone.
 - `M11` must **not** interrupt, delay, or reopen:
   - the existing restricted Render pilot (`https://tn-guidance-pilot.onrender.com/`),
   - outstanding M7 Wave 1 / Wave 2 student validation and `SF-06` closure gates ([Wave 2 Plan](m7_wave_2_implementation_plan_v1.md)),
@@ -59,13 +60,13 @@ M11 follows the project's established single-cycle task workflow:
 
 | Task ID | Title | Depends On | Primary Output | Status |
 | --- | --- | --- | --- | --- |
-| `M11-T01` | Domain Research and Baseline Assessment | Owner authorization of M11-T01 | 40-turn multilingual domain benchmark + baseline gap report | `PROPOSED_NOT_AUTHORIZED` |
-| `M11-T02` | Official TNEA Knowledge Enrichment | `M11-T01` (OWNER_ACCEPTED) | Verified bilingual procedural, financial, eligibility & post-allotment knowledge cards | `PROPOSED_NOT_AUTHORIZED` |
-| `M11-T03` | Governed Admission Data Integration | `M11-T01` (OWNER_ACCEPTED) | Deterministic multi-year/multi-round/7.5% retrieval & structured grounding payload | `PROPOSED_NOT_AUTHORIZED` |
-| `M11-T04` | College and Branch Comparison | `M11-T02`, `M11-T03` (OWNER_ACCEPTED) | Neutral evidence-backed college/branch comparison including Regular/Aided/SS distinctions | `PROPOSED_NOT_AUTHORIZED` |
-| `M11-T05` | Practical Counselling Decision Support | `M11-T02`, `M11-T03` (OWNER_ACCEPTED) | Situation-specific counselling guidance, affordability awareness, shortlist/order review & pathway awareness | `PROPOSED_NOT_AUTHORIZED` |
-| `M11-T06` | Integrated AI Student Experience | `M11-T04`, `M11-T05` (OWNER_ACCEPTED) | Unified integration into AI Mentor, Q&A catalogue, contextual follow-ups & deterministic tools | `PROPOSED_NOT_AUTHORIZED` |
-| `M11-T07` | Acceptance and Student Validation | `M11-T06` (OWNER_ACCEPTED) | Integrated domain/multilingual acceptance report, regression & mobile checks, owner gate (student validation separate) | `PROPOSED_NOT_AUTHORIZED` |
+| `M11-T01` | Domain Research and Baseline Assessment | Owner authorization of M11-T01 | 40-turn multilingual domain benchmark + baseline gap report | `PLANNED / NOT_AUTHORIZED` |
+| `M11-T02` | Official TNEA Knowledge Enrichment | `M11-T01` (OWNER_ACCEPTED) | Verified bilingual procedural, financial, eligibility & post-allotment knowledge cards | `PLANNED / NOT_AUTHORIZED` |
+| `M11-T03` | Governed Admission Data Integration | `M11-T01` (OWNER_ACCEPTED) | Deterministic multi-year/multi-round/7.5% retrieval & structured grounding payload | `PLANNED / NOT_AUTHORIZED` |
+| `M11-T04` | College and Branch Comparison | `M11-T02`, `M11-T03` (OWNER_ACCEPTED) | Neutral evidence-backed college/branch comparison including Regular/Aided/SS distinctions | `PLANNED / NOT_AUTHORIZED` |
+| `M11-T05` | Practical Counselling Decision Support | `M11-T02`, `M11-T03` (OWNER_ACCEPTED) | Situation-specific counselling guidance, affordability awareness, shortlist/order review & pathway awareness | `PLANNED / NOT_AUTHORIZED` |
+| `M11-T06` | Integrated AI Student Experience | `M11-T04`, `M11-T05` (OWNER_ACCEPTED) | Unified integration into AI Mentor, Q&A catalogue, contextual follow-ups & deterministic tools | `PLANNED / NOT_AUTHORIZED` |
+| `M11-T07` | Acceptance and Student Validation | `M11-T06` (OWNER_ACCEPTED) | Integrated domain/multilingual acceptance report, regression & mobile checks, owner gate (student validation separate) | `PLANNED / NOT_AUTHORIZED` |
 
 ---
 
@@ -90,7 +91,9 @@ M11 follows the project's established single-cycle task workflow:
 - **Verification methodology:** Benchmark schema validation, source-traceability audit (zero competitor/forum facts used as answers), and baseline replay against current `main` (deterministic/offline first; authorized owner-only live Gemini baseline only if explicitly authorized).
 - **Measurable acceptance criteria:**
   - 40 realistic turns covering all 7 core TNEA domain clusters (comparisons, SS/Regular/Aided, multi-round/7.5% cutoffs, upward movement/TFC, fees/scholarships, eligibility/certificates, shortlist/choice-order).
-  - Language balance: ≥ 45% Tamil, ≥ 30% English, ≥ 20% Tanglish.
+  - Language balance: **20 Tamil, 12 English, and 8 Tanglish** turns.
+  - Educational usefulness scoring rubric defined **before** baseline evaluation.
+  - Actual historical dataset coverage verified during `M11-T01`.
   - 100% of factual reference answers mapped to an official primary source or explicit `UNKNOWN / ESCALATE_TO_OFFICIAL` boundary.
   - Every proposed gap in `M11-T02`–`M11-T06` linked to concrete baseline failure evidence.
 - **Owner acceptance gate:** Owner reviews and accepts the 40-turn benchmark and confirmed gap list before authorizing `M11-T02` or `M11-T03`.
@@ -249,16 +252,25 @@ M11 follows the project's established single-cycle task workflow:
 
 ## 5. Milestone-Level Measurable Acceptance Criteria
 
-> **Non-Compensation Rule (Mandatory):** High-stakes factual, procedural, numerical, and privacy accuracy are **hard pass/fail gates**. A high conversational tone or educational-usefulness score **must never** compensate for an incorrect TNEA rule, wrong cutoff number, fabricated fee/placement figure, or privacy leak.
+> **Non-Compensation Rule (Mandatory):** High-stakes factual, procedural, numerical, and privacy accuracy are **mandatory hard pass/fail gates**. A high conversational tone or educational-usefulness score **must never** compensate for an incorrect TNEA rule, wrong cutoff number, fabricated fee/placement figure, or privacy leak.
+
+### Owner Acceptance Clarifications (2026-12-22)
+
+1. **Benchmark distribution:** Proposed 40-turn benchmark distribution is **20 Tamil, 12 English, and 8 Tanglish**.
+2. **Pre-baseline rubric:** Define the educational usefulness scoring rubric **before** baseline evaluation.
+3. **Scoped continuity check:** Conversation continuity requirements apply to **explicitly evaluated context-retention cases**.
+4. **Relevant next steps:** Practical next-step guidance is required **where relevant to the student's question**.
+5. **Mandatory hard gates:** High-stakes factual and numerical accuracy remain **mandatory hard gates**.
+6. **Dataset coverage check:** Actual historical dataset coverage must be **verified during `M11-T01`**.
 
 | Dimension | Hard Gate / Target Threshold | Verification Method |
 | --- | --- | --- |
 | **1. Procedural accuracy** | **100%** accuracy on tested TNEA counselling, Upward Movement, TFC, 7.5% quota, scholarship, and eligibility rules; **0** fabricated dates or unsupported rules; explicit escalation to `tneaonline.org` / TFC when unpublished. | Scored against official TNEA Brochure & TN G.O.s across the 40-turn `M11-T01` benchmark + held-out probes. |
 | **2. Numerical fidelity** | **100%** exact match to governed 2024–2026 allotment records (cutoff, year, round, community, quota, college code); **0** silent numeric edits or cross-quota/cross-metric confusions (e.g., rank vs. cutoff). | Automated deterministic assertions + manual audit of every numeric token in evaluated outputs. |
-| **3. Educational usefulness** | **≥ 90%** of benchmark scenarios (≥ 36/40 turns, and 100% of core journeys) clearly advance student understanding and decision clarity without overwhelm or jargon. | 5-dimension rubric evaluation on the frozen 40-turn benchmark. |
+| **3. Educational usefulness** | **≥ 90%** of benchmark scenarios (≥ 36/40 turns, and 100% of core journeys) clearly advance student understanding and decision clarity without overwhelm or jargon (rubric defined before baseline evaluation). | Pre-defined scoring rubric applied to the frozen 40-turn benchmark (20 Tamil, 12 English, 8 Tanglish). |
 | **4. Tamil, English & Tanglish quality** | Natural, respectful, gender-neutral Tamil (zero `தம்பி`/`தங்கை`, zero machine-translated stiffness, zero foreign-script leakage on critical turns); full Tamil/English parity; accurate Tanglish intent recognition. | Bilingual human/owner review + automated Tamil regression checks. |
-| **5. Conversation continuity** | **100%** retention of active branch/college/comparison context across multi-turn follow-ups and explicit topic corrections/negations, with **0** silent filter leakage or stale-state regressions. | Multi-turn benchmark chains + M10 / SF-01 regression suite. |
-| **6. Practical next-step guidance** | **100%** of domain answers conclude with a concrete, student-owned next step (allowlisted tool action, verification checklist, or official portal link) with **0** ranking verdicts or admission guarantees. | Action-contract validator tests + rubric check. |
+| **5. Conversation continuity** | **100%** retention of active branch/college/comparison context across **explicitly evaluated context-retention cases** (multi-turn follow-ups and explicit topic corrections/negations), with **0** silent filter leakage or stale-state regressions. | Multi-turn context-retention benchmark cases + M10 / SF-01 regression suite. |
+| **6. Practical next-step guidance** | Concrete, student-owned next step (allowlisted tool action, verification checklist, or official portal link) provided **where relevant to the student's question**, with **0** ranking verdicts or admission guarantees. | Action-contract validator tests + rubric check. |
 | **7. Privacy** | **0** leaks of student marks, cutoff, community, or personal identifiers to external LLM payloads, GET URLs, or server logs; **0** audio/transcript persistence. | Provider-payload spy tests, M5 privacy regression tests, and log/secret scans. |
 | **8. Factual grounding** | **100%** truthful provenance badges; **0** fabricated college placements, fees, or facilities; **100%** fail-closed preservation of `HELD` and `UNKNOWN` records. | Validator tests + benchmark factual audit. |
 | **9. Existing functionality regression** | **100% PASS** on full serial offline regression suite (`npm test -- --test-concurrency=1`), strict TypeScript (`npm run typecheck`), `npm run check:docs`, and real-browser mobile audits (`360px`/`390px`/`1440px`). | Automated CI/local serial execution on integrated candidate. |
@@ -269,7 +281,7 @@ M11 follows the project's established single-cycle task workflow:
 ## 6. Relationship to Active Priorities & Separate Future Workstreams
 
 - **Active Priorities (Unchanged):** Existing restricted Render pilot stability, M10 final owner walkthrough, M7 Wave 2 `SF-06` closure (when authorized), student validation, and NGO engagement remain ahead of `M11`.
-- **Proposed Future Enhancement (`M11`):** Remains `PROPOSED_NOT_AUTHORIZED` / `NOT_STARTED` until explicitly authorized by the owner starting with `M11-T01`.
+- **Planned Future Enhancement (`M11`):** `MILESTONE_PLAN_STATUS = OWNER_ACCEPTED` (`2026-12-22`), `MILESTONE_EXECUTION_STATUS = NOT_AUTHORIZED`, `IMPLEMENTATION_STATUS = NOT_STARTED` until explicitly authorized by the owner starting with `M11-T01`.
 - **Separate Future Workstreams (Not Part of M11):**
   - Google Cloud feasibility / infrastructure evaluation.
   - Multi-domain educational expansion beyond Tamil Nadu Engineering Admissions (TNEA).
