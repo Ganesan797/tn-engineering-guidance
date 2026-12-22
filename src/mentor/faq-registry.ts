@@ -237,6 +237,22 @@ export function matchCanonicalFaq(question: string, lang: SupportedLanguage): Ca
     ) {
       return false;
     }
+    if (
+      rule.id === "SEVEN_POINT_FIVE_SCOPE" &&
+      /\b(?:cutoff|cut-off)\b|கட்-?ஆஃப்/i.test(normalized) &&
+      (/\b(?:1\d{2}|[789]\d)(?:\.\d{1,2})?\b/.test(normalized) ||
+        /\b(?:2024|2025|2026|round\s*[123])\b|முந்தைய\s*ஆண்டு/i.test(normalized)) &&
+      !/\b(?:benefits?|rules?|scope|waiver|fee|fees|hostel|mess|eligibility|eligible)\b|சலுகை|விதி|கட்டண|விடுதி|உணவு|தகுதி/i.test(normalized)
+    ) {
+      return false;
+    }
+    if (
+      rule.id === "REGULAR_AIDED_SS_DISTINCTION" &&
+      /\b(?:cutoff|cut-off)\b|கட்-?ஆஃப்/i.test(normalized) &&
+      /\b(?:2024|2025|2026|round\s*[123]|r[123]|OC|BC|BCM|MBC|SC|SCA|ST)\b/i.test(normalized)
+    ) {
+      return false;
+    }
     return rule.patterns.some((re) => re.test(normalized));
   });
   if (matched.length === 0) return null;

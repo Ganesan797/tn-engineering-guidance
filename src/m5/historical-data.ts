@@ -71,6 +71,10 @@ export class HistoricalRepository {
   private readonly observations: DerivedHistoricalObservation[] = [];
   private readonly keyIndex = new Map<string, DerivedHistoricalObservation>();
   private readonly offeringIndex = new Map<string, DerivedHistoricalObservation[]>();
+  private readonly heldColleges = new Set<string>(["1516"]);
+  private readonly nonHeldColleges = new Set<string>();
+  private readonly heldOfferings = new Set<string>();
+  private readonly heldCollegeNotices = new Map<string, string>();
   private readonly governedOfferings: GovernedOffering[];
   private readonly governedOfferingIndex = new Map<string, GovernedOffering>();
   private readonly rejectedConflicts: Array<{
@@ -232,6 +236,15 @@ export class HistoricalRepository {
 
     this.keyIndex.set(key, obs);
     this.observations.push(obs);
+    if (obs.isHeld) {
+      this.heldColleges.add(obs.collegeCode);
+      this.heldOfferings.add(offKey);
+      if (obs.holdNotice && !this.heldCollegeNotices.has(obs.collegeCode)) {
+        this.heldCollegeNotices.set(obs.collegeCode, obs.holdNotice);
+      }
+    } else {
+      this.nonHeldColleges.add(obs.collegeCode);
+    }
 
     const existingOff = this.offeringIndex.get(offKey);
     if (existingOff) {
@@ -275,6 +288,7 @@ export class HistoricalRepository {
     if (!list || list.length === 0) return undefined;
     const matches = list.filter(
       (obs) =>
+        !this.isObservationHeld(obs) &&
         obs.year === params.year &&
         obs.quota === params.quota &&
         obs.allottedCategory === params.community &&
@@ -338,6 +352,7 @@ export class HistoricalRepository {
     if (!list || list.length === 0) return undefined;
     const matches = list.filter(
       (obs) =>
+        !this.isObservationHeld(obs) &&
         obs.year === params.year &&
         obs.quota === params.quota &&
         obs.allottedCategory === params.community &&
@@ -398,12 +413,92 @@ export class HistoricalRepository {
     };
   }
 
+  public isObservationHeld(obs: DerivedHistoricalObservation): boolean {
+    return Boolean(obs.isHeld) || this.isCollegeHeld(obs.collegeCode);
+  }
+
   public isCollegeHeld(collegeCode: string): boolean {
-    return collegeCode === "1516";
+    if (collegeCode === "1516") return true;
+    return this.heldColleges.has(collegeCode) && !this.nonHeldColleges.has(collegeCode);
+  }
+
+  public isOfferingHeld(collegeCode: string, programmeCode: string): boolean {
+    if (this.isCollegeHeld(collegeCode)) return true;
+    return this.heldOfferings.has(buildOfferingKey(collegeCode, programmeCode));
   }
 
   public getCollegeHoldNotice(collegeCode: string): string | null {
-    return collegeCode === "1516" ? COLLEGE_1516_HOLD_NOTICE : null;
+    if (collegeCode === "1516") return COLLEGE_1516_HOLD_NOTICE;
+    if (this.heldCollegeNotices.has(collegeCode)) {
+      return this.heldCollegeNotices.get(collegeCode)!;
+    }
+    if (this.heldColleges.has(collegeCode)) {
+      return "Historical data for this institution is currently held for official governance review.";
+    }
+    return null;
+  }
+
+  /**
+   * Retrieves individual, un-aggregated governed historical observations for a college+programme
+   * across requested years, rounds, quota, and community. Excludes held records by default.
+   */
+  public getObservationsForOffering(params: {
+    collegeCode: string;
+    programmeCode: string;
+    years?: readonly number[];
+    rounds?: readonly AllotmentRound[];
+    quota?: QuotaStream;
+    community?: CommunityCategory;
+    includeHeld?: boolean;
+  }): readonly DerivedHistoricalObservation[] {
+    if (!params.includeHeld && this.isOfferingHeld(params.collegeCode, params.programmeCode)) {
+      return [];
+    }
+    const list = this.offeringIndex.get(buildOfferingKey(params.collegeCode, params.programmeCode));
+    if (!list || list.length === 0) return [];
+    const yearSet = params.years && params.years.length > 0 ? new Set(params.years) : null;
+    const roundSet = params.rounds && params.rounds.length > 0 ? new Set(params.rounds) : null;
+    const roundOrder: Record<AllotmentRound, number> = { ROUND_1: 1, ROUND_2: 2, ROUND_3: 3 };
+    return list
+      .filter((obs) => {
+        if (!params.includeHeld && this.isObservationHeld(obs)) return false;
+        if (obs.stage !== "PROVISIONAL_ALLOTMENT") return false;
+        if (yearSet && !yearSet.has(obs.year)) return false;
+        if (roundSet && !roundSet.has(obs.round)) return false;
+        if (params.quota && obs.quota !== params.quota) return false;
+        if (params.community && obs.allottedCategory !== params.community) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.year !== b.year) return a.year - b.year;
+        if (a.round !== b.round) return roundOrder[a.round] - roundOrder[b.round];
+        return a.allottedCategory.localeCompare(b.allottedCategory);
+      });
+  }
+
+  /**
+   * Lists same-college Regular vs. Self-Supporting (SS) dual-variant programme pairs.
+   */
+  public getDualVariantOfferings(
+    collegeCode: string
+  ): readonly { readonly regular: GovernedOffering; readonly selfSupporting: GovernedOffering }[] {
+    const collegeOfferings = this.governedOfferings.filter((o) => o.collegeCode === collegeCode);
+    const byBaseName = new Map<string, { regular?: GovernedOffering; ss?: GovernedOffering }>();
+    for (const off of collegeOfferings) {
+      const isSS = /\(SS\)\s*$/i.test(off.programmeName);
+      const base = off.programmeName.replace(/\s*\(SS\)\s*$/i, "").trim().toUpperCase();
+      const entry = byBaseName.get(base) ?? {};
+      if (isSS) entry.ss = off;
+      else entry.regular = off;
+      byBaseName.set(base, entry);
+    }
+    const pairs: { regular: GovernedOffering; selfSupporting: GovernedOffering }[] = [];
+    for (const entry of byBaseName.values()) {
+      if (entry.regular && entry.ss) {
+        pairs.push({ regular: entry.regular, selfSupporting: entry.ss });
+      }
+    }
+    return pairs;
   }
 }
 

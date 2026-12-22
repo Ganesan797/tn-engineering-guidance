@@ -1,0 +1,462 @@
+import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
+import { HISTORICAL_OBSERVATIONS, HistoricalRepository } from "../m5/historical-data.ts";
+import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
+import type {
+  AllotmentRound,
+  CommunityCategory,
+  DerivedHistoricalObservation,
+  GovernedOffering,
+  QuotaStream,
+} from "../m5/types.ts";
+import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
+
+export type ProgrammeVariantType = "REGULAR" | "SELF_SUPPORTING" | "OTHER";
+
+export interface GovernedHistoricalQuery {
+  readonly collegeCodes: readonly string[];
+  readonly programmeCodes: readonly string[];
+  readonly years: readonly number[];
+  readonly unsupportedYears: readonly number[];
+  readonly rounds: readonly AllotmentRound[] | "ALL";
+  readonly quota: QuotaStream;
+  readonly communities: readonly CommunityCategory[];
+  readonly communityExplicit: boolean;
+  readonly language: SupportedLanguage;
+  readonly includeDualVariants?: boolean;
+}
+
+export interface GovernedHistoricalRecord {
+  readonly collegeCode: string;
+  readonly collegeName: string;
+  readonly programmeCode: string;
+  readonly programmeName: string;
+  readonly programmeVariant: ProgrammeVariantType;
+  readonly year: number;
+  readonly round: AllotmentRound;
+  readonly quota: QuotaStream;
+  readonly community: CommunityCategory;
+  readonly derivedMinimumMark: number;
+  readonly allotmentCount: number;
+  readonly sourceTitle: string;
+  readonly locator: string;
+  readonly metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK";
+}
+
+export interface HeldRecordNotice {
+  readonly collegeCode: string;
+  readonly collegeName: string;
+  readonly programmeCode?: string;
+  readonly notice: string;
+}
+
+export type GovernedHistoricalRetrievalStatus =
+  | "AVAILABLE"
+  | "HELD_NEEDS_REVIEW"
+  | "UNSUPPORTED_YEAR"
+  | "AMBIGUOUS_PROGRAMME"
+  | "NO_HISTORICAL_DATA";
+
+export interface GovernedHistoricalRetrievalResult {
+  readonly status: GovernedHistoricalRetrievalStatus;
+  readonly records: readonly GovernedHistoricalRecord[];
+  readonly heldNotices: readonly HeldRecordNotice[];
+  readonly missingCombinations: readonly string[];
+  readonly unsupportedYears: readonly number[];
+  readonly clarificationRequired?: string;
+  readonly exactGroundedNumbers: readonly number[];
+}
+
+const ALL_ROUNDS: readonly AllotmentRound[] = ["ROUND_1", "ROUND_2", "ROUND_3"];
+const DEFAULT_COMMUNITY_OVERVIEW: readonly CommunityCategory[] = ["OC", "BC", "MBC", "SC"];
+
+export function classifyProgrammeVariant(programmeName: string): ProgrammeVariantType {
+  if (/\(SS\)\s*$/i.test(programmeName)) return "SELF_SUPPORTING";
+  if (/\(TAMIL\s+MEDIUM\)\s*$/i.test(programmeName)) return "OTHER";
+  return "REGULAR";
+}
+
+export function extractRequestedYears(
+  question: string,
+  availableYears: readonly number[] = HISTORICAL_OBSERVATIONS.getAvailableYears()
+): { years: number[]; unsupportedYears: number[]; explicit: boolean } {
+  const availSet = new Set(availableYears);
+  const found = new Set<number>();
+  const unsupported = new Set<number>();
+
+  // Detect explicit ranges such as "2024-2026", "2024 to 2026", "2024 முதல் 2026"
+  const rangeRe = /\b(20\d{2})\s*(?:-|–|—|to|முதல்)\s*(20\d{2})\b/gi;
+  let rm: RegExpExecArray | null;
+  while ((rm = rangeRe.exec(question)) !== null) {
+    const start = Number(rm[1]);
+    const end = Number(rm[2]);
+    if (start <= end && end - start <= 5) {
+      for (let y = start; y <= end; y++) {
+        if (availSet.has(y)) found.add(y);
+        else unsupported.add(y);
+      }
+    }
+  }
+
+  // Detect individual 4-digit years (2020–2035)
+  const yearRe = /\b(20(?:2\d|3[0-5]))\b/g;
+  let ym: RegExpExecArray | null;
+  while ((ym = yearRe.exec(question)) !== null) {
+    const y = Number(ym[1]);
+    if (availSet.has(y)) found.add(y);
+    else unsupported.add(y);
+  }
+
+  const explicit = found.size > 0 || unsupported.size > 0;
+  if (!explicit) {
+    if (/\b(?:trend|multi[- ]?year|past\s+years?|previous\s+years?|last\s+(?:3|three)\s+years?)\b|மாற்றம்|முந்தைய\s*ஆண்டு(?:கள்|களில்)/i.test(question)) {
+      return { years: [...availableYears].sort((a, b) => a - b), unsupportedYears: [], explicit: false };
+    }
+    return { years: [availableYears[0] ?? 2026], unsupportedYears: [], explicit: false };
+  }
+
+  return {
+    years: [...found].sort((a, b) => a - b),
+    unsupportedYears: [...unsupported].sort((a, b) => a - b),
+    explicit: true,
+  };
+}
+
+export function extractRequestedRounds(question: string, quota: QuotaStream): readonly AllotmentRound[] | "ALL" {
+  const q = toNormalizedMentorText(question);
+  if (/\b(?:all\s+rounds?|r1\s*[-–to]+\s*r3|round\s*1\s*[-–to]+\s*(?:round\s*)?3)\b|எல்லா\s*சுற்று|அனைத்து\s*சுற்று/i.test(q)) {
+    return "ALL";
+  }
+  const rounds = new Set<AllotmentRound>();
+  if (/\b(?:round\s*1|r1)\b|முதல்\s*சுற்று|சுற்று\s*[- ]?1/i.test(q)) rounds.add("ROUND_1");
+  if (/\b(?:round\s*2|r2)\b|இரண்டாம்\s*சுற்று|சுற்று\s*[- ]?2/i.test(q)) rounds.add("ROUND_2");
+  if (/\b(?:round\s*3|r3)\b|மூன்றாம்\s*சுற்று|சுற்று\s*[- ]?3/i.test(q)) rounds.add("ROUND_3");
+  if (rounds.size > 0) return [...rounds];
+  // 7.5% quota records span R1–R3; never silently restrict to R1 only.
+  if (quota === "GOVT_SCHOOL_7_5") return "ALL";
+  return "ALL";
+}
+
+export function extractExplicitVariantProgrammeCodes(
+  question: string,
+  collegeCode: string,
+  baseBranchCode: string | null,
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS
+): { codes: string[]; ambiguousVariant: boolean } {
+  const q = toNormalizedMentorText(question);
+  const offerings = repository.getAllGovernedOfferings().filter((o) => o.collegeCode === collegeCode);
+  const offeredSet = new Set(offerings.map((o) => o.programmeCode.toUpperCase()));
+
+  const explicitlyMentioned = new Set<string>();
+  // Check explicit 2-letter uppercase TNEA codes present for this college (e.g., CS, CM, EC, EM, IT, IM, AD, AT)
+  for (const off of offerings) {
+    const code = off.programmeCode.toUpperCase();
+    const re = new RegExp(`(?:^|[^\\p{L}\\p{N}])${code}(?=$|[^\\p{L}\\p{N}]|[\\u0B80-\\u0BFF])`, "u");
+    if (re.test(q)) {
+      explicitlyMentioned.add(code);
+    }
+  }
+
+  const mentionsSS = /(?:self[\s-]*supporting|\(ss\)|செல்ஃப்\s*சப்போர்ட்டிங்)/i.test(q);
+  const mentionsRegular = /\b(?:regular|aided)\b|ரெகுலர்|உதவி\s*பெறும்/i.test(q);
+
+  if (baseBranchCode && offeredSet.has(baseBranchCode)) {
+    const pairs = repository.getDualVariantOfferings(collegeCode);
+    const matchingPair = pairs.find(
+      (p) => p.regular.programmeCode === baseBranchCode || p.selfSupporting.programmeCode === baseBranchCode
+    );
+    if (matchingPair) {
+      if (mentionsSS && mentionsRegular) {
+        explicitlyMentioned.add(matchingPair.regular.programmeCode);
+        explicitlyMentioned.add(matchingPair.selfSupporting.programmeCode);
+        return { codes: [...explicitlyMentioned], ambiguousVariant: false };
+      }
+      if (mentionsSS && !explicitlyMentioned.has(matchingPair.regular.programmeCode)) {
+        explicitlyMentioned.add(matchingPair.selfSupporting.programmeCode);
+        return { codes: [...explicitlyMentioned], ambiguousVariant: false };
+      }
+      if (mentionsRegular && !explicitlyMentioned.has(matchingPair.selfSupporting.programmeCode)) {
+        explicitlyMentioned.add(matchingPair.regular.programmeCode);
+        return { codes: [...explicitlyMentioned], ambiguousVariant: false };
+      }
+      // If both codes (e.g. CS and CM) were explicitly named, return both cleanly
+      if (
+        explicitlyMentioned.has(matchingPair.regular.programmeCode) &&
+        explicitlyMentioned.has(matchingPair.selfSupporting.programmeCode)
+      ) {
+        return { codes: [...explicitlyMentioned], ambiguousVariant: false };
+      }
+      // If only one exact code (e.g. CM) was named without mentioning the other, honor that exact code
+      if (explicitlyMentioned.size > 0) {
+        return { codes: [...explicitlyMentioned], ambiguousVariant: false };
+      }
+      // Neither Regular nor SS specified on a dual-variant college+branch -> flag ambiguity & return both clearly labelled
+      return {
+        codes: [matchingPair.regular.programmeCode, matchingPair.selfSupporting.programmeCode],
+        ambiguousVariant: true,
+      };
+    }
+    explicitlyMentioned.add(baseBranchCode);
+  }
+
+  return { codes: [...explicitlyMentioned], ambiguousVariant: false };
+}
+
+/**
+ * Pure, deterministic governed historical admission data retrieval.
+ * Enforces general held-data governance, exact year/round/quota/category isolation,
+ * exact Regular vs. Self-Supporting (SS) programme identity, and zero synthetic aggregation.
+ */
+export function retrieveGovernedHistoricalRecords(
+  query: GovernedHistoricalQuery,
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS
+): GovernedHistoricalRetrievalResult {
+  const heldNotices: HeldRecordNotice[] = [];
+  const records: GovernedHistoricalRecord[] = [];
+  const missingCombinations: string[] = [];
+  const groundedNumbers = new Set<number>();
+
+  // 1. Unsupported future-year fail-closed check when NO valid historical years were requested
+  if (query.unsupportedYears.length > 0 && query.years.length === 0) {
+    return {
+      status: "UNSUPPORTED_YEAR",
+      records: [],
+      heldNotices: [],
+      missingCombinations: [],
+      unsupportedYears: [...query.unsupportedYears],
+      exactGroundedNumbers: [],
+    };
+  }
+
+  const roundsToQuery: readonly AllotmentRound[] = query.rounds === "ALL" ? ALL_ROUNDS : query.rounds;
+  const communitiesToQuery: readonly CommunityCategory[] =
+    query.communities.length > 0 ? query.communities : DEFAULT_COMMUNITY_OVERVIEW;
+
+  for (const collegeCode of query.collegeCodes) {
+    const meta = COHORT_300_METADATA[collegeCode];
+    const collegeName = meta?.name ?? `College ${collegeCode}`;
+
+    // 2. General held-college governance gate (blocks 1516 and ANY held institution)
+    if (repository.isCollegeHeld(collegeCode)) {
+      heldNotices.push({
+        collegeCode,
+        collegeName,
+        notice:
+          repository.getCollegeHoldNotice(collegeCode) ??
+          "Historical data for this institution is currently held for official review.",
+      });
+      continue;
+    }
+
+    for (const programmeCode of query.programmeCodes) {
+      const offering: GovernedOffering | undefined = repository.getGovernedOffering(collegeCode, programmeCode);
+      if (!offering) {
+        missingCombinations.push(`${collegeCode}~${programmeCode} (not listed in governed offerings)`);
+        continue;
+      }
+
+      // 3. General held-offering governance gate
+      if (repository.isOfferingHeld(collegeCode, programmeCode)) {
+        heldNotices.push({
+          collegeCode,
+          collegeName,
+          programmeCode,
+          notice:
+            repository.getCollegeHoldNotice(collegeCode) ??
+            `Historical data for ${collegeName} (${collegeCode}) ${programmeCode} is held for official review.`,
+        });
+        continue;
+      }
+
+      const variant = classifyProgrammeVariant(offering.programmeName);
+      for (const year of query.years) {
+        for (const community of communitiesToQuery) {
+          const obsList: readonly DerivedHistoricalObservation[] = repository.getObservationsForOffering({
+            collegeCode,
+            programmeCode,
+            years: [year],
+            rounds: roundsToQuery,
+            quota: query.quota,
+            community,
+            includeHeld: false,
+          });
+
+          if (obsList.length === 0) {
+            missingCombinations.push(`${collegeCode}~${programmeCode} ${year} ${query.quota} ${community}`);
+            continue;
+          }
+
+          for (const obs of obsList) {
+            // Double defense-in-depth: never emit any held observation
+            if (repository.isObservationHeld(obs)) continue;
+            groundedNumbers.add(obs.derivedMinimumMark);
+            records.push({
+              collegeCode,
+              collegeName,
+              programmeCode: offering.programmeCode,
+              programmeName: offering.programmeName,
+              programmeVariant: variant,
+              year: obs.year,
+              round: obs.round,
+              quota: obs.quota,
+              community: obs.allottedCategory,
+              derivedMinimumMark: obs.derivedMinimumMark,
+              allotmentCount: obs.allotmentCount,
+              sourceTitle: obs.sourceTitle,
+              locator: obs.locator,
+              metricType: obs.metricType,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  if (records.length === 0 && heldNotices.length > 0) {
+    return {
+      status: "HELD_NEEDS_REVIEW",
+      records: [],
+      heldNotices,
+      missingCombinations,
+      unsupportedYears: [...query.unsupportedYears],
+      exactGroundedNumbers: [],
+    };
+  }
+
+  if (records.length === 0) {
+    return {
+      status: "NO_HISTORICAL_DATA",
+      records: [],
+      heldNotices,
+      missingCombinations,
+      unsupportedYears: [...query.unsupportedYears],
+      exactGroundedNumbers: [],
+    };
+  }
+
+  return {
+    status: "AVAILABLE",
+    records,
+    heldNotices,
+    missingCombinations,
+    unsupportedYears: [...query.unsupportedYears],
+    exactGroundedNumbers: [...groundedNumbers],
+  };
+}
+
+function formatRoundTag(round: AllotmentRound): string {
+  if (round === "ROUND_1") return "R1";
+  if (round === "ROUND_2") return "R2";
+  return "R3";
+}
+
+function formatQuotaLabel(quota: QuotaStream, lang: SupportedLanguage): string {
+  if (quota === "GOVT_SCHOOL_7_5") {
+    return lang === "ta" ? "7.5% அரசுப் பள்ளி ஒதுக்கீடு" : "7.5% Govt School Quota";
+  }
+  return lang === "ta" ? "பொதுக் கலந்தாய்வு (General Academic)" : "General Academic";
+}
+
+/**
+ * Deterministically renders exact governed historical admission records without LLM number synthesis.
+ */
+export function formatGovernedHistoricalReply(
+  result: GovernedHistoricalRetrievalResult,
+  query: GovernedHistoricalQuery,
+  options?: { readonly ambiguousVariantNote?: boolean }
+): string {
+  const ta = query.language === "ta";
+
+  if (result.status === "UNSUPPORTED_YEAR") {
+    const yrs = result.unsupportedYears.join(", ");
+    return ta
+      ? `${yrs} ஆண்டிற்கான அதிகாரப்பூர்வ TNEA ஒதுக்கீட்டுத் தரவு இன்னும் வெளியிடப்படவில்லை; எதிர்கால கட்-ஆஃப்பை ஊகிக்கவோ கணிக்கவோ முடியாது. இங்கு 2024, 2025 மற்றும் 2026 முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுப் பதிவுகள் மட்டுமே உள்ளன (அதிகாரப்பூர்வ அறிவிப்பு: tneaonline.org).`
+      : `Official TNEA allotment data for ${yrs} has not been published and cannot be predicted or inferred. Only governed historical provisional allotment records for 2024, 2025, and 2026 are available here (official updates: tneaonline.org).`;
+  }
+
+  if (result.status === "HELD_NEEDS_REVIEW") {
+    const lines = result.heldNotices.map((h) =>
+      ta
+        ? `• ${h.collegeName} (${h.collegeCode}): வரலாற்றுத் தரவு தற்போது அதிகாரப்பூர்வ சரிபார்ப்பிற்காக நிறுத்திவைக்கப்பட்டுள்ளது (Held for review).`
+        : `• ${h.collegeName} (${h.collegeCode}): historical admission data is currently held for official governance review (Held for review).`
+    );
+    return ta
+      ? `கீழ்க்காணும் கல்லூரியின் வரலாற்று ஒதுக்கீட்டுத் தரவு தற்போது நிறுத்திவைக்கப்பட்டுள்ளதால் (Held for review) எந்த கட்-ஆஃப் எண்ணையும் அதிகாரப்பூர்வ ஆதாரமாகக் காட்ட முடியாது:\n${lines.join("\n")}\n\nநடப்பு ஆண்டு விவரங்களை tneaonline.org அதிகாரப்பூர்வ பட்டியலில் நேரடியாகச் சரிபார்க்கவும்.`
+      : `Historical allotment records for the requested institution are currently held for review and cannot be presented as approved admission facts:\n${lines.join("\n")}\n\nPlease verify current-cycle details directly on tneaonline.org.`;
+  }
+
+  if (result.status === "NO_HISTORICAL_DATA") {
+    const quotaLabel = formatQuotaLabel(query.quota, query.language);
+    return ta
+      ? `கேட்கப்பட்ட கல்லூரி/பிரிவு/ஆண்டு/சுற்று (${quotaLabel}) தொகுப்பிற்கு ஆளுகை செய்யப்பட்ட முந்தைய ஒதுக்கீட்டுப் பதிவு காணப்படவில்லை. பதிவு இல்லாதது அந்தப் பிரிவில் சேர்க்கை சாத்தியமில்லை என்று அர்த்தமல்ல — அந்த குறிப்பிட்ட சுற்று/பிரிவில் ஒதுக்கீடு பதிவாகாமல் இருந்திருக்கலாம். பிற சுற்றுகளையும் ஆண்டுகளையும் ஒப்பீட்டுக் கருவியில் சரிபார்க்கவும் (tneaonline.org).`
+      : `No governed historical provisional allotment record was observed for the exact requested college/programme/year/round (${quotaLabel}) combination. A missing record does not mean admission was impossible — it only means no allotment was recorded in that specific bucket. Check other rounds or years in the deterministic comparison tool (tneaonline.org).`;
+  }
+
+  const quotaLabel = formatQuotaLabel(query.quota, query.language);
+  const header = ta
+    ? `ஆளுகை செய்யப்பட்ட முந்தைய ஒதுக்கீட்டுப் பதிவுகள் (${quotaLabel} — வரலாற்று ஆதாரம் மட்டுமே, எதிர்கால உத்தரவாதம் அல்ல):`
+    : `Governed historical provisional allotment records (${quotaLabel} — historical evidence only, not an admission guarantee):`;
+
+  // Group records by college+programme+year+community so individual rounds stay explicit without synthetic aggregation
+  const grouped = new Map<string, GovernedHistoricalRecord[]>();
+  for (const rec of result.records) {
+    const key = `${rec.collegeCode}~${rec.programmeCode}~${rec.year}~${rec.community}`;
+    const list = grouped.get(key) ?? [];
+    list.push(rec);
+    grouped.set(key, list);
+  }
+
+  const lines: string[] = [];
+  for (const group of grouped.values()) {
+    const first = group[0]!;
+    const variantTag = first.programmeVariant === "SELF_SUPPORTING" ? " [Self-Supporting (SS)]" : " [Regular]";
+    const roundParts = group.map(
+      (r) => `${formatRoundTag(r.round)}: ${r.derivedMinimumMark.toFixed(2)} (n=${r.allotmentCount})`
+    );
+    lines.push(
+      `• ${first.collegeName} (${first.collegeCode}) — ${first.programmeName} (${first.programmeCode})${variantTag} | ${first.year} | ${first.community} | ${roundParts.join(" · ")}`
+    );
+  }
+
+  const extraNotes: string[] = [];
+  if (result.heldNotices.length > 0) {
+    extraNotes.push(
+      ta
+        ? `குறிப்பு: நிறுத்திவைக்கப்பட்ட (Held) கல்லூரிகள் (${result.heldNotices.map((h) => h.collegeCode).join(", ")}) இந்த எண் பட்டியலில் சேர்க்கப்படவில்லை.`
+        : `Note: Held institutions (${result.heldNotices.map((h) => h.collegeCode).join(", ")}) are excluded from approved historical figures.`
+    );
+  }
+  if (result.unsupportedYears.length > 0) {
+    extraNotes.push(
+      ta
+        ? `குறிப்பு: ${result.unsupportedYears.join(", ")} ஆண்டிற்கான அதிகாரப்பூர்வ தரவு இன்னும் வெளியிடப்படவில்லை.`
+        : `Note: Official data for ${result.unsupportedYears.join(", ")} is unpublished and not inferred.`
+    );
+  }
+  if (options?.ambiguousVariantNote) {
+    extraNotes.push(
+      ta
+        ? "குறிப்பு: இந்தக் கல்லூரியில் Regular மற்றும் Self-Supporting (SS) என இரண்டு தனிப் பிரிவுகளும் உள்ளன; இரண்டும் தனித் தனி குறியீடு மற்றும் கட்டண அமைப்பு கொண்டவை என்பதால் இரண்டும் தனித்தனியே காட்டப்பட்டுள்ளன."
+        : "Note: This college offers both Regular and Self-Supporting (SS) variants under separate TNEA codes and fee structures; both are shown separately without substitution."
+    );
+  }
+  if (result.missingCombinations.length > 0 && result.records.length > 0) {
+    extraNotes.push(
+      ta
+        ? "சில ஆண்டு/சுற்று/பிரிவுகளுக்குப் பதிவு காணப்படவில்லை — பதிவு இல்லாதது சேர்க்கை சாத்தியமில்லை என்று பொருளல்ல."
+        : "Some year/round/category buckets had no recorded allotment — a missing record does not mean admission was impossible."
+    );
+  }
+  if (query.quota === "GOVT_SCHOOL_7_5") {
+    extraNotes.push(
+      ta
+        ? "7.5% வரலாற்றுப் பதிவுகளைப் பார்ப்பது தகுதியை உறுதிப்படுத்தாது; 6–12 அரசுப் பள்ளிச் சான்றிதழ் TNEA சரிபார்ப்பே அதிகாரப்பூர்வ தகுதியைத் தீர்மானிக்கும்."
+        : "Viewing 7.5% historical records does not establish quota eligibility; official TNEA verification of your Std 6–12 TN Government School certificate governs eligibility."
+    );
+  }
+
+  const provenanceFooter = ta
+    ? "ஆதாரம்: TNEA 2024–2026 தற்காலிக ஒதுக்கீட்டுத் தரவிலிருந்து பெறப்பட்ட குறைந்தபட்ச மதிப்பெண் (Derived Provisional Allotment Minimum Mark; அதிகாரப்பூர்வ tneaonline.org)."
+    : "Source: Derived Provisional Allotment Minimum Mark from governed TNEA 2024–2026 allotment records (official source: tneaonline.org).";
+
+  return [header, ...lines, ...extraNotes, provenanceFooter].join("\n");
+}
