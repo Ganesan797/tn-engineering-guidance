@@ -1259,3 +1259,67 @@ test("M5 clean pre-search layout & Chennai Government listing include CEG, ACTec
   );
   assert.ok(maduraiGovt.includes("Anna University Regional Campus, Madurai"), "Madurai Govt must include AURC Madurai (5010)");
 });
+
+test("M5 7.5% Quota defaults to All Rounds (R1-R3) for high-to-low cutoff ordering while preserving explicit Round 1 override", () => {
+  // 1. Switching to 7.5% quota without explicit round (even if form carried round=ROUND_1 & round_explicit=0) defaults to ALL
+  const html75Default = renderM5GuidancePage(
+    new URLSearchParams({
+      tab: "comparison",
+      lang: "en",
+      searched: "1",
+      district: "Chennai",
+      branch: "CS",
+      round: "ROUND_1",
+      round_explicit: "0",
+    }),
+    {
+      studentCutoff: 170,
+      community: "BC",
+      communitySelected: true,
+      quota: "GOVT_SCHOOL_7_5",
+      year: 2026,
+    }
+  );
+  assert.ok(html75Default.includes('name="round" value="ALL"'), "7.5% quota without explicit round must default to ALL rounds");
+  assert.ok(html75Default.includes("7.5% Govt"), "Summary strip must show 7.5% Govt");
+  assert.ok(html75Default.includes("All Available Rounds"), "Summary strip must accurately show All Available Rounds");
+  assert.doesNotMatch(html75Default, /m5-switch-all-rounds-btn/, "All-rounds switch button should not appear when already in ALL mode");
+
+  // Pre-search / edit_search form view must also pre-select ALL for 7.5% quota
+  const html75Form = renderM5GuidancePage(
+    new URLSearchParams({ tab: "comparison", lang: "en", edit_search: "1", round: "ROUND_1", round_explicit: "0" }),
+    { studentCutoff: 170, community: "BC", communitySelected: true, quota: "GOVT_SCHOOL_7_5", year: 2026 }
+  );
+  assert.ok(html75Form.includes('<option value="ALL" selected>'), "7.5% quota form must pre-select ALL rounds");
+
+  // Verify multiple Chennai CS colleges have 7.5% cutoffs (not just CIT) and appear in descending cutoff order
+  const cutoffMatches = [...html75Default.matchAll(/class="[^"]*cutoff[^"]*"[^>]*>(\d{2,3}\.\d{2})</g)].map((m) => Number(m[1]));
+  assert.ok(cutoffMatches.length >= 5, `Expected >= 5 Chennai CS 7.5% cutoffs across R1-R3, got ${cutoffMatches.length}`);
+  for (let i = 1; i < cutoffMatches.length; i++) {
+    assert.ok(cutoffMatches[i - 1] >= cutoffMatches[i], `Cutoffs must be sorted high-to-low (${cutoffMatches[i - 1]} >= ${cutoffMatches[i]})`);
+  }
+
+  // 2. Explicit Round 1 override under 7.5% quota is respected, accurately labeled, and offers 1-click switch to All Rounds
+  const html75ExplicitR1 = renderM5GuidancePage(
+    new URLSearchParams({
+      tab: "comparison",
+      lang: "en",
+      searched: "1",
+      district: "Chennai",
+      branch: "CS",
+      round: "ROUND_1",
+      round_explicit: "1",
+    }),
+    {
+      studentCutoff: 170,
+      community: "BC",
+      communitySelected: true,
+      quota: "GOVT_SCHOOL_7_5",
+      round: "ROUND_1",
+      year: 2026,
+    }
+  );
+  assert.ok(html75ExplicitR1.includes('name="round" value="ROUND_1"'), "Explicit Round 1 selection must be respected");
+  assert.ok(html75ExplicitR1.includes("Round 1"), "Summary strip must show Round 1 when explicitly selected");
+  assert.ok(html75ExplicitR1.includes("m5-switch-all-rounds-btn"), "Sparse Round 1 view must offer 1-click switch to All Rounds");
+});

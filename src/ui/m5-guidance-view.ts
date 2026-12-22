@@ -403,15 +403,19 @@ export function renderM5GuidancePage(
   const communitySelected = inputState.communitySelected ?? inputState.community !== undefined;
 
   const rawRound = inputState.round ?? params.get("round");
+  const defaultRoundForQuota: AllotmentRoundOrAll =
+    quota === "GOVT_SCHOOL_7_5" ? "ALL" : "ROUND_1";
+  const roundExplicitParam = params.get("round_explicit");
   const roundExplicit =
-    params.get("round_explicit") === "1" ||
+    roundExplicitParam === "1" ||
     (inputState as any).roundExplicit === true ||
-    (Boolean(inputState.round) && inputState.round !== "ROUND_1") ||
-    (Boolean(params.get("round")) && params.get("round") !== "ROUND_1");
+    (roundExplicitParam !== "0" &&
+      ((Boolean(inputState.round) && inputState.round !== defaultRoundForQuota) ||
+        (Boolean(params.get("round")) && params.get("round") !== defaultRoundForQuota)));
   const round: AllotmentRoundOrAll =
     roundExplicit && rawRound && ["ROUND_1", "ROUND_2", "ROUND_3", "ALL"].includes(rawRound)
       ? (rawRound as AllotmentRoundOrAll)
-      : "ROUND_1";
+      : defaultRoundForQuota;
 
   const availableYears = HISTORICAL_OBSERVATIONS.getAvailableYears();
   const defaultYear = availableYears[0] ?? 2026;
@@ -2717,7 +2721,7 @@ function renderComparisonTab(
             <div class="compact-search-grid" style="margin-top: 0.55rem;">
               <div class="form-group">
                 <label for="quota-select">${esc(copy.quotaLabel)}</label>
-                <select id="quota-select" name="quota" aria-label="${esc(copy.quotaLabel)}" onchange="var w=document.getElementById('quota-75-warning');if(w)w.hidden=(this.value!=='GOVT_SCHOOL_7_5');">
+                <select id="quota-select" name="quota" aria-label="${esc(copy.quotaLabel)}" onchange="var w=document.getElementById('quota-75-warning');if(w)w.hidden=(this.value!=='GOVT_SCHOOL_7_5');var re=document.getElementById('round-explicit-input');var rs=document.getElementById('round-select');if(rs&&(!re||re.value!=='1')){rs.value=(this.value==='GOVT_SCHOOL_7_5'?'ALL':'ROUND_1');}">
                   <option value="GENERAL_ACADEMIC" ${quota === "GENERAL_ACADEMIC" ? "selected" : ""}>${t("பொது (General)", "General Academic")}</option>
                   <option value="GOVT_SCHOOL_7_5" ${quota === "GOVT_SCHOOL_7_5" ? "selected" : ""}>${t("7.5% அரசுப் பள்ளி", "7.5% Govt School")}</option>
                 </select>
@@ -2885,8 +2889,8 @@ function renderComparisonTab(
         <input type="hidden" name="district" value="${esc(districtFilter)}">
         <input type="hidden" name="branch" value="${esc(branchFilter)}">
         <input type="hidden" name="college" value="${esc(collegeFilter)}">
-        <input type="hidden" name="round" value="${round}">
-        <input type="hidden" name="round_explicit" value="${roundExplicit ? "1" : "0"}">
+        <input type="hidden" id="m5-surf-round" name="round" value="${round}">
+        <input type="hidden" id="m5-surf-round-explicit" name="round_explicit" value="${roundExplicit ? "1" : "0"}">
 
         <div class="m5-search-input-wrap">
           <input
@@ -2932,7 +2936,7 @@ function renderComparisonTab(
 
           <div class="m5-context-field">
             <label for="m5-surf-quota">${t("ஒதுக்கீடு:", "Quota:")}</label>
-            <select id="m5-surf-quota" name="quota">
+            <select id="m5-surf-quota" name="quota" onchange="var re=document.getElementById('m5-surf-round-explicit');var r=document.getElementById('m5-surf-round');if(r&&(!re||re.value!=='1')){r.value=(this.value==='GOVT_SCHOOL_7_5'?'ALL':'ROUND_1');}">
               <option value="GENERAL_ACADEMIC" ${quota === "GENERAL_ACADEMIC" ? "selected" : ""}>${t("பொது", "General")}</option>
               <option value="GOVT_SCHOOL_7_5" ${quota === "GOVT_SCHOOL_7_5" ? "selected" : ""}>${t("7.5% அரசுப் பள்ளி", "7.5% Govt School")}</option>
             </select>
@@ -2993,9 +2997,36 @@ function renderComparisonTab(
 
       <div class="evidence-context-strip">
         <span>${t(
-          `<strong>வரலாற்றுத் தரவு:</strong> ${year} · ${quota === "GOVT_SCHOOL_7_5" ? "7.5% அரசுப் பள்ளி ஒதுக்கீடு" : "பொதுக் கல்வி"} · ${roundExplicit && round !== "ALL" ? copy.roundName(round) : "அனைத்து வெளியிடப்பட்ட சுற்றுகள்"}`,
-          `<strong>Historical evidence:</strong> ${year} · ${quota === "GOVT_SCHOOL_7_5" ? "7.5% Govt School" : "General Academic"} · ${roundExplicit && round !== "ALL" ? copy.roundName(round) : "All Published Rounds"}`
+          `<strong>வரலாற்றுத் தரவு:</strong> ${year} · ${quota === "GOVT_SCHOOL_7_5" ? "7.5% அரசுப் பள்ளி ஒதுக்கீடு" : "பொதுக் கல்வி"} · ${esc(copy.roundName(round))}`,
+          `<strong>Historical evidence:</strong> ${year} · ${quota === "GOVT_SCHOOL_7_5" ? "7.5% Govt School" : "General Academic"} · ${esc(copy.roundName(round))}`
         )}</span>
+        ${
+          round !== "ALL" && rows.some((r) => r.result.historicalMin === null)
+            ? `<form method="POST" action="/m5-guidance" style="display: inline-flex; align-items: center; gap: 0.35rem; margin: 0;">
+                <input type="hidden" name="tab" value="comparison">
+                <input type="hidden" name="lang" value="${lang}">
+                <input type="hidden" name="shortlist" value="${esc(rawShortlist)}">
+                <input type="hidden" name="community_selected" value="${communitySelected ? "1" : "0"}">
+                <input type="hidden" name="searched" value="1">
+                <input type="hidden" name="q" value="${esc(query)}">
+                <input type="hidden" name="type" value="${esc(typeFilter)}">
+                <input type="hidden" name="district" value="${esc(districtFilter)}">
+                <input type="hidden" name="branch" value="${esc(branchFilter)}">
+                <input type="hidden" name="college" value="${esc(collegeFilter)}">
+                <input type="hidden" name="round" value="ALL">
+                <input type="hidden" name="round_explicit" value="1">
+                <input type="hidden" name="quota" value="${quota}">
+                <input type="hidden" name="sort" value="${sortOption}">
+                <input type="hidden" name="year" value="${year}">
+                ${onlyAvailable ? `<input type="hidden" name="only_available" value="1">` : ""}
+                ${studentCutoff !== null ? `<input type="hidden" name="cutoff" value="${studentCutoff}">` : ""}
+                ${communitySelected ? `<input type="hidden" name="community" value="${community}">` : ""}
+                <button type="submit" class="m5-switch-all-rounds-btn" style="background: #f0fdfa; border: 1px solid #0f766e; color: #0f766e; border-radius: 999px; min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.8rem; font-weight: 650; cursor: pointer;">
+                  ${t("அனைத்து சுற்றுகளையும் பார் (R1–R3)", "View All Rounds (R1–R3)")}
+                </button>
+              </form>`
+            : ""
+        }
         ${
           activeFiltersCount > 0
             ? `<span style="margin-left: auto; font-size: 0.8rem; color: #1e40af;">${t("வடிகட்டப்பட்டது", "Filtered")}</span>`
@@ -3216,6 +3247,33 @@ function renderComparisonTab(
         <div class="m5-toolbar-top">
           <div class="m5-context-summary-line" role="status">
             <strong>${year}</strong> · ${esc(copy.roundName(round))} · <strong>${esc(community)}</strong> · ${quota === "GOVT_SCHOOL_7_5" ? t("7.5% அரசு", "7.5% Govt") : t("பொது", "General")}${studentCutoff !== null ? ` · ${t("கட்-ஆஃப்:", "Cutoff:")} <strong>${studentCutoff.toFixed(2)}</strong>` : ""}${districtFilter ? ` · ${esc(districtFilter)}` : ""}${branchFilter ? ` · ${esc(branchFilter)}` : ""} · <span class="results-count-pill" style="padding: 0.15rem 0.5rem; font-size: 0.78rem;">${totalMatchingCollegesCount} ${t("கல்லூரிகள்", "Colleges")} (${rows.length})</span>
+            ${
+              round !== "ALL" && rows.some((r) => r.result.historicalMin === null)
+                ? `<form method="POST" action="/m5-guidance" style="display: inline-flex; margin: 0 0 0 0.35rem; vertical-align: middle;">
+                    <input type="hidden" name="tab" value="comparison">
+                    <input type="hidden" name="lang" value="${lang}">
+                    <input type="hidden" name="shortlist" value="${esc(rawShortlist)}">
+                    <input type="hidden" name="community_selected" value="${communitySelected ? "1" : "0"}">
+                    <input type="hidden" name="searched" value="1">
+                    <input type="hidden" name="q" value="${esc(query)}">
+                    <input type="hidden" name="type" value="${esc(typeFilter)}">
+                    <input type="hidden" name="district" value="${esc(districtFilter)}">
+                    <input type="hidden" name="branch" value="${esc(branchFilter)}">
+                    <input type="hidden" name="college" value="${esc(collegeFilter)}">
+                    <input type="hidden" name="round" value="ALL">
+                    <input type="hidden" name="round_explicit" value="1">
+                    <input type="hidden" name="quota" value="${quota}">
+                    <input type="hidden" name="sort" value="${sortOption}">
+                    <input type="hidden" name="year" value="${year}">
+                    ${onlyAvailable ? `<input type="hidden" name="only_available" value="1">` : ""}
+                    ${studentCutoff !== null ? `<input type="hidden" name="cutoff" value="${studentCutoff}">` : ""}
+                    ${communitySelected ? `<input type="hidden" name="community" value="${community}">` : ""}
+                    <button type="submit" class="m5-switch-all-rounds-btn" style="background: #f0fdfa; border: 1px solid #0f766e; color: #0f766e; border-radius: 999px; min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.8rem; font-weight: 650; cursor: pointer;">
+                      ${t("அனைத்து சுற்றுகளையும் பார் (R1–R3)", "View All Rounds (R1–R3)")}
+                    </button>
+                  </form>`
+                : ""
+            }
           </div>
           <form method="POST" action="/m5-guidance" style="margin: 0;">
             <input type="hidden" name="tab" value="comparison">
