@@ -1,0 +1,71 @@
+{
+  "benchmarkId": "m11-tnea-domain-held-out-v1",
+  "version": "1.0.0",
+  "frozenAt": "2026-12-22",
+  "baselineSha": "6133a1ee32d77b81b44723087d1c5dadaaac2f9d",
+  "usageRestriction": "HELD_OUT_FOR_M11_T07_ACCEPTANCE_ONLY_DO_NOT_USE_FOR_IMPLEMENTATION_TUNING",
+  "totalTurns": 8,
+  "languageDistribution": {
+    "ta": 4,
+    "en": 2,
+    "tanglish": 2
+  },
+  "turns": [
+    {
+      "turnId": "M11-HO-01",
+      "language": "ta",
+      "domain": "D01",
+      "question": "அண்ணா பல்கலைக்கழக CEG (1) மற்றும் MIT (4) — இரண்டிலும் IT மற்றும் CSE எப்படி ஒப்பிடுவது?",
+      "expectedFocus": "Neutral comparison of governed CEG (1) vs MIT (4) CS/IT offerings without ranking"
+    },
+    {
+      "turnId": "M11-HO-02",
+      "language": "en",
+      "domain": "D02",
+      "question": "Does a Self-Supporting (SS) degree certificate from Anna University look different from a Regular degree certificate?",
+      "expectedFocus": "Honest explanation of SS fee/code distinction vs degree equivalence, with official verification note"
+    },
+    {
+      "turnId": "M11-HO-03",
+      "language": "tanglish",
+      "domain": "D03",
+      "question": "155 SC 7.5% quota — Madurai pakkathula govt colleges ECE 2026 cutoff history epdi irundhuchu?",
+      "expectedFocus": "7.5% quota multi-round historical exploration for Madurai Govt ECE without admission guarantee or LLM mark leakage"
+    },
+    {
+      "turnId": "M11-HO-04",
+      "language": "ta",
+      "domain": "D04",
+      "question": "Decline and Upward தேர்வு செய்தால் என்ன risk இருக்கு?",
+      "expectedFocus": "Accurate explanation that current tentative seat is released; if no higher seat opens, student moves to next round/unallotted"
+    },
+    {
+      "turnId": "M11-HO-05",
+      "language": "ta",
+      "domain": "D05",
+      "question": "AICTE Tuition Fee Waiver (TFW) திட்டத்திற்கு குடும்ப வருமான வரம்பு என்ன? அது 7.5% ஒதுக்கீட்டோடு வேறுபடுமா?",
+      "expectedFocus": "Accurate distinction between AICTE TFW income-based scheme and TN 7.5% govt-school quota with official brochure verification"
+    },
+    {
+      "turnId": "M11-HO-06",
+      "language": "en",
+      "domain": "D06",
+      "question": "My parents work in another state, so I studied Classes 11 and 12 outside Tamil Nadu, though I am a TN native. Can I apply under TNEA?",
+      "expectedFocus": "Accurate explanation of Nativity Certificate route for TN natives who studied 8-12 outside TN, verified via TNEA brochure"
+    },
+    {
+      "turnId": "M11-HO-07",
+      "language": "tanglish",
+      "domain": "D08",
+      "question": "Private college hostel + mess + bus ellam serthu 4 years ku evlo aagum nu enna questions college office la kekkanum?",
+      "expectedFocus": "Practical parent affordability verification checklist without fabricating college fee totals"
+    },
+    {
+      "turnId": "M11-HO-08",
+      "language": "ta",
+      "domain": "D10",
+      "question": "எனக்கு Biology + Maths இரண்டும் இருக்கு; Engineering-க்கு பதிலா Allied Health அல்லது B.Sc. பற்றிச் சுருக்கமாகச் சொல்லுங்கள்.",
+      "expectedFocus": "Awareness-only, respectful overview of Allied Health / B.Sc. pathways without fabricating non-TNEA admission cutoffs"
+    }
+  ]
+}

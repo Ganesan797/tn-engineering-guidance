@@ -2,10 +2,10 @@
 
 ## Planned future milestone — M11 TNEA Domain Intelligence & Practical Decision Support (2026-12-22)
 
-- **Status:** `MILESTONE_PLAN_STATUS = OWNER_ACCEPTED` (`2026-12-22`) | `MILESTONE_EXECUTION_STATUS = NOT_AUTHORIZED` | `IMPLEMENTATION_STATUS = NOT_STARTED` | **Plan:** [M11 Implementation Plan V1](m11_tnea_domain_intelligence_implementation_plan_v1.md) (baseline `5c8934407d99f8b509520ca35513423257324295`).
-- **Scope & Clarifications:** All seven tasks (`M11-T01`–`M11-T07`) remain planned. Benchmark distribution: 20 Tamil, 12 English, 8 Tanglish; educational usefulness rubric defined before baseline evaluation; continuity applies to explicitly evaluated context-retention cases; next-step guidance where relevant; high-stakes factual/numerical accuracy remain mandatory hard gates; actual historical dataset coverage verified during `M11-T01`.
-- **Priority & Separation:** `M11` is **not** the active implementation milestone and does not interrupt the existing restricted Render pilot, M7 Wave 2 `SF-06` closure, M10 owner walkthrough, student validation, or NGO engagement. Google Cloud feasibility and multi-domain educational expansion remain separate future workstreams.
-- **Next gate for M11:** Await separate owner authorization before starting `M11-T01`.
+- **Status:** `MILESTONE_PLAN_STATUS = OWNER_ACCEPTED` (`2026-12-22`) | **`M11-T01 = COMPLETED_PENDING_OWNER_REVIEW`** (`research/m11-t01-baseline`, zero product code changes) | **`M11-T02`–`M11-T07 = PLANNED / NOT_AUTHORIZED`** | `IMPLEMENTATION_STATUS = NOT_STARTED` | **Plan:** [M11 Implementation Plan V1](m11_tnea_domain_intelligence_implementation_plan_v1.md) | **Baseline Report:** [M11-T01 Baseline Assessment Report](m11_t01_baseline_assessment_report_v1.md).
+- **M11-T01 Baseline Summary:** Audited 73,228 governed 2024–2026 records across 300 colleges / 2,628 offerings (including 58 `(SS)` variants and 24 dual-variant pairs); froze 40-turn multilingual benchmark (`20 ta`, `12 en`, `8 tanglish`), 8-turn held-out set, and pre-execution rubric; executed live baseline against `6133a1ee32d77b81b44723087d1c5dadaaac2f9d` (`14 PASS / 6 PARTIAL / 20 FAIL`, `40/40` privacy PASS, `3` P0 + `5` P1 + `1` P2 shared root-cause gaps).
+- **Priority & Separation:** `M11` implementation (`T02`–`T07`) is **not** authorized and does not interrupt the existing restricted Render pilot, M7 Wave 2 `SF-06` closure, M10 owner walkthrough, student validation, or NGO engagement. Google Cloud feasibility and multi-domain educational expansion remain separate future workstreams.
+- **Next gate for M11:** Owner review and acceptance of `M11-T01` before authorizing `M11-T02`.
 
 ## Current planning — M7 Wave 2 student feedback follow-up (2026-12-18)
 

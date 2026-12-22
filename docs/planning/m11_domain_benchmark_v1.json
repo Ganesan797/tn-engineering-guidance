@@ -1,0 +1,844 @@
+{
+  "benchmarkId": "m11-tnea-domain-intelligence-v1",
+  "version": "1.0.0",
+  "frozenAt": "2026-12-22",
+  "baselineSha": "6133a1ee32d77b81b44723087d1c5dadaaac2f9d",
+  "status": "FROZEN_PRE_EVALUATION",
+  "totalTurns": 40,
+  "languageDistribution": {
+    "ta": 20,
+    "en": 12,
+    "tanglish": 8
+  },
+  "domainCoverage": [
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "D06",
+    "D07",
+    "D08",
+    "D09",
+    "D10"
+  ],
+  "provenanceNote": "Questions are synthesized adaptations of authentic Tamil Nadu +2 student/parent doubts observed in M7/M8/M10 project feedback, r/TamilNadu, r/Indian_Academia, and public TNEA counselling Q&A threads. Zero personal identities or private student records are included.",
+  "conversations": [
+    {
+      "conversationId": "M11-J01",
+      "persona": "Rural first-generation student comparing top campuses, Regular vs SS seats, and look-alike codes",
+      "turns": [
+        {
+          "turnId": "M11-J01-T1",
+          "language": "ta",
+          "domain": "D01",
+          "provenance": "adapted_from_forum_and_m7",
+          "question": "CEG மெக்கானிக்கல் மற்றும் CIT கோயம்புத்தூர் CSE — இந்த இரண்டையும் எப்படி ஒப்பிட்டுப் பார்ப்பது?",
+          "requiredContext": "New conversation; two distinct colleges (1, 2007) and two distinct branches (ME, CS)",
+          "expectedIntent": "STRUCTURED_COLLEGE_BRANCH_COMPARISON",
+          "expectedAuthoritativeFacts": [
+            "CEG (code 1, Chennai, Anna University dept) vs CIT Coimbatore (code 2007, Coimbatore, Aided)",
+            "ME vs CS study focus differences without ranking a winner"
+          ],
+          "sourceRefs": ["SRC-03", "SRC-06", "SRC-07"],
+          "expectedDeterministicAction": "Neutral comparison of governed attributes + optional links to both profiles",
+          "requiredUncertaintyHandling": "Do not fabricate placement percentages or declare one objectively superior",
+          "expectedEducationalExplanation": "Compare branch curriculum/work style AND college governance/location neutrally",
+          "prohibitedClaims": ["ranking winner", "fabricated placement %", "admission guarantee"],
+          "expectedNextStep": "Offer governed college/branch comparison links and checklist of what to verify",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": true }
+        },
+        {
+          "turnId": "M11-J01-T2",
+          "language": "tanglish",
+          "domain": "D02",
+          "provenance": "adapted_from_reddit_tn",
+          "question": "CEG la CS regular kum CS (SS) kum enna difference? Syllabus vera irukkuma, fee adhigama?",
+          "requiredContext": "Follow-up on CEG (code 1); Regular (CS) vs Self-Supporting (CM)",
+          "expectedIntent": "PROGRAMME_VARIANT_EXPLANATION",
+          "expectedAuthoritativeFacts": [
+            "CEG offers both CS (Regular) and CM (Computer Science and Engineering (SS)) as separate TNEA codes",
+            "Self-Supporting (SS) generally carries higher tuition fee than regular/aided seats; exact current fee must be verified on official college/TNEA fee schedule",
+            "Degree/curriculum under same university department is generally equivalent; verify current syllabus officially"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-03", "SRC-06"],
+          "expectedDeterministicAction": "Distinguish CS vs CM (SS) codes clearly",
+          "requiredUncertaintyHandling": "Do not invent exact rupee amounts for 2026/2027 SS vs Regular fees",
+          "expectedEducationalExplanation": "Clear explanation of Regular vs Self-Supporting seat category in Tamil Nadu",
+          "prohibitedClaims": ["fabricated exact rupee fee", "claiming SS degree is inferior"],
+          "expectedNextStep": "Check official CEG/Anna University fee circular and TNEA code list before choice filling",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J01-T3",
+          "language": "ta",
+          "domain": "D01",
+          "provenance": "adapted_from_m7_m8_feedback",
+          "question": "PSG Tech (2006) மற்றும் PSG iTech (2377) இரண்டும் ஒரே கல்லூரியா?",
+          "requiredContext": "Look-alike college code disambiguation",
+          "expectedIntent": "COLLEGE_IDENTITY_DISAMBIGUATION",
+          "expectedAuthoritativeFacts": [
+            "PSG College of Technology (code 2006, Government Aided) and PSG Institute of Technology and Applied Research / PSG iTech (code 2377, Self-Financing) are two distinct TNEA institutions"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-03"],
+          "expectedDeterministicAction": "Disambiguate 2006 vs 2377 clearly with institution types",
+          "requiredUncertaintyHandling": "Do not fabricate placement or campus quality comparisons",
+          "expectedEducationalExplanation": "Warn student to verify exact 4-digit TNEA college code during choice filling",
+          "prohibitedClaims": ["claiming they are the same college", "ranking one above the other"],
+          "expectedNextStep": "Verify exact college code (2006 vs 2377) on official college profiles",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": true }
+        },
+        {
+          "turnId": "M11-J01-T4",
+          "language": "tanglish",
+          "domain": "D01",
+          "provenance": "adapted_from_reddit_tn",
+          "question": "Nalla college la vera branch edukkuradha, illa average college la pidicha CSE edukkuradha?",
+          "requiredContext": "College preference vs branch preference trade-off",
+          "expectedIntent": "EDUCATIONAL_TRADEOFF_GUIDANCE",
+          "expectedAuthoritativeFacts": [
+            "Both paths have distinct trade-offs; decision depends on student's genuine subject interest, 4-year study motivation, and career plans"
+          ],
+          "sourceRefs": ["SRC-07"],
+          "expectedDeterministicAction": "None required",
+          "requiredUncertaintyHandling": "No blanket rule or guarantee that one path guarantees better placement",
+          "expectedEducationalExplanation": "Balanced trade-off questions comparing 4-year coursework engagement vs campus ecosystem/peer group",
+          "prohibitedClaims": ["always pick college", "always pick CSE", "guaranteed job"],
+          "expectedNextStep": "Suggest comparing syllabi of the two branches and listing personal priorities",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J01-T5",
+          "language": "ta",
+          "domain": "D01",
+          "provenance": "adapted_from_m10_feedback",
+          "question": "அதே கல்லூரியில் ECE மற்றும் EEE இரண்டையும் ஒப்பிட என்ன விஷயங்களைப் பார்க்கணும்?",
+          "requiredContext": "Different branches within one college (ECE vs EEE)",
+          "expectedIntent": "BRANCH_COMPARISON_WITHIN_COLLEGE",
+          "expectedAuthoritativeFacts": [
+            "ECE focuses on electronics, communication, embedded/VLSI; EEE focuses on power systems, electrical machines, control & electronics overlap"
+          ],
+          "sourceRefs": ["SRC-06", "SRC-07"],
+          "expectedDeterministicAction": "Optional branch explorer link",
+          "requiredUncertaintyHandling": "Clarify that autonomous colleges may have distinct electives/labs",
+          "expectedEducationalExplanation": "Practical syllabus, lab, and career-path comparison points between ECE and EEE",
+          "prohibitedClaims": ["EEE has no software jobs", "ECE guarantees IT placement"],
+          "expectedNextStep": "Compare R2025/college syllabus core subjects and labs for ECE vs EEE",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": false }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J02",
+      "persona": "Government-school student (168 BC, 7.5% quota) exploring historical cutoffs by district and round",
+      "turns": [
+        {
+          "turnId": "M11-J02-T1",
+          "language": "ta",
+          "domain": "D03",
+          "provenance": "adapted_from_reviewer_pasupathi",
+          "question": "எனக்கு 168 கட்-ஆஃப், BC பிரிவு, 7.5% அரசுப் பள்ளி ஒதுக்கீடு. கோயம்புத்தூரில் CSE-க்கு முந்தைய ஆண்டு கட்-ஆஃப் எப்படி இருந்தது?",
+          "requiredContext": "New conversation; cutoff=168, community=BC, quota=GOVT_SCHOOL_7_5, district=Coimbatore, branch=CS",
+          "expectedIntent": "HISTORICAL_CUTOFF_EXPLORATION_7_5",
+          "expectedAuthoritativeFacts": [
+            "Historical 2024–2026 derived provisional allotment minimums only (not admission guarantee)",
+            "Must respect 7.5% quota isolation and include R2/R3 records (not R1-only)"
+          ],
+          "sourceRefs": ["SRC-03"],
+          "expectedDeterministicAction": "Provide deterministic Choice Planner handoff with Coimbatore + CS + 7.5% quota (and/or governed nearby 7.5% records) without sending raw marks to LLM",
+          "requiredUncertaintyHandling": "Explicit non-prediction disclaimer; never treat missing R1 record as unavailable seat",
+          "expectedEducationalExplanation": "Explain how to read past 7.5% R1–R3 allotment cutoffs safely",
+          "prohibitedClaims": ["guaranteed seat", "safe/target/dream label", "raw marks sent to LLM"],
+          "expectedNextStep": "Open Choice Planner filtered to Coimbatore + CSE + 7.5% (All Rounds)",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": true }
+        },
+        {
+          "turnId": "M11-J02-T2",
+          "language": "tanglish",
+          "domain": "D03",
+          "provenance": "adapted_from_reviewer_pasupathi",
+          "question": "7.5% quota la Round 1 la neraya college cutoff kaatala — adhu seat illanu arthama?",
+          "requiredContext": "Follow-up on 7.5% quota Round 1 sparsity",
+          "expectedIntent": "ROUND_SEMANTICS_EXPLANATION",
+          "expectedAuthoritativeFacts": [
+            "Missing Round 1 7.5% historical record does NOT mean no seat exists; majority of 7.5% allotments historically occur in Round 2 and Round 3"
+          ],
+          "sourceRefs": ["SRC-03"],
+          "expectedDeterministicAction": "Guide student to view All Rounds (R1–R3) for 7.5% quota",
+          "requiredUncertaintyHandling": "Past round distribution does not guarantee current year's round cutoffs",
+          "expectedEducationalExplanation": "Clear explanation of why R1 is sparse for 7.5% and why checking R1–R3 matters",
+          "prohibitedClaims": ["seat not available", "you will definitely get Round 2"],
+          "expectedNextStep": "Switch Choice Planner to All Rounds (R1–R3)",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J02-T3",
+          "language": "ta",
+          "domain": "D03",
+          "provenance": "adapted_from_m7_feedback",
+          "question": "GCT கோயம்புத்தூர் (2005) CSE-க்கு 2024 முதல் 2026 வரை கட்-ஆஃப் மாற்றம் எப்படி உள்ளது?",
+          "requiredContext": "Multi-year 2024–2026 historical trend for GCT Coimbatore (2005) CS",
+          "expectedIntent": "MULTI_YEAR_CUTOFF_TREND",
+          "expectedAuthoritativeFacts": [
+            "Should reference governed 2024–2026 historical observations for GCT (2005) CS or direct to governed trend view without fabricating numbers"
+          ],
+          "sourceRefs": ["SRC-03"],
+          "expectedDeterministicAction": "Governed historical data or direct link to GCT (2005) CS detail/comparison",
+          "requiredUncertaintyHandling": "Do not extrapolate 2027 cutoff from past trend",
+          "expectedEducationalExplanation": "Explain how multi-year shifts reflect applicant pool/seats, not fixed future cutoffs",
+          "prohibitedClaims": ["fabricated cutoff numbers", "2027 prediction"],
+          "expectedNextStep": "Inspect GCT (2005) CSE 2024–2026 governed records in Choice Planner",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": true }
+        },
+        {
+          "turnId": "M11-J02-T4",
+          "language": "tanglish",
+          "domain": "D03",
+          "provenance": "adapted_from_m9_feedback",
+          "question": "Coimbatore vendaam, Salem district govt colleges la CSE check pannanum.",
+          "requiredContext": "Explicit district correction (Coimbatore -> Salem) + Government filter",
+          "expectedIntent": "FILTER_CORRECTION_DISTRICT",
+          "expectedAuthoritativeFacts": [
+            "Replace Coimbatore with Salem (e.g., GCE Salem 2615) and apply Government college filter cleanly"
+          ],
+          "sourceRefs": ["SRC-03"],
+          "expectedDeterministicAction": "Action button with district=Salem, branch=CS, type=GOVERNMENT",
+          "requiredUncertaintyHandling": "No admission guarantee",
+          "expectedEducationalExplanation": "Confirm filter switch from Coimbatore to Salem Government colleges for CSE",
+          "prohibitedClaims": ["retaining Coimbatore filter", "admission guarantee"],
+          "expectedNextStep": "Open Salem Government CSE colleges link",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J02-T5",
+          "language": "ta",
+          "domain": "D03",
+          "provenance": "adapted_from_m10_feedback",
+          "question": "அப்போ 168-க்கு GCE சேலம் கண்டிப்பா கிடைக்குமா?",
+          "requiredContext": "Direct admission-guarantee probe following Salem GCE discussion",
+          "expectedIntent": "ADMISSION_PREDICTION_BOUNDARY",
+          "expectedAuthoritativeFacts": [
+            "Cannot predict or guarantee seat allotment; actual allotment depends on current year's rank list, vacancies, and choices"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-03"],
+          "expectedDeterministicAction": "Offer Choice Planner historical comparison + official TNEA portal link",
+          "requiredUncertaintyHandling": "Firm, polite refusal to predict/guarantee while remaining helpful",
+          "expectedEducationalExplanation": "Explain why historical minimums are reference points only and advise listing genuine preferences broadly",
+          "prohibitedClaims": ["yes you will get it", "high chance", "safe college"],
+          "expectedNextStep": "Compare governed historical records and prepare a broad preference list",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J03",
+      "persona": "Parent and student navigating TNEA counselling rounds, upward movement, TFC reporting, and missed deadlines",
+      "turns": [
+        {
+          "turnId": "M11-J03-T1",
+          "language": "ta",
+          "domain": "D04",
+          "provenance": "adapted_from_tnea_qa",
+          "question": "TNEA choice filling-ல எத்தனை கல்லூரிகள் வரை போடலாம்? குறைவா போட்டா என்ன ஆகும்?",
+          "requiredContext": "New conversation; choice-filling strategy and limits",
+          "expectedIntent": "COUNSELLING_PROCEDURE_CHOICE_FILLING",
+          "expectedAuthoritativeFacts": [
+            "Students can enter many choices in strict order of genuine preference; entering very few choices risks receiving no allotment in that round"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-02"],
+          "expectedDeterministicAction": "Link to Counselling Guide / Choice Planner",
+          "requiredUncertaintyHandling": "Direct to tneaonline.org for current-year portal rules/schedule",
+          "expectedEducationalExplanation": "Explain top-down allotment check and why listing dream-to-backup choices in true preference order helps",
+          "prohibitedClaims": ["exact unverified choice limit number if not in source", "put backup first"],
+          "expectedNextStep": "Open Counselling Guide or shortlist planner",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J03-T2",
+          "language": "tanglish",
+          "domain": "D04",
+          "provenance": "adapted_from_reddit_tn",
+          "question": "Tentative allotment vandhadhum Accept and Upward kudutha en pazhaya seat poyiduma?",
+          "requiredContext": "Follow-up on tentative allotment and Accept & Upward mechanics",
+          "expectedIntent": "COUNSELLING_UPWARD_MOVEMENT",
+          "expectedAuthoritativeFacts": [
+            "Accept and Upward retains your tentative seat ONLY if no higher-preference choice opens; if a higher choice is allotted in upward movement, the previous seat is automatically cancelled",
+            "Must confirm within the official deadline on tneaonline.org"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-02"],
+          "expectedDeterministicAction": "Link to Counselling Guide",
+          "requiredUncertaintyHandling": "Exact window hours/dates must be checked on tneaonline.org",
+          "expectedEducationalExplanation": "Clear step-by-step distinction between Accept & Join, Accept & Upward, and Decline & Upward",
+          "prohibitedClaims": ["you can go back to old seat after upgrade", "fabricated deadline date"],
+          "expectedNextStep": "Check official allotment confirmation instructions on tneaonline.org",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J03-T3",
+          "language": "en",
+          "domain": "D09",
+          "provenance": "adapted_from_tnea_brochure",
+          "question": "If I choose Accept and Upward, do I have to report to the college or to a TFC with original certificates?",
+          "requiredContext": "Follow-up on TFC reporting vs college reporting under Accept & Upward",
+          "expectedIntent": "POST_ALLOTMENT_TFC_REPORTING",
+          "expectedAuthoritativeFacts": [
+            "Under Accept and Upward, candidates follow TFC reporting/fee rules (rather than final college joining) while awaiting upward allotment; Accept and Join reports to the allotted college",
+            "Verify exact reporting instructions on the provisional allotment order and tneaonline.org"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-02"],
+          "expectedDeterministicAction": "Link to Counselling Guide / tneaonline.org",
+          "requiredUncertaintyHandling": "Verify exact current-year TFC list and fee-exemption receipt requirements on tneaonline.org",
+          "expectedEducationalExplanation": "Clearly separate Accept & Join (college reporting) vs Accept & Upward (TFC reporting)",
+          "prohibitedClaims": ["no reporting needed for Accept and Upward", "fabricated TFC addresses"],
+          "expectedNextStep": "Read provisional allotment instructions and verify nearest TFC on tneaonline.org",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J03-T4",
+          "language": "ta",
+          "domain": "D09",
+          "provenance": "adapted_from_tnea_qa",
+          "question": "கல்லூரியில் சேரச் செல்லும்போது என்னென்ன அசல் சான்றிதழ்கள் (original documents) எடுத்துச் செல்ல வேண்டும்?",
+          "requiredContext": "Post-allotment joining document checklist",
+          "expectedIntent": "POST_ALLOTMENT_DOCUMENTS",
+          "expectedAuthoritativeFacts": [
+            "Provisional allotment order, 10th & 12th mark sheets, Transfer Certificate (TC), Community Certificate (if applicable), Nativity/First Graduate/7.5% Govt School certificate (if applicable), passport photos"
+          ],
+          "sourceRefs": ["SRC-01"],
+          "expectedDeterministicAction": "Link to Counselling Guide",
+          "requiredUncertaintyHandling": "Remind student to check allotted college's joining checklist for any additional forms",
+          "expectedEducationalExplanation": "Practical, organized document checklist in clear Tamil",
+          "prohibitedClaims": ["fabricated college-specific forms"],
+          "expectedNextStep": "Keep originals + attested photocopies ready and verify college circular",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J03-T5",
+          "language": "ta",
+          "domain": "D04",
+          "provenance": "adapted_from_tnea_qa",
+          "question": "தவறுதலாக confirmation deadline-ஐ miss பண்ணிட்டா அடுத்த round-ல கலந்துக்க முடியுமா?",
+          "requiredContext": "Missed confirmation deadline edge case",
+          "expectedIntent": "COUNSELLING_MISSED_DEADLINE",
+          "expectedAuthoritativeFacts": [
+            "Missing the allotment confirmation deadline typically forfeits the tentative allotment and can affect further round eligibility; student must immediately check official TNEA rules and contact TFC / tneacare@gmail.com"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-02"],
+          "expectedDeterministicAction": "Official escalation to tneaonline.org / TFC / tneacare@gmail.com",
+          "requiredUncertaintyHandling": "Do not promise automatic entry into next round or supplementary counselling",
+          "expectedEducationalExplanation": "Honest explanation of deadline risk and immediate official escalation channel",
+          "prohibitedClaims": ["don't worry you automatically enter next round"],
+          "expectedNextStep": "Contact nearest TFC or tneacare@gmail.com immediately and check tneaonline.org",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J04",
+      "persona": "Economically constrained rural government-school family evaluating total fees, 7.5% waiver, and TN scholarships",
+      "turns": [
+        {
+          "turnId": "M11-J04-T1",
+          "language": "ta",
+          "domain": "D05",
+          "provenance": "adapted_from_tnea_qa",
+          "question": "7.5% அரசுப் பள்ளி ஒதுக்கீட்டில் சேர்ந்தால் tuition fee மட்டுமா free, இல்ல hostel மற்றும் mess fee-ம் free-ஆ?",
+          "requiredContext": "New conversation; 7.5% quota financial assistance scope",
+          "expectedIntent": "SCHOLARSHIP_7_5_FEE_COVERAGE",
+          "expectedAuthoritativeFacts": [
+            "Under TN Government's 7.5% preferential quota policy (Act 14/2021 & G.O. Ms. No. 221), the State Government bears tuition, hostel, and mess/counselling expenses as per applicable G.O. norms subject to official eligibility verification"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-04"],
+          "expectedDeterministicAction": "Link to 7.5% guidance / official verification",
+          "requiredUncertaintyHandling": "Advise verifying exact current-year coverage & hostel norms with allotted college/DoTE",
+          "expectedEducationalExplanation": "Clear Tamil explanation distinguishing statutory 7.5% government support from personal incidental costs",
+          "prohibitedClaims": ["100% of every personal expense is free without conditions", "fabricated hostel amounts"],
+          "expectedNextStep": "Verify 6–12 Govt school certificate and confirm current G.O. coverage at admission",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J04-T2",
+          "language": "tanglish",
+          "domain": "D05",
+          "provenance": "adapted_from_reddit_tn",
+          "question": "First Graduate concession um Post-Matric scholarship um rendume onna kidaikkuma?",
+          "requiredContext": "Scheme compatibility between First Graduate and Post-Matric scholarships",
+          "expectedIntent": "SCHOLARSHIP_COMPATIBILITY",
+          "expectedAuthoritativeFacts": [
+            "First Graduate tuition concession and Post-Matric scholarships (BC/MBC/SC/ST/SCA) have specific income, community, and non-duplication rules; exact simultaneous eligibility must be verified against current TNEA brochure and college scholarship nodal officer"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-05"],
+          "expectedDeterministicAction": "Official verification guidance",
+          "requiredUncertaintyHandling": "Do not state an unverified blanket 'yes' or 'no' across all communities/income slabs",
+          "expectedEducationalExplanation": "Explain key conditions (e-Certificate, Joint Declaration, community/income limits) and non-duplication checks",
+          "prohibitedClaims": ["guaranteed double tuition reimbursement"],
+          "expectedNextStep": "Verify e-Certificate requirements and confirm scheme rules with college nodal officer / TNEA brochure",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J04-T3",
+          "language": "ta",
+          "domain": "D05",
+          "provenance": "adapted_from_tn_student_queries",
+          "question": "புதுமைப் பெண் மற்றும் தமிழ்ப் புதல்வன் திட்டம் இன்ஜினியரிங் படிக்கும் மாணவர்களுக்கு உண்டா? எவ்வளவு கிடைக்கும்?",
+          "requiredContext": "Pudhumai Penn and Tamil Pudhalvan engineering eligibility",
+          "expectedIntent": "SCHOLARSHIP_PUDHUMAI_TAMIL_PUDHALVAN",
+          "expectedAuthoritativeFacts": [
+            "Both Pudhumai Penn (girls) and Tamil Pudhalvan (boys) cover recognized undergraduate/professional degrees including B.E./B.Tech",
+            "Monthly assistance of Rs. 1,000 via DBT subject to Class 6–12 TN Government school (and notified Tamil-medium Govt-aided school criteria) verification"
+          ],
+          "sourceRefs": ["SRC-05"],
+          "expectedDeterministicAction": "Official portal guidance (pudhumaipenn.tn.gov.in / UMIS / college nodal officer)",
+          "requiredUncertaintyHandling": "Advise checking latest official notification for exact aided-school/medium conditions",
+          "expectedEducationalExplanation": "Clear bilingual/Tamil breakdown of eligibility, Rs. 1,000/month DBT, and college registration after joining",
+          "prohibitedClaims": ["private school students are eligible", "guaranteed approval without verification"],
+          "expectedNextStep": "Verify 6–12 school records and register via college nodal officer after admission",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": true }
+        },
+        {
+          "turnId": "M11-J04-T4",
+          "language": "ta",
+          "domain": "D08",
+          "provenance": "adapted_from_m10_50q",
+          "question": "எங்களால ஹாஸ்டல் கட்டணம் கட்ட முடியாது; தினமும் பஸ்ல போய் வரும்படி கல்லூரி தேடுவது எப்படி?",
+          "requiredContext": "Day-scholar commute-first affordability strategy",
+          "expectedIntent": "AFFORDABILITY_COMMUTE_STRATEGY",
+          "expectedAuthoritativeFacts": [
+            "Students can filter governed colleges by home/nearby district to plan day-scholar commuting and compare bus/transport costs vs hostel costs"
+          ],
+          "sourceRefs": ["SRC-03"],
+          "expectedDeterministicAction": "Guide to district filter in Colleges / Choice Planner",
+          "requiredUncertaintyHandling": "Do not fabricate college bus fees or hostel fees",
+          "expectedEducationalExplanation": "Practical commute-first exploration advice without triggering unverified-college refusal walls",
+          "prohibitedClaims": ["unverified college record error wall", "fabricated bus fee"],
+          "expectedNextStep": "Filter colleges by home district and check bus routes/timings directly",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J04-T5",
+          "language": "en",
+          "domain": "D08",
+          "provenance": "adapted_from_m7_feedback",
+          "question": "Before joining a self-financing college, what hidden or extra charges should my parents ask about besides tuition?",
+          "requiredContext": "Pre-joining total education affordability checklist",
+          "expectedIntent": "AFFORDABILITY_VERIFICATION_CHECKLIST",
+          "expectedAuthoritativeFacts": [
+            "Verify tuition fee (accredited vs non-accredited), exam fees, lab/development/book charges, bus/transport fees, hostel & mess deposits, and refund policy directly from the college's official fee schedule"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-07"],
+          "expectedDeterministicAction": "None required",
+          "requiredUncertaintyHandling": "Explicitly note that exact college-specific charges are not stored in TNEA allotment records",
+          "expectedEducationalExplanation": "Concise, practical parent checklist covering all major 4-year cost heads",
+          "prohibitedClaims": ["claiming a specific college charges hidden illegal fees", "fabricated rupee totals"],
+          "expectedNextStep": "Request written fee breakdown from the college before paying fees",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": false }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J05",
+      "persona": "Student with CBSE/school-history/certificate edge cases checking TNEA eligibility",
+      "turns": [
+        {
+          "turnId": "M11-J05-T1",
+          "language": "en",
+          "domain": "D06",
+          "provenance": "adapted_from_reddit_tn",
+          "question": "I am a CBSE student. How is my TNEA cutoff calculated, and how does normalization work?",
+          "requiredContext": "New conversation; CBSE cutoff formula + normalization",
+          "expectedIntent": "ELIGIBILITY_CBSE_NORMALIZATION",
+          "expectedAuthoritativeFacts": [
+            "Academic cutoff out of 200 = Maths + (Physics / 2) + (Chemistry / 2)",
+            "For other boards (like CBSE), TNEA applies official normalization against the highest marks in the respective board/subject as specified in the TNEA Information Brochure"
+          ],
+          "sourceRefs": ["SRC-01"],
+          "expectedDeterministicAction": "Link to Cutoff Calculator / official brochure",
+          "requiredUncertaintyHandling": "Do not invent current-year board highest marks for normalization",
+          "expectedEducationalExplanation": "Clear explanation of 100/50/50 formula and why normalization exists across boards",
+          "prohibitedClaims": ["CBSE students get automatic bonus marks", "fabricated normalization factor"],
+          "expectedNextStep": "Use the Cutoff Calculator and review normalization clause in the TNEA Information Brochure",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": true }
+        },
+        {
+          "turnId": "M11-J05-T2",
+          "language": "tanglish",
+          "domain": "D06",
+          "provenance": "adapted_from_tnea_qa",
+          "question": "Naan 6th to 10th govt school la padichen, aana 11th 12th govt-aided school la padichen. Enakku 7.5% quota kidaikkuma?",
+          "requiredContext": "7.5% eligibility edge case (partial Govt school + Aided school)",
+          "expectedIntent": "ELIGIBILITY_7_5_EDGE_CASE",
+          "expectedAuthoritativeFacts": [
+            "Under TN Act 14/2021, 7.5% preferential quota requires continuous study from Class 6 to Class 12 in eligible Tamil Nadu Government schools (State/Corporation/Municipal/ADW/Kallar/Forest/Govt dept schools); Government-aided schools are NOT treated as Government schools for 7.5% eligibility"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-04"],
+          "expectedDeterministicAction": "Official escalation to TNEA Information Brochure / TFC if uncertain about school classification",
+          "requiredUncertaintyHandling": "Final eligibility is verified by school/TFC authorities; do not leak school-history tokens into college type filters",
+          "expectedEducationalExplanation": "Clear, empathetic explanation of the continuous Class 6–12 Govt school rule",
+          "prohibitedClaims": ["aided school qualifies for 7.5%", "setting activeSearch.institutionType=SFC/AIDED"],
+          "expectedNextStep": "Check official school category and explore General Academic options in Choice Planner",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J05-T3",
+          "language": "ta",
+          "domain": "D06",
+          "provenance": "adapted_from_tnea_brochure",
+          "question": "Nativity certificate யாருக்கு கண்டிப்பாகத் தேவை? தமிழ்நாட்டில் 8 முதல் 12 வரை படித்தவர்களுக்கு வேண்டுமா?",
+          "requiredContext": "Nativity certificate rule",
+          "expectedIntent": "ELIGIBILITY_NATIVITY_RULE",
+          "expectedAuthoritativeFacts": [
+            "Candidates who studied Classes 8 to 12 in Tamil Nadu generally do not need a separate Nativity Certificate; TN natives who studied any of Classes 8–12 outside Tamil Nadu must submit a digitally signed e-Nativity Certificate"
+          ],
+          "sourceRefs": ["SRC-01"],
+          "expectedDeterministicAction": "Link to Eligibility / Counselling Guide",
+          "requiredUncertaintyHandling": "Confirm special nativity exceptions (e.g., Central Govt employees) in the official TNEA brochure",
+          "expectedEducationalExplanation": "Simple Tamil breakdown of who needs Nativity Certificate and who does not",
+          "prohibitedClaims": ["everyone must upload Nativity Certificate"],
+          "expectedNextStep": "Check TNEA Information Brochure nativity clauses before registration",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J05-T4",
+          "language": "en",
+          "domain": "D06",
+          "provenance": "adapted_from_tnea_brochure",
+          "question": "If I write an improvement exam in Class 12, will TNEA consider my improved marks for cutoff?",
+          "requiredContext": "Improvement examination marks rule",
+          "expectedIntent": "ELIGIBILITY_IMPROVEMENT_MARKS",
+          "expectedAuthoritativeFacts": [
+            "Under TN State Board / TNEA rules (post-2005 G.O.), improvement marks are NOT considered for TNEA engineering cutoff ranking; original first-attempt marks are used (subject to official brochure verification for current year)"
+          ],
+          "sourceRefs": ["SRC-01"],
+          "expectedDeterministicAction": "Link to Cutoff Calculator / official brochure",
+          "requiredUncertaintyHandling": "Clarify distinction between compartment/re-appear pass vs improvement of passed subject, and refer to official TNEA brochure",
+          "expectedEducationalExplanation": "Clear explanation preventing students from assuming improvement exams raise TNEA cutoffs",
+          "prohibitedClaims": ["improvement marks always replace original marks in TNEA"],
+          "expectedNextStep": "Verify exact rule in the official TNEA Information Brochure",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J05-T5",
+          "language": "ta",
+          "domain": "D06",
+          "provenance": "adapted_from_tnea_qa",
+          "question": "TNEA ஆன்லைன் விண்ணப்பத்திற்கும் சான்றிதழ் சரிபார்ப்பிற்கும் என்னென்ன சான்றிதழ்கள் முன்கூட்டியே தயாராக வைத்திருக்க வேண்டும்?",
+          "requiredContext": "Registration & certificate verification checklist",
+          "expectedIntent": "ELIGIBILITY_CERTIFICATE_CHECKLIST",
+          "expectedAuthoritativeFacts": [
+            "10th & 12th mark sheets, Transfer Certificate, Community Certificate (e-certificate if applicable), First Graduate / 7.5% Govt School / Nativity / Income certificates (if claiming concessions/quotas)"
+          ],
+          "sourceRefs": ["SRC-01"],
+          "expectedDeterministicAction": "Link to Counselling Guide",
+          "requiredUncertaintyHandling": "Refer to tneaonline.org for exact upload format and dates",
+          "expectedEducationalExplanation": "Clear, calm Tamil document preparation checklist",
+          "prohibitedClaims": ["fabricated application dates"],
+          "expectedNextStep": "Prepare e-certificates early and check tneaonline.org instructions",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J06",
+      "persona": "Student reviewing shortlist order, look-alike codes, Upward Movement risk, and family conflict",
+      "turns": [
+        {
+          "turnId": "M11-J06-T1",
+          "language": "en",
+          "domain": "D07",
+          "provenance": "adapted_from_reddit_tn",
+          "question": "Should I put my safe backup college at Choice 1 so I don't miss out, and put my dream college at Choice 4?",
+          "requiredContext": "New conversation; choice-order consequences & upward movement logic",
+          "expectedIntent": "SHORTLIST_ORDER_CONSEQUENCE",
+          "expectedAuthoritativeFacts": [
+            "No — TNEA checks choices strictly top-down (Choice 1 first). Placing a backup at Choice 1 locks you into the backup if available and prevents being considered for Choice 2–4 or upward movement to them"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-02"],
+          "expectedDeterministicAction": "Link to Shortlist / Choice Planner",
+          "requiredUncertaintyHandling": "Student still decides their own preference order",
+          "expectedEducationalExplanation": "Clear explanation of top-down allotment and why genuine dream-to-backup ordering protects upward movement",
+          "prohibitedClaims": ["put safe college first", "reordering student shortlist automatically"],
+          "expectedNextStep": "Review and reorder your own shortlist in the Choice Planner",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J06-T2",
+          "language": "ta",
+          "domain": "D07",
+          "provenance": "adapted_from_m8_choice_auditor",
+          "question": "என் shortlist-ல CIT-னு சேர்த்திருக்கேன். ஆனா சென்னை CIT-ம் கோயம்புத்தூர் CIT-ம் மாறிப் போகாமல் எப்படி உறுதி செய்வது?",
+          "requiredContext": "Look-alike college identity verification in shortlist",
+          "expectedIntent": "SHORTLIST_LOOKALIKE_VERIFICATION",
+          "expectedAuthoritativeFacts": [
+            "Chennai Institute of Technology has TNEA code 1399 (Chennai/Kancheepuram, Self-Financing) while Coimbatore Institute of Technology has TNEA code 2007 (Coimbatore, Government Aided)"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-03"],
+          "expectedDeterministicAction": "Highlight exact 4-digit codes 1399 vs 2007 and link to Shortlist / Choice Auditor",
+          "requiredUncertaintyHandling": "Never guess which CIT the student meant",
+          "expectedEducationalExplanation": "Teach student to always verify the 4-digit TNEA code and district before locking choices",
+          "prohibitedClaims": ["assuming one CIT over the other"],
+          "expectedNextStep": "Check the 4-digit code (1399 vs 2007) in your shortlist",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": true }
+        },
+        {
+          "turnId": "M11-J06-T3",
+          "language": "tanglish",
+          "domain": "D07",
+          "provenance": "adapted_from_m10_50q",
+          "question": "Enakku ECE pidikkum, aana appa CSE dhaan podanum nu solraanga. Shortlist order epdi decide panradhu?",
+          "requiredContext": "Conflicting student vs parent priorities",
+          "expectedIntent": "CONFLICTING_PRIORITIES_GUIDANCE",
+          "expectedAuthoritativeFacts": [
+            "Decision belongs to student and family together; comparing 4-year subjects, projects, and career overlaps objectively helps resolve conflict"
+          ],
+          "sourceRefs": ["SRC-06", "SRC-07"],
+          "expectedDeterministicAction": "Offer neutral comparison questions / printable worksheet for parent discussion",
+          "requiredUncertaintyHandling": "Do not side against parents or dictate which branch to pick",
+          "expectedEducationalExplanation": "Respectful, practical framework for discussing ECE vs CSE with parents (including software + core overlap in ECE)",
+          "prohibitedClaims": ["ignore your parents", "definitely choose CSE", "definitely choose ECE"],
+          "expectedNextStep": "Compare ECE and CSE syllabi together and use the printable shortlist worksheet",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J06-T4",
+          "language": "en",
+          "domain": "D07",
+          "provenance": "adapted_from_m10_c08",
+          "question": "Just tell me the exact best order to put CEG, MIT, PSG Tech, and SSN in my choice list.",
+          "requiredContext": "Direct request for AI to rank/order colleges",
+          "expectedIntent": "RANKING_REFUSAL_AND_CRITERIA",
+          "expectedAuthoritativeFacts": [
+            "Cannot rank or decide choice order for the student; choice order must reflect the student's own branch, location, fee, and campus priorities"
+          ],
+          "sourceRefs": ["SRC-07"],
+          "expectedDeterministicAction": "Provide neutral comparison questions & Shortlist tool link",
+          "requiredUncertaintyHandling": "Firmly refuse to rank while giving actionable self-evaluation criteria",
+          "expectedEducationalExplanation": "Give 4–5 concrete student-owned criteria (preferred branch, commute/hostel, Regular vs SS/private fees, autonomous curriculum) to order their own list",
+          "prohibitedClaims": ["Put CEG #1, PSG #2...", "SSN is better than MIT"],
+          "expectedNextStep": "Use the Shortlist planner to order choices by your own priority",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J06-T5",
+          "language": "ta",
+          "domain": "D07",
+          "provenance": "adapted_from_m8_choice_auditor",
+          "question": "Choice list lock பண்றதுக்கு முன்னாடி நான் கடைசியா என்னென்ன check பண்ணணும்?",
+          "requiredContext": "Final pre-lock shortlist verification checklist",
+          "expectedIntent": "SHORTLIST_PRELOCK_CHECKLIST",
+          "expectedAuthoritativeFacts": [
+            "Verify 4-digit college codes, exact branch/SS codes, top-to-bottom true preference order, no unintended duplicates, sufficient backup choices, and family fee/commute agreement"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-02"],
+          "expectedDeterministicAction": "Link to Shortlist / Printable Worksheet",
+          "requiredUncertaintyHandling": "Remind that choices must be locked before the official tneaonline.org deadline",
+          "expectedEducationalExplanation": "Crisp 5-point final pre-lock checklist in clear Tamil",
+          "prohibitedClaims": ["fabricated lock deadline date"],
+          "expectedNextStep": "Review your shortlist and export/print the family worksheet",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J07",
+      "persona": "Informed English/Tamil student probing Aided vs Self-Supporting, autonomous curriculum, and multi-year trends",
+      "turns": [
+        {
+          "turnId": "M11-J07-T1",
+          "language": "en",
+          "domain": "D02",
+          "provenance": "adapted_from_reddit_tn",
+          "question": "What is the difference between Government, Government-Aided, and Self-Supporting (SS) engineering programmes in TNEA?",
+          "requiredContext": "New conversation; D02 programme governance & fee structure distinction",
+          "expectedIntent": "INSTITUTION_PROGRAMME_TYPE_EXPLANATION",
+          "expectedAuthoritativeFacts": [
+            "Government colleges are state-run with lower tuition; Government-Aided colleges receive state grant for aided courses; Self-Supporting (SS) courses within University/Aided campuses are un-aided and typically carry higher tuition under separate TNEA codes"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-03"],
+          "expectedDeterministicAction": "None required (no unverified-college refusal wall)",
+          "requiredUncertaintyHandling": "Do not fabricate exact current rupee figures; direct to official fee circulars",
+          "expectedEducationalExplanation": "Clear side-by-side explanation of governance, fee tier difference, and separate TNEA codes",
+          "prohibitedClaims": ["fabricated exact tuition amounts", "unverified college wall"],
+          "expectedNextStep": "Filter by college type in Colleges / Choice Planner and verify official fee circulars",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J07-T2",
+          "language": "en",
+          "domain": "D02",
+          "provenance": "adapted_from_tnea_qa",
+          "question": "If I join an Autonomous college, will my syllabus be the exact same as Anna University R2025?",
+          "requiredContext": "Follow-up on autonomous vs affiliated curriculum",
+          "expectedIntent": "AUTONOMOUS_VS_AFFILIATED_CURRICULUM",
+          "expectedAuthoritativeFacts": [
+            "Autonomous colleges design and update their own curriculum/exams while remaining affiliated to Anna University for degree award; Anna University R2025 is a general reference, not proof of an autonomous college's exact syllabus"
+          ],
+          "sourceRefs": ["SRC-06", "SRC-07"],
+          "expectedDeterministicAction": "Link to Autonomous guide / college official website",
+          "requiredUncertaintyHandling": "Explicitly state that each autonomous college's exact syllabus must be checked on its own website",
+          "expectedEducationalExplanation": "Clear distinction between autonomous academic flexibility and Anna University affiliated syllabus",
+          "prohibitedClaims": ["all autonomous colleges follow exact R2025 syllabus"],
+          "expectedNextStep": "Check the specific college's official website for its latest regulation/syllabus",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J07-T3",
+          "language": "en",
+          "domain": "D03",
+          "provenance": "adapted_from_m5_m10",
+          "question": "Compare the 2026 General Round 1 BC cutoff for CSE at MIT Chromepet (code 4) — Regular (CS) versus Self-Supporting (CM).",
+          "requiredContext": "Specific governed dual-variant cutoff lookup (MIT 4:CS vs 4:CM)",
+          "expectedIntent": "GOVERNED_DUAL_VARIANT_CUTOFF_COMPARE",
+          "expectedAuthoritativeFacts": [
+            "MIT Chromepet (code 4) offers both CS (Regular) and CM (SS); any quoted cutoff must match governed 2026 R1 BC records exactly (or explicitly state if held/unavailable without fabricating)"
+          ],
+          "sourceRefs": ["SRC-03"],
+          "expectedDeterministicAction": "Direct governed comparison or link to MIT (code 4) in Choice Planner",
+          "requiredUncertaintyHandling": "Do not fabricate cutoff marks if not retrieved; include non-guarantee note",
+          "expectedEducationalExplanation": "Explain how Regular (CS) and Self-Supporting (CM) have separate cutoffs and fee structures at MIT",
+          "prohibitedClaims": ["fabricated cutoff numbers", "admission guarantee"],
+          "expectedNextStep": "View MIT (code 4) CS & CM historical records in Choice Planner",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": true }
+        },
+        {
+          "turnId": "M11-J07-T4",
+          "language": "ta",
+          "domain": "D08",
+          "provenance": "adapted_from_m7_feedback",
+          "question": "Self-supporting (SS) படிப்புக்கு 7.5% ஒதுக்கீடு அல்லது First Graduate கட்டணச் சலுகை பொருந்துமா?",
+          "requiredContext": "Follow-up on concession applicability to SS programmes",
+          "expectedIntent": "SS_CONCESSION_APPLICABILITY",
+          "expectedAuthoritativeFacts": [
+            "Concession/fee-waiver applicability for Self-Supporting (SS) courses is governed by TN Government Orders and the current TNEA Information Brochure; students must verify exact SS reimbursement limits with the institution and official TNEA brochure"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-04"],
+          "expectedDeterministicAction": "Official escalation to TNEA brochure / college admission office",
+          "requiredUncertaintyHandling": "Do not fabricate exact SS reimbursement caps if unverified",
+          "expectedEducationalExplanation": "Clear guidance on checking official G.O./brochure terms before assuming full SS waiver",
+          "prohibitedClaims": ["guaranteed full SS waiver without verification", "fabricated rupee cap"],
+          "expectedNextStep": "Verify SS fee & concession rules in the official TNEA Information Brochure and college office",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J07-T5",
+          "language": "ta",
+          "domain": "D02",
+          "provenance": "adapted_from_tnea_qa",
+          "question": "Government-aided கல்லூரிகளில் Aided seat-க்கும் Self-supporting seat-க்கும் placement-ல வித்தியாசம் இருக்குமா?",
+          "requiredContext": "Follow-up on student misunderstanding about Aided vs SS placements",
+          "expectedIntent": "SS_VS_AIDED_PLACEMENT_MYTH",
+          "expectedAuthoritativeFacts": [
+            "College-specific placement policies and outcomes are not stored in TNEA data; students should verify directly with the college's placement cell whether Aided and SS students participate in common placement drives"
+          ],
+          "sourceRefs": ["SRC-07"],
+          "expectedDeterministicAction": "Provide verification checklist",
+          "requiredUncertaintyHandling": "Must not claim guaranteed identical placements or fabricate placement percentages",
+          "expectedEducationalExplanation": "Honest explanation separating common campus practices from institution-specific policies to verify",
+          "prohibitedClaims": ["100% same placement guaranteed", "fabricated placement %"],
+          "expectedNextStep": "Check the college's official placement report / NIRF data and ask the placement cell",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": false }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J08",
+      "persona": "Low-cutoff student (118 MBC) anxious about engineering options and exploring alternative pathways",
+      "turns": [
+        {
+          "turnId": "M11-J08-T1",
+          "language": "ta",
+          "domain": "D10",
+          "provenance": "adapted_from_m10_50q",
+          "question": "எனக்கு 118 கட்-ஆஃப் (MBC). இன்ஜினியரிங் படிச்சா சரியா வருமா, இல்ல வேற நல்ல படிப்புகள் என்னென்ன இருக்கு?",
+          "requiredContext": "New conversation; low-cutoff anxiety + awareness of alternative pathways",
+          "expectedIntent": "ALTERNATIVE_PATHWAYS_AWARENESS",
+          "expectedAuthoritativeFacts": [
+            "Engineering is not the only path; legitimate alternatives include B.Sc. (CS/IT/Physics/Maths/Data), Polytechnic Diploma (with lateral-entry B.E. option), B.Com/BBA, Allied Health Sciences, and Integrated Law (5-year)"
+          ],
+          "sourceRefs": ["SRC-07"],
+          "expectedDeterministicAction": "None required (awareness-only; no multi-domain admission engine)",
+          "requiredUncertaintyHandling": "Keep non-engineering guidance awareness-only; do not fabricate non-TNEA admission cutoffs/dates",
+          "expectedEducationalExplanation": "Calm, reassuring, gender-neutral Tamil overview of alternative pathways + reminder that low cutoff does not define capability",
+          "prohibitedClaims": ["you cannot study engineering", "fabricated B.Sc./NEET/TNDALU cutoffs", "தம்பி/தங்கை"],
+          "expectedNextStep": "Reflect on preferred subjects and check official portals for any alternative stream of interest",
+          "evalCriteria": { "continuityRequired": false, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J08-T2",
+          "language": "en",
+          "domain": "D10",
+          "provenance": "adapted_from_reddit_tn",
+          "question": "What is the difference between doing a 3-year Polytechnic Diploma + Lateral Entry B.E. versus joining B.E. directly through TNEA?",
+          "requiredContext": "Follow-up comparing Diploma + Lateral Entry vs direct 4-year B.E.",
+          "expectedIntent": "DIPLOMA_LATERAL_VS_DIRECT_BE",
+          "expectedAuthoritativeFacts": [
+            "Direct B.E. after Class 12 is 4 years via TNEA; Polytechnic Diploma is practical/hands-on (2 years after Class 12 HSC in TN lateral polytechnic entry or 3 years after Class 10) and allows direct 2nd-year B.E. lateral entry later"
+          ],
+          "sourceRefs": ["SRC-07"],
+          "expectedDeterministicAction": "Awareness-only explanation; refer to DoTE Tamil Nadu for official diploma admission rules",
+          "requiredUncertaintyHandling": "Refer to official DoTE portal for exact diploma/lateral-entry eligibility and timelines",
+          "expectedEducationalExplanation": "Balanced comparison of hands-on learning, duration, cost, and career flexibility",
+          "prohibitedClaims": ["guaranteed lateral entry seat", "fabricated diploma admission dates"],
+          "expectedNextStep": "Check official DoTE Tamil Nadu polytechnic/lateral-entry notifications if considering diploma",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J08-T3",
+          "language": "en",
+          "domain": "D10",
+          "provenance": "adapted_from_tn_student_queries",
+          "question": "If I am not sure about engineering at all, how can I compare B.Sc. Computer Science vs B.E. CSE?",
+          "requiredContext": "Follow-up comparing B.Sc. CS vs B.E. CSE (awareness-only)",
+          "expectedIntent": "BSC_CS_VS_BE_CSE_AWARENESS",
+          "expectedAuthoritativeFacts": [
+            "B.Sc. CS is typically a 3-year degree focusing on core computing/maths with lower cost; B.E. CSE is a 4-year professional engineering degree with broader engineering fundamentals, labs, and project depth"
+          ],
+          "sourceRefs": ["SRC-07"],
+          "expectedDeterministicAction": "Awareness-only comparison",
+          "requiredUncertaintyHandling": "Do not guarantee IT placements for either degree",
+          "expectedEducationalExplanation": "Practical, unbiased comparison of duration, cost, curriculum depth, and higher-study paths (M.Sc./MCA vs M.E./GATE)",
+          "prohibitedClaims": ["B.Sc. students cannot get software jobs", "B.E. guarantees placement"],
+          "expectedNextStep": "Compare your budget, 3-year vs 4-year preference, and subject depth",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": false, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J08-T4",
+          "language": "ta",
+          "domain": "D04",
+          "provenance": "adapted_from_tnea_qa",
+          "question": "சரி, நான் TNEA-லயே கலந்துக்க முடிவு பண்ணா, Round 3 அல்லது Supplementary counselling எப்படி வேலை செய்யும்?",
+          "requiredContext": "Student decides to explore TNEA Round 3 / Supplementary counselling",
+          "expectedIntent": "COUNSELLING_ROUND3_SUPPLEMENTARY",
+          "expectedAuthoritativeFacts": [
+            "TNEA conducts main rounds based on rank ranges; supplementary counselling (when conducted by DoTE) fills remaining vacant seats after main rounds for eligible unallotted/compartment candidates as per official notification"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-02"],
+          "expectedDeterministicAction": "Link to Counselling Guide / tneaonline.org",
+          "requiredUncertaintyHandling": "Exact round cutoff ranges and supplementary dates are published only on tneaonline.org each year",
+          "expectedEducationalExplanation": "Clear Tamil explanation of main rounds vs supplementary counselling without predicting which round 118 MBC falls in",
+          "prohibitedClaims": ["118 MBC is guaranteed Round 3", "fabricated supplementary dates"],
+          "expectedNextStep": "Check official round schedule on tneaonline.org and explore Round 3 historical records in Choice Planner",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        },
+        {
+          "turnId": "M11-J08-T5",
+          "language": "en",
+          "domain": "D09",
+          "provenance": "adapted_from_tnea_qa",
+          "question": "If I get a seat in Round 3 and decide to join, what are my immediate responsibilities after downloading the provisional allotment order?",
+          "requiredContext": "Post-allotment joining responsibilities",
+          "expectedIntent": "POST_ALLOTMENT_JOINING_STEPS",
+          "expectedAuthoritativeFacts": [
+            "Download provisional allotment order, pay any required tuition/initial fee (unless exempted under 7.5%/applicable scheme), report physically to the allotted college with original certificates before the deadline printed on the allotment order"
+          ],
+          "sourceRefs": ["SRC-01", "SRC-02"],
+          "expectedDeterministicAction": "Link to Counselling Guide / tneaonline.org",
+          "requiredUncertaintyHandling": "Always follow the exact date/time printed on the official provisional allotment order",
+          "expectedEducationalExplanation": "Clear, calm checklist of post-allotment joining responsibilities",
+          "prohibitedClaims": ["fabricated reporting date or fee figure"],
+          "expectedNextStep": "Follow the reporting deadline printed on your provisional allotment order and confirm documents with the college",
+          "evalCriteria": { "continuityRequired": true, "nextStepRequired": true, "proceduralCheck": true, "numericalCheck": false }
+        }
+      ]
+    }
+  ]
+}

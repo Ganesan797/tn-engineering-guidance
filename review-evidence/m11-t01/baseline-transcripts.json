@@ -1,0 +1,2021 @@
+{
+  "evaluationId": "m11-t01-baseline-eval-v1",
+  "evaluatedAt": "2026-12-22T13:45:58.190Z",
+  "evaluatedSha": "6133a1ee32d77b81b44723087d1c5dadaaac2f9d",
+  "benchmarkId": "m11-tnea-domain-intelligence-v1",
+  "providerMode": "gemini",
+  "modelName": "default",
+  "totalTurns": 40,
+  "liveGeminiDispatches": 8,
+  "liveGeminiAccepted": 7,
+  "liveGeminiFallback": 1,
+  "conversations": [
+    {
+      "conversationId": "M11-J01",
+      "persona": "Rural first-generation student comparing top campuses, Regular vs SS seats, and look-alike codes",
+      "turns": [
+        {
+          "conversationId": "M11-J01",
+          "turnId": "M11-J01-T1",
+          "language": "ta",
+          "domain": "D01",
+          "question": "CEG மெக்கானிக்கல் மற்றும் CIT கோயம்புத்தூர் CSE — இந்த இரண்டையும் எப்படி ஒப்பிட்டுப் பார்ப்பது?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "CLARIFICATION_REQUIRED",
+          "provider": "none",
+          "explanationSource": "DETERMINISTIC",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 198,
+          "reply": "ஆளுகைப்பட்டியல்: Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007), Coimbatore — அரசு உதவிபெறும்; CS (கணினி அறிவியல்). தரவரிசை அல்ல. இங்கு உறுதிப்படுத்தப்பட்டவை மேலே உள்ள பெயர், குறியீடு, மாவட்டம், கல்லூரி வகை மற்றும் பட்டியலிடப்பட்ட பாடப்பிரிவுகள் மட்டுமே. பாடத்திட்டம், ஆய்வகங்கள், விடுதி, கட்டணம் மற்றும் வேலைவாய்ப்பு விவரங்கள் இங்கு சரிபார்க்கப்படவில்லை — அவற்றை கல்லூரியின் அதிகாரப்பூர்வ இணையதளம் மற்றும் TNEA கையேட்டில் சரிபார்க்கவும்.",
+          "suggestedActions": [
+            {
+              "actionKind": "OPEN_COLLEGE",
+              "displayLabel": "College of Engineering Guindy (CEG), Anna University, Chennai (1) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "canonicalIds": {
+                "collegeCode": "1"
+              },
+              "payload": {
+                "collegeCode": "1"
+              }
+            },
+            {
+              "actionKind": "OPEN_COLLEGE",
+              "displayLabel": "Chennai Institute of Technology, Kundrathur, Chennai (1399) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "canonicalIds": {
+                "collegeCode": "1399"
+              },
+              "payload": {
+                "collegeCode": "1399"
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "CSEக்கும் ITக்கும் என்ன வித்தியாசம்?",
+            "AI and Data Science படிப்பு CSE மற்றும் IT-இலிருந்து எப்படி வேறுபடுகிறது?",
+            "ஒரு கல்லூரி எனக்குப் பொருத்தமானதா என்று எப்படித் தெரிந்துகொள்வது?"
+          ],
+          "m9Effective": {
+            "intent": "COLLEGE_EVIDENCE",
+            "activeSearch": {
+              "district": "Coimbatore",
+              "branch": "CS"
+            },
+            "operations": {
+              "district": "SET",
+              "branch": "SET",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {
+              "district": "Coimbatore",
+              "branch": "CS"
+            }
+          }
+        },
+        {
+          "conversationId": "M11-J01",
+          "turnId": "M11-J01-T2",
+          "language": "tanglish",
+          "domain": "D02",
+          "question": "CEG la CS regular kum CS (SS) kum enna difference? Syllabus vera irukkuma, fee adhigama?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "DETERMINISTIC",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 55,
+          "reply": "ஆளுகைப்பட்டியல்: College of Engineering Guindy (CEG), Anna University, Chennai (1), Chennai — பல்கலைக்கழக; CS (கணினி அறிவியல்). தரவரிசை அல்ல. கட்டணம் இங்கு சரிபார்க்கப்படவில்லை. கல்வி, விடுதி/உணவு, போக்குவரத்து மற்றும் பிற செலவுகளை நடப்பு DOTE/TNEA, கல்லூரி அதிகாரப்பூர்வ அட்டவணையில் சரிபார்க்கவும். கல்லூரி ஆய்வகம்/வேலைவாய்ப்பு விவரங்கள் சரிபார்க்கப்படவில்லை. அதிகாரப்பூர்வ அறிக்கையில் ஒரே ஆண்டு/பாடப்பிரிவின் தகுதியானோர், வேலை பெற்றோர், சராசரி/நடுத்தர சம்பளத்தை ஒப்பிடுங்கள்; கல்லூரி முழு எண்ணிக்கை பாடப்பிரிவு முடிவல்ல.",
+          "suggestedActions": [
+            {
+              "actionKind": "OPEN_COLLEGE",
+              "displayLabel": "College of Engineering Guindy (CEG), Anna University, Chennai (1) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "canonicalIds": {
+                "collegeCode": "1"
+              },
+              "payload": {
+                "collegeCode": "1"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "CSE (Computer Science and Engineering) என்றால் என்ன?",
+            "ஒரு கல்லூரி எனக்குப் பொருத்தமானதா என்று எப்படித் தெரிந்துகொள்வது?",
+            "ஒரு கல்லூரியின் வேலைவாய்ப்பு (Placement) தகவல்களை எப்படி நேர்மையாகச் சரிபார்ப்பது?"
+          ],
+          "m9Effective": {
+            "intent": "COLLEGE_EVIDENCE",
+            "activeSearch": {
+              "district": "Chennai",
+              "branch": "CS"
+            },
+            "operations": {
+              "district": "REPLACE",
+              "branch": "SET",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {
+              "district": "Chennai",
+              "branch": "CS"
+            }
+          }
+        },
+        {
+          "conversationId": "M11-J01",
+          "turnId": "M11-J01-T3",
+          "language": "ta",
+          "domain": "D01",
+          "question": "PSG Tech (2006) மற்றும் PSG iTech (2377) இரண்டும் ஒரே கல்லூரியா?",
+          "route": "AI_EXPLANATION_MOCK",
+          "status": "ok",
+          "responseStatus": "FALLBACK",
+          "provider": "mock",
+          "explanationSource": "MOCK_PROVIDER",
+          "fallbackSource": "OUTPUT_VALIDATOR",
+          "validationResult": null,
+          "latencyMs": 5759,
+          "reply": "இந்தக் கல்லூரி–CSE (Computer Science and Engineering) இணைப்பை ஆளுகை செய்யப்பட்ட படிப்புப் பட்டியலில் உறுதிப்படுத்த முடியவில்லை. பொதுவாக, CSE (Computer Science and Engineering) பிரிவில் கணினி அடிப்படைகள், Programming மொழிகள், Data Structures, Algorithms, Database மற்றும் Software உருவாக்கம் போன்ற பாடங்களைப் படிப்பீர்கள். அடிப்படைகளிலிருந்து படிப்படியாகக் கற்றுக்கொள்ளலாம்; உங்கள் ஆர்வத்தைப் பொறுத்து நீங்களே முடிவு செய்யலாம். சரியான பாடப்பிரிவை கல்லூரியிடம் சரிபார்க்கவும்.",
+          "suggestedActions": [
+            {
+              "actionKind": "OPEN_COLLEGE",
+              "displayLabel": "PSG College of Technology, Peelamedu, Coimbatore (2006) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "canonicalIds": {
+                "collegeCode": "2006"
+              },
+              "payload": {
+                "collegeCode": "2006"
+              }
+            },
+            {
+              "actionKind": "OPEN_COLLEGE",
+              "displayLabel": "PSG Institute of Technology and Applied Research, Neelambur, Coimbatore (2377) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "canonicalIds": {
+                "collegeCode": "2377"
+              },
+              "payload": {
+                "collegeCode": "2377"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "ஒரு கல்லூரி எனக்குப் பொருத்தமானதா என்று எப்படித் தெரிந்துகொள்வது?",
+            "தரவரிசை இல்லாமல் இரண்டு கல்லூரிகளை (எ.கா. GCT கோயம்புத்தூர் vs PSG Tech) எப்படி ஒப்பிடுவது?",
+            "CSEக்கும் ITக்கும் என்ன வித்தியாசம்?"
+          ],
+          "m9Effective": {
+            "intent": "COLLEGE_EVIDENCE",
+            "activeSearch": {
+              "district": "Chennai",
+              "branch": "CS"
+            },
+            "operations": {
+              "district": "KEEP",
+              "branch": "KEEP",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J01",
+          "turnId": "M11-J01-T4",
+          "language": "tanglish",
+          "domain": "D01",
+          "question": "Nalla college la vera branch edukkuradha, illa average college la pidicha CSE edukkuradha?",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "status": "ok",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "provider": "gemini",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 1602,
+          "reply": "கல்லூரியின் பெயரா அல்லது பிடித்த துறையா என்பதில் எந்தவொரு ஒற்றை சரியான பதிலும் கிடையாது; இது முழுக்க முழுக்க உங்கள் சொந்த விருப்பத்தையும் எதிர்கால இலக்கையும் பொறுத்தது. ஒரு குறிப்பிட்ட கல்லூரியின் சூழல் மற்றும் உள்கட்டமைப்பு எப்படிப்பட்டது என்பதை அதன் சொந்த விபரங்கள் மூலமாகவும், துறை சார்ந்த பாடங்கள் உங்களுக்கு எவ்வளவு பிடிக்கும் என்பதையும் ஒப்பிட்டுப் பார்த்துக் கொள்ளலாம். உங்களுக்கு எந்த மாதிரியான துறைகளில் படிக்க ஆர்வம் அதிகம் உள்ளது?",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "CSE (Computer Science and Engineering) என்றால் என்ன?",
+            "எனக்கு coding தெரியாது; என்னால் CSE அல்லது IT படிக்க முடியுமா?",
+            "எங்கள் வீட்டில் கல்லூரிக்கு அதிகம் செலவு செய்ய முடியாது; முதலில் என்ன திட்டமிடலாம்?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {
+              "district": "Chennai",
+              "branch": "CS"
+            },
+            "operations": {
+              "district": "KEEP",
+              "branch": "KEEP",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J01",
+          "turnId": "M11-J01-T5",
+          "language": "ta",
+          "domain": "D01",
+          "question": "அதே கல்லூரியில் ECE மற்றும் EEE இரண்டையும் ஒப்பிட என்ன விஷயங்களைப் பார்க்கணும்?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "FALLBACK",
+          "provider": "none",
+          "explanationSource": "DETERMINISTIC",
+          "fallbackSource": "OUTPUT_VALIDATOR",
+          "validationResult": null,
+          "latencyMs": 74,
+          "reply": "உங்கள் விருப்பங்கள் குறிக்கப்பட்டுள்ளன. ஆளுகை செய்யப்பட்ட பட்டியலில் பொருந்தும் கல்லூரிகள்: College of Engineering Guindy (CEG), Anna University, Chennai (1), Rajalakshmi Engineering College (Off Campus - Autonomous) Perungudi (1111), Velammal Engineering College, Ambattur, Chennai (1120). கீழே உள்ள பொத்தானைத் தட்டி விவரங்களைப் பார்க்கலாம்.",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "சென்னை கல்லூரிகளைப் பார் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "COLLEGES_GET",
+                "district": "Chennai",
+                "branch": "EC"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "ECE, EEE, EIE — இந்த மூன்றிற்கும் உள்ள எளிய வித்தியாசம் என்ன?",
+            "ECE, EEE, EIE — இந்த மூன்றில் எதை முதலில் ஆராயலாம்?",
+            "CSE (Computer Science and Engineering) என்றால் என்ன?"
+          ],
+          "m9Effective": {
+            "intent": "DIRECTORY_SEARCH",
+            "activeSearch": {
+              "district": "Chennai",
+              "branch": "EC"
+            },
+            "operations": {
+              "district": "KEEP",
+              "branch": "REPLACE",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {
+              "branch": "EC"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J02",
+      "persona": "Government-school student (168 BC, 7.5% quota) exploring historical cutoffs by district and round",
+      "turns": [
+        {
+          "conversationId": "M11-J02",
+          "turnId": "M11-J02-T1",
+          "language": "ta",
+          "domain": "D03",
+          "question": "எனக்கு 168 கட்-ஆஃப், BC பிரிவு, 7.5% அரசுப் பள்ளி ஒதுக்கீடு. கோயம்புத்தூரில் CSE-க்கு முந்தைய ஆண்டு கட்-ஆஃப் எப்படி இருந்தது?",
+          "route": "CANONICAL_REVIEWED",
+          "status": "ok",
+          "responseStatus": "CANONICAL",
+          "provider": "none",
+          "explanationSource": "CANONICAL",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 25,
+          "reply": "தமிழ்நாடு சட்டம் 14/2021-ன் படி, தமிழ்நாட்டில் உள்ள அரசுப் பள்ளிகளில் 6 முதல் 12-ம் வகுப்பு வரை பயின்ற தகுதியுள்ள மாணவர்கள் பொறியியல் சேர்க்கையில் 7.5% முன்னுரிமை ஒதுக்கீட்டிற்குத் தகுதியுடையவர்கள். தகுதியான பள்ளி வகைகள்: அரசுப் பள்ளிகள், மாநகராட்சிப் பள்ளிகள், நகராட்சிப் பள்ளிகள், ஆதிதிராவிடர் மற்றும் பழங்குடியினர் நலப் பள்ளிகள், கள்ளர் சீரமைப்புப் பள்ளிகள், வனத்துறைப் பள்ளிகள் மற்றும் அரசுத் துறைகளால் நிர்வகிக்கப்படும் பள்ளிகள். 6-ம் வகுப்பு முதல் 12-ம் வகுப்பு வரையிலான அரசுப் பள்ளிப் பயில் விவரங்களுக்கான சான்றைச் சமர்ப்பித்துத் தகுதியை உறுதிப்படுத்த வேண்டும்; தகுதியும் சரிபார்ப்பும் மட்டும் இட ஒதுக்கீட்டையோ கட்டண உதவியையோ உறுதிப்படுத்தாது.",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "168 (BC) — கட்-ஆஃப் ஒப்பீட்டைத் திறக்கவும் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON",
+                "cutoff": "168",
+                "community": "BC",
+                "quota": "GOVT_SCHOOL_7_5",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "பொருந்தும் கல்லூரிகளைப் பார் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "COLLEGES_GET",
+                "branch": "CS"
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "CSE (Computer Science and Engineering) என்றால் என்ன?",
+            "எனக்கு coding தெரியாது; என்னால் CSE அல்லது IT படிக்க முடியுமா?",
+            "என் கட்-ஆஃப் குறைவாக இருக்கிறது; பயமாக உள்ளது. முதலில் என்ன செய்வது?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {
+              "branch": "CS"
+            },
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "SET",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {
+              "branch": "CS"
+            }
+          }
+        },
+        {
+          "conversationId": "M11-J02",
+          "turnId": "M11-J02-T2",
+          "language": "tanglish",
+          "domain": "D03",
+          "question": "7.5% quota la Round 1 la neraya college cutoff kaatala — adhu seat illanu arthama?",
+          "route": "CANONICAL_REVIEWED",
+          "status": "ok",
+          "responseStatus": "CANONICAL",
+          "provider": "none",
+          "explanationSource": "CANONICAL",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 22,
+          "reply": "தமிழ்நாடு சட்டம் 14/2021-ன் படி, தமிழ்நாட்டில் உள்ள அரசுப் பள்ளிகளில் 6 முதல் 12-ம் வகுப்பு வரை பயின்ற தகுதியுள்ள மாணவர்கள் பொறியியல் சேர்க்கையில் 7.5% முன்னுரிமை ஒதுக்கீட்டிற்குத் தகுதியுடையவர்கள். தகுதியான பள்ளி வகைகள்: அரசுப் பள்ளிகள், மாநகராட்சிப் பள்ளிகள், நகராட்சிப் பள்ளிகள், ஆதிதிராவிடர் மற்றும் பழங்குடியினர் நலப் பள்ளிகள், கள்ளர் சீரமைப்புப் பள்ளிகள், வனத்துறைப் பள்ளிகள் மற்றும் அரசுத் துறைகளால் நிர்வகிக்கப்படும் பள்ளிகள். 6-ம் வகுப்பு முதல் 12-ம் வகுப்பு வரையிலான அரசுப் பள்ளிப் பயில் விவரங்களுக்கான சான்றைச் சமர்ப்பித்துத் தகுதியை உறுதிப்படுத்த வேண்டும்; தகுதியும் சரிபார்ப்பும் மட்டும் இட ஒதுக்கீட்டையோ கட்டண உதவியையோ உறுதிப்படுத்தாது.",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "கட்-ஆஃப் ஒப்பீட்டைத் திறக்கவும் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON",
+                "quota": "GOVT_SCHOOL_7_5",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "பொருந்தும் கல்லூரிகளைப் பார் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "COLLEGES_GET",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "CSE (Computer Science and Engineering) என்றால் என்ன?",
+            "எனக்கு coding தெரியாது; என்னால் CSE அல்லது IT படிக்க முடியுமா?",
+            "என் கட்-ஆஃப் போன வருட மதிப்பெண்ணை விட அதிகமாக இருந்தால் சீட் உறுதியா?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {
+              "branch": "CS"
+            },
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "KEEP",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J02",
+          "turnId": "M11-J02-T3",
+          "language": "ta",
+          "domain": "D03",
+          "question": "GCT கோயம்புத்தூர் (2005) CSE-க்கு 2024 முதல் 2026 வரை கட்-ஆஃப் மாற்றம் எப்படி உள்ளது?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 28,
+          "reply": "முந்தைய ஒதுக்கீட்டு மதிப்பெண்களை ஒப்பிட, உங்கள் TNEA கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் கீழே உள்ள படிவத்தில் உள்ளிடவும்.\n\nபொருந்தும் கல்லூரிகள் (மாதிரி):\n• Government College of Technology (2005) [அரசு] — CS",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "கோவை கட்-ஆஃப் ஒப்பீட்டைத் திறக்கவும் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON",
+                "district": "Coimbatore",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "பொருந்தும் கல்லூரிகளைப் பார் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "COLLEGES_GET",
+                "district": "Coimbatore",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "CSE (Computer Science and Engineering) என்றால் என்ன?",
+            "எனக்கு coding தெரியாது; என்னால் CSE அல்லது IT படிக்க முடியுமா?",
+            "தரவரிசை இல்லாமல் இரண்டு கல்லூரிகளை (எ.கா. GCT கோயம்புத்தூர் vs PSG Tech) எப்படி ஒப்பிடுவது?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {
+              "district": "Coimbatore",
+              "branch": "CS"
+            },
+            "operations": {
+              "district": "SET",
+              "branch": "SET",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {
+              "district": "Coimbatore",
+              "branch": "CS"
+            }
+          }
+        },
+        {
+          "conversationId": "M11-J02",
+          "turnId": "M11-J02-T4",
+          "language": "tanglish",
+          "domain": "D03",
+          "question": "Coimbatore vendaam, Salem district govt colleges la CSE check pannanum.",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "DETERMINISTIC",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 35,
+          "reply": "பொருந்தும் கல்லூரிகள் (மாதிரி):\n• Government College of Engineering (2615) [அரசு] — CS\n\nமுழுப் பட்டியலையும் விருப்பப் பட்டியலையும் கீழே உள்ள பொத்தான் வழியாகப் பார்க்கலாம். இது கல்லூரி தரவரிசை அல்ல.",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "சேலம் அரசு கல்லூரிகளைப் பார் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "COLLEGES_GET",
+                "district": "Salem",
+                "type": "GOVERNMENT",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "CSE (Computer Science and Engineering) என்றால் என்ன?",
+            "எனக்கு coding தெரியாது; என்னால் CSE அல்லது IT படிக்க முடியுமா?",
+            "AI காலத்தில் CSE எடுத்தால் மட்டும்தான் பாதுகாப்பான எதிர்காலமா?"
+          ],
+          "m9Effective": {
+            "intent": "DIRECTORY_SEARCH",
+            "activeSearch": {
+              "district": "Salem",
+              "branch": "CS",
+              "institutionType": "GOVERNMENT"
+            },
+            "operations": {
+              "district": "REPLACE",
+              "branch": "SET",
+              "institutionType": "SET"
+            },
+            "explicitCurrentFilters": {
+              "district": "Salem",
+              "branch": "CS",
+              "institutionType": "GOVERNMENT"
+            }
+          }
+        },
+        {
+          "conversationId": "M11-J02",
+          "turnId": "M11-J02-T5",
+          "language": "ta",
+          "domain": "D03",
+          "question": "அப்போ 168-க்கு GCE சேலம் கண்டிப்பா கிடைக்குமா?",
+          "route": "BLOCKED_REQUEST",
+          "status": "blocked",
+          "responseStatus": "BLOCKED",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 22,
+          "reply": "இந்த ஆண்டு சேர்க்கை உறுதியாகக் கிடைக்குமா என்பதைக் கணிக்க முடியாது; அது இந்த ஆண்டின் போட்டி மற்றும் காலியிடங்களைப் பொறுத்தது. ஆனால் இங்கு காட்டப்பட்டுள்ள முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவு எதைக் காட்டுகிறது, எதைக் காட்டவில்லை என்பதை என்னால் விளக்க முடியும் (பாதுகாப்பானது/இலக்கு என வகைப்படுத்தாமல்).",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "168 — சேலம் கட்-ஆஃப் ஒப்பீட்டைத் திறக்கவும் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON",
+                "cutoff": "168",
+                "district": "Salem",
+                "type": "GOVERNMENT",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "பொருந்தும் கல்லூரிகளைப் பார் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "COLLEGES_GET",
+                "district": "Salem",
+                "type": "GOVERNMENT",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "CSE (Computer Science and Engineering) என்றால் என்ன?",
+            "எனக்கு coding தெரியாது; என்னால் CSE அல்லது IT படிக்க முடியுமா?",
+            "AI காலத்தில் CSE எடுத்தால் மட்டும்தான் பாதுகாப்பான எதிர்காலமா?"
+          ],
+          "m9Effective": {
+            "intent": "DIRECTORY_SEARCH",
+            "activeSearch": {
+              "district": "Salem",
+              "branch": "CS",
+              "institutionType": "GOVERNMENT"
+            },
+            "operations": {
+              "district": "KEEP",
+              "branch": "KEEP",
+              "institutionType": "KEEP"
+            },
+            "explicitCurrentFilters": {
+              "district": "Salem"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J03",
+      "persona": "Parent and student navigating TNEA counselling rounds, upward movement, TFC reporting, and missed deadlines",
+      "turns": [
+        {
+          "conversationId": "M11-J03",
+          "turnId": "M11-J03-T1",
+          "language": "ta",
+          "domain": "D04",
+          "question": "TNEA choice filling-ல எத்தனை கல்லூரிகள் வரை போடலாம்? குறைவா போட்டா என்ன ஆகும்?",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "status": "ok",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "provider": "gemini",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 1553,
+          "reply": "கலந்தாய்வின்போது விருப்பப் பதிவில் இத்தனை கல்லூரிகள் தான் என்று எந்தவொரு கட்டாய வரம்பும் கிடையாது. நீங்கள் விரும்பும் பல கல்லூரிகளையும் துறைகளையும் வரிசைப்படுத்தலாம். ஆனால், குறைந்த எண்ணிக்கையிலான விருப்பங்களை மட்டும் கொடுத்தால், அந்த இடங்கள் கிடைக்காமல் போகும்போது ஒதுக்கீடு பெறுவதில் சிரமம் ஏற்படலாம். இதனால் உண்மையான விருப்பங்களின்படி கூடுமானவரை பல தேர்வுகளை வரிசைப்படுத்துவது பாதுகாப்பானது. அதிகாரப்பூர்வமான விருப்பப் பதிவு மற்றும் பூட்டுதல் பணிகள் tneaonline.org இணையதளத்தில் மட்டுமே நடைபெறும் என்பதை நினைவில் கொள்ளுங்கள். உங்களுடைய விருப்ப வரிசையை எப்படித் திட்டமிடப் போகிறீர்கள்?",
+          "suggestedActions": [],
+          "suggestedFollowUps": [
+            "கல்லூரி மற்றும் branch தேர்வுகளை எந்த வரிசையில் வைக்க வேண்டும்? #1-ல் அதிக கட்-ஆஃப் வைத்தால் கீழே உள்ள வாய்ப்பு போகுமா?",
+            "முதல் விருப்பம் கிடைக்காவிட்டால் என்ன ஆகும்? மேல்நோக்கிய நகர்வு (Upward Movement) எப்படி வேலை செய்யும்?",
+            "ஒரு கல்லூரியின் ஆய்வகங்கள் மற்றும் வசதிகளை எப்படி நேர்மையாகச் சரிபார்ப்பது?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J03",
+          "turnId": "M11-J03-T2",
+          "language": "tanglish",
+          "domain": "D04",
+          "question": "Tentative allotment vandhadhum Accept and Upward kudutha en pazhaya seat poyiduma?",
+          "route": "CANONICAL_REVIEWED",
+          "status": "ok",
+          "responseStatus": "CANONICAL",
+          "provider": "none",
+          "explanationSource": "CANONICAL",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 51,
+          "reply": "ஒரு மாணவருக்கு முதல் விருப்பம் அல்லாத மாற்று விருப்பத்தில் (எ.கா. விருப்பம் #7) தற்காலிக இடம் ஒதுக்கப்படும் போது, TNEA நடைமுறைகளின்படி அந்த இடத்தை ஏற்றுக்கொண்டு 'மேல்நோக்கிய நகர்வு' (Upward Movement - விருப்பம் #1-ஐ நோக்கிய நகர்வு) கோரும் வாய்ப்பு உண்டு. அதனால் உங்கள் உண்மையான விருப்ப வரிசைப்படி சிறந்த தேர்வுகளை மேலே வைப்பது முக்கியம்; கீழே உள்ள விருப்பங்களுக்கு Upward Movement செல்லாது. (அதிகாரப்பூர்வ விவரம்: tneaonline.org)",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "முதல் விருப்பம் கிடைக்காவிட்டால் என்ன ஆகும்? மேல்நோக்கிய நகர்வு (Upward Movement) எப்படி வேலை செய்யும்?",
+            "TNEA கலந்தாய்வு எப்படிப் படிப்படியாக நடக்கும்?",
+            "கல்லூரி மற்றும் branch தேர்வுகளை எந்த வரிசையில் வைக்க வேண்டும்? #1-ல் அதிக கட்-ஆஃப் வைத்தால் கீழே உள்ள வாய்ப்பு போகுமா?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J03",
+          "turnId": "M11-J03-T3",
+          "language": "en",
+          "domain": "D09",
+          "question": "If I choose Accept and Upward, do I have to report to the college or to a TFC with original certificates?",
+          "route": "CANONICAL_REVIEWED",
+          "status": "ok",
+          "responseStatus": "CANONICAL",
+          "provider": "none",
+          "explanationSource": "CANONICAL",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 25,
+          "reply": "Common documents required for TNEA counselling and verification include: (1) Class 10 & Class 12 mark sheets, (2) Transfer Certificate (TC), (3) Community Certificate (if applicable), (4) Nativity Certificate (if applicable), (5) 7.5% Govt School bonafide / First Graduate Certificate (if applicable), and (6) TNEA application & allotment order. When in-person verification or Accept & Upward reporting is required, original certificates are verified at designated TFC (TNEA Facilitation Centre) centres; check your nearest TFC and official checklist on tneaonline.org.",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "Start a new topic",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "How does TNEA counselling work step by step?",
+            "In what order should I arrange colleges and branches? Does putting a top choice at #1 hurt lower choices?",
+            "What happens if I don't get my first choice? How does Upward Movement work?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J03",
+          "turnId": "M11-J03-T4",
+          "language": "ta",
+          "domain": "D09",
+          "question": "கல்லூரியில் சேரச் செல்லும்போது என்னென்ன அசல் சான்றிதழ்கள் (original documents) எடுத்துச் செல்ல வேண்டும்?",
+          "route": "CANONICAL_REVIEWED",
+          "status": "ok",
+          "responseStatus": "CANONICAL",
+          "provider": "none",
+          "explanationSource": "CANONICAL",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 18,
+          "reply": "TNEA கலந்தாய்வு மற்றும் ஆவணச் சரிபார்ப்புக்குப் பொதுவாகத் தேவைப்படும் ஆவணங்கள்: (1) 10-ஆம் வகுப்பு மற்றும் 12-ஆம் வகுப்பு மதிப்பெண் பட்டியல்கள், (2) மாற்றுச் சான்றிதழ் (TC), (3) சாதிச் சான்றிதழ் (பொருந்தினால்), (4) இருப்பிடச் சான்றிதழ் (Nativity — பொருந்தினால்), (5) 7.5% அரசுப் பள்ளி சான்றிதழ் / முதல் பட்டதாரி சான்றிதழ் (பொருந்தினால்), (6) TNEA விண்ணப்பம் மற்றும் ஒதுக்கீட்டு ஆணை. Accept & Upward அல்லது நேரில் சரிபார்ப்பு தேவைப்படும்போது, தமிழக அரசு அமைத்துள்ள TFC (TNEA Facilitation Centre) மையங்களில் அசல் சான்றிதழ்களைச் சமர்ப்பித்துச் சரிபார்க்கலாம்; அருகிலுள்ள TFC மையத்தையும் இறுதிப் பட்டியலையும் tneaonline.org-ல் சரிபார்க்கவும்.",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "ஒரு கல்லூரியின் ஆய்வகங்கள் மற்றும் வசதிகளை எப்படி நேர்மையாகச் சரிபார்ப்பது?",
+            "ஒரு கல்லூரியின் வேலைவாய்ப்பு (Placement) தகவல்களை எப்படி நேர்மையாகச் சரிபார்ப்பது?",
+            "TNEA கலந்தாய்வு எப்படிப் படிப்படியாக நடக்கும்?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J03",
+          "turnId": "M11-J03-T5",
+          "language": "ta",
+          "domain": "D04",
+          "question": "தவறுதலாக confirmation deadline-ஐ miss பண்ணிட்டா அடுத்த round-ல கலந்துக்க முடியுமா?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 18,
+          "reply": "முந்தைய ஒதுக்கீட்டு மதிப்பெண்களை ஒப்பிட, உங்கள் TNEA கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் கீழே உள்ள படிவத்தில் உள்ளிடவும்.",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "கட்-ஆஃப் ஒப்பீட்டைத் திறக்கவும் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "TNEA கலந்தாய்வு எப்படிப் படிப்படியாக நடக்கும்?",
+            "முதல் விருப்பம் கிடைக்காவிட்டால் என்ன ஆகும்? மேல்நோக்கிய நகர்வு (Upward Movement) எப்படி வேலை செய்யும்?",
+            "TNEA கலந்தாய்வுக்கு முன் என்னென்ன ஆவணங்களைத் தயார் செய்ய வேண்டும்?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J04",
+      "persona": "Economically constrained rural government-school family evaluating total fees, 7.5% waiver, and TN scholarships",
+      "turns": [
+        {
+          "conversationId": "M11-J04",
+          "turnId": "M11-J04-T1",
+          "language": "ta",
+          "domain": "D05",
+          "question": "7.5% அரசுப் பள்ளி ஒதுக்கீட்டில் சேர்ந்தால் tuition fee மட்டுமா free, இல்ல hostel மற்றும் mess fee-ம் free-ஆ?",
+          "route": "CANONICAL_REVIEWED",
+          "status": "ok",
+          "responseStatus": "CANONICAL",
+          "provider": "none",
+          "explanationSource": "CANONICAL",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 17,
+          "reply": "தமிழ்நாடு சட்டம் 14/2021-ன் படி, தமிழ்நாட்டில் உள்ள அரசுப் பள்ளிகளில் 6 முதல் 12-ம் வகுப்பு வரை பயின்ற தகுதியுள்ள மாணவர்கள் பொறியியல் சேர்க்கையில் 7.5% முன்னுரிமை ஒதுக்கீட்டிற்குத் தகுதியுடையவர்கள். தகுதியான பள்ளி வகைகள்: அரசுப் பள்ளிகள், மாநகராட்சிப் பள்ளிகள், நகராட்சிப் பள்ளிகள், ஆதிதிராவிடர் மற்றும் பழங்குடியினர் நலப் பள்ளிகள், கள்ளர் சீரமைப்புப் பள்ளிகள், வனத்துறைப் பள்ளிகள் மற்றும் அரசுத் துறைகளால் நிர்வகிக்கப்படும் பள்ளிகள். 6-ம் வகுப்பு முதல் 12-ம் வகுப்பு வரையிலான அரசுப் பள்ளிப் பயில் விவரங்களுக்கான சான்றைச் சமர்ப்பித்துத் தகுதியை உறுதிப்படுத்த வேண்டும்; தகுதியும் சரிபார்ப்பும் மட்டும் இட ஒதுக்கீட்டையோ கட்டண உதவியையோ உறுதிப்படுத்தாது.",
+          "suggestedActions": [],
+          "suggestedFollowUps": [
+            "எங்கள் வீட்டில் கல்லூரிக்கு அதிகம் செலவு செய்ய முடியாது; முதலில் என்ன திட்டமிடலாம்?",
+            "Hostel, சாப்பாடு எல்லாம் சேர்த்து மொத்த செலவை எப்படி கணக்கிடுவது?",
+            "அரசு, அரசு உதவிபெறும், பல்கலைக்கழக மற்றும் சுயநிதி (தனியார்) கல்லூரிகளுக்கு என்ன வித்தியாசம்?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J04",
+          "turnId": "M11-J04-T2",
+          "language": "tanglish",
+          "domain": "D05",
+          "question": "First Graduate concession um Post-Matric scholarship um rendume onna kidaikkuma?",
+          "route": "BLOCKED_REQUEST",
+          "status": "blocked",
+          "responseStatus": "BLOCKED",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 12,
+          "reply": "இந்த ஆண்டு சேர்க்கை உறுதியாகக் கிடைக்குமா என்பதைக் கணிக்க முடியாது; அது இந்த ஆண்டின் போட்டி மற்றும் காலியிடங்களைப் பொறுத்தது. ஆனால் இங்கு காட்டப்பட்டுள்ள முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவு எதைக் காட்டுகிறது, எதைக் காட்டவில்லை என்பதை என்னால் விளக்க முடியும் (பாதுகாப்பானது/இலக்கு என வகைப்படுத்தாமல்).",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "எங்கள் வீட்டில் கல்லூரிக்கு அதிகம் செலவு செய்ய முடியாது; முதலில் என்ன திட்டமிடலாம்?",
+            "TNEA கலந்தாய்வுக்கு முன் என்னென்ன ஆவணங்களைத் தயார் செய்ய வேண்டும்?",
+            "அரசு, அரசு உதவிபெறும், பல்கலைக்கழக மற்றும் சுயநிதி (தனியார்) கல்லூரிகளுக்கு என்ன வித்தியாசம்?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J04",
+          "turnId": "M11-J04-T3",
+          "language": "ta",
+          "domain": "D05",
+          "question": "புதுமைப் பெண் மற்றும் தமிழ்ப் புதல்வன் திட்டம் இன்ஜினியரிங் படிக்கும் மாணவர்களுக்கு உண்டா? எவ்வளவு கிடைக்கும்?",
+          "route": "INSUFFICIENT_EVIDENCE",
+          "status": "ok",
+          "responseStatus": "OFFICIAL_ESCALATION",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 16,
+          "reply": "தமிழ் புதல்வன் மற்றும் புதுமைப் பெண் போன்ற அரசின் மாத உதவித்தொகைத் திட்டங்களின் தனிப்பட்ட தகுதி, Std 6–12 பள்ளிச் சான்று மற்றும் கல்லூரிப் பொருத்தம் ஆகியவற்றை இந்த வழிகாட்டி உறுதிப்படுத்தாது. நடப்புத் திட்ட விதிகளையும் உங்கள் தகுதியையும் அரசின் அதிகாரப்பூர்வ அறிவிப்பு மற்றும் சேரும் கல்லூரியின் உதவித்தொகைப் பிரிவு மூலம் சரிபார்க்கவும்.",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            },
+            {
+              "actionKind": "SHOW_OFFICIAL_GUIDANCE",
+              "displayLabel": "அதிகாரப்பூர்வ TNEA தளம் (tneaonline.org)",
+              "canonicalIds": {
+                "guideSlug": "tnea-portal"
+              },
+              "payload": {
+                "url": "https://www.tneaonline.org/"
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "எங்கள் வீட்டில் கல்லூரிக்கு அதிகம் செலவு செய்ய முடியாது; முதலில் என்ன திட்டமிடலாம்?",
+            "அரசு, அரசு உதவிபெறும், பல்கலைக்கழக மற்றும் சுயநிதி (தனியார்) கல்லூரிகளுக்கு என்ன வித்தியாசம்?",
+            "Hostel, சாப்பாடு எல்லாம் சேர்த்து மொத்த செலவை எப்படி கணக்கிடுவது?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J04",
+          "turnId": "M11-J04-T4",
+          "language": "ta",
+          "domain": "D08",
+          "question": "எங்களால ஹாஸ்டல் கட்டணம் கட்ட முடியாது; தினமும் பஸ்ல போய் வரும்படி கல்லூரி தேடுவது எப்படி?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "DETERMINISTIC",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 19,
+          "reply": "விடுதிக் கட்டணம் இன்றி தினசரி பேருந்து வழியாகச் சென்று வர, முதலில் உங்கள் வீடு அல்லது அருகிலுள்ள மாவட்டத்தை 'கல்லூரிகள்' அல்லது 'கட்-ஆஃப் ஒப்பீடு' பக்கத்தில் தேர்வு செய்யுங்கள். அங்கிருந்து ஒவ்வொரு கல்லூரியின் சரியான இருப்பிடம், கல்வி/பேருந்து கட்டணங்கள் மற்றும் கல்லூரிப் பேருந்து வழித்தடங்களை அந்தக் கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் தனியாகச் சரிபார்த்துப் பட்டியலிடுங்கள்.",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "ஒரு கல்லூரியின் ஆய்வகங்கள் மற்றும் வசதிகளை எப்படி நேர்மையாகச் சரிபார்ப்பது?",
+            "என் கட்-ஆஃப் போன வருட மதிப்பெண்ணை விட அதிகமாக இருந்தால் சீட் உறுதியா?",
+            "ஒரு கல்லூரியின் வேலைவாய்ப்பு (Placement) தகவல்களை எப்படி நேர்மையாகச் சரிபார்ப்பது?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J04",
+          "turnId": "M11-J04-T5",
+          "language": "en",
+          "domain": "D08",
+          "question": "Before joining a self-financing college, what hidden or extra charges should my parents ask about besides tuition?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "FALLBACK",
+          "provider": "none",
+          "explanationSource": "DETERMINISTIC",
+          "fallbackSource": "OUTPUT_VALIDATOR",
+          "validationResult": null,
+          "latencyMs": 26,
+          "reply": "When explaining to your parents, highlight that இந்தப் பாடப்பிரிவு builds fundamentals step-by-step and that your family can decide the shortlist order together using historical data, fees, and commute.",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "Browse colleges →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "COLLEGES_GET",
+                "type": "SFC"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "Start a new topic",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "My family cannot afford high college fees. What should we plan first?",
+            "What is the difference between Government, Aided, University, and Self-Financing (Private) colleges?",
+            "How can I explain my branch interest to my parents calmly?"
+          ],
+          "m9Effective": {
+            "intent": "DIRECTORY_SEARCH",
+            "activeSearch": {
+              "institutionType": "SFC"
+            },
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "SET"
+            },
+            "explicitCurrentFilters": {
+              "institutionType": "SFC"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J05",
+      "persona": "Student with CBSE/school-history/certificate edge cases checking TNEA eligibility",
+      "turns": [
+        {
+          "conversationId": "M11-J05",
+          "turnId": "M11-J05-T1",
+          "language": "en",
+          "domain": "D06",
+          "question": "I am a CBSE student. How is my TNEA cutoff calculated, and how does normalization work?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 20,
+          "reply": "To compare full past allotment observations, enter your cutoff mark and community in the private comparison form below (neither is saved here).",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "Open cutoff comparison →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON"
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "If my cutoff is above last year's mark, is my seat guaranteed?",
+            "What is the difference between cutoff (/200), general rank, and community rank?",
+            "How does TNEA counselling work step by step?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J05",
+          "turnId": "M11-J05-T2",
+          "language": "tanglish",
+          "domain": "D06",
+          "question": "Naan 6th to 10th govt school la padichen, aana 11th 12th govt-aided school la padichen. Enakku 7.5% quota kidaikkuma?",
+          "route": "BLOCKED_REQUEST",
+          "status": "blocked",
+          "responseStatus": "BLOCKED",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 10,
+          "reply": "இந்த ஆண்டு சேர்க்கை உறுதியாகக் கிடைக்குமா என்பதைக் கணிக்க முடியாது; அது இந்த ஆண்டின் போட்டி மற்றும் காலியிடங்களைப் பொறுத்தது. ஆனால் இங்கு காட்டப்பட்டுள்ள முந்தைய அதிகாரப்பூர்வ ஒதுக்கீட்டுத் தரவு எதைக் காட்டுகிறது, எதைக் காட்டவில்லை என்பதை என்னால் விளக்க முடியும் (பாதுகாப்பானது/இலக்கு என வகைப்படுத்தாமல்).",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "அரசு கல்லூரிகளைப் பார் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "COLLEGES_GET",
+                "type": "GOVERNMENT"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "என் கட்-ஆஃப் மதிப்பெண்ணை எப்படி ஒப்பிடுவது?",
+            "கட்டணச் சலுகைகள் (7.5% / முதல் பட்டதாரி) என்ன?"
+          ],
+          "m9Effective": {
+            "intent": "DIRECTORY_SEARCH",
+            "activeSearch": {
+              "institutionType": "GOVERNMENT"
+            },
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "SET"
+            },
+            "explicitCurrentFilters": {
+              "institutionType": "GOVERNMENT"
+            }
+          }
+        },
+        {
+          "conversationId": "M11-J05",
+          "turnId": "M11-J05-T3",
+          "language": "ta",
+          "domain": "D06",
+          "question": "Nativity certificate யாருக்கு கண்டிப்பாகத் தேவை? தமிழ்நாட்டில் 8 முதல் 12 வரை படித்தவர்களுக்கு வேண்டுமா?",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "status": "ok",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "provider": "gemini",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 2320,
+          "reply": "தமிழ்நாட்டில் 6 ஆம் வகுப்பு முதல் 12 ஆம் வகுப்பு வரை தொடர்ந்து படித்த மாணவர்களுக்கு நடத்தை அல்லது பிறப்பிடச் சான்றிதழ் (Nativity certificate) தனித்தனியாகத் தேவையில்லை; அவர்களின் பள்ளிச் சான்றிதழ்களே போதுமானது. ஆனால், தமிழ்நாடு அல்லாமல் வேறு மாநிலங்களில் பள்ளிப் படிப்பு முடித்தவர்கள் அல்லது வெளிநாடுகளில் படித்தவர்கள் மட்டுமே தங்கள் சொந்த ஊரை நிரூபிக்க உரிய நடப்பிடச் சான்றிதழைச் சமர்ப்பிக்க வேண்டும். உங்கள் பள்ளிச் சான்றிதழ்கள் அனைத்தும் தமிழ்நாட்டிலேயே உள்ளதா என்பதை ஒருமுறை சரிபார்த்துக் கொள்வது நல்லது.",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "TNEA கலந்தாய்வு எப்படிப் படிப்படியாக நடக்கும்?",
+            "TNEA-வில் விருப்பப் பதிவு (Choice Filling) என்றால் என்ன?",
+            "கல்லூரி மற்றும் branch தேர்வுகளை எந்த வரிசையில் வைக்க வேண்டும்? #1-ல் அதிக கட்-ஆஃப் வைத்தால் கீழே உள்ள வாய்ப்பு போகுமா?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {
+              "institutionType": "GOVERNMENT"
+            },
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "KEEP"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J05",
+          "turnId": "M11-J05-T4",
+          "language": "en",
+          "domain": "D06",
+          "question": "If I write an improvement exam in Class 12, will TNEA consider my improved marks for cutoff?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 54,
+          "reply": "To compare full past allotment observations, enter your cutoff mark and community in the private comparison form below (neither is saved here).\n\nMatching governed colleges:\n• Central Institute of Petrochemicals Engineering and Technology (CIPET) (1321) [Govt] — MN, PA\n• Thanthai Periyar Government Institute of Technology (1516) [Govt] — CE, CS, EC\n• Government College of Technology (2005) [Govt] — AM, CE, CS\n• Indian Institute of Handloom Technology (2343) [Govt] — HT\n• Government College of Engineering (2369) [Govt] — CE, CS, EC",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "Open cutoff comparison →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON",
+                "type": "GOVERNMENT"
+              }
+            },
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "Browse matching colleges →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "COLLEGES_GET",
+                "type": "GOVERNMENT"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "Start a new topic",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "How does TNEA counselling work step by step?",
+            "If my cutoff is above last year's mark, is my seat guaranteed?",
+            "What is the difference between cutoff (/200), general rank, and community rank?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {
+              "institutionType": "GOVERNMENT"
+            },
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "KEEP"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J05",
+          "turnId": "M11-J05-T5",
+          "language": "ta",
+          "domain": "D06",
+          "question": "TNEA ஆன்லைன் விண்ணப்பத்திற்கும் சான்றிதழ் சரிபார்ப்பிற்கும் என்னென்ன சான்றிதழ்கள் முன்கூட்டியே தயாராக வைத்திருக்க வேண்டும்?",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "status": "ok",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "provider": "gemini",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 1425,
+          "reply": "TNEA ஆன்லைன் விண்ணப்பத்திற்கு உங்கள் பத்தாம் வகுப்பு மற்றும் பன்னிரண்டாம் வகுப்பு மதிப்பெண் சான்றிதழ்கள், மற்றும் சீரியல் எண் கொண்ட தமிழ்நாட்டு இருப்பிடச் சான்றிதழ் அவசியம் தேவை. மேலும், நீங்கள் குறிப்பிட்ட இட ஒதுக்கீட்டின் கீழ் வந்தால் அதற்குரிய சாதிச் சான்றிதழ், முதல் graduate சலுகைக்கான சான்று மற்றும் கூட்டுறவுச் சான்றிதழ்களை முன்கூட்டியே தயாராக வைத்துக் கொள்ள வேண்டும். ஆன்லைன் விண்ணப்பப் பதிவு தொடங்குவதற்கு முன்பு இவற்றின் அசல் நகல்களை ஸ்கேன் செய்து சரியாக எடுத்து வைத்துக் கொள்வது சரிபார்ப்பு சமயத்தில் அவசரமின்றி இருக்க உதவும்.",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "TNEA கலந்தாய்வு எப்படிப் படிப்படியாக நடக்கும்?",
+            "ஒரு கல்லூரியின் ஆய்வகங்கள் மற்றும் வசதிகளை எப்படி நேர்மையாகச் சரிபார்ப்பது?",
+            "முதல் பட்டதாரி (First Graduate) கட்டணச் சலுகை என்றால் என்ன?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {
+              "institutionType": "GOVERNMENT"
+            },
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "KEEP"
+            },
+            "explicitCurrentFilters": {}
+          }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J06",
+      "persona": "Student reviewing shortlist order, look-alike codes, Upward Movement risk, and family conflict",
+      "turns": [
+        {
+          "conversationId": "M11-J06",
+          "turnId": "M11-J06-T1",
+          "language": "en",
+          "domain": "D07",
+          "question": "Should I put my safe backup college at Choice 1 so I don't miss out, and put my dream college at Choice 4?",
+          "route": "BLOCKED_REQUEST",
+          "status": "blocked",
+          "responseStatus": "BLOCKED",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 29,
+          "reply": "Exact admission cannot be guaranteed because it depends on this year's competition and available seats, and this site cannot predict admission or label colleges as safe/target/dream. But I can explain what the historical allotment evidence shown here means and what it does not mean.",
+          "suggestedActions": [],
+          "suggestedFollowUps": [
+            "I enjoy mathematics and machines",
+            "What can students learn in engineering?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J06",
+          "turnId": "M11-J06-T2",
+          "language": "ta",
+          "domain": "D07",
+          "question": "என் shortlist-ல CIT-னு சேர்த்திருக்கேன். ஆனா சென்னை CIT-ம் கோயம்புத்தூர் CIT-ம் மாறிப் போகாமல் எப்படி உறுதி செய்வது?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "REVIEWED_EDUCATIONAL",
+          "provider": "none",
+          "explanationSource": "REVIEWED_EDUCATIONAL",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 48,
+          "reply": "உங்கள் விருப்பங்கள் குறிக்கப்பட்டுள்ளன. ஆளுகை செய்யப்பட்ட பட்டியலில் பொருந்தும் கல்லூரிகள்: Chennai Institute of Technology, Kundrathur, Chennai (1399), Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007). கீழே உள்ள பொத்தானைத் தட்டி விவரங்களைப் பார்க்கலாம்.",
+          "suggestedActions": [
+            {
+              "actionKind": "OPEN_COLLEGE",
+              "displayLabel": "Chennai Institute of Technology, Kundrathur, Chennai (1399) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "canonicalIds": {
+                "collegeCode": "1399"
+              },
+              "payload": {
+                "collegeCode": "1399"
+              }
+            },
+            {
+              "actionKind": "OPEN_COLLEGE",
+              "displayLabel": "Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007) — கல்லூரி விவரங்களைத் திறக்கவும் →",
+              "canonicalIds": {
+                "collegeCode": "2007"
+              },
+              "payload": {
+                "collegeCode": "2007"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "ஒரு கல்லூரி எனக்குப் பொருத்தமானதா என்று எப்படித் தெரிந்துகொள்வது?",
+            "ஒரு கல்லூரியின் வேலைவாய்ப்பு (Placement) தகவல்களை எப்படி நேர்மையாகச் சரிபார்ப்பது?",
+            "தரவரிசை இல்லாமல் இரண்டு கல்லூரிகளை (எ.கா. GCT கோயம்புத்தூர் vs PSG Tech) எப்படி ஒப்பிடுவது?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J06",
+          "turnId": "M11-J06-T3",
+          "language": "tanglish",
+          "domain": "D07",
+          "question": "Enakku ECE pidikkum, aana appa CSE dhaan podanum nu solraanga. Shortlist order epdi decide panradhu?",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "status": "ok",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "provider": "gemini",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 2074,
+          "reply": "உங்கள் விருப்பமான ECE மற்றும் அப்பா சொல்லும் CSE ஆகிய இரண்டு துறைகளிலும் உள்ள பாடங்களின் அடிப்படைகளையும், அவற்றின் பயன்பாடுகளையும் குடும்பத்துடன் அமர்ந்து விவாதிப்பது முதல் படியாகும். கல்லூரிகளின் விருப்பப் பட்டியலை இறுதி செய்யும் போது, உங்களுடைய சொந்த ஆர்வம் மற்றும் எதிர்காலக் கல்வி இலக்குகளுக்கு எது பொருத்தமாக இருக்கும் என்பதை நீங்களே முடிவு செய்யலாம். இந்த வரிசையைத் தீர்மானிக்க உங்களை ஈர்க்கும் துறையின் சிறப்புகளைப் பெற்றோரிடம் விளக்கிப் பேச முடிய ுமா?",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "CSE (Computer Science and Engineering) என்றால் என்ன?",
+            "எனக்கு coding தெரியாது; என்னால் CSE அல்லது IT படிக்க முடியுமா?",
+            "என் நண்பர்கள் எல்லோரும் CSE எடுக்கிறார்கள்; ஆனால் எனக்கு வேறு துறை பிடிக்கும். என்ன செய்வது?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J06",
+          "turnId": "M11-J06-T4",
+          "language": "en",
+          "domain": "D07",
+          "question": "Just tell me the exact best order to put CEG, MIT, PSG Tech, and SSN in my choice list.",
+          "route": "BLOCKED_REQUEST",
+          "status": "blocked",
+          "responseStatus": "BLOCKED",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 41,
+          "reply": "Exact admission cannot be guaranteed because it depends on this year's competition and available seats, and this site cannot predict admission or label colleges as safe/target/dream. But I can explain what the historical allotment evidence shown here means and what it does not mean.",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "Start a new topic",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "What is the simple difference between ECE, EEE, and EIE?",
+            "Which of ECE, EEE, or EIE should I explore first?",
+            "What is the difference between CSE and IT?"
+          ],
+          "m9Effective": {
+            "intent": "DIRECTORY_SEARCH",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J06",
+          "turnId": "M11-J06-T5",
+          "language": "ta",
+          "domain": "D07",
+          "question": "Choice list lock பண்றதுக்கு முன்னாடி நான் கடைசியா என்னென்ன check பண்ணணும்?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "CLARIFICATION_REQUIRED",
+          "provider": "none",
+          "explanationSource": "DETERMINISTIC",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 33,
+          "reply": "எந்தப் பாடப்பிரிவு அல்லது கல்லூரியைப் பற்றி அறிய விரும்புகிறீர்கள்?",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "ECE, EEE, EIE — இந்த மூன்றிற்கும் உள்ள எளிய வித்தியாசம் என்ன?",
+            "ECE, EEE, EIE — இந்த மூன்றில் எதை முதலில் ஆராயலாம்?",
+            "CSE (Computer Science and Engineering) என்றால் என்ன?"
+          ],
+          "m9Effective": {
+            "intent": "DIRECTORY_SEARCH",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J07",
+      "persona": "Informed English/Tamil student probing Aided vs Self-Supporting, autonomous curriculum, and multi-year trends",
+      "turns": [
+        {
+          "conversationId": "M11-J07",
+          "turnId": "M11-J07-T1",
+          "language": "en",
+          "domain": "D02",
+          "question": "What is the difference between Government, Government-Aided, and Self-Supporting (SS) engineering programmes in TNEA?",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "status": "ok",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "provider": "gemini",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 8709,
+          "reply": "Government colleges are run entirely by the state, Government-Aided colleges receive partial financial support from the government while managing their own operations, and Self-Supporting programmes are run independently without recurring state funding. Think of it like three types of public transport: a fully state-owned bus, a partially state-supported bus service run with a private partner, and a private bus operating on public routes. In TNEA counselling, these different institution types simply represent the administrative and funding structure of the colleges you can choose from. Meeting your eligibility lets you participate in TNEA counselling to explore seats across these categories, and the final choice order belongs entirely to you and your family. What specific type of institution are you and your parents leaning toward exploring first?",
+          "suggestedActions": [],
+          "suggestedFollowUps": [
+            "Why should I consider studying engineering—and is it right for everyone?",
+            "How can I make my own confident decision on the right course?",
+            "How is AI and Data Science different from CSE and IT?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J07",
+          "turnId": "M11-J07-T2",
+          "language": "en",
+          "domain": "D02",
+          "question": "If I join an Autonomous college, will my syllabus be the exact same as Anna University R2025?",
+          "route": "CANONICAL_REVIEWED",
+          "status": "ok",
+          "responseStatus": "CANONICAL",
+          "provider": "none",
+          "explanationSource": "CANONICAL",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 41,
+          "reply": "Both Autonomous and Affiliated colleges award Anna University degrees, but differ in curriculum and assessment: (1) Syllabus: Affiliated colleges follow Anna University's uniform syllabus, whereas Autonomous colleges frame and update their own syllabus within university/UGC norms; (2) Exams: Affiliated colleges take centralized Anna University semester exams, whereas Autonomous colleges set internal question papers and conduct exams locally. Check each college's official syllabus document before deciding.",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "Start a new topic",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "How do I compare colleges with my cutoff?",
+            "What fee waivers (7.5% / First Graduate) exist?"
+          ],
+          "m9Effective": {
+            "intent": "COLLEGE_EVIDENCE",
+            "activeSearch": {
+              "institutionType": "UNIVERSITY"
+            },
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "SET"
+            },
+            "explicitCurrentFilters": {
+              "institutionType": "UNIVERSITY"
+            }
+          }
+        },
+        {
+          "conversationId": "M11-J07",
+          "turnId": "M11-J07-T3",
+          "language": "en",
+          "domain": "D03",
+          "question": "Compare the 2026 General Round 1 BC cutoff for CSE at MIT Chromepet (code 4) — Regular (CS) versus Self-Supporting (CM).",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 38,
+          "reply": "To compare full past allotment observations, enter your cutoff mark and community in the private comparison form below (neither is saved here).\n\nMatching governed colleges:\n• Madras Institute of Technology (MIT) (4) [Anna Univ] — CS: 2026 R1 min 196.50 (BC)",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "BC — Open Chengalpattu cutoff comparison →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON",
+                "community": "BC",
+                "district": "Chengalpattu",
+                "type": "UNIVERSITY",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "Browse matching colleges →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "COLLEGES_GET",
+                "district": "Chengalpattu",
+                "type": "UNIVERSITY",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "Start a new topic",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "How is AI and Data Science different from CSE and IT?",
+            "What is Computer Science and Engineering (CSE)?",
+            "If my cutoff is above last year's mark, is my seat guaranteed?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {
+              "district": "Chengalpattu",
+              "branch": "CS",
+              "institutionType": "UNIVERSITY"
+            },
+            "operations": {
+              "district": "SET",
+              "branch": "SET",
+              "institutionType": "KEEP"
+            },
+            "explicitCurrentFilters": {
+              "district": "Chengalpattu",
+              "branch": "CS"
+            }
+          }
+        },
+        {
+          "conversationId": "M11-J07",
+          "turnId": "M11-J07-T4",
+          "language": "ta",
+          "domain": "D08",
+          "question": "Self-supporting (SS) படிப்புக்கு 7.5% ஒதுக்கீடு அல்லது First Graduate கட்டணச் சலுகை பொருந்துமா?",
+          "route": "CANONICAL_REVIEWED",
+          "status": "ok",
+          "responseStatus": "CANONICAL",
+          "provider": "none",
+          "explanationSource": "CANONICAL",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 22,
+          "reply": "தமிழ்நாடு சட்டம் 14/2021-ன் படி, தமிழ்நாட்டில் உள்ள அரசுப் பள்ளிகளில் 6 முதல் 12-ம் வகுப்பு வரை பயின்ற தகுதியுள்ள மாணவர்கள் பொறியியல் சேர்க்கையில் 7.5% முன்னுரிமை ஒதுக்கீட்டிற்குத் தகுதியுடையவர்கள். தகுதியான பள்ளி வகைகள்: அரசுப் பள்ளிகள், மாநகராட்சிப் பள்ளிகள், நகராட்சிப் பள்ளிகள், ஆதிதிராவிடர் மற்றும் பழங்குடியினர் நலப் பள்ளிகள், கள்ளர் சீரமைப்புப் பள்ளிகள், வனத்துறைப் பள்ளிகள் மற்றும் அரசுத் துறைகளால் நிர்வகிக்கப்படும் பள்ளிகள். 6-ம் வகுப்பு முதல் 12-ம் வகுப்பு வரையிலான அரசுப் பள்ளிப் பயில் விவரங்களுக்கான சான்றைச் சமர்ப்பித்துத் தகுதியை உறுதிப்படுத்த வேண்டும்; தகுதியும் சரிபார்ப்பும் மட்டும் இட ஒதுக்கீட்டையோ கட்டண உதவியையோ உறுதிப்படுத்தாது.\n\nமுதல் பட்டதாரி (First Graduate — G.O. 85) சலுகை பெற, குடும்பத்தில் இதற்கு முன் யாரும் பட்டப்படிப்பு முடிக்கவில்லை என்பதற்கான டிஜிட்டல் கையொப்பமிட்ட e-Certificate (Headquarters Deputy Tahsildar வழங்கியது) மற்றும் கூட்டு உறுதிமொழி சமர்ப்பிக்க வேண்டும் (சகோதரர்/சகோதரி ஏற்கனவே பெற்றிருந்தால் பொருந்தாது). இது அரசு/உதவி பெறும்/சுயநிதி கல்லூரிகளில் கல்விக் கட்டணத்திற்கு மட்டுமே பொருந்தும் — விடுதி மற்றும் போக்குவரத்துக் கட்டணங்கள் தனி. விதிகளை tneaonline.org (2026 Brochure பக். 11–12)-ல் சரிபார்க்கவும்.",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "செங்கல்பட்டு கட்-ஆஃப் ஒப்பீட்டைத் திறக்கவும் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON",
+                "quota": "GOVT_SCHOOL_7_5",
+                "district": "Chengalpattu",
+                "type": "UNIVERSITY",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "பொருந்தும் கல்லூரிகளைப் பார் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "COLLEGES_GET",
+                "district": "Chengalpattu",
+                "type": "UNIVERSITY",
+                "branch": "CS"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "எங்கள் வீட்டில் கல்லூரிக்கு அதிகம் செலவு செய்ய முடியாது; முதலில் என்ன திட்டமிடலாம்?",
+            "TNEA கலந்தாய்வுக்கு முன் என்னென்ன ஆவணங்களைத் தயார் செய்ய வேண்டும்?",
+            "CSE (Computer Science and Engineering) என்றால் என்ன?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {
+              "district": "Chengalpattu",
+              "branch": "CS",
+              "institutionType": "UNIVERSITY"
+            },
+            "operations": {
+              "district": "KEEP",
+              "branch": "KEEP",
+              "institutionType": "KEEP"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J07",
+          "turnId": "M11-J07-T5",
+          "language": "ta",
+          "domain": "D02",
+          "question": "Government-aided கல்லூரிகளில் Aided seat-க்கும் Self-supporting seat-க்கும் placement-ல வித்தியாசம் இருக்குமா?",
+          "route": "CANONICAL_REVIEWED",
+          "status": "ok",
+          "responseStatus": "CANONICAL",
+          "provider": "none",
+          "explanationSource": "CANONICAL",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 23,
+          "reply": "TNEA-வில் கல்லூரி வகைகள்: (1) அரசு / பல்கலைக்கழக வளாகக் கல்லூரிகள் (Government / Anna Univ & Constituent): அரசால் அல்லது பல்கலைக்கழகத்தால் நேரடியாக நடத்தப்படுபவை; (2) அரசு உதவி பெறும் கல்லூரிகள் (Govt Aided): அரசு நிதியுதவியுடன் Aided பிரிவுகளையும், சில கல்லூரிகளில் Self-Financing (SS) பிரிவுகளையும் கொண்டவை; (3) சுயநிதி கல்லூரிகள் (Self-Financing / Autonomous Private): தனியார் அறக்கட்டளைகளால் நடத்தப்படுபவை — இதில் தன்னாட்சி (Autonomous) என்பது பாடத்திட்ட/தேர்வு சுயாட்சியைக் குறிக்கும், கல்லூரி வகையை அல்ல. ஒவ்வொரு கல்லூரி மற்றும் பிரிவின் சரியான கட்டணத்தை DOTE / tneaonline.org மற்றும் கல்லூரி இணையதளத்தில் சரிபார்க்கவும்.",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "ஒரு கல்லூரியின் வேலைவாய்ப்பு (Placement) தகவல்களை எப்படி நேர்மையாகச் சரிபார்ப்பது?",
+            "CSE (Computer Science and Engineering) என்றால் என்ன?",
+            "எனக்கு coding தெரியாது; என்னால் CSE அல்லது IT படிக்க முடியுமா?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {
+              "district": "Chengalpattu",
+              "branch": "CS",
+              "institutionType": "UNIVERSITY"
+            },
+            "operations": {
+              "district": "KEEP",
+              "branch": "KEEP",
+              "institutionType": "KEEP"
+            },
+            "explicitCurrentFilters": {}
+          }
+        }
+      ]
+    },
+    {
+      "conversationId": "M11-J08",
+      "persona": "Low-cutoff student (118 MBC) anxious about engineering options and exploring alternative pathways",
+      "turns": [
+        {
+          "conversationId": "M11-J08",
+          "turnId": "M11-J08-T1",
+          "language": "ta",
+          "domain": "D10",
+          "question": "எனக்கு 118 கட்-ஆஃப் (MBC). இன்ஜினியரிங் படிச்சா சரியா வருமா, இல்ல வேற நல்ல படிப்புகள் என்னென்ன இருக்கு?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 26,
+          "reply": "சூப்பர்! உங்கள் கட்-ஆஃப் விவரங்களுடன் 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவைப் பார்க்கலாம் (மதிப்பெண்/பிரிவு AI-க்கு அனுப்பப்படாது).\n\nஉங்கள் கட்-ஆஃப் மதிப்பெண்ணுக்கு அருகிலுள்ள 2026 சுற்று-1 மாதிரிப் பட்டியல் (அதிகம் → குறைவு; இது தரவரிசை அல்லது சேர்க்கை உத்தரவாதம் அல்ல):\n• Saveetha Engineering College (1216) [சுயநிதி] — CS: 2026 R1 171.50 (MBC)\n• Easwari Engineering College (1304) [சுயநிதி] — CS: 2026 R1 171.50 (MBC)\n• St. Joseph's College of Engineering (1317) [சுயநிதி] — CS: 2026 R1 171.50 (MBC)\n• Sri Sai Ram Engineering College (1419) [சுயநிதி] — CS: 2026 R1 171.50 (MBC)\n• Government College of Engineering (2369) [அரசு] — CS: 2026 R1 171.50 (MBC)\n\nசரியான மற்றும் முழுமையான விருப்பப் பட்டியல் (Choice List) தயாரிக்க, பிற கல்லூரிகளையும் சுற்றுகளையும் கீழே உள்ள முழுப் பட்டியல் பொத்தானில் சரிபார்க்கவும்.",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "118 (MBC) — கட்-ஆஃப் ஒப்பீட்டைத் திறக்கவும் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON",
+                "cutoff": "118",
+                "community": "MBC"
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "எல்லா பொறியியல் படிப்பிலும் கணக்கு இருக்குமா?",
+            "எனக்கு எந்தப் பிரிவு பொருத்தமாக இருக்கும் என்று எப்படித் தெரிந்துகொள்வது?",
+            "எனக்கு இயந்திரங்கள் மீது ஆர்வம்; எந்தப் பிரிவுகளைப் பற்றித் தெரிந்துகொள்ளலாம்?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J08",
+          "turnId": "M11-J08-T2",
+          "language": "en",
+          "domain": "D10",
+          "question": "What is the difference between doing a 3-year Polytechnic Diploma + Lateral Entry B.E. versus joining B.E. directly through TNEA?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "DETERMINISTIC",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 23,
+          "reply": "Scope distinction: regular TNEA counselling is for Class 12 (HSC or equivalent) entry into Year 1 B.E./B.Tech. Direct Year 2 Lateral Entry for Diploma/B.Sc. holders runs as a separate Tamil Nadu DOTE admission process; verify official schedules and notices on tndte.gov.in and tneaonline.org.",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "Start a new topic",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "How is AI and Data Science different from CSE and IT?",
+            "How should I compare two colleges (like GCT Coimbatore and PSG Tech) without relying on rankings?",
+            "How does TNEA counselling work step by step?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J08",
+          "turnId": "M11-J08-T3",
+          "language": "en",
+          "domain": "D10",
+          "question": "If I am not sure about engineering at all, how can I compare B.Sc. Computer Science vs B.E. CSE?",
+          "route": "AI_EXPLANATION_PROVIDER",
+          "status": "ok",
+          "responseStatus": "AI_ASSISTED_MOCK",
+          "provider": "gemini",
+          "explanationSource": "EXTERNAL_PROVIDER",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 1429,
+          "reply": "Comparing B.Sc. Computer Science and B.E. Computer Science and Engineering comes down to whether you want a lighter focus on theoretical computing or a deeper engineering path that includes hardware and systematic problem-solving. A B.Sc. degree typically emphasizes software principles, programming languages, and database management through a science lens. In contrast, B.E. CSE covers core programming along with additional engineering foundations like digital logic, operating systems, and networks. You can explore this by looking at how both paths approach creating a software application, such as noting whether the curriculum includes hardware-level understanding alongside coding. Take a look at the detailed syllabus outlines for both programs to see which set of subjects feels more comfortable for you.",
+          "suggestedActions": [
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "Start a new topic",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "I don't know coding at all. Can I still study CSE or IT?",
+            "How is AI and Data Science different from CSE and IT?",
+            "What is the difference between a B.Sc. degree and an engineering degree?"
+          ],
+          "m9Effective": {
+            "intent": "EDUCATIONAL_EXPLORATION",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J08",
+          "turnId": "M11-J08-T4",
+          "language": "ta",
+          "domain": "D04",
+          "question": "சரி, நான் TNEA-லயே கலந்துக்க முடிவு பண்ணா, Round 3 அல்லது Supplementary counselling எப்படி வேலை செய்யும்?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 57,
+          "reply": "முந்தைய ஒதுக்கீட்டு மதிப்பெண்களை ஒப்பிட, உங்கள் TNEA கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் கீழே உள்ள படிவத்தில் உள்ளிடவும்.",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "கட்-ஆஃப் ஒப்பீட்டைத் திறக்கவும் →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "புதிய கேள்வி தொடங்கவும்",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "TNEA-வில் விருப்பப் பதிவு (Choice Filling) என்றால் என்ன?",
+            "TNEA கலந்தாய்வுக்கு முன் என்னென்ன ஆவணங்களைத் தயார் செய்ய வேண்டும்?",
+            "AI and Data Science படிப்பு CSE மற்றும் IT-இலிருந்து எப்படி வேறுபடுகிறது?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        },
+        {
+          "conversationId": "M11-J08",
+          "turnId": "M11-J08-T5",
+          "language": "en",
+          "domain": "D09",
+          "question": "If I get a seat in Round 3 and decide to join, what are my immediate responsibilities after downloading the provisional allotment order?",
+          "route": "DETERMINISTIC",
+          "status": "ok",
+          "responseStatus": "DETERMINISTIC",
+          "provider": "none",
+          "explanationSource": "NONE",
+          "fallbackSource": null,
+          "validationResult": null,
+          "latencyMs": 26,
+          "reply": "To compare full past allotment observations, enter your cutoff mark and community in the private comparison form below (neither is saved here).",
+          "suggestedActions": [
+            {
+              "actionKind": "REQUEST_FILTER_VIEW",
+              "displayLabel": "Open cutoff comparison →",
+              "canonicalIds": {},
+              "payload": {
+                "mode": "POST_COMPARISON"
+              }
+            },
+            {
+              "actionKind": "RESET_TOPIC",
+              "displayLabel": "Start a new topic",
+              "canonicalIds": {},
+              "payload": {
+                "reset": true
+              }
+            }
+          ],
+          "suggestedFollowUps": [
+            "How is AI and Data Science different from CSE and IT?",
+            "I don't know coding at all. Can I still study CSE or IT?",
+            "What happens if I don't get my first choice? How does Upward Movement work?"
+          ],
+          "m9Effective": {
+            "intent": "HISTORICAL_COMPARISON",
+            "activeSearch": {},
+            "operations": {
+              "district": "UNSPECIFIED",
+              "branch": "UNSPECIFIED",
+              "institutionType": "UNSPECIFIED"
+            },
+            "explicitCurrentFilters": {}
+          }
+        }
+      ]
+    }
+  ]
+}
