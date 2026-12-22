@@ -4,8 +4,9 @@
 - **Task ID:** `M11-T02`
 - **Priority:** `P0` (Owner priority decision: all 10 confirmed M11 gaps are mandatory P0 milestone acceptance requirements; none may be deferred as optional.)
 - **Accepted Baseline SHA:** `7913f24c19448309efb93b1b06ca1b761262c0e3` (`origin/main`)
-- **Implementation Branch:** `feat/m11-t02-official-knowledge`
-- **Status:** `READY_FOR_OWNER_REVIEW` (Pending final owner acceptance; not merged to `main`, not deployed to Render, `M11-T03` not started.)
+- **Implementation Branch:** `feat/m11-t02-official-knowledge` (retained as cumulative implementation baseline for `M11-T03`)
+- **Accepted Implementation Candidate SHA:** `443c7001b3608d3b591df282f42d249e0ac9a3d0`
+- **Owner Decision (`2026-12-22`):** `ACCEPT_WITH_DOCUMENTED_VERIFICATION_LIMITATIONS` (`TASK_STATUS = OWNER_ACCEPTED`; not merged to `main`, not deployed to Render, `M11-T03` awaiting separate owner authorization.)
 
 ---
 
@@ -59,17 +60,44 @@ All 12 required official knowledge units are authored once in [`src/mentor/offic
 
 | Gap ID | Priority | T02 Status | Verified Evidence in T02 | Remaining Downstream Dependencies (`T03`–`T06`) |
 | --- | --- | --- | --- | --- |
-| `GAP-01` | `P0` | `CLOSED_IN_T02` | `M11-J05-T3` (Classes 8–12 TN Nativity exemption + e-Nativity exception), `M11-J05-T5` (required documents checklist), `M11-J03-T2` (Upward Movement old-seat cancellation) all pass deterministically in Tamil and English with 0 external LLM calls. | None for knowledge accuracy; `M11-T05` will ensure no policy false positives block related eligibility phrasings (`J05-T2`, `J06-T1`). |
-| `GAP-06` | `P0` | `KNOWLEDGE_COMPLETE_DOWNSTREAM_PENDING` | `K05` (`REGULAR_AIDED_SS_DISTINCTION`) accurately explains Regular, Aided, and `(SS)` distinctions, separate TNEA codes, and non-assumption caveats (`M11-J07-T5` PASS). | Structured Regular vs. `(SS)` comparison for named colleges (`M11-J01-T2`, `M11-J07-T1`) remains assigned to `M11-T04`. |
-| `GAP-07` | `P0` | `KNOWLEDGE_COMPLETE_DOWNSTREAM_PENDING` | `K06`–`K11` cover 7.5% G.O. 221 (`M11-J04-T1`), First Graduate + Post-Matric non-duplication (`M11-J04-T3`), Pudhumai Penn (`K08`), Tamil Pudhalvan (`K09`), and Total Affordability (`K11`) with verified citations and 0 fabricated rupee figures. | `M11-J04-T2` (false-positive refusal intercept) remains assigned to `M11-T05`; `M11-J04-T5` (broken EN validator fallback & presentation) remains assigned to `M11-T06`. |
+| `GAP-01` | `P0` | `IMPLEMENTED_DETERMINISTICALLY_PENDING_FINAL_INTEGRATED_VERIFICATION` | `M11-J05-T3` (Classes 8–12 TN Nativity exemption + e-Nativity exception), `M11-J05-T5` (required documents checklist), `M11-J03-T2` (Upward Movement old-seat cancellation) all pass deterministically in Tamil and English with 0 external LLM calls. | Final integrated verification in `M11-T07`; `M11-T05` will ensure no policy false positives block related eligibility phrasings (`J05-T2`, `J06-T1`). |
+| `GAP-06` | `P0` | `KNOWLEDGE_COMPONENT_COMPLETE_COMPARISON_PENDING` | `K05` (`REGULAR_AIDED_SS_DISTINCTION`) accurately explains Regular, Aided, and `(SS)` distinctions, separate TNEA codes, and non-assumption caveats (`M11-J07-T5` PASS). | Structured Regular vs. `(SS)` comparison for named colleges (`M11-J01-T2`, `M11-J07-T1`) remains assigned to `M11-T04`. |
+| `GAP-07` | `P0` | `KNOWLEDGE_COMPONENT_COMPLETE_ROUTING_AND_PRESENTATION_PENDING` | `K06`–`K11` cover 7.5% G.O. 221 (`M11-J04-T1`), First Graduate + Post-Matric non-duplication (`M11-J04-T3`), Pudhumai Penn (`K08`), Tamil Pudhalvan (`K09`), and Total Affordability (`K11`) with verified citations and 0 fabricated rupee figures. | `M11-J04-T2` (false-positive refusal intercept) remains assigned to `M11-T05`; `M11-J04-T5` (broken EN validator fallback & presentation) remains assigned to `M11-T06`. |
+
+### K01–K12 Focused Test Coverage & T01 Failure Traceability
+
+| Knowledge Unit | T01 Benchmark Turn / Failure Mapped | Focused Verification Assertion (`tests/mentor/m11-t02-official-knowledge.test.ts` & `faq-registry.test.ts`) | Bilingual Parity |
+| --- | --- | --- | --- |
+| `K01` | `M11-J05-T3` (Nativity `8–12` vs `6–12` error), `M11-J05-T5` (documents checklist) | Catalog integrity + `J05-T3` TA (`CANONICAL_REVIEWED`, confirms `8–12` exemption & `e-Nativity`, asserts no `6–12` confusion) + `J05-T5` TA + unseen EN outside-TN e-Nativity case | `PASS (ta + en)` |
+| `K02` | `GAP-01` eligibility/board rules | Catalog integrity + unseen EN & TA CBSE normalization & post-2005 improvement marks + 2026/2027 year-scoping fail-closed test | `PASS (ta + en)` |
+| `K03` | `M11-J04-T1` (7.5% Act 14/2021 scope) | Catalog integrity + `J04-T1` TA + `faq-registry.test.ts` TA/EN (`14/2021`, `Act No. 14 of 2021`) | `PASS (ta + en)` |
+| `K04` | `M11-J03-T2` (Upward Movement old-seat cancellation) | Catalog integrity + `J03-T2` TA (explicit cancellation if upgraded, retention if not) + `faq-registry.test.ts` TA/EN | `PASS (ta + en)` |
+| `K05` | `M11-J07-T5` (`GAP-06` Regular/Aided vs `(SS)`) | Catalog integrity + `J07-T5` TA (`(SS)`, tuition fee & separate TNEA code) | `PASS (ta + en)` |
+| `K06` | `M11-J04-T1` (`GAP-07` 7.5% `G.O. 221` hostel/mess/tuition) | Catalog integrity + `J04-T1` TA (`14/2021`, `221`, hostel/mess coverage & verification caveat) | `PASS (ta + en)` |
+| `K07` | `M11-J04-T3` (`GAP-07` First Graduate `G.O. 85`) | Catalog integrity + `J04-T3` TA + `faq-registry.test.ts` TA/EN (`First Graduate Certificate`) | `PASS (ta + en)` |
+| `K08` | `GAP-07` Pudhumai Penn (`Rs. 1,000/mo` girls) | Catalog integrity + `pudhumaiOnly` EN (`Rs. 1,000 per month`, `girl students`, `pudhumaipenn.tn.gov.in`) + `m10-50q-regressions.test.ts` Q40 TA | `PASS (ta + en)` |
+| `K09` | `GAP-07` Tamil Pudhalvan (`Rs. 1,000/mo` boys) | Catalog integrity + `pudhalvanOnly` TA (`₹1,000`, `மாணவர்களுக்கு`, `UMIS`) + `m10-50q-regressions.test.ts` Q40 TA | `PASS (ta + en)` |
+| `K10` | `M11-J04-T3` (`GAP-07` Post-Matric & FG non-duplication) | Catalog integrity + `J04-T3` TA (`85`, `Post Matric`, `இரட்டைச் சலுகை`) + `faq-registry.test.ts` TA/EN (`AICTE TFW`, `PMSS`) | `PASS (ta + en)` |
+| `K11` | `GAP-07` Total education affordability (knowledge component) | Catalog integrity + unseen EN (`written 4-year breakdown`, `refund policy`) & TA (`4-ஆண்டு`) | `PASS (ta + en)` |
+| `K12` | Post-allotment joining & TFC responsibilities | Catalog integrity + unseen EN & TA (`Accept & Join` college vs. `Accept & Upward` TFC) | `PASS (ta + en)` |
 
 ---
 
-## 5. Verification Execution Summary
+## 5. Verification Execution Summary & Documented Limitations
 
-- **Focused M11-T02 Suite (`tests/mentor/m11-t02-official-knowledge.test.ts`):** `3/3 PASS` (K01–K12 catalog metadata & provenance integrity; T01 benchmark re-evaluation on T02-owned turns with 0 external LLM calls; unseen bilingual generalization across Tamil/English/Tanglish, negative conditions, exceptions, and 2027 fail-closed year scoping).
+- **Focused M11-T02 Suite (`tests/mentor/m11-t02-official-knowledge.test.ts`):** `3/3 PASS` on `443c7001b3608d3b591df282f42d249e0ac9a3d0` (K01–K12 catalog metadata & provenance integrity; T01 benchmark re-evaluation on T02-owned turns with 0 external LLM calls; unseen bilingual generalization across Tamil/English/Tanglish, negative conditions, exceptions, and 2027 fail-closed year scoping).
 - **Strict TypeScript (`npm.cmd run typecheck`):** `PASS` (`0` errors).
 - **Full Offline Serial Regression (`node --test --test-concurrency=1 <all 64 test files>`):** `566/566 PASS` (`0` failures, `0` skipped; zero existing test assertions weakened).
+- **Deterministic Eligibility Authority:** Unchanged (`src/domain/eligibility.ts` untouched).
 - **Documentation & Diff Hygiene (`npm.cmd run check:docs`, `git diff --check`):** `PASS`.
-- **Privacy Verification:** `PASS` (0 external LLM calls on deterministic official-knowledge paths; no PII persisted or leaked).
+- **Privacy Verification:** `PASS` within evaluated scope (0 external LLM calls on deterministic official-knowledge paths; no PII persisted or leaked).
 - **Held-Out Benchmark Isolation:** `PASS` (`docs/planning/m11_held_out_benchmark_v1.json` untouched and never read or executed).
+
+### Documented Verification Limitations (Carried Forward)
+
+1. Live Gemini evaluation was not performed during `M11-T02`.
+2. Actual student comprehension has not been validated.
+3. Final integrated conversational verification remains assigned to `M11-T07`.
+4. Future admission-cycle rules (`2027+`) require annual official verification on `tneaonline.org` / TN Government portals.
+5. Remaining routing (`M11-T05`), comparison (`M11-T04`), multi-year data (`M11-T03`), and presentation (`M11-T06`) dependencies remain open and mandatory (`P0`).
+6. **Integration boundary:** `feat/m11-t02-official-knowledge` is kept as the cumulative implementation baseline for `M11-T03`; consolidated integration into `main` is planned after `M11-T02`–`M11-T06` verification, the `M11-T07` acceptance gate, and explicit owner deployment authorization.
