@@ -186,8 +186,8 @@ test("M11-T02 Benchmark Re-Evaluation: GAP-01 (Nativity 8-12, Documents, Upward 
     );
     assert.equal(pudhumaiOnly.route, "INSUFFICIENT_EVIDENCE");
     assert.ok(pudhumaiOnly.reply.includes("Rs. 1,000 per month") && pudhumaiOnly.reply.includes("girl students"));
-    assert.ok(pudhumaiOnly.reply.includes("tnsocialwelfare.tn.gov.in") && pudhumaiOnly.reply.includes("Nodal Officer"));
-    assert.ok(!pudhumaiOnly.reply.includes("pudhumaipenn.tn.gov.in"));
+    assert.ok(pudhumaiOnly.reply.includes("tnsocialwelfare.tn.gov.in") && pudhumaiOnly.reply.includes("require official verification"));
+    assert.ok(!pudhumaiOnly.reply.includes("pudhumaipenn.tn.gov.in") && !pudhumaiOnly.reply.includes("Nodal Officer") && !pudhumaiOnly.reply.includes("UMIS"));
     assert.ok(!pudhumaiOnly.reply.includes("Tamil Pudhalvan is a separate"));
 
     const pudhalvanOnly = await explainWithMentorAsync(

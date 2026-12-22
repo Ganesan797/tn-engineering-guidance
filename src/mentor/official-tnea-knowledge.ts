@@ -99,13 +99,13 @@ export const OFFICIAL_TNEA_KNOWLEDGE: readonly OfficialTneaKnowledgeUnit[] = Obj
     topic: "Government-school 7.5% preferential reservation",
     intent: "RESERVATION_SEVEN_POINT_FIVE",
     ta:
-      "தமிழ்நாடு சட்டம் 14/2021-ன் படி, தமிழ்நாடு அரசுப் பள்ளிகளில் 6 முதல் 12-ஆம் வகுப்பு வரை தொடர்ந்து பயின்ற மாணவர்கள் 7.5% முன்னுரிமை ஒதுக்கீட்டிற்குத் தகுதியுடையவர்கள் (அரசு, மாநகராட்சி, நகராட்சி, ஆதிதிராவிடர்/பழங்குடியினர் நல, கள்ளர் சீரமைப்பு, வனத்துறை மற்றும் அரசுத் துறைப் பள்ளிகள்). அரசு உதவி பெறும் (Govt-Aided) மற்றும் தனியார் பள்ளிகள் 7.5% அரசுப் பள்ளி ஒதுக்கீட்டின் கீழ் வராது. விண்ணப்பத்தில் 7.5% தேர்வு செய்வது மட்டுமே தகுதியை உறுதிப்படுத்தாது — EMIS எண் / 6–12 பள்ளிப் பயில் பதிவுகள் மற்றும் DoTE அறிவுறுத்தலின்படி தேவைப்படும் இடங்களில் பள்ளித் தலைமை ஆசிரியர் வழங்கும் சான்றிதழ் (மற்றும் பதிவு முரண்பாடுகளுக்கு மாவட்ட அளவிலான சரிபார்ப்பு) மூலம் TNEA அதிகாரப்பூர்வ சரிபார்ப்பே தகுதியைத் தீர்மானிக்கும்; அனைத்து மாணவர்களுக்கும் ஒரே மாதிரியான CEO மேலொப்பம் கட்டாயம் எனக் கருத வேண்டாம். நடப்பு ஆண்டு சான்றிதழ் வடிவம் மற்றும் விதிவிலக்குகளை tneaonline.org (TNEA 2026 தகவல் கையேடு பிரிவு 7.1)-ல் சரிபார்க்கவும்.",
+      "தமிழ்நாடு சட்டம் 14/2021-ன் படி, தமிழ்நாடு அரசுப் பள்ளிகளில் 6 முதல் 12-ஆம் வகுப்பு வரை தொடர்ந்து பயின்ற மாணவர்கள் 7.5% முன்னுரிமை ஒதுக்கீட்டிற்குத் தகுதியுடையவர்கள் (அரசு, மாநகராட்சி, நகராட்சி, ஆதிதிராவிடர்/பழங்குடியினர் நல, கள்ளர் சீரமைப்பு, வனத்துறை மற்றும் அரசுத் துறைப் பள்ளிகள்). அரசு உதவி பெறும் (Govt-Aided) மற்றும் தனியார் பள்ளிகள் 7.5% அரசுப் பள்ளி ஒதுக்கீட்டின் கீழ் வராது. விண்ணப்பத்தில் 7.5% தேர்வு செய்வது மட்டுமே தகுதியை உறுதிப்படுத்தாது — 6 முதல் 12-ஆம் வகுப்பு வரையிலான அரசுப் பள்ளிப் பயில் விவரங்களின் TNEA அதிகாரப்பூர்வ சரிபார்ப்பே தகுதியைத் தீர்மானிக்கும். துல்லியமான ஆவணச் சரிபார்ப்பு நடைமுறை, சான்றிதழ் வடிவம் மற்றும் விதிவிலக்குகள் இங்கு தனித்தனியே உறுதிப்படுத்தப்படவில்லை; நடப்பு ஆண்டு அதிகாரப்பூர்வ TNEA தகவல் கையேடு மற்றும் அறிவுறுத்தல்களை tneaonline.org-ல் சரிபார்க்கவும்.",
     en:
-      "Under Tamil Nadu Act No. 14 of 2021, candidates who studied continuously from Class 6 to Class 12 in eligible Tamil Nadu Government schools (Government, Corporation, Municipal, Adi Dravidar & Tribal Welfare, Kallar Reclamation, Forest Department, and Government-department-managed schools) qualify for 7.5% horizontal preferential reservation. Government-aided and private schools are not eligible under the 7.5% Government School quota. Selecting 7.5% on the form does not by itself establish eligibility — official TNEA verification governs eligibility using EMIS / Class 6–12 school study records and, where required under DoTE instructions or to resolve record discrepancies, a school Headmaster-issued bonafide study certificate and applicable departmental/district verification (do not assume a universal CEO countersignature applies to every candidate). Verify exact current-cycle certificate formats and exceptions in the TNEA 2026 Information Brochure (Section 7.1) on tneaonline.org.",
+      "Under Tamil Nadu Act No. 14 of 2021, candidates who studied continuously from Class 6 to Class 12 in eligible Tamil Nadu Government schools (Government, Corporation, Municipal, Adi Dravidar & Tribal Welfare, Kallar Reclamation, Forest Department, and Government-department-managed schools) qualify for 7.5% horizontal preferential reservation. Government-aided and private schools are not eligible under the 7.5% Government School quota. Selecting 7.5% on the form does not by itself establish eligibility — official TNEA verification of Class 6–12 Government-school study details governs eligibility. Specific certificate formats, signing authorities, and verification procedures are not independently verified here; check the current official TNEA Information Brochure and instructions on tneaonline.org.",
     supportedClaims: [
       "Continuous Class 6–12 study in eligible TN Government schools is required under TN Act 14/2021.",
       "Government-aided and private schools do not qualify for the 7.5% Government School reservation.",
-      "Selecting the quota does not confirm eligibility; official TNEA verification via EMIS / school study records and conditional Headmaster/district verification governs eligibility.",
+      "Selecting the quota does not confirm eligibility; official TNEA verification of Class 6–12 Government-school study details governs eligibility per official instructions on tneaonline.org.",
     ],
     sourceId: "SRC-04",
     sourceUrl: "https://www.tneaonline.org/",
@@ -114,11 +114,11 @@ export const OFFICIAL_TNEA_KNOWLEDGE: readonly OfficialTneaKnowledgeUnit[] = Obj
     clauseReference: "TN Act No. 14 of 2021 & TNEA 2026 Information Brochure Section 7.1 — 7.5% Preferential Reservation",
     eligibilityConditions: [
       "Continuous Class 6–12 study in eligible TN Government schools",
-      "Official TNEA verification via EMIS / school study records (and Headmaster study certificate / conditional district verification where instructed by DoTE)",
+      "Official TNEA verification of Class 6–12 Government-school study details per current official instructions",
     ],
     exceptionsAndLimitations: [
       "Do not infer eligibility from a student's self-declared school history alone; deterministic eligibility engine remains authoritative.",
-      "Exact EMIS vs. manual Headmaster/district verification procedures vary by record match and admission cycle; confirm on tneaonline.org.",
+      "Exact documentation formats, signing authorities, and verification workflows require verification against current official TNEA instructions on tneaonline.org.",
       "Eligibility verification does not guarantee a specific college or branch allotment.",
     ],
     verificationStatus: "VERIFIED_WITH_ANNUAL_CHECK",
@@ -241,13 +241,13 @@ export const OFFICIAL_TNEA_KNOWLEDGE: readonly OfficialTneaKnowledgeUnit[] = Obj
     topic: "Pudhumai Penn scheme (Girls)",
     intent: "SCHOLARSHIP_PUDHUMAI_PENN",
     ta:
-      "புதுமைப் பெண் திட்டம் (மூவலூர் ராமாமிர்தம் அம்மையார் உயர்கல்வி உறுதித் திட்டம்): தமிழ்நாடு அரசுப் பள்ளிகளில் (மற்றும் அரசின் நடப்பு அறிவிப்பின் கீழ் வரும் தமிழ் வழி அரசு உதவி பெறும் பள்ளிகளில்) 6 முதல் 12-ஆம் வகுப்பு வரை படித்து, அங்கீகரிக்கப்பட்ட உயர்கல்வி (B.E./B.Tech இன்ஜினியரிங் உட்பட) பயிலும் மாணவிகளுக்கு (Girls) மாதம் ₹1,000 நேரடி வங்கிக் கணக்கில் (DBT) வழங்கப்படுகிறது. விண்ணப்ப நடைமுறை: மாணவிகள் பொது இணையதளத்தில் தாங்களாகவே நேரடியாக விண்ணப்பிக்க முடியும் எனக் கருத வேண்டாம் — கல்லூரியில் சேர்ந்த பிறகு கல்லூரியின் நியமிக்கப்பட்ட உதவித்தொகை ஒருங்கிணைப்பாளர் (College Nodal Officer) மூலம் அதிகாரப்பூர்வ நிறுவன/UMIS நடைமுறையில் விண்ணப்பித்துச் சரிபார்க்க வேண்டும். அதிகாரப்பூர்வ பொதுத் தகவலுக்கு தமிழ்நாடு சமூக நலன் மற்றும் மகளிர் உரிமைத் துறை இணையதளத்தைப் (https://www.tnsocialwelfare.tn.gov.in/) பார்க்கவும்; தனிப்பட்ட தகுதியை இந்தத் தளம் உறுதிப்படுத்தாது.",
+      "புதுமைப் பெண் திட்டம் (மூவலூர் ராமாமிர்தம் அம்மையார் உயர்கல்வி உறுதித் திட்டம்): தமிழ்நாடு அரசுப் பள்ளிகளில் (மற்றும் அரசின் நடப்பு அறிவிப்பின் கீழ் வரும் தமிழ் வழி அரசு உதவி பெறும் பள்ளிகளில்) 6 முதல் 12-ஆம் வகுப்பு வரை படித்து, அங்கீகரிக்கப்பட்ட உயர்கல்வி (B.E./B.Tech இன்ஜினியரிங் உட்பட) பயிலும் மாணவிகளுக்கு (Girls) மாதம் ₹1,000 நேரடி வங்கிக் கணக்கில் (DBT) வழங்கப்படுகிறது. விண்ணப்ப நடைமுறை மற்றும் அதிகாரப்பூர்வ விண்ணப்பத் தளம் இங்கு உறுதிப்படுத்தப்படவில்லை — நடப்பு ஆண்டு விண்ணப்ப நடைமுறை மற்றும் தனிப்பட்ட தகுதியைத் தமிழ்நாடு சமூக நலன் மற்றும் மகளிர் உரிமைத் துறை இணையதளம் (https://www.tnsocialwelfare.tn.gov.in/) மற்றும் அதிகாரப்பூர்வ அறிவிப்புகள் மூலம் சரிபார்க்கவும்; தனிப்பட்ட தகுதியை இந்தத் தளம் உறுதிப்படுத்தாது.",
     en:
-      "Pudhumai Penn (Moovalur Ramamirtham Ammaiyar Higher Education Assurance Scheme) provides Rs. 1,000 per month via Direct Benefit Transfer (DBT) to eligible girl students enrolled in recognized undergraduate/professional degrees (including B.E./B.Tech) who studied Classes 6–12 in Tamil Nadu Government schools (and Tamil-medium Government-aided schools as notified under current TN Government orders). Application process: do not assume students can directly self-apply on a public portal — after college admission, coordinate with your college's designated Scholarship Nodal Officer, who processes enrollment verification and submission through the official institutional/UMIS workflow. Official public scheme information is published by the Social Welfare & Women Empowerment Department (https://www.tnsocialwelfare.tn.gov.in/); this pilot cannot confirm individual eligibility.",
+      "Pudhumai Penn (Moovalur Ramamirtham Ammaiyar Higher Education Assurance Scheme) provides Rs. 1,000 per month via Direct Benefit Transfer (DBT) to eligible girl students enrolled in recognized undergraduate/professional degrees (including B.E./B.Tech) who studied Classes 6–12 in Tamil Nadu Government schools (and Tamil-medium Government-aided schools as notified under current TN Government orders). The exact application procedure and application portal are not independently verified here and require official verification — refer to the Social Welfare & Women Empowerment Department, Government of Tamil Nadu (https://www.tnsocialwelfare.tn.gov.in/) and official notifications for current application steps; this pilot cannot confirm individual eligibility.",
     supportedClaims: [
       "Provides Rs. 1,000/month DBT to eligible girl students in recognized UG/professional courses including B.E./B.Tech.",
       "Requires Class 6–12 TN Government school study (and notified Tamil-medium Govt-aided school criteria per current TN Government orders).",
-      "Official public information is published by the Social Welfare & Women Empowerment Department (tnsocialwelfare.tn.gov.in); application/verification is handled after admission through the college Scholarship Nodal Officer via the official institutional/UMIS workflow.",
+      "Official public department reference is the Social Welfare & Women Empowerment Department (https://www.tnsocialwelfare.tn.gov.in/); exact application workflow and portal require official verification.",
     ],
     sourceId: "SRC-05",
     sourceUrl: "https://www.tnsocialwelfare.tn.gov.in/",
@@ -259,8 +259,8 @@ export const OFFICIAL_TNEA_KNOWLEDGE: readonly OfficialTneaKnowledgeUnit[] = Obj
       "Class 6–12 TN Government school (or officially notified Tamil-medium Govt-aided school)",
     ],
     exceptionsAndLimitations: [
-      "Public department information portal (tnsocialwelfare.tn.gov.in) is distinct from institutional nodal-officer application workflows; direct student self-application URL is not assumed.",
-      "Distance/open university courses are generally excluded; individual eligibility must be verified officially via the college nodal officer.",
+      "Exact application procedure and portal destination are UNKNOWN / not independently verified here and require official verification via https://www.tnsocialwelfare.tn.gov.in/.",
+      "Distance/open university courses are generally excluded; individual eligibility cannot be confirmed by this pilot.",
     ],
     verificationStatus: "VERIFIED_WITH_ANNUAL_CHECK",
     reviewStatus: "REVIEWED_FOR_M11_T02",

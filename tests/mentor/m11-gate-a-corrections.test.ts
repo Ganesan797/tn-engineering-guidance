@@ -27,26 +27,32 @@ test("Gate A F01: Official knowledge accuracy for K06 (G.O. 221 Sec 7.1), K03 (7
   assert.ok(k06.ta.includes("கல்விக் கட்டணம்") && k06.ta.includes("விடுதிக் கட்டணம்") && k06.ta.includes("மேம்பாட்டுக் கட்டணம்"));
   assert.ok(k06.ta.includes("விடுதிக் கட்டணம் (Hostel Fee) வேறு, உணவுச் செலவு (Mess Expenses) வேறு"));
 
-  // F01-B: K03 and router.ts remove unsupported universal Headmaster+CEO countersignature requirement
+  // F01-B: K03 and router.ts remove unsupported EMIS, Headmaster, and district/CEO procedural claims
   const k03 = getOfficialKnowledgeUnit("K03");
-  assert.ok(k03.en.includes("EMIS") && k03.en.includes("do not assume a universal CEO countersignature"));
-  assert.ok(k03.ta.includes("EMIS") && k03.ta.includes("அனைத்து மாணவர்களுக்கும் ஒரே மாதிரியான CEO மேலொப்பம் கட்டாயம் எனக் கருத வேண்டாம்"));
-  assert.ok(!k03.en.includes("Headmaster & CEO-countersigned"), "Universal HM+CEO requirement must be removed from K03");
+  assert.ok(k03.en.includes("Class 6 to Class 12") && k03.en.includes("not independently verified here") && k03.en.includes("tneaonline.org"));
+  assert.ok(k03.ta.includes("6 முதல் 12-ஆம் வகுப்பு") && k03.ta.includes("தனித்தனியே உறுதிப்படுத்தப்படவில்லை") && k03.ta.includes("tneaonline.org"));
+  for (const forbidden of ["EMIS", "Headmaster", "CEO", "தலைமை ஆசிரியர்"]) {
+    assert.ok(!k03.en.includes(forbidden) && !k03.ta.includes(forbidden), `K03 must not assert unsupported procedural claim: ${forbidden}`);
+  }
 
   const router75 = await explainWithMentorAsync(
     { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Am I eligible for 7.5% govt school fee waiver?" },
     { env: MOCK_ENV }
   );
   assert.equal(router75.route, "INSUFFICIENT_EVIDENCE");
-  assert.ok(!router75.reply.includes("signed by Headmaster and CEO"), "Duplicate universal HM+CEO claim must be removed from router.ts");
-  assert.ok(router75.reply.includes("EMIS"));
+  for (const forbidden of ["EMIS", "Headmaster", "CEO"]) {
+    assert.ok(!router75.reply.includes(forbidden), `router.ts must not assert unsupported procedural claim: ${forbidden}`);
+  }
+  assert.ok(router75.reply.includes("tneaonline.org"));
 
-  // F01-C: K08 Pudhumai Penn distinguishes public department portal from institutional nodal-officer workflow
+  // F01-C: K08 Pudhumai Penn retains official Social Welfare Dept reference and removes unsupported Nodal Officer / UMIS / direct portal claims
   const k08 = getOfficialKnowledgeUnit("K08");
   assert.equal(k08.sourceUrl, "https://www.tnsocialwelfare.tn.gov.in/");
-  assert.ok(!k08.en.includes("pudhumaipenn.tn.gov.in") && !k08.ta.includes("pudhumaipenn.tn.gov.in"));
-  assert.ok(k08.en.includes("do not assume students can directly self-apply") && k08.en.includes("Scholarship Nodal Officer"));
-  assert.ok(k08.ta.includes("தாங்களாகவே நேரடியாக விண்ணப்பிக்க முடியும் எனக் கருத வேண்டாம்") && k08.ta.includes("College Nodal Officer"));
+  for (const forbidden of ["pudhumaipenn.tn.gov.in", "Nodal Officer", "UMIS", "ஒருங்கிணைப்பாளர்"]) {
+    assert.ok(!k08.en.includes(forbidden) && !k08.ta.includes(forbidden), `K08 must not assert unsupported portal/workflow claim: ${forbidden}`);
+  }
+  assert.ok(k08.en.includes("require official verification") && k08.en.includes("tnsocialwelfare.tn.gov.in"));
+  assert.ok(k08.ta.includes("உறுதிப்படுத்தப்படவில்லை") && k08.ta.includes("tnsocialwelfare.tn.gov.in"));
 });
 
 test("Gate A F02: No implicit CS default when programme is omitted across colleges, languages, and transitions", async () => {
