@@ -144,7 +144,7 @@ test("M11-T02 Benchmark Re-Evaluation: GAP-01 (Nativity 8-12, Documents, Upward 
     );
     assert.equal(j04t1.route, "CANONICAL_REVIEWED");
     assert.ok(j04t1.reply.includes("14/2021") && j04t1.reply.includes("221"));
-    assert.ok(j04t1.reply.includes("உணவு") || j04t1.reply.includes("Mess"));
+    assert.ok(j04t1.reply.includes("மேம்பாட்டுக் கட்டணம்") && j04t1.reply.includes("விடுதிக் கட்டணம் (Hostel Fee) வேறு"));
 
     // 5. M11-J04-T3 — First Graduate + Post-Matric compatibility (GAP-07 / K07 + K10)
     const j04t3 = await explainWithMentorAsync(
@@ -186,7 +186,8 @@ test("M11-T02 Benchmark Re-Evaluation: GAP-01 (Nativity 8-12, Documents, Upward 
     );
     assert.equal(pudhumaiOnly.route, "INSUFFICIENT_EVIDENCE");
     assert.ok(pudhumaiOnly.reply.includes("Rs. 1,000 per month") && pudhumaiOnly.reply.includes("girl students"));
-    assert.ok(pudhumaiOnly.reply.includes("pudhumaipenn.tn.gov.in"));
+    assert.ok(pudhumaiOnly.reply.includes("tnsocialwelfare.tn.gov.in") && pudhumaiOnly.reply.includes("Nodal Officer"));
+    assert.ok(!pudhumaiOnly.reply.includes("pudhumaipenn.tn.gov.in"));
     assert.ok(!pudhumaiOnly.reply.includes("Tamil Pudhalvan is a separate"));
 
     const pudhalvanOnly = await explainWithMentorAsync(

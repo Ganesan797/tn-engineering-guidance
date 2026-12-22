@@ -375,28 +375,32 @@ export function formatGovernedHistoricalReply(
 
   if (result.status === "HELD_NEEDS_REVIEW") {
     const lines = result.heldNotices.map((h) =>
-      ta
-        ? `• ${h.collegeName} (${h.collegeCode}): வரலாற்றுத் தரவு தற்போது அதிகாரப்பூர்வ சரிபார்ப்பிற்காக நிறுத்திவைக்கப்பட்டுள்ளது (Held for review).`
-        : `• ${h.collegeName} (${h.collegeCode}): historical admission data is currently held for official governance review (Held for review).`
+      h.programmeCode
+        ? ta
+          ? `• ${h.collegeName} (${h.collegeCode}) — ${h.programmeCode}: இந்தப் பாடப்பிரிவின் வரலாற்றுத் தரவு தற்போது அதிகாரப்பூர்வ சரிபார்ப்பிற்காக நிறுத்திவைக்கப்பட்டுள்ளது (Held for review).`
+          : `• ${h.collegeName} (${h.collegeCode}) — ${h.programmeCode}: historical admission data for this specific programme offering is currently held for official governance review (Held for review).`
+        : ta
+          ? `• ${h.collegeName} (${h.collegeCode}): வரலாற்றுத் தரவு தற்போது அதிகாரப்பூர்வ சரிபார்ப்பிற்காக நிறுத்திவைக்கப்பட்டுள்ளது (Held for review).`
+          : `• ${h.collegeName} (${h.collegeCode}): historical admission data for this institution is currently held for official governance review (Held for review).`
     );
     return ta
-      ? `கீழ்க்காணும் கல்லூரியின் வரலாற்று ஒதுக்கீட்டுத் தரவு தற்போது நிறுத்திவைக்கப்பட்டுள்ளதால் (Held for review) எந்த கட்-ஆஃப் எண்ணையும் அதிகாரப்பூர்வ ஆதாரமாகக் காட்ட முடியாது:\n${lines.join("\n")}\n\nநடப்பு ஆண்டு விவரங்களை tneaonline.org அதிகாரப்பூர்வ பட்டியலில் நேரடியாகச் சரிபார்க்கவும்.`
-      : `Historical allotment records for the requested institution are currently held for review and cannot be presented as approved admission facts:\n${lines.join("\n")}\n\nPlease verify current-cycle details directly on tneaonline.org.`;
+      ? `கீழ்க்காணும் பதிவின் வரலாற்று ஒதுக்கீட்டுத் தரவு தற்போது நிறுத்திவைக்கப்பட்டுள்ளதால் (Held for review) எந்த கட்-ஆஃப் எண்ணையும் அதிகாரப்பூர்வ ஆதாரமாகக் காட்ட முடியாது:\n${lines.join("\n")}\n\nநடப்பு ஆண்டு விவரங்களை tneaonline.org அதிகாரப்பூர்வ பட்டியலில் நேரடியாகச் சரிபார்க்கவும்.`
+      : `Historical allotment records for the requested item are currently held for governance review and cannot be presented as approved admission facts:\n${lines.join("\n")}\n\nPlease verify current-cycle details directly on tneaonline.org.`;
   }
 
   if (result.status === "NO_HISTORICAL_DATA") {
     const quotaLabel = formatQuotaLabel(query.quota, query.language);
     return ta
-      ? `கேட்கப்பட்ட கல்லூரி/பிரிவு/ஆண்டு/சுற்று (${quotaLabel}) தொகுப்பிற்கு ஆளுகை செய்யப்பட்ட முந்தைய ஒதுக்கீட்டுப் பதிவு காணப்படவில்லை. பதிவு இல்லாதது அந்தப் பிரிவில் சேர்க்கை சாத்தியமில்லை என்று அர்த்தமல்ல — அந்த குறிப்பிட்ட சுற்று/பிரிவில் ஒதுக்கீடு பதிவாகாமல் இருந்திருக்கலாம். பிற சுற்றுகளையும் ஆண்டுகளையும் ஒப்பீட்டுக் கருவியில் சரிபார்க்கவும் (tneaonline.org).`
-      : `No governed historical provisional allotment record was observed for the exact requested college/programme/year/round (${quotaLabel}) combination. A missing record does not mean admission was impossible — it only means no allotment was recorded in that specific bucket. Check other rounds or years in the deterministic comparison tool (tneaonline.org).`;
+      ? `கேட்கப்பட்ட கல்லூரி/பிரிவு/ஆண்டு/சுற்று (${quotaLabel}) தொகுப்பிற்கு சரிபார்க்கப்பட்ட ஆளுகை செய்யப்பட்ட வரலாற்றுப் பதிவு எங்களிடம் இல்லை. இதனால் அங்கு ஒதுக்கீடு நடக்கவில்லை என்றோ சேர்க்கை சாத்தியமில்லை என்றோ முடிவு செய்ய முடியாது — இந்தத் தொகுப்பிற்கு சரிபார்க்கப்பட்ட தரவு கிடைக்கவில்லை என்பதை மட்டுமே இது குறிக்கும் (அதிகாரப்பூர்வ இறுதி closing cutoff மதிப்பு இங்கு வெளியிடப்படவில்லை). பிற சுற்றுகளையும் ஆண்டுகளையும் ஒப்பீட்டுக் கருவியில் சரிபார்க்கவும் (tneaonline.org).`
+      : `We do not have a verified approved historical observation for this exact college/programme/year/round (${quotaLabel}) combination. This does not establish that no allotment occurred or that admission was impossible — only that no approved record is available in our governed dataset for this bucket (and official published closing cutoffs are not available here). Check other rounds or years in the deterministic comparison tool (tneaonline.org).`;
   }
 
   const quotaLabel = formatQuotaLabel(query.quota, query.language);
   const header = ta
-    ? `ஆளுகை செய்யப்பட்ட முந்தைய ஒதுக்கீட்டுப் பதிவுகள் (${quotaLabel} — வரலாற்று ஆதாரம் மட்டுமே, எதிர்கால உத்தரவாதம் அல்ல):`
-    : `Governed historical provisional allotment records (${quotaLabel} — historical evidence only, not an admission guarantee):`;
+    ? `ஆளுகை செய்யப்பட்ட முந்தைய ஒதுக்கீட்டுப் பதிவுகள் (${quotaLabel} — பெறப்பட்ட குறைந்தபட்ச ஒதுக்கீட்டு மதிப்பெண்; அதிகாரப்பூர்வ closing cutoff அல்ல, எதிர்கால உத்தரவாதமும் அல்ல):`
+    : `Governed historical provisional allotment observations (${quotaLabel} — Derived Provisional Allotment Minimum Mark, not an official published closing cutoff and not an admission guarantee):`;
 
-  // Group records by college+programme+year+community so individual rounds stay explicit without synthetic aggregation
+  // Group records by college+programme+year+community so individual rounds and exact source locators stay explicit without synthetic aggregation
   const grouped = new Map<string, GovernedHistoricalRecord[]>();
   for (const rec of result.records) {
     const key = `${rec.collegeCode}~${rec.programmeCode}~${rec.year}~${rec.community}`;
@@ -406,12 +410,23 @@ export function formatGovernedHistoricalReply(
   }
 
   const lines: string[] = [];
+  const provenanceEntries = new Set<string>();
+  let missingProvenanceCount = 0;
+
   for (const group of grouped.values()) {
     const first = group[0]!;
     const variantTag = first.programmeVariant === "SELF_SUPPORTING" ? " [Self-Supporting (SS)]" : " [Regular]";
-    const roundParts = group.map(
-      (r) => `${formatRoundTag(r.round)}: ${r.derivedMinimumMark.toFixed(2)} (n=${r.allotmentCount})`
-    );
+    const roundParts = group.map((r) => {
+      const srcTitle = r.sourceTitle?.trim();
+      const loc = r.locator?.trim();
+      if (srcTitle && loc) {
+        provenanceEntries.add(`${srcTitle} [${r.year} ${formatRoundTag(r.round)}, ${loc}]`);
+      } else {
+        missingProvenanceCount += 1;
+      }
+      const locTag = loc ? `, ${loc}` : "";
+      return `${formatRoundTag(r.round)}: ${r.derivedMinimumMark.toFixed(2)} (n=${r.allotmentCount}${locTag})`;
+    });
     lines.push(
       `• ${first.collegeName} (${first.collegeCode}) — ${first.programmeName} (${first.programmeCode})${variantTag} | ${first.year} | ${first.community} | ${roundParts.join(" · ")}`
     );
@@ -419,10 +434,11 @@ export function formatGovernedHistoricalReply(
 
   const extraNotes: string[] = [];
   if (result.heldNotices.length > 0) {
+    const heldLabels = result.heldNotices.map((h) => (h.programmeCode ? `${h.collegeCode}~${h.programmeCode}` : h.collegeCode));
     extraNotes.push(
       ta
-        ? `குறிப்பு: நிறுத்திவைக்கப்பட்ட (Held) கல்லூரிகள் (${result.heldNotices.map((h) => h.collegeCode).join(", ")}) இந்த எண் பட்டியலில் சேர்க்கப்படவில்லை.`
-        : `Note: Held institutions (${result.heldNotices.map((h) => h.collegeCode).join(", ")}) are excluded from approved historical figures.`
+        ? `குறிப்பு: நிறுத்திவைக்கப்பட்ட (Held) பதிவுகள் (${heldLabels.join(", ")}) இந்த எண் பட்டியலில் சேர்க்கப்படவில்லை.`
+        : `Note: Held records (${heldLabels.join(", ")}) are excluded from approved historical figures.`
     );
   }
   if (result.unsupportedYears.length > 0) {
@@ -442,21 +458,27 @@ export function formatGovernedHistoricalReply(
   if (result.missingCombinations.length > 0 && result.records.length > 0) {
     extraNotes.push(
       ta
-        ? "சில ஆண்டு/சுற்று/பிரிவுகளுக்குப் பதிவு காணப்படவில்லை — பதிவு இல்லாதது சேர்க்கை சாத்தியமில்லை என்று பொருளல்ல."
-        : "Some year/round/category buckets had no recorded allotment — a missing record does not mean admission was impossible."
+        ? "சில ஆண்டு/சுற்று/பிரிவு தொகுப்புகளுக்கு சரிபார்க்கப்பட்ட ஆளுகைப் பதிவு எங்களிடம் இல்லை — இதனால் அங்கு ஒதுக்கீடு நடக்கவில்லை என்றோ சேர்க்கை சாத்தியமில்லை என்றோ முடிவு செய்ய முடியாது."
+        : "We do not have a verified approved historical observation for some requested year/round/category buckets — this does not establish that no allotment occurred or that admission was impossible."
     );
   }
   if (query.quota === "GOVT_SCHOOL_7_5") {
     extraNotes.push(
       ta
-        ? "7.5% வரலாற்றுப் பதிவுகளைப் பார்ப்பது தகுதியை உறுதிப்படுத்தாது; 6–12 அரசுப் பள்ளிச் சான்றிதழ் TNEA சரிபார்ப்பே அதிகாரப்பூர்வ தகுதியைத் தீர்மானிக்கும்."
-        : "Viewing 7.5% historical records does not establish quota eligibility; official TNEA verification of your Std 6–12 TN Government School certificate governs eligibility."
+        ? "7.5% வரலாற்றுப் பதிவுகளைப் பார்ப்பது தகுதியை உறுதிப்படுத்தாது; 6–12 அரசுப் பள்ளிப் பயில் பதிவுகளின் TNEA அதிகாரப்பூர்வ சரிபார்ப்பே தகுதியைத் தீர்மானிக்கும்."
+        : "Viewing 7.5% historical records does not establish quota eligibility; official TNEA verification of your Std 6–12 TN Government School study records governs eligibility."
     );
   }
 
-  const provenanceFooter = ta
-    ? "ஆதாரம்: TNEA 2024–2026 தற்காலிக ஒதுக்கீட்டுத் தரவிலிருந்து பெறப்பட்ட குறைந்தபட்ச மதிப்பெண் (Derived Provisional Allotment Minimum Mark; அதிகாரப்பூர்வ tneaonline.org)."
-    : "Source: Derived Provisional Allotment Minimum Mark from governed TNEA 2024–2026 allotment records (official source: tneaonline.org).";
+  const provenanceList = [...provenanceEntries].slice(0, 6);
+  const provenanceFooter =
+    provenanceList.length > 0
+      ? ta
+        ? `ஆதார விவரம் (Derived Provisional Allotment Minimum Mark — அதிகாரப்பூர்வ closing cutoff அல்ல): ${provenanceList.join("; ")}${provenanceEntries.size > 6 ? ` (+${provenanceEntries.size - 6} மேலும்)` : ""}.${missingProvenanceCount > 0 ? " (சில பதிவுகளுக்குப் பக்கக் குறிப்பு இல்லை.)" : ""}`
+        : `Source provenance (Derived Provisional Allotment Minimum Mark — official closing value unavailable / not established by D5): ${provenanceList.join("; ")}${provenanceEntries.size > 6 ? ` (+${provenanceEntries.size - 6} more)` : ""}.${missingProvenanceCount > 0 ? " (Source locator unavailable for some entries.)" : ""}`
+      : ta
+        ? "ஆதார விவரம்: இந்தப் பதிவுகளுக்கான ஆவணத் தலைப்பு/பக்கக் குறிப்பு தரவில் கிடைக்கவில்லை (Derived Provisional Allotment Minimum Mark; tneaonline.org)."
+        : "Source provenance: Publication title or page locator metadata is unavailable for these entries (Derived Provisional Allotment Minimum Mark; verify on tneaonline.org).";
 
   return [header, ...lines, ...extraNotes, provenanceFooter].join("\n");
 }

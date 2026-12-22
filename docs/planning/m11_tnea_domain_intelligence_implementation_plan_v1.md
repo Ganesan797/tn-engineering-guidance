@@ -2,7 +2,7 @@
 
 - **Proposed Milestone ID:** `M11`
 - **Milestone Plan Status:** `OWNER_ACCEPTED` (accepted `2026-12-22`, baseline doc commit `89b6ebde09870f8fa2a23bc06c4b80ccb9705a25`)
-- **Milestone Execution Status:** `M11-T01 = OWNER_ACCEPTED` (`7913f24c19448309efb93b1b06ca1b761262c0e3`); `M11-T02 = OWNER_ACCEPTED` (`443c7001` / handover `1065237c`); **`M11-T03 = READY_FOR_INDEPENDENT_CODEX_REVIEW`** (`feat/m11-t03-governed-admission-data`, cumulative from T02); `M11-T04`–`M11-T07 = PLANNED / NOT_AUTHORIZED`
+- **Milestone Execution Status:** `M11-T01 = OWNER_ACCEPTED` (`7913f24c19448309efb93b1b06ca1b761262c0e3`); `M11-T02 = OWNER_ACCEPTED` (`443c7001` / handover `1065237c`); `M11-T03 = CODEX_GATE_A_BLOCKED_PENDING_CORRECTIONS` (`5a9f34be`) → **`M11-GATE-A-CORRECTIONS = READY_FOR_FOCUSED_CODEX_RE_REVIEW`** (`feat/m11-t03-governed-admission-data`, `T04_READINESS = HOLD`); `M11-T04`–`M11-T07 = PLANNED / NOT_AUTHORIZED`
 - **Owner Implementation Priority Decision (`2026-12-22`):** **P0 mandatory implementation requirement for all ten confirmed M11 gaps** (`GAP-01`, `GAP-02`, `GAP-03`, `GAP-04A`, `GAP-04B`, `GAP-05`, `GAP-06`, `GAP-07`, `GAP-08`, `GAP-09`). No gap may be deferred as an optional enhancement; M11 acceptance requires verified closure of all ten gaps. Original T01 diagnostic severity ratings (`3` P0, `6` P1, `1` P2) and frozen T01 evaluation evidence are preserved unchanged for historical traceability.
 - **Document Date:** `2026-12-22`
 - **Verified Repository Baseline (`origin/main`):** `5c8934407d99f8b509520ca35513423257324295`

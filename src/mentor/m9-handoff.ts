@@ -6,7 +6,7 @@ import {
   matchesCollegeTypeFilter,
 } from "../m5/cohort-metadata.ts";
 import { compareOffering } from "../m5/comparison-engine.ts";
-import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
+import { HISTORICAL_OBSERVATIONS, HistoricalRepository } from "../m5/historical-data.ts";
 import {
   extractExplicitVariantProgrammeCodes,
   extractRequestedRounds,
@@ -749,7 +749,8 @@ function previewCollegeShortName(name: string): string {
  */
 export function buildM9DeterministicCollegePreview(
   signal: M9Stage3HandoffSignal,
-  language: SupportedLanguage
+  language: SupportedLanguage,
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS
 ): M9DeterministicCollegePreview {
   const ta = language === "ta";
   const hasSearchContext =
@@ -790,7 +791,7 @@ export function buildM9DeterministicCollegePreview(
 
   for (const [collegeCode, meta] of Object.entries(COHORT_300_METADATA)) {
     // GAP-04A: General held-data governance — never expose held institutions in historical previews.
-    if (HISTORICAL_OBSERVATIONS.isCollegeHeld(collegeCode)) continue;
+    if (repository.isCollegeHeld(collegeCode)) continue;
     if (signal.explicitCollegeCodes.length > 0 && !signal.explicitCollegeCodes.includes(collegeCode)) continue;
     if (signal.districts.length > 0 && !signal.districts.some((d) => matchesCollegeDistrictFilter(meta, d, signal.type ?? ""))) {
       continue;
@@ -815,14 +816,14 @@ export function buildM9DeterministicCollegePreview(
       PREVIEW_BRANCH_PRIORITY.find((b) => offered.has(b)) ??
       [...offered][0];
     if (!chosenBranch) continue;
-    if (HISTORICAL_OBSERVATIONS.isOfferingHeld(collegeCode, chosenBranch)) continue;
+    if (repository.isOfferingHeld(collegeCode, chosenBranch)) continue;
 
     let observedMin: number | null = null;
     const roundObservations: { round: string; mark: number }[] = [];
     if (signal.cutoff !== null || signal.community !== null) {
       if (quota === "GOVT_SCHOOL_7_5") {
         // GAP-05: 7.5% quota spans R1–R3; retrieve individual rounds without synthetic aggregation.
-        const obsList = HISTORICAL_OBSERVATIONS.getObservationsForOffering({
+        const obsList = repository.getObservationsForOffering({
           collegeCode,
           programmeCode: chosenBranch,
           years: [2026],
@@ -838,17 +839,20 @@ export function buildM9DeterministicCollegePreview(
           }
         }
       } else {
-        const cmp = compareOffering({
-          studentCutoff,
-          year: 2026,
-          stage: "PROVISIONAL_ALLOTMENT",
-          round: "ROUND_1",
-          quota,
-          community,
-          collegeCode,
-          programmeCode: chosenBranch,
-          metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
-        });
+        const cmp = compareOffering(
+          {
+            studentCutoff,
+            year: 2026,
+            stage: "PROVISIONAL_ALLOTMENT",
+            round: "ROUND_1",
+            quota,
+            community,
+            collegeCode,
+            programmeCode: chosenBranch,
+            metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          },
+          repository
+        );
         if ((cmp.status === "AVAILABLE" || cmp.status === "STUDENT_CUTOFF_MISSING") && cmp.historicalMin !== null) {
           observedMin = cmp.historicalMin;
           roundObservations.push({ round: "R1", mark: cmp.historicalMin });
@@ -1011,13 +1015,25 @@ export function buildM9CutoffHandoffReply(
         for (const p of res.codes) progCodes.add(p);
         if (res.ambiguousVariant) ambiguousVariantNote = true;
       }
-      if (progCodes.size === 0 && signal.branch) progCodes.add(signal.branch);
-      if (progCodes.size === 0 && !hasHeldCollege && !hasExplicitFutureOnly) {
-        // Default to CS if college offers CS, else first governed offering
-        const firstCollege = namedColleges[0];
-        const firstOffs = firstCollege ? OFFERINGS_BY_COLLEGE.get(firstCollege) : undefined;
-        if (firstOffs?.has("CS")) progCodes.add("CS");
-        else if (firstOffs && firstOffs.size > 0) progCodes.add([...firstOffs][0]!);
+      // Preserve explicit branch only if it is actually offered by at least one requested college
+      if (progCodes.size === 0 && signal.branch) {
+        const validForCollege = namedColleges.some((c) => OFFERINGS_BY_COLLEGE.get(c)?.has(signal.branch!));
+        if (validForCollege) progCodes.add(signal.branch);
+      }
+      // F02: Never implicitly default to CS or another branch when no programme was specified.
+      if (progCodes.size === 0 && !hasHeldCollege && !hasExplicitFutureOnly && namedColleges.length > 0) {
+        const collegeLines = namedColleges.slice(0, 2).map((cCode) => {
+          const meta = COHORT_300_METADATA[cCode];
+          const cName = meta ? `${meta.name} (${cCode})` : `College ${cCode}`;
+          const offs = HISTORICAL_OBSERVATIONS.getAllGovernedOfferings()
+            .filter((o) => o.collegeCode === cCode)
+            .sort((a, b) => a.programmeCode.localeCompare(b.programmeCode));
+          const listStr = offs.map((o) => `${o.programmeCode} (${o.programmeName})`).join(", ");
+          return `• ${cName}: ${listStr}`;
+        });
+        return ta
+          ? `ஒவ்வொரு பொறியியல் பாடப்பிரிவிற்கும் (மற்றும் Regular / Self-Supporting (SS) பிரிவுகளுக்கும்) முந்தைய கட்-ஆஃப் தனித்தனியாக மாறும்; ஒரு பிரிவின் கட்-ஆஃப்பை முழுக் கல்லூரிக்கும் பிரதிநிதியாகக் காட்ட முடியாது.\n\nகீழ்க்காணும் ஆளுகை செய்யப்பட்ட பாடப்பிரிவுகளில் எந்தப் பிரிவின் வரலாற்று கட்-ஆஃப்பைப் பார்க்க விரும்புகிறீர்கள்?\n${collegeLines.join("\n")}`
+          : `Historical cutoffs vary by engineering programme (and by Regular vs. Self-Supporting (SS) variants where offered), so no single programme can represent the entire college.\n\nWhich governed programme would you like to check from the available listings below?\n${collegeLines.join("\n")}`;
       }
 
       const govQuery = {
@@ -1358,11 +1374,12 @@ export function buildM9DirectoryGrounding(input: {
   question: string;
   preferences?: StudentPreferenceContext;
   language: SupportedLanguage;
+  repository?: HistoricalRepository;
 }): {
   directoryMatches: M9DirectoryCollegeSummary[];
   branchOverviews: M9ApprovedBranchOverview[];
 } {
-  const { signal, question, preferences, language } = input;
+  const { signal, question, preferences, language, repository = HISTORICAL_OBSERVATIONS } = input;
   const explicitlyNamedColleges = signal.explicitCollegeCodes.length > 0
     ? signal.explicitCollegeCodes
     : detectM9NamedCollegeCodes(question);
@@ -1384,7 +1401,7 @@ export function buildM9DirectoryGrounding(input: {
     const candidates: M9DirectoryCollegeSummary[] = [];
     for (const [collegeCode, meta] of Object.entries(COHORT_300_METADATA)) {
       // GAP-04A: Never pass held institutions into Gemini directory grounding as approved admission evidence.
-      if (HISTORICAL_OBSERVATIONS.isCollegeHeld(collegeCode)) continue;
+      if (repository.isCollegeHeld(collegeCode)) continue;
       if (explicitlyNamedColleges.length > 0 && !explicitlyNamedColleges.includes(collegeCode)) continue;
       if (signal.districts.length > 0) {
         const distMatch = signal.districts.some((d) => matchesCollegeDistrictFilter(meta, d, signal.type ?? ""));
@@ -1395,9 +1412,11 @@ export function buildM9DirectoryGrounding(input: {
 
       const offered = OFFERINGS_BY_COLLEGE.get(collegeCode);
       if (!offered || offered.size === 0) continue;
+      const nonHeldOffered = [...offered].filter((b) => !repository.isOfferingHeld(collegeCode, b));
+      if (nonHeldOffered.length === 0) continue;
       // Keep every explicitly requested governed institution visible in a
       // comparison, even when its catalogue does not list the requested branch.
-      if (signal.branch && !offered.has(signal.branch) && !explicitlyNamedColleges.includes(collegeCode)) continue;
+      if (signal.branch && !nonHeldOffered.includes(signal.branch) && !explicitlyNamedColleges.includes(collegeCode)) continue;
 
       candidates.push({
         college_code: meta.code,
@@ -1405,8 +1424,8 @@ export function buildM9DirectoryGrounding(input: {
         district: meta.district,
         institution_type: metaType,
         matching_branches: signal.branch
-          ? offered.has(signal.branch) ? [signal.branch] : []
-          : [...offered].slice(0, 5),
+          ? nonHeldOffered.includes(signal.branch) ? [signal.branch] : []
+          : nonHeldOffered.slice(0, 5),
       });
     }
 

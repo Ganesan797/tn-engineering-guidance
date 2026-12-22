@@ -246,8 +246,8 @@ export function routeMentorRequest(
       route: "INSUFFICIENT_EVIDENCE",
       insufficientReason: "SEVEN_POINT_FIVE_VERIFICATION",
       canonicalAnswer: ta
-        ? "உரைக் கேள்வியின் அடிப்படையில் மட்டும் 7.5% தகுதியையோ கட்டண/விடுதிச் சலுகையையோ உறுதிப்படுத்த முடியாது. 6 முதல் 12-ஆம் வகுப்பு வரை தமிழ்நாடு அரசுப் பள்ளியில் படித்ததற்கான தலைமை ஆசிரியர் மற்றும் CEO மேலொப்பமிட்ட சான்றிதழை TNEA அதிகாரப்பூர்வ சரிபார்ப்பில் உறுதிப்படுத்த வேண்டும்."
-        : "7.5% quota eligibility and fee/hostel waivers cannot be inferred from a text question alone. Official TNEA verification of your Std 6–12 TN Government School bonafide certificate (signed by Headmaster and CEO) is required.",
+        ? "உரைக் கேள்வியின் அடிப்படையில் மட்டும் 7.5% தகுதியையோ கட்டண/விடுதிச் சலுகையையோ உறுதிப்படுத்த முடியாது. 6 முதல் 12-ஆம் வகுப்பு வரை தமிழ்நாடு அரசுப் பள்ளியில் படித்ததற்கான EMIS / பள்ளிப் பயில் பதிவுகள் மற்றும் தேவைப்படும் அதிகாரப்பூர்வ சான்றிதழ்களின் TNEA சரிபார்ப்பே தகுதியைத் தீர்மானிக்கும் (tneaonline.org)."
+        : "7.5% quota eligibility and fee/hostel support cannot be inferred from a text question alone. Official TNEA verification of your Std 6–12 TN Government School study records (via EMIS / school study records and any required bonafide certificate per current DoTE instructions on tneaonline.org) governs eligibility.",
     };
   }
 

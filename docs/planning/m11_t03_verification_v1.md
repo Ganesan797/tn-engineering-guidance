@@ -86,3 +86,28 @@ Verified directly against [`src/m5/historical-data.ts`](../../src/m5/historical-
   - Live Gemini evaluation not performed in T02/T03 (`M11-T07`).
   - Actual student comprehension not validated (`M11-T07` / separate authorization).
   - Remaining P0 tasks: `M11-T04` (multi-college & look-alike comparison), `M11-T05` (broad intent-routing & false-positive refusal fixes), `M11-T06` (integrated presentation & EN fallback polish), `M11-T07` (held-out benchmark & final milestone gate).
+
+---
+
+## 5. Gate A Independent Codex Review & Consolidated Corrections (`M11-GATE-A-CORRECTIONS`)
+
+- **Reviewed Candidate SHA:** `5a9f34be84b00315566641ecdc676425ecf6d002`
+- **Codex Gate A Review Decision:** `BLOCKED_PENDING_CORRECTIONS` (`T04_READINESS = HOLD`).
+- **Detailed Review Report Availability Limitation:** Local branch `codex/m11-gate-a-review` (`44bc1407`) was not present in this checkout (`NOT_AVAILABLE_LOCALLY`); all corrections below were executed against the supplied authoritative Gate A findings (`F01`, `F02`, `F03`, and bounded held-data/privacy verification gaps) without claiming inspection of unavailable local artifacts.
+
+### Authoritative Claim Correction Table (`F01`)
+
+| ID | Previous Claim | Corrected Claim (TA + EN Parity) | Official Source, Authority, Clause & Year |
+| --- | --- | --- | --- |
+| `F01-A` (`K06`) | Claimed State Government covers `"tuition, counselling, and eligible hostel/mess expenses"` under G.O. 221 | States Government pays applicable **tuition fee, hostel fee, and development fee** for verified students allotted & admitted under 7.5% single-window counselling; explicitly distinguishes **hostel fees** from **mess expenses**; does not claim counselling fee or mess coverage without separate official proof | TNEA 2026 Information Brochure Section 7.1 & G.O. (Ms.) No. 221 (Higher Education (J2) Dept., 15.11.2021) · DoTE / Govt of TN · `https://www.tneaonline.org/` · `2026-27` |
+| `F01-B` (`K03` + `router.ts` duplicate) | Asserted a universal `"Headmaster & CEO-countersigned"` Class 6–12 bonafide certificate requirement | Distinguishes primary **EMIS / Class 6–12 school study record** verification from conditional **Headmaster-issued bonafide study certificate** and district/CEO vetting where instructed by DoTE or for discrepancies; removes unsupported universal HM+CEO claim from both `K03` and `router.ts` | TN Act No. 14 of 2021 & TNEA 2026 Information Brochure Section 7.1 · Govt of TN & DoTE · `https://www.tneaonline.org/` · `2026-27` |
+| `F01-C` (`K08`) | Directed students to apply directly through `pudhumaipenn.tn.gov.in` | Removes `pudhumaipenn.tn.gov.in` as a direct student self-application URL; cites `https://www.tnsocialwelfare.tn.gov.in/` for public scheme information and directs admitted students to coordinate with their **College Scholarship Nodal Officer** through the official institutional/UMIS workflow | Social Welfare & Women Empowerment Dept. — Pudhumai Penn Higher Education Assurance Scheme Guidelines · Govt of TN · `https://www.tnsocialwelfare.tn.gov.in/` · `2026-27` |
+
+### Engineering Corrections (`F02`, `F03`, & Bounded Verification Gaps)
+
+- **`F02` (`src/mentor/m9-handoff.ts`):** Removed the implicit `CS` / first-offering fallback when a student asks for a college's historical cutoffs without specifying a programme. College-only historical queries (generalized across all 300 governed colleges) now return a neutral programme-clarification prompt listing the college's available governed programmes (preserving exact Regular vs. `(SS)` labels, zero automatic ranking). Valid explicit programme requests and applicable carried-over context continue to work; switching to a college that does not offer a prior branch asks for clarification instead of defaulting to `CS`.
+- **`F03-A` & `F03-B` (`src/mentor/governed-admission-retrieval.ts`):** Preserved exact `sourceTitle` and `locator` (publication title + page/source locator) directly in student-facing rendered output, explicitly distinguished `Derived Provisional Allotment Minimum Mark` from unavailable official closing cutoffs (`NOT_ESTABLISHED_BY_D5`), and corrected missing-record wording (TA + EN) so it states *"We do not have a verified approved historical observation..."* without ever implying that no allotment occurred or that admission was impossible.
+- **Bounded Verification Gaps (`tests/mentor/m11-gate-a-corrections.test.ts`):**
+  - **Held-data integration probes:** Added synthetic non-1516 college-level (`2005`) and offering-level (`4~EC` held while `4~CS` approved) probes across `HistoricalRepository`, `compareOffering`, `retrieveGovernedHistoricalRecords`, `formatGovernedHistoricalReply` (offering-specific notice), `buildM9DeterministicCollegePreview`, and `buildM9DirectoryGrounding` (`0` held numerical values leaked).
+  - **Mock-provider privacy capture:** Verified actual outbound `LlmContextPayload` and `question` sent to an injected spy provider on mixed educational/PII prompts (`0` phone numbers, `0` emails, `0` raw `studentCutoff` fields).
+- **Post-Correction Verification:** Strict `typecheck` PASS; focused Gate A (`4/4`) + T02 (`3/3`) + T03 (`4/4`) PASS; full offline serial regression **`574/574 PASS`** (`0` failures, `0` skipped, `0` assertions weakened); `check:docs` PASS. **Status:** `READY_FOR_FOCUSED_CODEX_RE_REVIEW` (`T04_READINESS = HOLD`).

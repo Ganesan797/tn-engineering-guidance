@@ -361,7 +361,7 @@ test("M11-T03 T01 Benchmark Regression Traceability & Unseen Generalization (0 e
         language: "en",
       }
     );
-    assert.ok(missingReply.includes("does not mean admission was impossible"));
+    assert.ok(missingReply.includes("does not establish that no allotment occurred or that admission was impossible"));
 
     assert.equal(externalCalls, 0, "Zero external LLM calls expected across all deterministic T03 paths");
   } finally {
