@@ -2,8 +2,8 @@
 
 - **Proposed Milestone ID:** `M11`
 - **Milestone Plan Status:** `OWNER_ACCEPTED` (accepted `2026-12-22`, baseline doc commit `89b6ebde09870f8fa2a23bc06c4b80ccb9705a25`)
-- **Milestone Execution Status:** `NOT_AUTHORIZED`
-- **Implementation Status:** `NOT_STARTED`
+- **Milestone Execution Status:** `M11-T01 = OWNER_ACCEPTED` (`7913f24c19448309efb93b1b06ca1b761262c0e3`); **`M11-T02 = AUTHORIZED / IN_PROGRESS`** (`feat/m11-t02-official-knowledge`); `M11-T03`–`M11-T07 = PLANNED / NOT_AUTHORIZED`
+- **Owner Implementation Priority Decision (`2026-12-22`):** **P0 mandatory implementation requirement for all ten confirmed M11 gaps** (`GAP-01`, `GAP-02`, `GAP-03`, `GAP-04A`, `GAP-04B`, `GAP-05`, `GAP-06`, `GAP-07`, `GAP-08`, `GAP-09`). No gap may be deferred as an optional enhancement; M11 acceptance requires verified closure of all ten gaps. Original T01 diagnostic severity ratings (`3` P0, `6` P1, `1` P2) and frozen T01 evaluation evidence are preserved unchanged for historical traceability.
 - **Document Date:** `2026-12-22`
 - **Verified Repository Baseline (`origin/main`):** `5c8934407d99f8b509520ca35513423257324295`
 - **Authoritative Product Contracts:** [Product Mission](../product/product_mission.md), [Student Journey V1](../product/student_journey_v1.md), [Student Input & Output V1](../product/student_input_output_v1.md), [Guidance Delivery Responsibility Model](../product/guidance_delivery_responsibility_model_v1.md), [M5 Contract Spec](m5_contract_spec_v1.md), [M8 Competitor & AI Guidance Review](m8_competitor_ai_guidance_review_v1.md), [M10 Final Conversation Acceptance Report](m10_final_conversation_acceptance_report_v1.md).
@@ -60,8 +60,8 @@ M11 follows the project's established single-cycle task workflow:
 
 | Task ID | Title | Depends On | Primary Output | Status |
 | --- | --- | --- | --- | --- |
-| `M11-T01` | Domain Research and Baseline Assessment | Owner authorization of M11-T01 | 40-turn multilingual domain benchmark + baseline gap report | `PLANNED / NOT_AUTHORIZED` |
-| `M11-T02` | Official TNEA Knowledge Enrichment | `M11-T01` (OWNER_ACCEPTED) | Verified bilingual procedural, financial, eligibility & post-allotment knowledge cards | `PLANNED / NOT_AUTHORIZED` |
+| `M11-T01` | Domain Research and Baseline Assessment | Owner authorization of M11-T01 | 40-turn multilingual domain benchmark + baseline gap report | `OWNER_ACCEPTED` |
+| `M11-T02` | Official TNEA Knowledge Enrichment | `M11-T01` (OWNER_ACCEPTED) | Verified bilingual procedural, financial, eligibility & post-allotment knowledge cards | `AUTHORIZED / IN_PROGRESS (P0)` |
 | `M11-T03` | Governed Admission Data Integration | `M11-T01` (OWNER_ACCEPTED) | Deterministic multi-year/multi-round/7.5% retrieval & structured grounding payload | `PLANNED / NOT_AUTHORIZED` |
 | `M11-T04` | College and Branch Comparison | `M11-T02`, `M11-T03` (OWNER_ACCEPTED) | Neutral evidence-backed college/branch comparison including Regular/Aided/SS distinctions | `PLANNED / NOT_AUTHORIZED` |
 | `M11-T05` | Practical Counselling Decision Support | `M11-T02`, `M11-T03` (OWNER_ACCEPTED) | Situation-specific counselling guidance, affordability awareness, shortlist/order review & pathway awareness | `PLANNED / NOT_AUTHORIZED` |

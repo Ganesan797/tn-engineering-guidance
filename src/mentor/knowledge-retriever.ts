@@ -1,6 +1,7 @@
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import { getCounsellingGuidance } from "../m5/counselling-guidance.ts";
 import { detectBlockedRequest, minimizeQuestionText } from "./policy.ts";
+import { OFFICIAL_TNEA_KNOWLEDGE } from "./official-tnea-knowledge.ts";
 import { routeMentorRequest } from "./router.ts";
 import type { BoundedExplanationContext, MentorIntent } from "./types.ts";
 
@@ -334,6 +335,54 @@ function buildTinyT07ACorpus(): readonly GovernedKnowledgeItem[] {
         "CSE covers core computing theory, systems, algorithms, and software; IT focuses on enterprise software, networking, and applied systems; AI & Data Science focuses on machine learning, statistics, and data engineering. Choice depends on your syllabus interest rather than branch ranking.",
       supersedes: null,
     },
+    ...OFFICIAL_TNEA_KNOWLEDGE.map((unit): GovernedKnowledgeItem => {
+      const sourceType: KnowledgeSourceType =
+        unit.knowledgeId === "K03" || unit.knowledgeId === "K06" || unit.knowledgeId === "K07"
+          ? "GOVT_ORDER_OR_ACT"
+          : "OFFICIAL_BROCHURE";
+      const scope: KnowledgeScope =
+        unit.knowledgeId === "K03"
+          ? "RESERVATION"
+          : unit.knowledgeId === "K04" || unit.knowledgeId === "K12"
+          ? "PROCESS"
+          : "PRACTICAL_FACT";
+      return {
+        knowledgeId: `m11-t02-${unit.knowledgeId.toLowerCase()}-2026`,
+        factFamily: `M11_T02_${unit.knowledgeId}`,
+        title: `${unit.knowledgeId}: ${unit.topic}`,
+        sourceType,
+        officialSourceId: unit.sourceId,
+        yearClassification: "YEAR_SCOPED",
+        effectiveYear: 2026,
+        entityScope: "GLOBAL",
+        entityId: "GLOBAL",
+        scope,
+        language: "bilingual",
+        topic: unit.intent,
+        queryAliases: unit.queryAliases,
+        provenance: {
+          sourceId: "src/mentor/official-tnea-knowledge.ts",
+          sourceType,
+          sourceName: `${unit.clauseReference} (${unit.sourceId})`,
+          sourceReference: unit.sourceUrl,
+          publisher: unit.issuingAuthority,
+          publicationDate: "2026-05-01",
+          officialOrExplanatory: "OFFICIAL",
+          pageOrSection: unit.clauseReference,
+        },
+        governanceState: "APPROVED",
+        governanceUse: "GOVERNED_FACTUAL",
+        reviewMetadata: {
+          reviewedBy: "Project Owner",
+          reviewedAt: "2026-12-22",
+          expiresOrReviewAfter: "2026-12-31",
+          reviewedVersion: "m11-t02-v1",
+          reviewedDate: "2026-12-22",
+        },
+        content: `${unit.en} [${unit.sourceId}: ${unit.clauseReference}]`,
+        supersedes: null,
+      };
+    }),
   ]);
 }
 

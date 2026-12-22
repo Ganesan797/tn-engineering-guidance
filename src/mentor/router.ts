@@ -3,6 +3,7 @@ import { getCounsellingGuidance } from "../m5/counselling-guidance.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import { matchCanonicalFaq } from "./faq-registry.ts";
+import { getOfficialKnowledgeText } from "./official-tnea-knowledge.ts";
 import { detectBlockedRequest } from "./policy.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { BoundedExplanationContext, MentorRequest, MentorRouteType } from "./types.ts";
@@ -265,14 +266,17 @@ export function routeMentorRequest(
     };
   }
 
-  // 4c. TN State welfare schemes (Tamil Pudhalvan / Pudhumai Penn) -> honest scheme-verification notice
-  if (/(?:tamil\s*pudhalvan|pudhumai\s*penn|தமிழ்\s*புதல்வன்|புதுமைப்\s*பெண்)/i.test(question)) {
+  // 4c. TN State welfare schemes (Tamil Pudhalvan / Pudhumai Penn) -> verified scheme facts + honest individual verification notice
+  const mentionsPudhumai = /(?:pudhumai\s*penn|புதுமைப்\s*பெண்)/i.test(question);
+  const mentionsPudhalvan = /(?:tamil\s*pudhalvan|தமிழ்\s*புதல்வன்)/i.test(question);
+  if (mentionsPudhumai || mentionsPudhalvan) {
+    const parts: string[] = [];
+    if (mentionsPudhumai) parts.push(getOfficialKnowledgeText("K08", lang));
+    if (mentionsPudhalvan) parts.push(getOfficialKnowledgeText("K09", lang));
     return {
       route: "INSUFFICIENT_EVIDENCE",
       insufficientReason: "UNSUPPORTED_FACT_DOMAIN",
-      canonicalAnswer: ta
-        ? "தமிழ் புதல்வன் மற்றும் புதுமைப் பெண் போன்ற அரசின் மாத உதவித்தொகைத் திட்டங்களின் தனிப்பட்ட தகுதி, Std 6–12 பள்ளிச் சான்று மற்றும் கல்லூரிப் பொருத்தம் ஆகியவற்றை இந்த வழிகாட்டி உறுதிப்படுத்தாது. நடப்புத் திட்ட விதிகளையும் உங்கள் தகுதியையும் அரசின் அதிகாரப்பூர்வ அறிவிப்பு மற்றும் சேரும் கல்லூரியின் உதவித்தொகைப் பிரிவு மூலம் சரிபார்க்கவும்."
-        : "Individual eligibility and institution coverage for Tamil Nadu monthly assistance schemes such as Tamil Pudhalvan and Pudhumai Penn (including Std 6–12 school verification rules) cannot be verified by this pilot. Check current Tamil Nadu Government guidelines and confirm directly with the college's scholarship nodal officer.",
+      canonicalAnswer: parts.join("\n\n"),
     };
   }
 

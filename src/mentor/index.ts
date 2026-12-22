@@ -71,6 +71,7 @@ export * from "./context-resolver.ts";
 export * from "./router.ts";
 export * from "./mock-provider.ts";
 export * from "./faq-registry.ts";
+export * from "./official-tnea-knowledge.ts";
 export * from "./output-validator.ts";
 export * from "./gemini-staging-provider.ts";
 export * from "./conversation-state.ts";
