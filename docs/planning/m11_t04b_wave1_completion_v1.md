@@ -5,7 +5,7 @@
 - **Branch:** `feat/m11-t04b-college-intelligence`
 - **Baseline SHA:** `c342be4549462ab56f9662c06384e6b2e65f179d`
 - **Date:** `2026-12-23`
-- **Status:** `READY_FOR_WAVE_1_ACCEPTANCE` (Waves 2–3, `M11-T05`, merge, and deployment NOT started; `docs/planning/m11_held_out_benchmark_v1.json` untouched/unread)
+- **Status:** `ACCEPT_WITH_DOCUMENTED_SOURCE_LIMITATIONS` (Wave 1 accepted by owner; superseded as latest consolidated report by [`m11_t04b_final_verification_v1.md`](m11_t04b_final_verification_v1.md). `docs/planning/m11_held_out_benchmark_v1.json` untouched/unread.)
 
 ---
 

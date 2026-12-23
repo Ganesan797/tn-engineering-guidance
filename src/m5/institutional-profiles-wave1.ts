@@ -19,7 +19,13 @@
 // @ts-expect-error Node built-in types are not installed in this offline project.
 import { createHash } from "node:crypto";
 import { getApprovedCollegeFields, normalizeAutonomyStatus } from "../m4/approved-college-fields.ts";
-import { WAVE_1_COLLEGE_CODES } from "./institutional-cohort.ts";
+import {
+  COHORT_100_EXTRA_SOURCES,
+  WAVE_23_SEEDS,
+  WAVE_23_SOURCE_GAPS,
+  type Wave23CollegeSeed,
+} from "./institutional-profiles-cohort100.ts";
+import { WAVE_1_COLLEGE_CODES, WAVE_3_CUMULATIVE_CODES } from "./institutional-cohort.ts";
 import type {
   BilingualText,
   ClaimVerificationStatus,
@@ -83,6 +89,7 @@ export const WAVE_1_SOURCE_MANIFEST: InstitutionalSourceManifest = Object.freeze
     makeSource("SRC-AU-NIRF-2026", "Ministry of Education / NIRF DCS (Self-Submitted by Anna University)", "Anna University Engineering NIRF'2026 DCS Submission (IR-E-U-0439)", "https://www.annauniv.edu/NIRF/Engineering_Anna%20University_09.03.2026.pdf", "REGULATORY_SUBMITTED", "2024-25", "ANNUAL", "4bb840665097420a07517df613c7067f6e9f87a4131052489ae241c5a214c80d", "University-wide combined UG 4-yr across CEG/ACT/SAP/MIT; cross-checked against NIRF'2025 (1d66be253e9f) and NIRF'2024 (41d2a2541ed3)."),
     makeSource("SRC-AU-MD-2025", "Anna University, Chennai", "Anna University AICTE Mandatory Disclosure 2024-25", "https://www.annauniv.edu/pdf/MandatoryDisclosure_2024-25.pdf", "INSTITUTION_REPORTED", "2024-25", "ANNUAL", "1a5e3df662578fefe449721d05d25393156502c0e5cc1b9fae94ace9aeaa50fe"),
     makeSource("SRC-CEG-FEE-2025", "Dean, College of Engineering Guindy, Anna University", "CEG B.E./B.Tech Fee & Hostel Structure 2025-26", "https://www.annauniv.edu/pdf/CEG_UG_Fee_Structure.pdf", "INSTITUTION_REPORTED", "2025-26", "ANNUAL", "0ed9cdd85879730ee8f21125fe62bf340306422dbfd3224843a604ba5112cd19", "Primary official PDF (4 pages); semester fees on p. 2, hostel fees & deposits on p. 3."),
+    makeSource("SRC-MIT-FEE-2025", "Dean, Madras Institute of Technology Campus, Anna University", "MIT B.E./B.Tech Regular & SS Fee Structure 2025-26", "https://www.annauniv.edu/pdf/MIT_UG_Fee_Structure.pdf", "INSTITUTION_REPORTED", "2025-26", "ANNUAL", "6fafed47742985e30aeeaf0f5a6dd558ef6cef299630149bd0f37ccd2daca786", "Scanned official PDF (4 pages, signed 15/5/25) visually transcribed & arithmetic-verified: Regular p. 2 (AE vs Other), Self-Supporting p. 3."),
     makeSource("SRC-REC-MD-2025", "Rajalakshmi Engineering College, Thandalam", "REC AICTE Mandatory Disclosure", "http://docs.rajalakshmi.org/u/Mandatory_Disclosure.pdf", "INSTITUTION_REPORTED", "2025-26", "ANNUAL", "9d56909cdca04db84c0bc567e438046fce159bcb25082f1a217a62ecb191b118", "Primary official PDF (26 pages); state-approved govt quota & fixed fee details on p. 5."),
     makeSource("SRC-CIT-BROCHURE-2026", "Coimbatore Institute of Technology", "CIT B.E./B.Tech Admission Brochure 2026", "https://cit.edu.in/uploads/generalfiles/1770898826_BE_Brochure_2026-compressed.pdf", "INSTITUTION_REPORTED", "2026-27", "ANNUAL", "be68d8a2249dd1188bea5d2287cadb749a6e0b5a6df42a555370d48a76484c0d", "Primary official brochure (8 pages); history, 6 CoEs, NBA programmes, and student clubs on pp. 2-3."),
     makeSource("SRC-PSGITECH-NIRF-2026", "Ministry of Education / NIRF DCS (Self-Submitted by PSG iTech)", "PSG iTech Engineering NIRF'2026 DCS Submission (IR-E-C-50605)", "https://www.psgitech.ac.in/", "REGULATORY_SUBMITTED", "2024-25", "ANNUAL", "c5d183f2ee20a1c92472cfee07297085b44819775ec0de7f4d702da56bb3f6df"),
@@ -124,8 +131,12 @@ export type SourceGapCode =
   | "SITE_ERROR_OR_TIMEOUT"
   | "NO_PDF_LINK_ON_PROBED_PAGE"
   | "SCANNED_IMAGE_PDF_NEEDS_OCR"
+  | "NO_AMOUNT_IN_PUBLISHED_NOTICE"
+  | "NON_ENGINEERING_NIRF_PDF"
+  | "INACCESSIBLE_SSL"
   | "NOT_PUBLISHED_IN_CHECKED_DOCS"
-  | "NOT_YET_COLLECTED";
+  | "NOT_YET_COLLECTED"
+  | string;
 
 export interface SourceGapRecord {
   readonly collegeCode: string;
@@ -139,8 +150,7 @@ export interface SourceGapRecord {
  * inaccessible, image-scanned, or unpublished primary documents.
  */
 export const WAVE_1_SOURCE_GAP_REGISTRY: readonly SourceGapRecord[] = Object.freeze([
-  { collegeCode: "4", dimension: "feeStructures", gapCode: "SCANNED_IMAGE_PDF_NEEDS_OCR", note: "MIT_UG_Fee_Structure.pdf downloaded (650 KB, SHA-256 6fafed477429) but contains scanned images with no embedded text layer." },
-  { collegeCode: "2007", dimension: "feeStructures", gapCode: "SCANNED_IMAGE_PDF_NEEDS_OCR", note: "1796267806_26-27_Even_Sem_Fees_Circular.pdf downloaded (419 KB, SHA-256 1fe73bd43a08) but contains scanned image with no embedded text layer." },
+  { collegeCode: "2007", dimension: "feeStructures", gapCode: "NO_AMOUNT_IN_PUBLISHED_NOTICE", note: "1796267806_26-27_Even_Sem_Fees_Circular.pdf (dated 02.12.2026, SHA-256 1fe73bd43a08) visually verified: deadline-only payment notice pointing to student login portal https://portal.cit.edu.in/mob; zero rupee fee amounts published." },
   { collegeCode: "2006", dimension: "placementCohorts", gapCode: "INACCESSIBLE_SSL_DH_KEY_TOO_SMALL", note: "psgtech.edu returned TLS DH_KEY_TOO_SMALL under default OpenSSL 3; nirfindia.org returned HTTP 403. Both blocks honored." },
   { collegeCode: "2005", dimension: "placementCohorts", gapCode: "NO_PDF_LINK_ON_PROBED_PAGE", note: "gct.ac.in/nirf returned HTTP 404 (only nirf-2017 linked); nirfindia.org returned HTTP 403." },
   { collegeCode: "1013", dimension: "placementCohorts", gapCode: "SITE_ERROR_OR_TIMEOUT", note: "AUCEV domain returned probe error/no PDF links; nirfindia.org returned HTTP 403." },
@@ -268,7 +278,7 @@ interface VerifiedSeed {
 }
 
 function auUniversityPlacementClaims(collegeCode: string): Array<GovernedClaim<PlacementOutcomeCohort>> {
-  const note = "Anna University NIRF'2026 DCS (IR-E-U-0439) combined UG 4-yr across all university departments (CEG, ACT, SAP, MIT) — NOT campus-isolated.";
+  const note = "Anna University NIRF'2026 DCS (IR-E-U-0439) university-wide combined UG 4-yr across CEG, ACT, SAP, and MIT — NOT campus-isolated; never attribute to an individual campus.";
   const lim = [
     "NIRF DCS regulatory submission (self-submitted by Anna University) combines CEG, ACT, SAP, and MIT campuses together.",
     "Not department-specific and does not guarantee individual placement outcomes.",
@@ -356,6 +366,77 @@ const VERIFIED_WAVE_1_SEEDS: Readonly<Record<string, VerifiedSeed>> = Object.fre
     establishedYear: ["SRC-MIT-OFFICIAL", 1949, "MIT official about/history page"],
     history: ["SRC-MIT-OFFICIAL", { ta: "1949-இல் திரு. C. ராஜம் அவர்களால் குரோம்பேட்டையில் நிறுவப்பட்டது; 1978-இல் அண்ணா பல்கலைக்கழகத்துடன் இணைக்கப்பட்டது.", en: "Founded in 1949 at Chromepet by Shri C. Rajam and integrated into Anna University in 1978." }, "MIT official history page"],
     placement: auUniversityPlacementClaims("4"),
+    fees: [
+      instClaim<FeeStructureRecord>(
+        "W1-4-FEE-REG-AE-2025",
+        "4",
+        "SRC-MIT-FEE-2025",
+        "PDF p. 2 (B.E. Aeronautical Engg. Other than FG column, semester fee annualized ×2)",
+        {
+          programmeCode: "AE",
+          uniformAcrossAllVariants: false,
+          fundingVariant: "REGULAR",
+          academicYear: "2025-26",
+          currency: "INR",
+          period: "PER_YEAR",
+          tuitionInr: 16000,
+          additionalInstitutionalFeesInr: 20400,
+          hostelFeeInr: null,
+          messExpenseInr: null,
+          feeBasis: "GOVERNMENT_OR_UNIVERSITY_ORDER",
+          applicableSchemesNote: "MIT Regular Aeronautical Engg. (2025-26 signed circular p. 2): ₹8,000/sem tuition + ₹10,200/sem other recurring (Total-III ₹18,200/sem). Admission-time one-time ₹9,800 + refundable deposit ₹7,000 separate (Grand Total ₹35,000; FG ₹27,000; SC/ST/SCA ₹27,000; Differently Abled ₹11,900).",
+        },
+        ["Visually transcribed & arithmetic-verified from signed scanned MIT 2025-26 PDF p. 2; verify whether 2026-27 revision applies."],
+        "PROGRAMME",
+        "AE"
+      ),
+      instClaim<FeeStructureRecord>(
+        "W1-4-FEE-REG-OTHER-2025",
+        "4",
+        "SRC-MIT-FEE-2025",
+        "PDF p. 2 (Other Regular Branches Other than FG column, semester fee annualized ×2)",
+        {
+          programmeCode: "ALL_UG_REGULAR_OTHER",
+          uniformAcrossAllVariants: false,
+          fundingVariant: "REGULAR",
+          academicYear: "2025-26",
+          currency: "INR",
+          period: "PER_YEAR",
+          tuitionInr: 12000,
+          additionalInstitutionalFeesInr: 18400,
+          hostelFeeInr: null,
+          messExpenseInr: null,
+          feeBasis: "GOVERNMENT_OR_UNIVERSITY_ORDER",
+          applicableSchemesNote: "MIT Regular non-Aeronautical branches (2025-26 signed circular p. 2): ₹6,000/sem tuition + ₹9,200/sem other recurring (Total-III ₹15,200/sem). Admission-time one-time ₹9,800 + refundable deposit ₹7,000 separate (Grand Total ₹32,000; FG ₹26,000; SC/ST/SCA ₹26,000; Differently Abled ₹11,900).",
+        },
+        ["Visually transcribed & arithmetic-verified from signed scanned MIT 2025-26 PDF p. 2; verify whether 2026-27 revision applies."],
+        "INSTITUTION",
+        null
+      ),
+      instClaim<FeeStructureRecord>(
+        "W1-4-FEE-SS-2025",
+        "4",
+        "SRC-MIT-FEE-2025",
+        "PDF p. 3 (Self-Supporting Other than FG column, semester fee annualized ×2)",
+        {
+          programmeCode: "ALL_UG_SELF_SUPPORTING",
+          uniformAcrossAllVariants: false,
+          fundingVariant: "SELF_SUPPORTING",
+          academicYear: "2025-26",
+          currency: "INR",
+          period: "PER_YEAR",
+          tuitionInr: 29600,
+          additionalInstitutionalFeesInr: 20400,
+          hostelFeeInr: null,
+          messExpenseInr: null,
+          feeBasis: "GOVERNMENT_OR_UNIVERSITY_ORDER",
+          applicableSchemesNote: "MIT Self-Supporting TN General (2025-26 signed circular p. 3): ₹14,800/sem tuition + ₹10,200/sem other recurring (Total-III ₹25,000/sem). Admission-time one-time ₹9,800 + refundable deposit ₹7,000 separate (Grand Total ₹41,800; FG ₹27,000; SC/ST/SCA PMSS ≤₹2.5L ₹11,900).",
+        },
+        ["Visually transcribed & arithmetic-verified from signed scanned MIT 2025-26 PDF p. 3; verify whether 2026-27 revision applies."],
+        "INSTITUTION",
+        null
+      ),
+    ],
     accreditation: [
       { id: "W1-4-NBA-EI", sourceId: "SRC-AU-MD-2025", locator: "PDF p. 4, NBA table (AU-UD-MIT)", body: "NBA", grade: "Accredited (Tier-I)", cycle: "AY 2022-23 to 2027-28", programmeCode: "EI", validUntil: "2028-06-30" },
       { id: "W1-4-NBA-EC", sourceId: "SRC-AU-MD-2025", locator: "PDF p. 4, NBA table (AU-UD-MIT)", body: "NBA", grade: "Accredited (Tier-I)", cycle: "AY 2023-24 to 2028-29", programmeCode: "EC", validUntil: "2029-06-30" },
@@ -366,7 +447,7 @@ const VERIFIED_WAVE_1_SEEDS: Readonly<Record<string, VerifiedSeed>> = Object.fre
       { id: "W1-4-NBA-PR", sourceId: "SRC-AU-MD-2025", locator: "PDF p. 4, NBA table (AU-UD-MIT)", body: "NBA", grade: "Accredited", cycle: "AY 2023-24 to 2025-26", programmeCode: "PR", validUntil: "2026-06-30", notes: ["Validity ended 2026-06-30; renewal status requires verification."] },
     ],
     extraLimitations: [
-      { ta: "தகவல் கையேட்டில் பல இணையதள முகவரிகள் இணைந்திருப்பதால் (MULTI_URL_UNSPLIT) அதிகாரப்பூர்வ தனி URL மனிதச் சரிபார்ப்பிற்கு நிறுத்திவைக்கப்பட்டுள்ளது. MIT_UG_Fee_Structure.pdf ஸ்கேன் செய்யப்பட்ட படமாக இருப்பதால் OCR மூலம் இன்னும் சரிபார்க்கப்படவில்லை.", en: "Official booklet website field contains unsplit URLs (MULTI_URL_UNSPLIT); single canonical href awaits formal verification. MIT_UG_Fee_Structure.pdf is a scanned image PDF awaiting OCR extraction." },
+      { ta: "தகவல் கையேட்டில் பல இணையதள முகவரிகள் இணைந்திருப்பதால் (MULTI_URL_UNSPLIT) அதிகாரப்பூர்வ தனி URL மனிதச் சரிபார்ப்பிற்கு நிறுத்திவைக்கப்பட்டுள்ளது.", en: "Official booklet website field contains unsplit URLs (MULTI_URL_UNSPLIT); single canonical href awaits formal verification." },
     ],
   },
   "5": {
@@ -463,7 +544,7 @@ const VERIFIED_WAVE_1_SEEDS: Readonly<Record<string, VerifiedSeed>> = Object.fre
       },
     ],
     hostel: ["SRC-CIT-OFFICIAL", { boysAvailable: true, girlsAvailable: true, note: { ta: "மாணவர்கள் மற்றும் மாணவிகளுக்கு வளாக விடுதி வசதிகள் உள்ளன.", en: "On-campus hostel accommodation reported for boys and girls." } }, "CIT official facilities page"],
-    extraLimitations: [{ ta: "2026-27 Even Sem கட்டணச் சுற்றறிக்கை PDF ஸ்கேன் செய்யப்பட்ட படமாக இருப்பதால் OCR மூலம் இன்னும் சரிபார்க்கப்படவில்லை.", en: "Downloaded 2026-27 Even Sem fee circular PDF is a scanned image awaiting OCR extraction." }],
+    extraLimitations: [{ ta: "2026-27 Even Sem கட்டணச் சுற்றறிக்கை (02.12.2026) கட்டணத் தேதி அறிவிப்பு மட்டுமே; ரூபாய் கட்டண எண்கள் portal.cit.edu.in/mob உள்நுழைவுக்குப் பின் மட்டுமே உள்ளன.", en: "2026-27 Even Sem circular (02.12.2026) is a payment-deadline notice only; actual rupee fee amounts require login to portal.cit.edu.in/mob." }],
   },
   "2377": {
     establishedYear: ["SRC-PSGITECH-OFFICIAL", 2014, "PSG iTech official about page"],
@@ -638,10 +719,180 @@ export const WAVE_1_INSTITUTIONAL_PROFILES: ReadonlyMap<string, GovernedInstitut
   WAVE_1_COLLEGE_CODES.map((code) => [code, buildWave1Profile(code)])
 );
 
+export const ALL_100_SOURCE_MANIFEST: InstitutionalSourceManifest = Object.freeze({
+  manifestVersion: "M11-T04B-manifest-v1",
+  generatedAt: RETRIEVED_DATE,
+  containsSyntheticFixtures: false,
+  entries: Object.freeze([
+    ...WAVE_1_SOURCE_MANIFEST.entries,
+    ...COHORT_100_EXTRA_SOURCES,
+  ]),
+});
+
+const ALL_SOURCE_BY_ID = new Map(ALL_100_SOURCE_MANIFEST.entries.map((e) => [e.sourceId, e]));
+
+function instClaimAny<T>(
+  claimId: string,
+  collegeCode: string,
+  sourceId: string,
+  sourceLocator: string,
+  value: T,
+  limitations: readonly string[],
+  scope: GovernedClaim<T>["scope"] = "INSTITUTION",
+  programmeCode: string | null = null,
+  validUntil: string | null = null
+): GovernedClaim<T> {
+  const src = ALL_SOURCE_BY_ID.get(sourceId)!;
+  const expiredByDate = validUntil !== null && validUntil < RETRIEVED_DATE;
+  const status: ClaimVerificationStatus = expiredByDate
+    ? "EXPIRED_NEEDS_REFRESH"
+    : src.authorityTier === "GOVT_VERIFIED"
+      ? "VERIFIED_APPROVED"
+      : "VERIFIED_WITH_SCOPE_LIMIT";
+  return {
+    claimId,
+    collegeCode,
+    programmeCode,
+    scope,
+    value,
+    sourceId: src.sourceId,
+    sourceAuthority: src.sourceAuthority,
+    sourceTitle: src.sourceTitle,
+    officialUrl: src.officialUrl,
+    sourceLocator,
+    publicationDate: src.publicationDate,
+    applicableYear: src.applicableYear,
+    authorityTier: src.authorityTier,
+    verificationStatus: status,
+    validUntil,
+    lastVerifiedAt: RETRIEVED_DATE,
+    limitations,
+  };
+}
+
+function buildWave23Profile(seed: Wave23CollegeSeed): GovernedInstitutionalProfile {
+  const code = seed.collegeCode;
+  const base = createEmptyInstitutionalProfile(code);
+  const autonomyValidity = buildAutonomyClaimFromM4(code);
+  const portalSid = `SRC-W${seed.wave}-${code}-OFFICIAL`;
+
+  const establishedYear = seed.estYear && ALL_SOURCE_BY_ID.has(portalSid)
+    ? instClaimAny(`W${seed.wave}-${code}-EST`, code, portalSid, seed.estUrl ?? seed.officialUrl, seed.estYear, ["Extracted from official institutional homepage/subpage; verify against official history document."])
+    : null;
+
+  const accreditation = seed.naacGrade && ALL_SOURCE_BY_ID.has(portalSid)
+    ? [
+        instClaimAny(
+          `W${seed.wave}-${code}-NAAC`,
+          code,
+          portalSid,
+          seed.naacUrl ?? seed.officialUrl,
+          { body: "NAAC" as const, gradeOrStatus: seed.naacGrade, cycleOrTier: null, programmeCode: null },
+          ["Institution-reported on official website; verify live accreditation cycle & validity on naac.gov.in."]
+        ),
+      ]
+    : [];
+
+  const hostelInfo = seed.hostelUrl && ALL_SOURCE_BY_ID.has(portalSid)
+    ? instClaimAny(
+        `W${seed.wave}-${code}-HOSTEL`,
+        code,
+        portalSid,
+        seed.hostelUrl,
+        {
+          boysAvailable: null,
+          girlsAvailable: null,
+          note: {
+            ta: "அதிகாரப்பூர்வ இணையதளத்தில் தனி விடுதிப் பக்கம் உள்ளது; ஆண்/பெண் விடுதி இருப்பு மற்றும் கட்டணத்தை நேரடியாகச் சரிபார்க்கவும்.",
+            en: "Dedicated official hostel page detected on college website; confirm boys/girls availability and current fees directly.",
+          },
+        },
+        ["Presence of official hostel page verified; gender-wise capacity and fees require direct confirmation."]
+      )
+    : null;
+
+  const placementCohorts = (seed.placements ?? []).map((p) =>
+    instClaimAny<PlacementOutcomeCohort>(
+      `W${seed.wave}-${code}-PL-${p.reportingYear}`,
+      code,
+      seed.placementSourceId!,
+      `PDF p. 1, UG [4 Years Program(s)] Placement & Higher Studies (${p.reportingYear})`,
+      {
+        cohortScope: "INSTITUTION_UG_4YR",
+        reportingYear: p.reportingYear,
+        programmeCode: null,
+        departmentName: null,
+        graduatingStudentCount: p.graduating,
+        placedStudentCount: p.placed,
+        medianSalaryInrPerYear: p.medianInr,
+        medianSalaryUnit: "INR_PER_YEAR",
+        higherStudyCount: p.higherStudy,
+        sourceNote: p.sourceNote,
+      },
+      p.limitations
+    )
+  );
+
+  const feeStructures = (seed.fees ?? []).map((f) =>
+    instClaimAny<FeeStructureRecord>(
+      f.id,
+      code,
+      f.sourceId,
+      f.locator,
+      {
+        programmeCode: f.programmeCode,
+        uniformAcrossAllVariants: false,
+        fundingVariant: f.fundingVariant,
+        academicYear: f.academicYear,
+        currency: "INR",
+        period: "PER_YEAR",
+        tuitionInr: f.tuitionInr,
+        additionalInstitutionalFeesInr: f.additionalInstitutionalFeesInr,
+        hostelFeeInr: f.hostelFeeInr,
+        messExpenseInr: f.messExpenseInr,
+        feeBasis: f.feeBasis,
+        applicableSchemesNote: f.applicableSchemesNote,
+      },
+      f.limitations,
+      "INSTITUTION",
+      null,
+      f.validUntil
+    )
+  );
+
+  return {
+    ...base,
+    establishedYear,
+    autonomyValidity,
+    hostelInfo,
+    accreditation,
+    placementCohorts,
+    feeStructures,
+    knownLimitations: [...STANDARD_LIMITATIONS],
+  };
+}
+
+const ALL_PROFILES_MAP = new Map<string, GovernedInstitutionalProfile>();
+for (const [code, prof] of WAVE_1_INSTITUTIONAL_PROFILES.entries()) {
+  ALL_PROFILES_MAP.set(code, prof);
+}
+for (const seed of WAVE_23_SEEDS) {
+  ALL_PROFILES_MAP.set(seed.collegeCode, buildWave23Profile(seed));
+}
+
+export const ALL_100_INSTITUTIONAL_PROFILES: ReadonlyMap<string, GovernedInstitutionalProfile> = ALL_PROFILES_MAP;
+
+export const ALL_100_SOURCE_GAP_REGISTRY: readonly SourceGapRecord[] = Object.freeze([
+  ...WAVE_1_SOURCE_GAP_REGISTRY,
+  ...WAVE_23_SOURCE_GAPS,
+]);
+
 export function getGovernedInstitutionalProfile(collegeCode: string): GovernedInstitutionalProfile | null {
-  return WAVE_1_INSTITUTIONAL_PROFILES.get(collegeCode) ?? null;
+  return ALL_100_INSTITUTIONAL_PROFILES.get(collegeCode) ?? null;
 }
 
 export function getSourceGapNotes(collegeCode: string): readonly SourceGapRecord[] {
-  return WAVE_1_SOURCE_GAP_REGISTRY.filter((g) => g.collegeCode === collegeCode);
+  return ALL_100_SOURCE_GAP_REGISTRY.filter((g) => g.collegeCode === collegeCode);
 }
+
+export const COHORT_100_EXPECTED_COUNT = WAVE_3_CUMULATIVE_CODES.length;

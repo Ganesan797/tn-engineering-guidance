@@ -11,8 +11,8 @@ import {
   WAVE_3_CUMULATIVE_CODES,
 } from "../src/m5/institutional-cohort.ts";
 import {
-  WAVE_1_INSTITUTIONAL_PROFILES,
-  WAVE_1_SOURCE_MANIFEST,
+  ALL_100_INSTITUTIONAL_PROFILES,
+  ALL_100_SOURCE_MANIFEST,
 } from "../src/m5/institutional-profiles-wave1.ts";
 import {
   INSTITUTIONAL_DIMENSION_KEYS,
@@ -29,7 +29,7 @@ const asOf = new Date().toISOString().slice(0, 10);
 const codes =
   wave === 3 ? WAVE_3_CUMULATIVE_CODES : wave === 2 ? WAVE_2_CUMULATIVE_CODES : WAVE_1_COLLEGE_CODES;
 
-const manifestResult = validateSourceManifest(WAVE_1_SOURCE_MANIFEST);
+const manifestResult = validateSourceManifest(ALL_100_SOURCE_MANIFEST);
 let errors = manifestResult.valid ? 0 : manifestResult.issues.length;
 const totalsByStatus: Record<string, number> = {};
 const perDimension: Record<string, Record<string, number>> = {};
@@ -39,8 +39,8 @@ for (const key of INSTITUTIONAL_DIMENSION_KEYS) {
 
 const rowsOut = [];
 for (const code of codes) {
-  const profile = WAVE_1_INSTITUTIONAL_PROFILES.get(code) ?? createEmptyInstitutionalProfile(code);
-  const vr = validateInstitutionalProfile(profile, WAVE_1_SOURCE_MANIFEST, asOf);
+  const profile = ALL_100_INSTITUTIONAL_PROFILES.get(code) ?? createEmptyInstitutionalProfile(code);
+  const vr = validateInstitutionalProfile(profile, ALL_100_SOURCE_MANIFEST, asOf);
   if (!vr.valid) errors += vr.issues.filter((i) => i.severity === "ERROR").length;
   const matrix = buildFieldCoverageMatrix(profile, asOf);
   const summary: Record<string, string> = {};

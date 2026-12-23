@@ -279,7 +279,7 @@ export function assessInstitutionalEvidence(
     const medianStr = latest.medianSalaryInrPerYear !== null ? formatInrCompact(latest.medianSalaryInrPerYear) : (ta ? "இல்லை" : "N/A");
     const isAuCombined = ["1", "2", "3", "4"].includes(collegeCode);
     const scopeNote = isAuCombined
-      ? ta ? "AU 4-வளாகக் கூட்டுத் தரவு" : "AU combined across CEG/ACT/SAP/MIT"
+      ? ta ? "AU 4-வளாகக் கூட்டுத் தரவு — தனி வளாகத் தரவு அல்ல" : "AU university-wide combined (CEG/ACT/SAP/MIT) — NOT campus-isolated"
       : ta ? "கல்லூரி-அளவில்" : "institution-wide";
     parts.push(
       ta
@@ -292,20 +292,40 @@ export function assessInstitutionalEvidence(
 
   // Verified annual fees
   const activeFees = prof.feeStructures.filter((c) => isClaimActiveForDisplay(c, asOfIsoDate) && c.value);
+  const expiredFees = prof.feeStructures.filter(
+    (c) => c.verificationStatus === "EXPIRED_NEEDS_REFRESH" || isClaimExpired(c, asOfIsoDate)
+  );
   const conflictedFees = prof.feeStructures.filter((c) => c.verificationStatus === "CONFLICT_HELD");
   if (conflictedFees.length > 0) {
     conflictedItems.push(ta ? "கட்டணத் தரவு (முரண்பாடு)" : "fee circular (conflicting figures)");
   }
+  if (expiredFees.length > 0 && activeFees.length === 0) {
+    expiredItems.push(
+      ta
+        ? `பழைய கட்டணச் சுற்றறிக்கை காலாவதியானது (${expiredFees.map((f) => f.value?.academicYear ?? "old").join("/")})`
+        : `historical fee circular expired/needs refresh (${expiredFees.map((f) => f.value?.academicYear ?? "old").join("/")})`
+    );
+  }
   if (activeFees.length > 0) {
     const feeParts = activeFees.map((f) => {
       const v = f.value!;
-      const label = v.fundingVariant === "SELF_SUPPORTING" ? (ta ? "SS" : "SS") : (ta ? "Regular/Govt" : "Regular/Govt");
+      const label =
+        v.programmeCode === "AE"
+          ? "Reg-AE"
+          : v.programmeCode === "ALL_UG_HOSTEL"
+            ? (ta ? "விடுதி" : "Hostel")
+            : v.fundingVariant === "SELF_SUPPORTING"
+              ? "SS"
+              : "Regular/Govt";
+      if (v.tuitionInr === null && v.hostelFeeInr !== null) {
+        return `${label} ${formatInrCompact(v.hostelFeeInr)}${v.messExpenseInr ? `+${formatInrCompact(v.messExpenseInr)} mess` : ""}/yr (${v.academicYear})`;
+      }
       const tui = v.tuitionInr !== null ? formatInrCompact(v.tuitionInr) : "N/A";
       const addl = v.additionalInstitutionalFeesInr !== null ? `+${formatInrCompact(v.additionalInstitutionalFeesInr)}` : "";
       return `${label} ${tui}${addl}/yr (${v.academicYear})`;
     });
     parts.push(ta ? `கட்டணம்: ${feeParts.join(" | ")}` : `Fees: ${feeParts.join(" | ")}`);
-  } else if (conflictedFees.length === 0) {
+  } else if (conflictedFees.length === 0 && expiredFees.length === 0) {
     missingItems.push(ta ? "கட்டணச் சுற்றறிக்கை" : "verified fee circular");
   }
 
@@ -947,11 +967,16 @@ export function buildCollegeBranchComparison(input: {
       if (a.assessment.conflictedItems.length > 0) reasons.push(...a.assessment.conflictedItems);
       if (a.assessment.missingItems.length > 0) reasons.push(...a.assessment.missingItems);
       if (a.gaps.length > 0 && a.assessment.missingItems.length > 0) {
-        const gapCodeLabel = a.gaps[0]!.gapCode === "SCANNED_IMAGE_PDF_NEEDS_OCR"
+        const gc = a.gaps[0]!.gapCode;
+        const gapCodeLabel = gc === "SCANNED_IMAGE_PDF_NEEDS_OCR"
           ? (ta ? "ஸ்கேன் PDF/OCR நிலுவை" : "scanned PDF awaiting OCR")
-          : a.gaps[0]!.gapCode === "INACCESSIBLE_SSL_DH_KEY_TOO_SMALL"
-            ? (ta ? "இணையதள TLS வரம்பு" : "official portal TLS restriction")
-            : (ta ? "முதன்மை PDF அணுகப்படவில்லை" : "primary PDF not yet accessible");
+          : gc === "NO_AMOUNT_IN_PUBLISHED_NOTICE"
+            ? (ta ? "அறிவிப்பில் கட்டண எண்கள் இல்லை (போர்டல் உள்நுழைவு)" : "published notice lists deadline only (portal login required)")
+            : gc === "INACCESSIBLE_SSL_DH_KEY_TOO_SMALL" || gc === "INACCESSIBLE_SSL"
+              ? (ta ? "இணையதள TLS வரம்பு" : "official portal TLS restriction")
+              : gc === "NON_ENGINEERING_NIRF_PDF"
+                ? (ta ? "பொறியியல் அல்லாத NIRF PDF மட்டுமே உள்ளது" : "only non-Engineering NIRF PDF published")
+                : (ta ? "முதன்மை PDF அணுகப்படவில்லை" : "primary PDF not yet accessible");
         reasons.push(gapCodeLabel);
       }
       return `${a.name} (${a.code}) [${a.assessment.state}]: ${reasons.join("; ")}`;

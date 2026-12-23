@@ -60,6 +60,11 @@ const VARIANT_CODE_TO_RELEASED_BASE: Readonly<Record<string, string>> = Object.f
   XM: "ME", // Mechanical (Tamil Medium) -> base ME
   XC: "CE", // Civil (Tamil Medium) -> base CE
   XS: "CS", // CSE (Tamil) -> base CS
+  MF: "ME", // Mechanical Engineering (SS) -> base ME
+  BY: "BM", // Biomedical Engineering (SS) -> base BM
+  AT: "AD", // AI & Data Science (SS) -> base AD
+  CL: "CH", // Chemical Engineering (SS) -> base CH
+  RA: "RM", // Robotics and Automation (SS) -> base RM (only if RM released)
   CJ: "CS", // M.Tech CSE (Integrated 5 Years) — stays distinct in distinctSpecialization
 });
 

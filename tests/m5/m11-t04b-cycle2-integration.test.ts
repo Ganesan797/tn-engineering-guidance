@@ -70,7 +70,7 @@ test("T04B-02: All 25 Wave 1 profiles & primary-PDF source manifest validate cle
   assert.ok(verifiedCells >= 30, `Expected >=30 GOVT_VERIFIED/REGULATORY_SUBMITTED cells, got ${verifiedCells}`);
   assert.ok(instReportedCells >= 35, `Expected >=35 institution-reported field cells, got ${instReportedCells}`);
   assert.equal(placementColleges, 12, `Expected 12 colleges with primary NIRF DCS PDF cohorts, got ${placementColleges}`);
-  assert.equal(feeColleges, 2, `Expected 2 colleges with verified primary fee PDFs (1 CEG, 1211 REC), got ${feeColleges}`);
+  assert.equal(feeColleges, 3, `Expected 3 Wave 1 colleges with verified primary fee PDFs (1 CEG, 4 MIT, 1211 REC), got ${feeColleges}`);
   assert.equal(labColleges, 1, `Expected CIT (2007) CoE brochure labs, got ${labColleges}`);
   assert.equal(connectivityColleges, 1, `Expected KCT (2712) MD connectivity, got ${connectivityColleges}`);
   assert.ok(expiredNbaCount >= 8, `Expected real expired NBA claims held for refresh, got ${expiredNbaCount}`);
@@ -121,13 +121,15 @@ test("T04B-03: Branch & career enrichment raises code and allotment-weighted cov
     }
   }
 
-  assert.equal(listEnrichedStandaloneBranchCodes().length, 13);
+  assert.equal(listEnrichedStandaloneBranchCodes().length, 26);
   assert.ok(coveredAfter > coveredBefore);
   assert.ok(allotsAfter > allotsBefore);
-  assert.ok(allotsAfter / totalAllots > 0.96);
+  assert.ok(allotsAfter / totalAllots > 0.99);
 
   const pr = getBranchCareerProfile("PR");
   assert.ok(pr && pr.careerPathways.en.length > 20 && pr.higherStudies.ta.length > 10);
+  const rp = getBranchCareerProfile("RP");
+  assert.ok(rp && rp.overview.ta.length > 15 && rp.higherStudies.en.includes("GATE"));
 });
 
 test("T04B-04: Evidence-aware Mentor handles complete, partial, missing, conflicted, and expired scenarios cleanly", async () => {
@@ -147,7 +149,7 @@ test("T04B-04: Evidence-aware Mentor handles complete, partial, missing, conflic
 
   const cegState = assessInstitutionalEvidence("1", "en", AS_OF);
   assert.equal(cegState.state, "EXPIRED"); // IT NBA ended 2026-06-30; Regular/SS fees + NIRF AU combined present
-  assert.ok(cegState.summaryLine?.includes("AU combined across CEG/ACT/SAP/MIT"));
+  assert.ok(cegState.summaryLine?.includes("AU university-wide combined (CEG/ACT/SAP/MIT) — NOT campus-isolated"));
   assert.ok(cegState.summaryLine?.includes("Regular/Govt ₹12,000+₹18,400/yr"));
   assert.ok(cegState.summaryLine?.includes("SS ₹29,600+₹20,400/yr"));
 
@@ -229,4 +231,77 @@ test("T04B-04: Evidence-aware Mentor handles complete, partial, missing, conflic
   assert.equal(capturedPayloads.length, 0);
   const ctxStr = JSON.stringify(kctRec.conversationState?.m9Search?.comparisonContext ?? {});
   assert.ok(!/\b(?:BC|OC|MBC|SC|ST|cutoff|community)\b/i.test(ctxStr));
+});
+
+test("T04B-05/06: Complete 100-college cohort validation, MIT fee OCR check, expiry holds, AU boundary & Wave 2/3 Mentor parity", async () => {
+  const { ALL_100_INSTITUTIONAL_PROFILES, ALL_100_SOURCE_MANIFEST, ALL_100_SOURCE_GAP_REGISTRY } = await import(
+    "../../src/m5/institutional-profiles-wave1.ts"
+  );
+  const { WAVE_3_CUMULATIVE_CODES } = await import("../../src/m5/institutional-cohort.ts");
+
+  assert.equal(ALL_100_INSTITUTIONAL_PROFILES.size, 100);
+  assert.equal(ALL_100_SOURCE_MANIFEST.containsSyntheticFixtures, false);
+  const mv = validateSourceManifest(ALL_100_SOURCE_MANIFEST);
+  assert.equal(mv.valid, true, mv.issues.map((i) => i.message).join("; "));
+
+  let nirfCount = 0;
+  let activeFeeCount = 0;
+  let expiredFeeCount = 0;
+  for (const code of WAVE_3_CUMULATIVE_CODES) {
+    const p = ALL_100_INSTITUTIONAL_PROFILES.get(code);
+    assert.ok(p, `Missing profile for ${code}`);
+    const pv = validateInstitutionalProfile(p, ALL_100_SOURCE_MANIFEST, AS_OF);
+    assert.equal(pv.valid, true, `Profile ${code} failed: ${pv.issues.map((i) => i.message).join("; ")}`);
+    if (p.placementCohorts.some((c) => isClaimActiveForDisplay(c, AS_OF))) nirfCount += 1;
+    if (p.feeStructures.some((c) => isClaimActiveForDisplay(c, AS_OF))) activeFeeCount += 1;
+    if (p.feeStructures.some((c) => c.verificationStatus === "EXPIRED_NEEDS_REFRESH")) expiredFeeCount += 1;
+  }
+  assert.equal(nirfCount, 39, `Expected 39 IR-E-* primary NIRF cohorts across 100 colleges, got ${nirfCount}`);
+  assert.equal(activeFeeCount, 4, `Expected 4 active fee PDFs (1 CEG, 4 MIT, 1211 REC, 3019 UCE Panruti), got ${activeFeeCount}`);
+  assert.equal(expiredFeeCount, 2, `Expected 2 expired historical fee PDFs held (5022, 2718), got ${expiredFeeCount}`);
+  assert.ok(ALL_100_SOURCE_GAP_REGISTRY.length >= 60);
+
+  // Visually verified MIT (4) Regular AE vs Other vs SS fee distinction
+  const mit = ALL_100_INSTITUTIONAL_PROFILES.get("4")!;
+  const mitAe = mit.feeStructures.find((f) => f.value?.programmeCode === "AE")?.value;
+  const mitOther = mit.feeStructures.find((f) => f.value?.programmeCode === "ALL_UG_REGULAR_OTHER")?.value;
+  const mitSs = mit.feeStructures.find((f) => f.value?.programmeCode === "ALL_UG_SELF_SUPPORTING")?.value;
+  assert.equal(mitAe?.tuitionInr, 16000);
+  assert.equal(mitOther?.tuitionInr, 12000);
+  assert.equal(mitSs?.tuitionInr, 29600);
+
+  // CIT (2007) deadline-only fee circular stays UNKNOWN (no fabricated rupees)
+  const cit = ALL_100_INSTITUTIONAL_PROFILES.get("2007")!;
+  assert.equal(cit.feeStructures.length, 0);
+  assert.ok(ALL_100_SOURCE_GAP_REGISTRY.some((g) => g.collegeCode === "2007" && g.gapCode === "NO_AMOUNT_IN_PUBLISHED_NOTICE"));
+
+  // Non-Engineering IR-O-C-24992 excluded for 3801
+  assert.equal(ALL_100_INSTITUTIONAL_PROFILES.get("3801")!.placementCohorts.length, 0);
+  assert.ok(ALL_100_SOURCE_GAP_REGISTRY.some((g) => g.collegeCode === "3801" && g.gapCode === "NON_ENGINEERING_NIRF_PDF"));
+
+  // Historical expired fee circulars held (5022 2019-20, 2718 2020-21)
+  assert.equal(assessInstitutionalEvidence("5022", "en", AS_OF).state, "EXPIRED");
+  assert.equal(assessInstitutionalEvidence("2718", "en", AS_OF).state, "EXPIRED");
+
+  // Wave 2 & Wave 3 Mentor comparison smoke checks (EN & TA)
+  const store = new MentorSessionStore();
+  const w2Cmp = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t04b-w2-en", language: "en", question: "Compare Mepco 4960 CSE vs Sri Sairam 1419 CSE" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(w2Cmp.route, "DETERMINISTIC");
+  assert.ok(w2Cmp.reply.includes("660/872") && w2Cmp.reply.includes("1034/1249"));
+
+  const w3TaCmp = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t04b-w3-ta", language: "ta", question: "Saveetha 1216 CSE மற்றும் SVCE 1219 CSE ஒப்பிடுங்கள்" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(w3TaCmp.route, "DETERMINISTIC");
+  assert.ok(w3TaCmp.reply.includes("1004/1021") && w3TaCmp.reply.includes("695/846"));
+
+  // Dual-seed check: verify 2 distinct non-Wave-1 colleges with different states surface accurate evidence labels
+  const sA = assessInstitutionalEvidence("3019", "en", AS_OF);
+  const sB = assessInstitutionalEvidence("4960", "en", AS_OF);
+  assert.ok(sA.summaryLine?.includes("Hostel") && sA.summaryLine?.includes("₹16,700"));
+  assert.ok(sB.summaryLine?.includes("660/872") && sB.summaryLine?.includes("₹5L/yr"));
 });
