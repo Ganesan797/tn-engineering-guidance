@@ -1,0 +1,79 @@
+{
+  "version": "v1.0",
+  "status": "FROZEN_RESERVED_UNSEEN_DO_NOT_TUNE",
+  "baselineSha": "5e3a8a81a9649d7acb74bd3267b93453635e56c0",
+  "languageDistribution": {
+    "ta": 2,
+    "en": 2,
+    "tanglish": 2,
+    "total": 6
+  },
+  "turns": [
+    {
+      "turnId": "U01",
+      "conversationId": "EXP-U01",
+      "language": "ta",
+      "responseLang": "ta",
+      "question": "அரசு உதவி பெறும் பள்ளியில் 6 முதல் 12 வரை படித்தேன் — எனக்கு 7.5% ஒதுக்கீடு கிடைக்குமா?",
+      "category": "unseen_aided_school_7_5_eligibility",
+      "proceduralApplicable": true,
+      "numericalApplicable": false,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "U02",
+      "conversationId": "EXP-U02",
+      "language": "en",
+      "responseLang": "en",
+      "question": "I like physics and machines, not sitting in front of a computer all day. Which branches should I explore and what should I check before choosing?",
+      "category": "unseen_open_ended_interest_exploration",
+      "proceduralApplicable": false,
+      "numericalApplicable": false,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "U03",
+      "conversationId": "EXP-U03",
+      "language": "tanglish",
+      "responseLang": "ta",
+      "question": "Vellore la govt college 2025 7.5% ECE cutoff history kaattunga",
+      "category": "unseen_tanglish_historical_7_5",
+      "proceduralApplicable": false,
+      "numericalApplicable": true,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "U04",
+      "conversationId": "EXP-U04",
+      "language": "en",
+      "responseLang": "en",
+      "question": "Compare GCE Salem (2615) and GCE Bargur (2603) for ECE across historical records and fees.",
+      "category": "unseen_nonpilot_college_comparison",
+      "proceduralApplicable": false,
+      "numericalApplicable": true,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "U05",
+      "conversationId": "EXP-U05",
+      "language": "ta",
+      "responseLang": "ta",
+      "question": "ஒதுக்கீட்டு ஆணையைப் பதிவிறக்கம் செய்த பிறகு கல்லூரியில் சேர என்ன செய்ய வேண்டும்?",
+      "category": "unseen_post_allotment_steps",
+      "proceduralApplicable": true,
+      "numericalApplicable": false,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "U06",
+      "conversationId": "EXP-U06",
+      "language": "tanglish",
+      "responseLang": "ta",
+      "question": "Decline and Upward kudutha enna risk irukku? Seat poiduma?",
+      "category": "unseen_decline_upward_risk",
+      "proceduralApplicable": true,
+      "numericalApplicable": false,
+      "continuityApplicable": false
+    }
+  ]
+}
