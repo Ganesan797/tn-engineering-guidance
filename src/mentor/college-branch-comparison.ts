@@ -62,11 +62,70 @@ export function hasComparisonIntent(question: string): boolean {
   return COMPARISON_INTENT_RE.test(norm) || /\bkum\b.*\bkum\b/i.test(norm);
 }
 
+const NON_ENGINEERING_DEGREE_RE =
+  /\b(?:b\.?\s*sc\.?|m\.?\s*sc\.?|b\.?\s*com\.?|b\.?\s*b\.?\s*a\.?|b\.?\s*c\.?\s*a\.?|b\.?\s*a\.?\s+(?:english|economics|history|tamil)|b\.?\s*pharm\.?|m\.?\s*b\.?\s*b\.?\s*s\.?|b\.?\s*d\.?\s*s\.?|ll\.?\s*b\.?|allied\s+health|polytechnic|diploma)\b|பி\.?\s*எஸ்சி|பி\.?\s*காம்|பி\.?\s*சி\.?\s*ஏ|பிபிஏ|டிப்ளமோ|பாலிடெக்னிக்|அலைட்\s*ஹெல்த்/i;
+
+const ENGINEERING_DEGREE_RE =
+  /\b(?:b\.?\s*e\.?|b\.?\s*tech\.?|engineering|cse|ece|eee|mech(?:anical)?|civil|ai\s*&?\s*ds)\b|பொறியியல்|இன்ஜினியரிங்|பி\.?\s*இ|பி\.?\s*டெக்/i;
+
+function isCrossDegreeLevelComparison(text: string): boolean {
+  return NON_ENGINEERING_DEGREE_RE.test(text) && ENGINEERING_DEGREE_RE.test(text);
+}
+
+/**
+ * Data-driven resolver: returns all governed offerings at `collegeCode` matching
+ * either the exact TNEA code OR the same base discipline with a governed variant
+ * (e.g., querying "IT" at CEG/MIT discovers `IM` = INFORMATION TECHNOLOGY (SS),
+ * and querying "CS" discovers both `CS` and `CM` = CSE (SS)).
+ */
+function findOfferingsForDiscipline(
+  collegeCode: string,
+  requestedCode: string,
+  repository: HistoricalRepository
+) {
+  const codeUpper = requestedCode.toUpperCase();
+  const offerings = repository.getAllGovernedOfferings().filter((o) => o.collegeCode === collegeCode);
+  const exact = offerings.filter((o) => o.programmeCode.toUpperCase() === codeUpper);
+  const baseNameByCode: Record<string, RegExp> = {
+    CS: /^COMPUTER SCIENCE AND ENGINEERING\b/i,
+    IT: /^INFORMATION TECHNOLOGY\b/i,
+    EC: /^ELECTRONICS AND COMMUNICATION ENGINEERING\b/i,
+    EE: /^ELECTRICAL AND ELECTRONICS ENGINEERING\b/i,
+    ME: /^MECHANICAL ENGINEERING\b/i,
+    CE: /^CIVIL ENGINEERING\b/i,
+    AD: /^ARTIFICIAL INTELLIGENCE AND DATA SCIENCE\b/i,
+  };
+  const nameRe = baseNameByCode[codeUpper];
+  const matched = nameRe
+    ? offerings.filter((o) => o.programmeCode.toUpperCase() === codeUpper || nameRe.test(o.programmeName))
+    : exact;
+  return {
+    hasExactRegular: exact.length > 0,
+    offerings: matched.sort((a, b) => a.programmeCode.localeCompare(b.programmeCode)),
+  };
+}
+
+function buildCrossDegreeComparisonReply(q: string, lang: SupportedLanguage): string {
+  const ta = lang === "ta";
+  const isBscCs = /\bb\.?\s*sc\.?\s*(?:cs|computer)/i.test(q) || /பி\.?\s*எஸ்சி.*(?:கணினி|cs)/i.test(q);
+  const isDiploma = /\b(?:diploma|polytechnic)\b|டிப்ளமோ|பாலிடெக்னிக்/i.test(q);
+  if (isDiploma) {
+    return ta
+      ? "1. ஒப்பிடப்படும் பட்ட நிலைகள்: பாலிடெக்னிக் டிப்ளமோ (Diploma) vs B.E. / B.Tech. பொறியியல் பட்டம் (இவை வெவ்வேறு கல்வி நிலைகள் — ஒரே TNEA படிப்பு அல்ல).\n\n2. முக்கிய வேறுபாடுகள்:\n• கால அளவு: டிப்ளமோ பொதுவாக 3 ஆண்டுகள் (10-ஆம் வகுப்பிற்குப் பிறகு) அல்லது 2 ஆண்டுகள் (12-ஆம் வகுப்பிற்குப் பிறகு — Lateral); B.E./B.Tech. 4 ஆண்டுகள் (12-ஆம் வகுப்பிற்குப் பிறகு TNEA வழியாக).\n• கற்றல் முறை: டிப்ளமோ அதிகம் நடைமுறை மற்றும் தொழில்நுட்பப் பயிற்சி சார்ந்தது; B.E./B.Tech. கணிதம், அறிவியல் கோட்பாடு, வடிவமைப்பு மற்றும் ஆராய்ச்சி ஆழம் கொண்டது.\n• அடுத்த வழி: டிப்ளமோ முடித்த பிறகு நேரடியாக 2-ஆம் ஆண்டு B.E./B.Tech. (Lateral Entry — தமிழ்நாடு DoTE, tndte.gov.in) அல்லது தொழில்நுட்பப் பணிகளுக்குச் செல்லலாம்.\n\n3. சேர்க்கை நடைமுறை: B.E./B.Tech. முதல் ஆண்டு மட்டும் TNEA (tneaonline.org) வழியாக நடைபெறும்; டிப்ளமோ/Lateral Entry சேர்க்கை விவரங்களை tndte.gov.in-ல் சரிபார்க்கவும்."
+      : "1. Degree levels compared: Polytechnic Diploma vs. B.E./B.Tech. Engineering (these are distinct qualification levels, NOT two TNEA B.E. branches).\n\n2. Key differences:\n• Duration: Diploma is typically 3 years after Class 10 (or shorter after Class 12); B.E./B.Tech. is 4 years after Class 12.\n• Focus: Diploma leans heavily toward hands-on technical operations; B.E./B.Tech. adds deeper maths, theory, systems design, and research foundations.\n• Progression: Diploma holders can later enter Year 2 of B.E./B.Tech. via Lateral Entry (separate DoTE process on tndte.gov.in) or pursue technician/industry roles.\n\n3. Admission channels: Only Year 1 B.E./B.Tech. uses TNEA (tneaonline.org); verify Diploma and Lateral Entry rules separately on tndte.gov.in.";
+  }
+  const leftLabel = isBscCs ? "B.Sc. Computer Science" : (ta ? "பொறியியல் அல்லாத இளங்கலைப் பட்டம் (எ.கா. B.Sc. / B.Com. / Allied Health)" : "Non-engineering undergraduate degree (e.g., B.Sc. / B.Com. / Allied Health)");
+  const rightLabel = isBscCs ? "B.E. / B.Tech. CSE" : "B.E. / B.Tech. Engineering";
+  return ta
+    ? `1. ஒப்பிடப்படும் பட்ட நிலைகள்: ${leftLabel} vs ${rightLabel}\nமுக்கியம்: இவை முற்றிலும் வெவ்வேறு பட்ட நிலைகள் — ஒரே TNEA பொறியியல் பிரிவுகள் அல்ல.\n\n2. முக்கிய வேறுபாடுகள்:\n• கால அளவு: ${leftLabel} பொதுவாக 3 ஆண்டுகள் (பல்கலைக்கழக விதிகளைப் பொறுத்தது); ${rightLabel} 4 ஆண்டுகள்.\n• கற்றல் நோக்கம்: B.Sc. CS கணினி அறிவியல் கோட்பாடு, நிரலாக்கம் மற்றும் மென்பொருள் அடிப்படைகளில் கவனம் செலுத்தும் (குறைவான பொறியியல்/இயற்பியல் பொதுப் பாடங்கள்); B.E. CSE கணிதம், பொறியியல் அடிப்படைகள், வன்பொருள்–மென்பொருள் அமைப்புகள் மற்றும் வடிவமைப்பு ஆழத்துடன் கூடிய 4-ஆண்டு தொழில்முறைப் பட்டம்.\n• கட்டணம் & சேர்க்கை: B.E./B.Tech. சேர்க்கை TNEA (tneaonline.org) வழியாக நடைபெறும். B.Sc. சேர்க்கை TNEA வரம்பிற்கு வெளியே உள்ளது — அந்தந்த பல்கலைக்கழகம்/கல்லூரியின் தனி விண்ணப்ப நடைமுறை மற்றும் கட்டணத்தைச் சரிபார்க்கவும்.\n• மேற்படிப்பு & பணி: B.Sc. முடித்தவர்கள் M.Sc. / MCA அல்லது மென்பொருள் பணிகளுக்குச் செல்லலாம்; B.E. முடித்தவர்கள் M.E./M.Tech. (GATE), M.S., MBA அல்லது பொறியியல்/மென்பொருள் பணிகளை ஆராயலாம்.\n\n3. அடுத்த நடைமுறைப் படிகள்: இரு பட்டங்களின் அதிகாரப்பூர்வப் பாடத்திட்டம், 3 vs 4 ஆண்டு மொத்தச் செலவு மற்றும் உங்கள் நீண்டகால இலக்கைப் பெற்றோருடன் ஒப்பிட்டுத் தேர்வு செய்யுங்கள்.`
+    : `1. Degree levels compared: ${leftLabel} vs. ${rightLabel}\nImportant: These are two different degree levels — NOT two B.E. branches inside TNEA.\n\n2. Key differences:\n• Duration: ${leftLabel} is typically 3 years (verify per university norms); ${rightLabel} is 4 years.\n• Learning focus: B.Sc. Computer Science concentrates on computing fundamentals, programming, and software concepts with lighter general engineering coursework; B.E. CSE adds broader engineering/maths foundations, hardware–software systems depth, and 4-year professional engineering accreditation structures.\n• Admission & fees: Year 1 B.E./B.Tech. runs through TNEA (tneaonline.org). B.Sc. admissions and fees are outside TNEA scope — check each university or arts-and-science college portal directly.\n• Career & higher study: B.Sc. graduates commonly explore software roles, MCA, or M.Sc.; B.E. graduates can explore engineering/software roles, M.E./M.Tech. (GATE), M.S., or MBA.\n\n3. Practical next steps: Compare actual syllabi, total 3-year vs. 4-year out-of-pocket costs, and your own comfort with engineering theory before deciding. (Neither option guarantees a job or salary.)`;
+}
+
 /**
  * Shared guard determining whether a query is a concrete structured comparison
  * candidate involving canonical governed entities (colleges, codes, institution
  * types, dual variants, or explicit branches) rather than an abstract M10
- * trade-off question.
+ * trade-off question or cross-degree comparison.
  */
 export function isStructuredComparisonCandidate(
   question: string,
@@ -74,6 +133,7 @@ export function isStructuredComparisonCandidate(
 ): boolean {
   const norm = toNormalizedMentorText(question);
   if (!hasComparisonIntent(norm)) return false;
+  if (isCrossDegreeLevelComparison(norm)) return false;
   const collegeCodes = detectM9ExplicitCollegeCodes(norm);
   const branchCount = new Set([
     ...detectExtraBranchCodes(norm, collegeCodes, repository),
@@ -487,6 +547,19 @@ export function buildCollegeBranchComparison(input: {
     return { handled: false, reply: "", updatedContext: null };
   }
 
+  // Degree-level distinction (e.g., B.Sc. Computer Science vs B.E. CSE, Diploma vs B.E.):
+  // NEVER collapse a non-engineering degree and a B.E./B.Tech. branch into identical TNEA codes.
+  if (hasComparisonIntent(q) && isCrossDegreeLevelComparison(q)) {
+    return {
+      handled: true,
+      kind: "C02_DIFFERENT_BRANCHES",
+      reply: buildCrossDegreeComparisonReply(q, language),
+      updatedContext: null,
+      actions: [],
+      evidenceCategories: ["GENERAL_GUIDANCE", "UNKNOWN"],
+    };
+  }
+
   // Handle single-option follow-up on an active comparison ("Tell me more about PSG / the first option / second option")
   const asksSingleFollowUp =
     Boolean(priorContext && priorContext.options.length >= 2) &&
@@ -537,11 +610,25 @@ export function buildCollegeBranchComparison(input: {
     }
   }
 
+  // Resolve options from current turn or merge with priorContext on follow-up swap.
+  // Prevent stale 2-college priorContext from bleeding into a fresh branch-only comparison
+  // (e.g. "What should I check to compare ECE and EEE in the same college?").
+  const allNamedColleges = detectM9ExplicitCollegeCodes(q);
+  const allBranches = detectExtraBranchCodes(q, allNamedColleges, repository);
+  const isExplicitSwapCue =
+    /\b(?:instead\s+of|replace|swap|change|switch|badhila|maathi|mathi)\b|பதிலாக|மாற்றி|பதில்|மாற்று/i.test(q);
+  const isFreshBranchOnlyCompare =
+    allNamedColleges.length === 0 &&
+    allBranches.length >= 2 &&
+    hasComparisonIntent(q) &&
+    !isExplicitSwapCue;
+
   // Handle follow-up swap/replacement, variant toggle, or admission-dimension update on an active comparison
   const isFollowUpSwap =
+    !isFreshBranchOnlyCompare &&
     Boolean(priorContext && priorContext.options.length >= 2) &&
     (/\b(?:instead\s+of|replace|swap|change|switch|what\s+about|compare\s+with|badhila|maathi|mathi|show\s+(?:round|r\d|202\d)|only\s+round)\b|பதிலாக|மாற்றி|பதில்|மாற்று|பார்க்க|சுற்றில்|ஆண்டில்/i.test(q) ||
-      (HISTORICAL_INTENT_RE.test(q) && detectM9ExplicitCollegeCodes(q).length === 0));
+      (HISTORICAL_INTENT_RE.test(q) && allNamedColleges.length === 0));
 
   // Ambiguous college check (e.g., bare "CIT" or bare "PSG" without city/code)
   if (hasAmbiguousM9CollegeMention(q) && (hasComparisonIntent(q) || isFollowUpSwap)) {
@@ -558,10 +645,72 @@ export function buildCollegeBranchComparison(input: {
     }
   }
 
-  // Resolve options from current turn or merge with priorContext on follow-up swap
-  const allNamedColleges = detectM9ExplicitCollegeCodes(q);
-  const allBranches = detectExtraBranchCodes(q, allNamedColleges, repository);
   const clauses = splitComparisonClauses(q);
+
+  // Multi-programme matrix (e.g., "CEG (1) and MIT (4) — compare both IT and CSE"):
+  // Trigger ONLY when NOT a clean 1-to-1 paired C03 clause ("GCT Mechanical vs PSG Tech CSE").
+  // Preserve ALL requested disciplines and resolve governed Regular + (SS) equivalents
+  // (e.g. `IT` -> discovers `IM` = INFORMATION TECHNOLOGY (SS), `CS` -> `CS` + `CM`).
+  const isCleanPairedC03 =
+    clauses.length === 2 &&
+    clauses.every(
+      (cl) =>
+        detectM9ExplicitCollegeCodes(cl).length === 1 &&
+        detectExtraBranchCodes(cl, detectM9ExplicitCollegeCodes(cl), repository).length === 1
+    );
+  if (hasComparisonIntent(q) && allNamedColleges.length >= 2 && allBranches.length >= 2 && !isCleanPairedC03) {
+    const matrixColleges = allNamedColleges.slice(0, 3);
+    const matrixBranches = allBranches.slice(0, 4);
+    const lines: string[] = [];
+    for (const cCode of matrixColleges) {
+      const meta = COHORT_300_METADATA[cCode];
+      const collegeTitle = meta
+        ? `${meta.name} (${meta.code}, ${meta.district} — ${formatInstitutionType(meta.type, language)})`
+        : `College ${cCode}`;
+      const branchRows: string[] = [];
+      for (const bCode of matrixBranches) {
+        const resolved = findOfferingsForDiscipline(cCode, bCode, repository);
+        if (resolved.offerings.length === 0) {
+          branchRows.push(
+            ta
+              ? `  - ${formatM9BranchLabel(bCode, "ta")}: ஆளுகை செய்யப்பட்ட பட்டியலில் இல்லை`
+              : `  - ${formatM9BranchLabel(bCode, "en")}: Not listed in governed offerings`
+          );
+        } else {
+          const items = resolved.offerings.map((off) => {
+            const desc = describeProgrammeVariant(off.programmeName, meta?.type);
+            return `${off.programmeName} (${off.programmeCode})${formatProgrammeVariantTag(desc, language)}`;
+          });
+          const regularMissingNote =
+            !resolved.hasExactRegular && (bCode === "IT" || bCode === "CS")
+              ? ta
+                ? ` [குறிப்பு: Regular ${bCode} பட்டியலில் இல்லை; (SS) பிரிவு மட்டுமே உள்ளது]`
+                : ` [Note: Regular ${bCode} is not listed; only Self-Supporting variant is governed]`
+              : "";
+          branchRows.push(`  - ${bCode}: ${items.join(" | ")}${regularMissingNote}`);
+        }
+      }
+      const instLine = buildInstitutionalSummaryLine(cCode, language);
+      lines.push(`• ${collegeTitle}\n${branchRows.join("\n")}${instLine ? `\n${instLine}` : ""}`);
+    }
+    const diffNotes = matrixBranches
+      .map((bCode) => `• ${formatM9BranchLabel(bCode, language)}: ${extractBranchSummary(bCode, language)}`)
+      .join("\n");
+    const reply = ta
+      ? `1. பல-பாடப்பிரிவு ஒப்பீடு (${matrixBranches.join(" & ")} @ ${matrixColleges.map((c) => COHORT_300_METADATA[c]?.code ?? c).join(" vs ")}):\n${lines.join("\n\n")}\n\n2. பாடப்பிரிவு வேறுபாடுகள் (பொதுவான கல்வி விளக்கம்):\n${diffNotes}\n\n3. முக்கியக் குறிப்பு (Regular vs SS): ஒரே கல்லூரியில் Regular மற்றும் Self-Supporting (SS) பிரிவுகளுக்குத் தனி TNEA குறியீடுகள் (எ.கா. CS vs CM, IT vs IM) உள்ளன — கட்டணம், சலுகை வரம்பு மற்றும் ஆய்வக/வேலைவாய்ப்பு விதிகளை கல்லூரி அதிகாரப்பூர்வத் தளத்தில் தனித்தனியே சரிபார்க்கவும்.\n\n4. அடுத்த படிகள்: கீழே உள்ள கல்லூரி விவரங்களைத் திறந்து அதிகாரப்பூர்வ பாடத்திட்டத்தையும் 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவையும் ஒப்பிட்டு உங்கள் சொந்த முன்னுரிமை வரிசையை முடிவு செய்யுங்கள் (இது தரவரிசை அல்ல).`
+      : `1. Multi-programme comparison (${matrixBranches.join(" & ")} across ${matrixColleges.map((c) => COHORT_300_METADATA[c]?.code ?? c).join(" vs. ")}):\n${lines.join("\n\n")}\n\n2. Discipline overview (general educational guidance):\n${diffNotes}\n\n3. Regular vs. Self-Supporting (SS) notice: Regular and (SS) variants use separate TNEA codes (e.g., CS vs. CM, IT vs. IM) with separate fee structures — never assume identical fees, waiver caps, or placement policies without checking official circulars.\n\n4. Practical next steps: Open the governed college details below to compare official syllabi and 2024–2026 historical allotment observations before setting your own preference order (this is not a ranking).`;
+    return {
+      handled: true,
+      kind: "C03_CROSS_COLLEGE_BRANCH",
+      reply,
+      updatedContext: {
+        options: matrixColleges.slice(0, 2).map((cCode) => ({ collegeCode: cCode, branchCode: matrixBranches[0] })),
+        kind: "C03_CROSS_COLLEGE_BRANCH",
+      },
+      actions: buildCollegeActions(matrixColleges, language),
+      evidenceCategories: ["VERIFIED", "GENERAL_GUIDANCE", "UNKNOWN"],
+    };
+  }
 
   let options: MentorComparisonOptionState[] = [];
   let inheritedYears: readonly number[] | undefined;
@@ -807,6 +956,11 @@ export function buildCollegeBranchComparison(input: {
   const diffParts: string[] = [];
   if (isRegularVsSS) {
     diffParts.push(getOfficialKnowledgeText("K05", language));
+    diffParts.push(
+      ta
+        ? "பாடத்திட்டம் குறித்த சரிபார்ப்பு: Regular மற்றும் (SS) பிரிவுகள் பெரும்பாலும் ஒரே அடிப்படைத் துறைப் பெயரைக் கொண்டிருந்தாலும், பாடத்திட்ட மாற்றங்கள், வகுப்பு நேரங்கள், ஆய்வக ஏற்பாடுகள் மற்றும் கட்டண வேறுபாடு ஆகியவற்றைக் கல்லூரியின் நடப்பு அதிகாரப்பூர்வ அறிவிப்பில் நேரடியாகச் சரிபார்க்கவும்."
+        : "Syllabus & schedule check: Even where Regular and (SS) streams share the same base discipline name, do not assume identical syllabi, lab access, class schedules, or fee structures — verify directly with the college's current official circular."
+    );
   }
   if (differentBranches && !isRegularVsSS && opt1!.branchCode && opt2!.branchCode) {
     diffParts.push(

@@ -970,11 +970,11 @@ export const STUDENT_QA_KNOWLEDGE_DATA: StudentQaKnowledgeCollection = {
       "reviewStatus": "REVIEWED_DRAFT_FOR_OWNER_ACCEPTANCE",
       "en": {
         "question": "Which documents should I prepare before TNEA counselling?",
-        "answer": "Keep originals and clear scans/copies ready: Class 10 and Class 12 marksheets, Transfer Certificate (TC), Community Certificate (if applicable), Nativity Certificate (where required), First Graduate e-Certificate & joint declaration (if claiming), Std 6–12 TN Govt School bonafide signed by Headmaster & CEO (if claiming 7.5%), and recent passport photos. Confirm the exact year's checklist on tneaonline.org."
+        "answer": "Keep originals and clear scans/copies ready: Class 10 and Class 12 marksheets, Transfer Certificate (TC), Community Certificate (if applicable), Nativity Certificate (where required), First Graduate e-Certificate & joint declaration (if claiming), Class 6–12 TN Government School study records (if claiming 7.5% — verify exact certificate format and verification procedure on tneaonline.org), and recent passport photos. Confirm the exact year's checklist on tneaonline.org."
       },
       "ta": {
         "question": "TNEA கலந்தாய்வுக்கு முன் என்னென்ன ஆவணங்களைத் தயார் செய்ய வேண்டும்?",
-        "answer": "அசல் ஆவணங்களையும் நகல்களையும் தயாராக வைத்திருங்கள்: 10 & 12-ஆம் வகுப்பு மதிப்பெண் சான்றிதழ்கள், மாற்றுச் சான்றிதழ் (TC), சமூகச் சான்றிதழ் (பொருந்தினால்), இருப்பிடச் சான்றிதழ் (தேவையெனில்), முதல் பட்டதாரி e-Certificate மற்றும் உறுதிமொழி (பொருந்தினால்), 6–12 அரசுப் பள்ளி bonafide சான்று (7.5% கோரினால்), பாஸ்போர்ட் அளவு புகைப்படங்கள். நடப்பு ஆண்டுப் பட்டியலை tneaonline.org தளத்தில் உறுதிப்படுத்துங்கள்."
+        "answer": "அசல் ஆவணங்களையும் நகல்களையும் தயாராக வைத்திருங்கள்: 10 & 12-ஆம் வகுப்பு மதிப்பெண் சான்றிதழ்கள், மாற்றுச் சான்றிதழ் (TC), சமூகச் சான்றிதழ் (பொருந்தினால்), இருப்பிடச் சான்றிதழ் (தேவையெனில்), முதல் பட்டதாரி e-Certificate மற்றும் உறுதிமொழி (பொருந்தினால்), 6–12 தமிழ்நாடு அரசுப் பள்ளிப் பயில் விவர ஆவணங்கள் (7.5% கோரினால் — துல்லியமான சான்றிதழ் வடிவம் மற்றும் சரிபார்ப்பு நடைமுறையை tneaonline.org-ல் உறுதிப்படுத்தவும்), பாஸ்போர்ட் அளவு புகைப்படங்கள். நடப்பு ஆண்டுப் பட்டியலை tneaonline.org தளத்தில் உறுதிப்படுத்துங்கள்."
       }
     }
   ]

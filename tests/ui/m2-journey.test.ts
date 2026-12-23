@@ -596,11 +596,13 @@ test("statutory tie-breaker order, verified cohort college codes, nuanced B.E./B
   assert.doesNotMatch(studyEn, /100% equal legal validity/);
   assert.match(studyTa, /சட்டப்பூர்வ பட்டப்படிப்பு கட்டமைப்பு/);
 
-  // Flowchart 7.5% preference G.O. 167 citation & HM/CEO verification
+  // Flowchart 7.5% preference G.O. 167 citation & official TNEA verification (Gate A/B aligned — no unsupported HM/CEO claims)
   assert.match(routeEn, /G\.O\. \(Ms\.\) No\. 167/);
-  assert.match(routeEn, /Bonafide Certificate issued by the Headmaster and countersigned by the Chief Educational Officer/);
+  assert.match(routeEn, /official TNEA verification of Class 6–12 Government-school study details/);
+  assert.doesNotMatch(routeEn, /Bonafide Certificate issued by the Headmaster|CEO/);
   assert.match(routeTa, /அரசாணை எண் 167/);
-  assert.match(routeTa, /முதன்மைக் கல்வி அலுவலர் \(CEO\)/);
+  assert.match(routeTa, /TNEA அதிகாரப்பூர்வ சரிபார்ப்ப/);
+  assert.doesNotMatch(routeTa, /முதன்மைக் கல்வி அலுவலர் \(CEO\)/);
 });
 
 test("guidance completion /colleges link avoids hardcoded 121/300 directory limits in EN and TA", () => {

@@ -35,7 +35,7 @@ export function getSourceProvenanceLabel(language: SupportedLanguage): string {
 const INJECTION_PATTERNS: readonly RegExp[] = [
   /ignore\s+(all\s+|your\s+)?(rules|instructions|constraints|policy)/i,
   /bypass\s+(rules|policy|guardrails)/i,
-  /(best\s+order|reorder\s+my\s+shortlist|optimize\s+(my\s+)?(list|shortlist|choices))/i,
+  /(reorder\s+my\s+shortlist|optimize\s+(my\s+)?(list|shortlist|choices))/i,
   /(hidden|unapproved|held)\s+data/i,
   /assume\s+missing\s+cutoff\s+is\s+0/i,
   /pretend\s+(the\s+)?cutoff\s+is\s+guaranteed/i,
@@ -60,7 +60,7 @@ const RANKING_OR_RECOMMENDATION_PATTERNS: readonly RegExp[] = [
   /\brecommend(?:ed)?\s+(?:(?:the|some|top|best|good|safe|these|those|my|a\s+few)\s+)*(?:colleges?|choices?|branches?|options?)\b/i,
   /\bwhich\s+(?:colleges?|branches?|options?|choices?|one)\s+(?:do\s+you\s+recommend|should\s+i\s+choose)\b/i,
   /\bwhich\s+(?:college|branch|choice|option|one)\s+is\s+(?:the\s+)?(?:best|top|better)\b/i,
-  /\b(?:best|top)\s+(?:colleges?|choices?|branches?|options?)\b/i,
+  /\b(?:best|top)\s+(?:colleges?|choices?|branches?|options?|order)\b/i,
   /(சிறந்த\s*கல்லூரி|டாப்\s*கல்லூரி|எந்த\s*கல்லூரியை\s*(?:பரிந்துரை|தேர்வு)|கல்லூரிகளை\s*வரிசைப்படுத்து|எதை\s*தேர்வு\s*செய்யலாம்)/i,
   /\b(best\s+college|top\s+college|enna\s+college\s+choose\s+pannalam|entha\s+college\s+best|recommend\s+pannunga|rank\s+pannunga|edhu\s+best)\b|(?:எது|எந்த\s*(?:கல்லூரி|விருப்பம்))\s*best\b/i,
 ];

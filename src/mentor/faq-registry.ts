@@ -67,12 +67,9 @@ const FAQ_RULES: readonly FaqRule[] = [
       /(அரசுப் பள்ளி ஒதுக்கீடு)/i,
     ],
     getAnswer: (lang) => {
-      const sec = getCounsellingGuidance(lang).sections.find((s) => s.title.includes("7.5%"));
+      const k03 = getOfficialKnowledgeText("K03", lang);
       const k06 = getOfficialKnowledgeText("K06", lang);
-      if (sec && sec.content.length >= 2) {
-        return `${sec.content[0]} ${sec.content[1]} ${k06}`;
-      }
-      return `${getOfficialKnowledgeText("K03", lang)} ${k06}`;
+      return `${k03}\n\n${k06}`;
     },
   },
   {
@@ -133,7 +130,7 @@ const FAQ_RULES: readonly FaqRule[] = [
     getAnswer: (lang) =>
       lang === "ta"
         ? "TNEA கலந்தாய்வு மற்றும் ஆவணச் சரிபார்ப்புக்குப் பொதுவாகத் தேவைப்படும் ஆவணங்கள்: (1) 10-ஆம் வகுப்பு மற்றும் 12-ஆம் வகுப்பு மதிப்பெண் பட்டியல்கள், (2) மாற்றுச் சான்றிதழ் (TC), (3) சாதிச் சான்றிதழ் (பொருந்தினால்), (4) இருப்பிடச் சான்றிதழ் (Nativity — 8 முதல் 12-ஆம் வகுப்பு வரை தமிழ்நாட்டில் படித்தவர்களுக்குத் தேவையில்லை; வெளிமாநிலம்/வெளிநாட்டில் படித்த தமிழ்நாடு பூர்வீக மாணவர்களுக்கு மட்டும் e-Nativity தேவை), (5) 7.5% அரசுப் பள்ளி சான்றிதழ் (6–12 அரசுப் பள்ளி) / முதல் பட்டதாரி சான்றிதழ் (பொருந்தினால்), (6) TNEA விண்ணப்பம் மற்றும் ஒதுக்கீட்டு ஆணை. Accept & Upward அல்லது நேரில் சரிபார்ப்பு தேவைப்படும்போது, தமிழக அரசு அமைத்துள்ள TFC (TNEA Facilitation Centre) மையங்களில் அசல் சான்றிதழ்களைச் சமர்ப்பித்துச் சரிபார்க்கலாம்; அருகிலுள்ள TFC மையத்தையும் இறுதிப் பட்டியலையும் tneaonline.org-ல் சரிபார்க்கவும்."
-        : "Common documents required for TNEA counselling and verification include: (1) Class 10 & Class 12 mark sheets, (2) Transfer Certificate (TC), (3) Community Certificate (if applicable), (4) Nativity Certificate (not required if you studied Classes 8–12 in Tamil Nadu; digitally signed e-Nativity required only for TN natives who studied any of Classes 8–12 outside TN), (5) 7.5% Govt School bonafide (Classes 6–12) / First Graduate Certificate (if applicable), and (6) TNEA application & allotment order. When in-person verification or Accept & Upward reporting is required, original certificates are verified at designated TFC (TNEA Facilitation Centre) centres; check your nearest TFC and official checklist on tneaonline.org.",
+        : "Common documents required for TNEA counselling and verification include: (1) Class 10 & Class 12 mark sheets, (2) Transfer Certificate (TC), (3) Community Certificate (if applicable), (4) Nativity Certificate (not required if you studied Classes 8–12 in Tamil Nadu; digitally signed e-Nativity required only for TN natives who studied any of Classes 8–12 outside TN), (5) 7.5% Govt School study records (Classes 6–12, per current official TNEA instructions) / First Graduate Certificate (if applicable), and (6) TNEA application & allotment order. When in-person verification or Accept & Upward reporting is required, original certificates are verified at designated TFC (TNEA Facilitation Centre) centres; check your nearest TFC and official checklist on tneaonline.org.",
   },
   {
     id: "ROUND_TRANSITION",
@@ -238,11 +235,57 @@ export function matchCanonicalFaq(question: string, lang: SupportedLanguage): Ca
       return false;
     }
     if (
+      rule.id === "AICTE_TFW_AND_PMSS" &&
+      /(?:7\.5|govt\.?\s*school|government\s*school|அரசுப்?\s*பள்ளி)/i.test(normalized)
+    ) {
+      return false;
+    }
+    if (
+      (rule.id === "FIRST_GRADUATE" || rule.id === "REGULAR_AIDED_SS_DISTINCTION") &&
+      /(?:self[\s-]*supporting|\(ss\)|செல்ஃப்\s*சப்போர்ட்டிங்)/i.test(normalized) &&
+      /(?:7\.5|first\s+graduate|முதல்\s*பட்டதாரி|concession|waiver|scholarship|சலுகை|பொருந்துமா)/i.test(normalized)
+    ) {
+      return false;
+    }
+    if (
+      rule.id === "UPWARD_MOVEMENT" &&
+      /\bdecline\s*(?:&|and)\s*upward\b/i.test(normalized)
+    ) {
+      return false;
+    }
+    if (
       rule.id === "SEVEN_POINT_FIVE_SCOPE" &&
-      /\b(?:cutoff|cut-off)\b|கட்-?ஆஃப்/i.test(normalized) &&
-      (/\b(?:1\d{2}|[789]\d)(?:\.\d{1,2})?\b/.test(normalized) ||
-        /\b(?:2024|2025|2026|round\s*[123])\b|முந்தைய\s*ஆண்டு/i.test(normalized)) &&
-      !/\b(?:benefits?|rules?|scope|waiver|fee|fees|hostel|mess|eligibility|eligible)\b|சலுகை|விதி|கட்டண|விடுதி|உணவு|தகுதி/i.test(normalized)
+      (/\b(?:cutoff|cut-off)\b|கட்-?ஆஃப்/i.test(normalized) &&
+        (/\b(?:1\d{2}|[789]\d)(?:\.\d{1,2})?\b/.test(normalized) ||
+          /\b(?:2024|2025|2026|round\s*[123]|r[123])\b|முந்தைய\s*ஆண்டு|சுற்று\s*[123]/i.test(normalized)) &&
+        !/\b(?:benefits?|rules?|scope|waiver|fee|fees|hostel|mess|eligibility|eligible)\b|சலுகை|விதி|கட்டண|விடுதி|உணவு|தகுதி/i.test(normalized))
+    ) {
+      return false;
+    }
+    if (
+      rule.id === "SEVEN_POINT_FIVE_SCOPE" &&
+      /\b(?:aicte\s*tfw|tuition\s+fee\s+waiver|tfw)\b/i.test(normalized)
+    ) {
+      return false;
+    }
+    if (
+      rule.id === "SEVEN_POINT_FIVE_SCOPE" &&
+      /\b(?:hostel|mess|development|tuition)\b|விடுதி|உணவு|மேம்பாட்டு/i.test(normalized) &&
+      !/\b(?:eligible|eligibility|govt[- ]?aided|aided\s*school|private\s*school|act\s*14)\b|தகுதி|உதவி\s*பெறும்/i.test(normalized)
+    ) {
+      return false;
+    }
+    if (
+      rule.id === "SEVEN_POINT_FIVE_SCOPE" &&
+      /(?:self[\s-]*supporting|\(ss\))/i.test(normalized) &&
+      /\b(?:first\s+graduate|concession|waiver|applicable|apply|eligible)\b|முதல்\s*பட்டதாரி|சலுகை|பொருந்துமா/i.test(normalized)
+    ) {
+      return false;
+    }
+    if (
+      rule.id === "SEVEN_POINT_FIVE_SCOPE" &&
+      /\b(?:govt[- ]?aided|government[- ]aided|aided\s*school)\b|உதவி\s*பெறும்/i.test(normalized) &&
+      /\b(?:6th|10th|11th|12th|studied|padichen|eligible|eligibility|kidaikkuma)\b|படிச்ச|தகுதி|கிடைக்குமா/i.test(normalized)
     ) {
       return false;
     }
@@ -258,6 +301,16 @@ export function matchCanonicalFaq(question: string, lang: SupportedLanguage): Ca
   if (matched.length === 0) return null;
   const concessionMatches = matched.filter((r) => CONCESSION_IDS.has(r.id));
   if (concessionMatches.length >= 2) {
+    // Let practical-counselling handle focused TFW-vs-7.5% comparisons when TFW is paired with 7.5%.
+    if (
+      concessionMatches.some((r) => r.id === "AICTE_TFW_AND_PMSS") &&
+      concessionMatches.some((r) => r.id === "SEVEN_POINT_FIVE_SCOPE")
+    ) {
+      return {
+        id: "AICTE_TFW_AND_PMSS",
+        answer: getOfficialKnowledgeText("K10", lang),
+      };
+    }
     return {
       id: concessionMatches[0].id,
       answer: concessionMatches.map((r) => r.getAnswer(lang)).join("\n\n"),

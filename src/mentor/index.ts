@@ -718,7 +718,14 @@ function handleNonExplanationOrLimit(
     (routed.route !== "BLOCKED_REQUEST" || /\b(?:best\s+order|arrange|choice\s*list)\b/i.test(minimizedQuestion))
       ? classifyM10GuidanceScope(minimizedQuestion, separated.effectiveRequest?.pendingTask?.missingSlots.includes("metricType"))
       : null;
-  if (m10Scope) {
+  // AI Orchestration Principle: When an active explanation provider is configured (live or mock spy),
+  // allow open-ended educational trade-off mentorship (COLLEGE_BRANCH_TRADEOFF) to flow to grounded
+  // LLM reasoning rather than suppressing it deterministically. Keep deterministic authority for
+  // facts, numbers, eligibility, rank metrics, and official procedures.
+  const hasConfiguredExplanationProvider = Boolean(
+    options.explanationProvider || options.provider || mentorMode !== "MOCK_ONLY"
+  );
+  if (m10Scope && !(m10Scope === "COLLEGE_BRANCH_TRADEOFF" && hasConfiguredExplanationProvider)) {
     const governedMetric = m10Scope === "RANK_METRIC" || m10Scope === "HISTORICAL_MEANING" || m10Scope === "CHOICE_ORDER";
     let reply = buildM10GuidanceReply(
       m10Scope,
@@ -1325,6 +1332,53 @@ async function explainWithMentorCore(
   // M11-T04: Structured College & Branch Comparison (C01–C07) with session continuity.
   // Preserves existing GQ-04B fees/placements practical guidance and bare two-college directory comparison.
   const rawQuestionForT04 = String(request.question ?? minimizedQuestion);
+  const isCrossDegreeCompare =
+    /\b(?:b\.?\s*sc\.?|m\.?\s*sc\.?|b\.?\s*com\.?|b\.?\s*b\.?\s*a\.?|b\.?\s*c\.?\s*a\.?|diploma|polytechnic|allied\s+health)\b|பி\.?\s*எஸ்சி|டிப்ளமோ|பாலிடெக்னிக்|அலைட்\s*ஹெல்த்/i.test(rawQuestionForT04) &&
+    /\b(?:b\.?\s*e\.?|b\.?\s*tech\.?|engineering|cse|ece|eee|mech(?:anical)?|civil|ai\s*&?\s*ds)\b|பொறியியல்|இன்ஜினியரிங்/i.test(rawQuestionForT04) &&
+    /\b(?:compare|versus|\bvs\.?\b|difference|differ)\b|ஒப்பி|வித்தியாசம்|வேறுபாடு/i.test(rawQuestionForT04);
+  if (isCrossDegreeCompare && request.m9Mode && context.selected_evidence.length === 0) {
+    const degCmp = buildCollegeBranchComparison({
+      question: rawQuestionForT04,
+      language,
+      priorContext: undefined,
+    });
+    if (degCmp.handled) {
+      const nextConv = recordServerTurn(
+        { ...temporaryConversation, m9Search: temporaryConversation.m9Search ? { ...temporaryConversation.m9Search, comparisonContext: undefined } : undefined },
+        minimizedQuestion,
+        degCmp.reply,
+        "REVIEWED_EDUCATIONAL"
+      );
+      sessionStore.saveTurn(request.sessionId, nextConv);
+    const res: MentorResponse = {
+      status: "ok",
+      responseStatus: "REVIEWED_EDUCATIONAL",
+      answerPolicy: "REVIEWED_EDUCATIONAL",
+      mentorMode: providerMode,
+      providerMode,
+      explanationSource: "REVIEWED_EDUCATIONAL",
+      evidenceCategories: degCmp.evidenceCategories ?? ["GENERAL_GUIDANCE", "UNKNOWN"],
+      provider: "none",
+      route: "DETERMINISTIC",
+      contextOutcome: context.context_outcome,
+      language,
+      disclosure,
+      provenance,
+      reply: degCmp.reply,
+      contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeOfficialGuidance: true,
+        includeReset: nextConv.turnCount >= 1,
+      }),
+      suggestedFollowUps: [],
+      officialEscalation: null,
+      conversationState: nextConv,
+      ...m9EffectivePayload,
+    };
+    return res;
+    }
+  }
   const isFeesOrPlacementsPracticalQuery =
     /\b(?:fee|fees|tuition|hostel|mess|placement|placed|salary|package|recruiters?|internships?)\b|கட்டணம்|விடுதி|வேலைவாய்ப்பு|சம்பளம்/i.test(rawQuestionForT04) &&
     !/(?:self[\s-]*supporting|\(ss\)|\bCM\b|\bEM\b|\bIM\b|cut[- ]?off|2024|2025|2026|round\s*[123])/i.test(rawQuestionForT04);

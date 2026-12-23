@@ -114,7 +114,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
       : "Answer the student's exact question directly using only the selected governed record.";
 
   const sevenPointFiveRule = hasSevenPointFive
-    ? "Since 7.5% Govt School Quota is selected, briefly note that 7.5% benefits apply only after official TNEA verification of the Std 6–12 TN Government School bonafide certificate."
+    ? "Since 7.5% Govt School Quota is selected, briefly note that 7.5% benefits apply only after official TNEA verification of Class 6–12 TN Government School study details per current official TNEA instructions."
     : "Do NOT claim 7.5% free education, stipends, or fee waivers unless explicitly present in GOVERNED_CONTEXT.";
 
   return [

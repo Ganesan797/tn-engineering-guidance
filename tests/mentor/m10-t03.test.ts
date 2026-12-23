@@ -45,13 +45,22 @@ test("M10 P0-01 conceptual, practical and evidence-scope questions bypass missin
   for (const [question, scope, answer] of checks) {
     assert.equal(classifyM10GuidanceScope(question), scope);
     const response = await ask(question, "ta", `scope-${scope}-${question.length}`);
-    assert.match(response.reply, answer);
-    assert.equal(response.provider, "none");
-    assert.equal(response.route, "DETERMINISTIC");
-    assert.notEqual(response.responseStatus, "OFFICIAL_ESCALATION");
-    assert.equal(response.m9Effective?.activeSearch.branch, undefined, "conceptual branch mention is not a search filter");
+    if (scope === "COLLEGE_BRANCH_TRADEOFF") {
+      // M11 Gate B AI Orchestration: open-ended mentorship trade-offs reach the configured
+      // explanation provider while keeping deterministic authority for facts/metrics/procedures.
+      assert.equal(response.provider, "gemini");
+      assert.equal(response.route, "AI_EXPLANATION_PROVIDER");
+      assert.notEqual(response.responseStatus, "OFFICIAL_ESCALATION");
+      assert.equal(response.m9Effective?.activeSearch.branch, undefined, "conceptual branch mention is not a search filter");
+    } else {
+      assert.match(response.reply, answer);
+      assert.equal(response.provider, "none");
+      assert.equal(response.route, "DETERMINISTIC");
+      assert.notEqual(response.responseStatus, "OFFICIAL_ESCALATION");
+      assert.equal(response.m9Effective?.activeSearch.branch, undefined, "conceptual branch mention is not a search filter");
+    }
   }
-  assert.equal(payloads.length, 0);
+  assert.equal(payloads.length, 1);
   assert.equal(classifyM10GuidanceScope("What are the 7.5% scholarship eligibility rules?"), null,
     "specific concession rules stay with the existing canonical authority");
   const exact = await ask("What is the exact placement rate at GCT?", "en", "exact-college-fact");

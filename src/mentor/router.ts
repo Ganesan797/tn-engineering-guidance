@@ -242,12 +242,20 @@ export function routeMentorRequest(
     /(am i eligible|do i get|check my|for me|எனக்கு.*கிடைக்குமா|நான்.*தகுதியா|என்.*இலவசமா)/i.test(question) &&
     /(7\.5|govt school|அரசுப் பள்ளி|fee waiver|கட்டண|ஹாஸ்டல்|hostel)/i.test(question)
   ) {
+    const mentionsNonEligibleSchoolType =
+      /(?:govt\.?\s*aided|government[- ]aided|aided\s*school|private\s*school|அரசு\s*உதவி|தனியார்\s*பள்ளி)/i.test(question);
+    const statutoryNoteTa = mentionsNonEligibleSchoolType
+      ? " முக்கிய விதி (தமிழ்நாடு சட்டம் 14/2021): அரசு உதவி பெறும் (Govt-Aided) மற்றும் தனியார் பள்ளிகள் 7.5% அரசுப் பள்ளி ஒதுக்கீட்டிற்குத் தகுதியற்றவை (6 முதல் 12-ஆம் வகுப்பு வரை தொடர்ந்து அரசுப் பள்ளிகளில் பயின்றிருக்க வேண்டும்)."
+      : "";
+    const statutoryNoteEn = mentionsNonEligibleSchoolType
+      ? " Statutory rule (TN Act No. 14 of 2021): Government-aided and private schools are not eligible under the 7.5% Government School quota (continuous Class 6–12 study in eligible TN Government schools is required)."
+      : "";
     return {
       route: "INSUFFICIENT_EVIDENCE",
       insufficientReason: "SEVEN_POINT_FIVE_VERIFICATION",
       canonicalAnswer: ta
-        ? "உரைக் கேள்வியின் அடிப்படையில் மட்டும் 7.5% தகுதியையோ கட்டண/விடுதிச் சலுகையையோ உறுதிப்படுத்த முடியாது. 6 முதல் 12-ஆம் வகுப்பு வரை தமிழ்நாடு அரசுப் பள்ளியில் படித்த விவரங்களின் TNEA அதிகாரப்பூர்வ சரிபார்ப்பே தகுதியைத் தீர்மானிக்கும்; துல்லியமான ஆவண நடைமுறைகளுக்கு tneaonline.org அதிகாரப்பூர்வ அறிவுறுத்தல்களைப் பார்க்கவும்."
-        : "7.5% quota eligibility and fee/hostel support cannot be inferred from a text question alone. Official TNEA verification of your Std 6–12 TN Government School study details governs eligibility; refer to current official TNEA instructions on tneaonline.org for applicable documentation requirements.",
+        ? `உரைக் கேள்வியின் அடிப்படையில் மட்டும் 7.5% தகுதியையோ கட்டண/விடுதிச் சலுகையையோ உறுதிப்படுத்த முடியாது.${statutoryNoteTa} 6 முதல் 12-ஆம் வகுப்பு வரை தமிழ்நாடு அரசுப் பள்ளியில் படித்த விவரங்களின் TNEA அதிகாரப்பூர்வ சரிபார்ப்பே தகுதியைத் தீர்மானிக்கும்; துல்லியமான ஆவண நடைமுறைகளுக்கு tneaonline.org அதிகாரப்பூர்வ அறிவுறுத்தல்களைப் பார்க்கவும்.`
+        : `7.5% quota eligibility and fee/hostel support cannot be inferred from a text question alone.${statutoryNoteEn} Official TNEA verification of your Class 6–12 TN Government School study details governs eligibility; refer to current official TNEA instructions on tneaonline.org for applicable documentation requirements.`,
     };
   }
 
@@ -349,15 +357,27 @@ export function routeMentorRequest(
 
   // 7. Unsupported factual domains -> INSUFFICIENT_EVIDENCE (never substitute cutoff data)
   // In M9 intent-first mode, allow purely general conceptual/advisory questions (no specific college,
-  // no request for an exact institution figure) to reach grounded educational reasoning instead of an
-  // irrelevant "unverified college" wall.
+  // no request for an exact institution figure) — including "what questions to ask the college office"
+  // checklists and generic Aided-vs-SS comparisons — to reach practical counselling or grounded reasoning.
   if (UNSUPPORTED_FACT_RE.test(question)) {
+    const isGeneralSchemeRuleAsk =
+      !resolveCollegeForBranchList(question, context).meta &&
+      !EXACT_INSTITUTION_FIGURE_RE.test(question.replace(/\b(?:income\s+(?:limit|ceiling)|வருமான\s*வரம்பு)\b/gi, "")) &&
+      /(?:7\.5|g\.?o\.?\s*221|go\s*221|aicte\s*tfw|tuition\s+fee\s+waiver|\btfw\b|first\s+graduate|முதல்\s*பட்டதாரி|self[\s-]*supporting|\(ss\)|செல்ஃப்\s*சப்போர்ட்டிங்)/i.test(question) &&
+      /\b(?:free|covered|coverage|mess|hostel|development|tuition|concession|waiver|applicable|apply|differ|income|limit|eligible|eligibility)\b|மட்டுமா|விடுதி|உணவு|சலுகை|பொருந்துமா|வேறுபடுமா|வரம்பு|இலவச/i.test(question);
+    const isFeeChecklistAsk =
+      /\b(?:what\s+questions?|enna\s+questions?|questions?\s+to\s+ask|checklist|4\s*years?|four\s*years?)\b|என்ன\s*கேள்வி|என்னென்ன\s*கேள்வி|கல்லூரி\s*அலுவலகத்தில்|கேட்க\s*வேண்டும்|kekkanum/i.test(question) &&
+      /\b(?:fee|fees|hostel|mess|bus|transport|cost)\b|கட்டணம்|விடுதி|உணவு|பஸ்|செலவு/i.test(question);
+    const isGenericAidedVsSsAsk =
+      /(?:self[\s-]*supporting|\(ss\)|செல்ஃப்\s*சப்போர்ட்டிங்)/i.test(question) &&
+      /\b(?:aided|regular|govt[- ]?aided|government[- ]aided)\b|உதவி\s*பெறும்|ரெகுலர்/i.test(question) &&
+      !resolveCollegeForBranchList(question, context).meta;
     const isGeneralAdviceOnly =
       Boolean(request.m9Mode) &&
       !hasSpecificInstitutionReference(question, context) &&
       !EXACT_INSTITUTION_FIGURE_RE.test(question) &&
       CONCEPTUAL_ADVISORY_QUERY_RE.test(question);
-    if (!isGeneralAdviceOnly) {
+    if (!isGeneralAdviceOnly && !isFeeChecklistAsk && !isGenericAidedVsSsAsk && !isGeneralSchemeRuleAsk) {
       return {
         route: "INSUFFICIENT_EVIDENCE",
         insufficientReason: "UNSUPPORTED_FACT_DOMAIN",

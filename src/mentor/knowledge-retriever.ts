@@ -434,10 +434,17 @@ export function validateKnowledgeCorpusProvenance(
         }
       ).process?.getBuiltinModule;
       const fsMod = getBuiltin?.("node:fs") as { existsSync?: (p: string) => boolean } | undefined;
-      const pathMod = getBuiltin?.("node:path") as { resolve?: (p: string) => string } | undefined;
+      const pathMod = getBuiltin?.("node:path") as { resolve?: (...p: string[]) => string; dirname?: (p: string) => string } | undefined;
+      const urlMod = getBuiltin?.("node:url") as { fileURLToPath?: (u: string) => string } | undefined;
       if (fsMod?.existsSync && pathMod?.resolve) {
-        const resolvedPath = pathMod.resolve(item.provenance.sourceId);
-        if (!fsMod.existsSync(resolvedPath)) {
+        const moduleDir =
+          urlMod?.fileURLToPath && pathMod.dirname ? pathMod.dirname(urlMod.fileURLToPath(import.meta.url)) : null;
+        const repoRoot = moduleDir ? pathMod.resolve(moduleDir, "..", "..") : null;
+        const resolvedPath = repoRoot
+          ? pathMod.resolve(repoRoot, item.provenance.sourceId)
+          : pathMod.resolve(item.provenance.sourceId);
+        const fallbackPath = pathMod.resolve(item.provenance.sourceId);
+        if (!fsMod.existsSync(resolvedPath) && !fsMod.existsSync(fallbackPath)) {
           errors.push(`${item.knowledgeId}: approved sourceId does not exist (${item.provenance.sourceId})`);
         }
       }

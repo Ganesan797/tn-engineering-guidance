@@ -421,3 +421,182 @@ test("M11-T05 & T06: Practical counselling, GAP-03/04B/07/08/09 closures, uncomm
   assert.ok(rpMt.reply.includes("Reg-AE") && rpMt.reply.includes("₹16,000"));
   assert.equal(rpMt.suggestedActions.filter((a) => a.actionKind === "OPEN_COLLEGE").length, 2);
 });
+
+test("M11 Gate B — generalized corrections, cross-degree, multi-programme, 7.5% wording, cwd-independence & AI dispatch", async () => {
+  const store = new MentorSessionStore();
+
+  // 1. Cross-degree comparison NEVER collapses non-engineering degrees into identical B.E. codes (English + Tamil + Diploma)
+  const bscVsBe = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-deg-1", language: "en", question: "How do I compare B.Sc. Computer Science vs B.E. CSE?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.ok(!/CSE \/ CS vs\.? CSE \/ CS/i.test(bscVsBe.reply), bscVsBe.reply);
+  assert.match(bscVsBe.reply, /B\.Sc\. Computer Science.*B\.E\.|different degree levels/i);
+  const dipVsBe = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-deg-2", language: "ta", question: "டிப்ளமோ மற்றும் B.E. பொறியியல் இரண்டிற்கும் என்ன வேறுபாடு?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(dipVsBe.reply, /டிப்ளமோ|Lateral Entry/);
+
+  // 2. Multi-programme comparison preserves BOTH IT (SS IM) and CSE (CS/CM) at CEG (1) & MIT (4)
+  const multi = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-multi", language: "ta", question: "CEG (1) மற்றும் MIT (4) — இரண்டிலும் IT மற்றும் CSE எப்படி ஒப்பிடுவது?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(multi.reply, /\bCS\b/);
+  assert.match(multi.reply, /\bCM\b/);
+  assert.match(multi.reply, /\bIM\b/);
+  assert.match(multi.reply, /Regular IT பட்டியலில் இல்லை/);
+
+  // 3. No stale 2-college context bleed on fresh branch-only comparison
+  await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-stale", language: "ta", question: "PSG Tech (2006) ECE மற்றும் PSG iTech (2377) ஒப்பிடு" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  const freshBranch = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-stale", language: "ta", question: "அதே கல்லூரியில் ECE மற்றும் EEE இரண்டையும் ஒப்பிட என்ன விஷயங்களைப் பார்க்கணும்?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.ok(!freshBranch.reply.includes("2006") && !freshBranch.reply.includes("2377"), freshBranch.reply);
+  assert.match(freshBranch.reply, /EC \(ECE\).*EE \(EEE\)/);
+
+  // 4. Choice-filling, R1 7.5% sparsity, G.O. 221 mess distinction, 7.5% Aided exclusion, TFW vs 7.5%, Nativity, Decline & Upward risk
+  const cf = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-cf", language: "en", question: "How many choices should I fill in TNEA choice filling and what happens if I enter too few?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(cf.reply, /too few choices|unallotted/i);
+
+  const r1 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-r1", language: "en", question: "In 7.5% quota Round 1, many colleges have no cutoff shown — does that mean zero seats?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(r1.reply, /do NOT mean there are zero seats/i);
+
+  const go221 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-221", language: "ta", question: "7.5% அரசுப் பள்ளி ஒதுக்கீட்டில் tuition மட்டுமா free, இல்ல hostel மற்றும் mess fee-ம் free-ஆ?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(go221.reply, /G\.O\. \(Ms\.\) No\. 221/);
+  assert.match(go221.reply, /உணவுச் செலவு \(Mess Expenses\)/);
+
+  const aided75 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-aid75", language: "en", question: "I studied 6th–10th in govt school and 11th–12th in govt-aided school. Am I eligible for 7.5% quota?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(aided75.reply, /Government-aided and private schools are not eligible/i);
+  assert.ok(!/HM\s*[+\/]\s*CEO|bonafide/i.test(aided75.reply), aided75.reply);
+
+  const tfw = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-tfw", language: "en", question: "What is the family income limit for AICTE TFW and how does it differ from 7.5% quota?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(tfw.reply, /8\.0 lakhs/i);
+  assert.match(tfw.reply, /Tuition fee ONLY/i);
+
+  const nativity = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-nat", language: "en", question: "My parents moved to another state for work so I studied Classes 11 and 12 outside Tamil Nadu, though I am a TN native. Can I apply?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(nativity.reply, /e-Nativity Certificate/i);
+  assert.ok(!/When explaining to your parents/i.test(nativity.reply), nativity.reply);
+
+  const decUp = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-dec", language: "ta", question: "Decline and Upward தேர்வு செய்தால் என்ன risk இருக்கு?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(decUp.reply, /Relinquish|விட்டுக்கொடுக்கிறீர்கள்/);
+
+  // 5. Ranking refusal ("exact best order") returns neutral ranking refusal (not prediction refusal)
+  const bestOrd = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-ord", language: "en", question: "Just tell me the exact best order to put CEG, MIT, PSG Tech, and SSN in my choice list." },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(bestOrd.responseStatus, "BLOCKED");
+  assert.match(bestOrd.reply, /no single best college/i);
+
+  // 6. Alternative-pathways awareness without mentioning a cutoff does NOT assume low cutoff
+  const altBio = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-alt", language: "ta", question: "எனக்கு Biology + Maths இருக்கு; Engineering-க்கு பதிலா Allied Health அல்லது B.Sc. பற்றிச் சொல்லுங்கள்." },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.ok(!/குறைந்த கட்-ஆஃப் மதிப்பெண் இருப்பதால்/.test(altBio.reply), altBio.reply);
+  assert.match(altBio.reply, /Allied Health Sciences/);
+
+  // 7. AI orchestration: open-ended trade-off routes to configured provider with minimized payload (zero PII)
+  let capturedKeys: string[] = [];
+  let spyCalls = 0;
+  const aiRes = await explainWithMentorAsync(
+    {
+      intent: "GENERAL_GUIDANCE",
+      m9Mode: true,
+      sessionId: "gb-ai-dispatch",
+      language: "en",
+      question: "Nalla college la vera branch edukkuradha, illa average college la pidicha CSE edukkuradha? Contact 9876543210",
+    },
+    {
+      env: MOCK_ENV,
+      sessionStore: store,
+      explanationProvider: {
+        name: "gemini",
+        async explain(args) {
+          spyCalls += 1;
+          capturedKeys = Object.keys(args.payload);
+          assert.ok(!JSON.stringify(args.payload).includes("9876543210"), "PII leaked to provider payload");
+          return {
+            reply: "Compare subject interest, 4-year total affordability, commute, and official sources before deciding for yourself. Which factor matters most to you?",
+          };
+        },
+      },
+    }
+  );
+  assert.equal(spyCalls, 1);
+  assert.equal(aiRes.provider, "gemini");
+  assert.ok(capturedKeys.includes("student_question"));
+
+  // 8. Corpus provenance validation is independent of process.cwd()
+  const { T07A_TINY_GOVERNED_CORPUS, validateKnowledgeCorpusProvenance } = await import("../../src/mentor/knowledge-retriever.ts");
+  const prevCwd = process.cwd();
+  try {
+    process.chdir("..");
+    assert.equal(validateKnowledgeCorpusProvenance(T07A_TINY_GOVERNED_CORPUS).valid, true);
+  } finally {
+    process.chdir(prevCwd);
+  }
+
+  // 9. Historical 7.5% multi-round query honors exact year, district, community, and quota
+  const h75 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-h75", language: "en", question: "155 SC 7.5% quota — Madurai govt colleges ECE 2026 cutoff history?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(h75.reply, /5010/);
+  assert.match(h75.reply, /163\.50/);
+  assert.match(h75.reply, /7\.5% Govt School Quota/);
+
+  // 10. Parent-student Tanglish conflict & 4-year Tanglish fee checklist
+  const fam = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-fam", language: "en", question: "Enakku ECE pidikkum, aana appa CSE dhaan podanum nu solraanga. Shortlist order epdi decide panradhu?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(fam.reply, /student interests and parental priorities/i);
+  const feeChk = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-feechk", language: "en", question: "Private college hostel + mess + bus ellam serthu 4 years ku evlo aagum nu enna questions college office la kekkanum?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(feeChk.reply, /written 4-year breakdown/i);
+
+  // 11. Zero stale HM/CEO or bonafide procedural wording in runtime files
+  const fsMod = await import("node:fs");
+  for (const rel of [
+    "src/mentor/fallback-replies.ts",
+    "src/mentor/faq-registry.ts",
+    "src/mentor/official-tnea-knowledge.ts",
+    "src/mentor/student-qa-data.ts",
+    "src/mentor/gemini-staging-provider.ts",
+    "src/ui/m2-journey.ts",
+    "src/ui/student-entry.ts",
+  ]) {
+    const content = fsMod.readFileSync(rel, "utf8");
+    assert.ok(!/HM\s*[+\/]\s*CEO|\bbonafide\b|\bEMIS\b|தலைமை ஆசிரிய/i.test(content), `Stale 7.5% procedural wording found in ${rel}`);
+  }
+});

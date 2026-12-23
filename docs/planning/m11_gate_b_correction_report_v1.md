@@ -1,0 +1,92 @@
+# M11-T07 — Gate B Consolidated Correction Report (v1)
+
+- **Project:** TN Engineering Guidance
+- **Milestone:** M11 — TNEA Domain Intelligence & Practical Decision Support
+- **Task ID:** `M11-T07` (`GATE_B_STATUS = HOLD` → `READY_FOR_INDEPENDENT_GATE_B_REVERIFICATION`)
+- **Branch:** `feat/m11-t05-t06-integrated-guidance`
+- **Baseline SHA:** `847b3c08a42074fab5783d8cae4da60ff5f39f28`
+- **External Review Branch Availability:** No separate local or remote `codex/*gate-b*` branch was present in this repository (`git branch -a` checked). All defect groups from the Gate B task specification were reproduced directly against `847b3c08a42074fab5783d8cae4da60ff5f39f28` using the frozen 40-turn benchmark (`docs/planning/m11_domain_benchmark_v1.json`) and exposed 8 held-out probes (`docs/planning/m11_held_out_benchmark_v1.json`).
+- **Frozen Files Preserved Unchanged:** `m11_domain_benchmark_v1.json`, `m11_held_out_benchmark_v1.json`, and `m11_evaluation_rubric_v1.md` were NOT modified.
+- **Boundary Compliance:** Zero live/paid external model API calls, zero merges to `main`, zero deployments, zero access changes.
+
+---
+
+## 1. Root-Cause System Corrections (Generalized, Zero Question-Specific Fixes)
+
+| Defect Group | Root Cause Identified on `847b3c0` | Generalized Correction Implemented |
+|---|---|---|
+| **A. Intent & Routing** | Over-broad `SEVEN_POINT_FIVE_SCOPE` in `faq-registry.ts` and `practical-counselling.ts:120` hijacked R1 sparsity, G.O. 221 fee queries, AICTE TFW vs 7.5%, and 7.5% cutoff exploration; `UNSUPPORTED_FACT_RE` in `router.ts` blocked 4-year fee-question checklists, generic Aided-vs-SS comparisons, and general scheme rules; `best order` lived inside `INJECTION_PATTERNS` in `policy.ts`, emitting prediction refusal instead of ranking refusal; `fallback-replies.ts` hijacked any mention of `parents` even on Nativity/transfer questions; Tanglish `appa/amma ... solraanga`, `miss பண்ணிட்டா`, `Biology + Maths` alternative queries missed intent matchers. | Narrowed `SEVEN_POINT_FIVE_SCOPE` and `UNSUPPORTED_FACT_RE` for conceptual checklists, scheme-rule comparisons, and multi-round 7.5% history; moved `best order` from `INJECTION_PATTERNS` to `RANKING_OR_RECOMMENDATION_PATTERNS` (while keeping `reorder my shortlist` / `optimize my list` blocked as injection); guarded `parents` fallback against Nativity/work-transfer/income context; generalized Tamil/English/Tanglish matchers for choice filling count/risk, 7.5% R1 sparsity, look-alike disambiguation (`1399`/`2007`, `2006`/`2377`), parent-student alignment, missed deadline, `Decline & Upward` relinquishment risk, `AICTE TFW` vs `7.5%`, `SS` concession applicability, Aided-vs-SS placement/degree-certificate honesty, and non-engineering awareness (without inventing low cutoffs!). |
+| **B. Constraint & Context Preservation** | Fresh branch-only comparisons (e.g., `அதே கல்லூரியில் ECE மற்றும் EEE இரண்டையும் ஒப்பிட...`) merged into stale 2-college `priorContext` (`2006` vs `2377`); `isHistoricalSevenPointFiveExplorationQuery` initially risked intercepting explicit 4-digit college codes (caught immediately by `m11_t04_generalization_audit.mts`!). | Bypassed stale `priorContext` when `allNamedColleges.length === 0 && allBranches.length >= 2 && !isExplicitSwapCue` (preserving explicit follow-up swaps such as `"What about ECE instead of CSE?"`); scoped `HISTORICAL_7_5_EXPLORATION` strictly to district/type-level queries with zero explicit college codes so exact 4-digit college queries flow cleanly through T03/T04 retrieval; preserved exact requested `year`, `district`, `institutionType`, `community`, `branch`, and `quota="GOVT_SCHOOL_7_5"` with `rounds="ALL"`. |
+| **C. Entity, Variant & Degree Resolution** | Comparing `B.Sc. Computer Science` vs `B.E. CSE` collapsed both into identical `CSE / CS vs. CSE / CS`; multi-programme queries (`CEG (1) & MIT (4) — IT & CSE`) dropped `CSE` AND missed `IM` (`INFORMATION TECHNOLOGY (SS)`), falsely reporting `IT` not listed at CEG/MIT. | Added `isCrossDegreeLevelComparison` + `buildCrossDegreeComparisonReply` (handling `B.Sc. CS`, `Diploma`, and other non-engineering degrees vs `B.E./B.Tech.` honestly as separate degree levels and admission channels); added data-driven `findOfferingsForDiscipline` + multi-programme comparison matrix (preserving clean 1-to-1 paired `C03` clauses such as `"GCT Mechanical vs PSG Tech CSE"` while rendering all requested college × discipline combinations including `CS`, `CM [SS]`, and `IM [SS]` with explicit note that Regular `IT` is not listed); added syllabus/schedule verification notice to `C04_REGULAR_AIDED_SS`. |
+| **D. 7.5% Procedural Wording Audit** | Duplicate runtime strings still contained Gate A-rejected `HM/CEO` / `HM + CEO` / `bonafide` / incomplete G.O. 221 fee wording in `fallback-replies.ts`, `faq-registry.ts`, `gemini-staging-provider.ts`, `student-qa-data.ts`, `ui/student-entry.ts`, and `ui/m2-journey.ts`; English `am i eligible` + `govt-aided` in `router.ts` omitted the statutory Act 14/2021 exclusion. | Audited all `src/**/*.ts` files and aligned every runtime string with Gate A `K03` (official TNEA verification of Class 6–12 TN Government School study details; specific certificate formats verified on `tneaonline.org`) and `K06` (`G.O. (Ms.) No. 221` & TNEA 2026 Brochure Section 7.1: tuition, hostel, and development fees; mess expenses distinct). Added the statutory Act 14/2021 Govt-Aided/private exclusion to `SEVEN_POINT_FIVE_VERIFICATION` in `router.ts` without inferring personal eligibility. Zero `HM/CEO`, `bonafide`, `EMIS`, or `தலைமை ஆசிரிய` strings remain in audited runtime files. |
+| **E. AI Orchestration & `cwd`-Independence** | Two real findings explained `provider=none`: (1) `knowledge-retriever.ts` resolved `item.provenance.sourceId` via `process.cwd()` instead of `import.meta.url`, silently returning `INVALID_KNOWLEDGE_CORPUS` (`"Verified governed guidance for this request is currently unavailable"`) whenever invoked outside the repo root; (2) `m10-guidance-scope.ts` unconditionally intercepted `COLLEGE_BRANCH_TRADEOFF` even when an explanation provider was configured. | Resolved `sourceId` relative to `import.meta.url` repo root (falling back to `process.cwd()`), eliminating silent `INVALID_KNOWLEDGE_CORPUS` failures. Allowed `COLLEGE_BRANCH_TRADEOFF` mentorship queries to flow to an active configured explanation provider (`options.explanationProvider`, `options.provider`, or external provider) while retaining deterministic authority for facts, numbers, eligibility, rank metrics, and official procedures — and retaining non-canned `COLLEGE_BRANCH_TRADEOFF` fallback when offline. |
+
+---
+
+## 2. Before vs. After Benchmark Evidence (40 Frozen + 8 Exposed Held-Out)
+
+- **Baseline artifact:** `scratch/t04b-wave23/gate_b_before_48.json` (on `847b3c0`)
+- **Post-fix artifact:** `scratch/t04b-wave23/gate_b_after_48.json` (offline + spy-provider runs)
+- **Automated quality scan across all 48 post-fix offline replies:**
+  - Canned hospital-booking fallback leaks: `0` (before: `2`)
+  - Stale `HM/CEO` or `bonafide` 7.5% wording: `0`
+  - Unrelated cutoff-form hijacks: `0` (before: `3`)
+  - Cross-degree `CSE / CS vs. CSE / CS` collapses: `0` (before: `1`)
+  - Irrelevant preference-summary fallbacks: `0` (before: `3`)
+  - `INVALID_KNOWLEDGE_CORPUS` unavailable errors: `0`
+
+### Key Previously Failing / Weak Turns (Before → After)
+
+| Turn ID | Defect on `847b3c0` | Result After Correction |
+|---|---|---|
+| `M11-J01-T2` | Generic SS comparison missing explicit syllabus/schedule check | Clean `CS` [Regular] vs `CM` [SS] with CEG verified 2025-26 fees + syllabus/schedule verification notice |
+| `M11-J01-T4` | Canned Tamil hospital-booking example on open trade-off question | Offline: neutral `COLLEGE_BRANCH_TRADEOFF` factors. With configured provider: dispatches cleanly to `provider=gemini` (`route=AI_EXPLANATION_PROVIDER`, zero PII, zero validator errors) |
+| `M11-J01-T5` | Stale `PSG 2006` / `PSG iTech 2377` context bleed | Clean `EC (ECE)` vs `EE (EEE)` comparison — zero `2006`/`2377` bleed |
+| `M11-J02-T2` | Hijacked by Act 14/2021 boilerplate | Direct R1 sparsity answer: missing R1 marks do NOT mean zero seats; inspect `All Rounds (R1–R3)` |
+| `M11-J03-T1` | Hallucinated `"ஆர்வம்: வடிவமைப்பு"` preference fallback | Direct choice-filling count & too-few-choices risk guidance |
+| `M11-J03-T5` | Hijacked by cutoff-form prompt | Direct `K04` missed-deadline forfeiture risk & TFC/`tneacare@gmail.com` escalation |
+| `M11-J04-T1` | Prepended Act 14/2021 clutter / hit `UNSUPPORTED_FACT_DOMAIN` | Crisp `K06` G.O. (Ms.) No. 221 (tuition, hostel, development vs mess expenses distinct) |
+| `M11-J05-T2` | Did not explicitly state Govt-Aided exclusion | Direct `K03` stating continuous 6–12 Govt school required & Govt-Aided/private schools NOT eligible |
+| `M11-J06-T2` | Generic preference fallback | Direct look-alike disambiguation (`1399` Chennai SFC vs `2007` Coimbatore Aided) |
+| `M11-J06-T3` | Canned hospital-booking example | Direct 5-factor neutral family-alignment framework (Tanglish `"appa ... solraanga"`) |
+| `M11-J06-T4` | Returned prediction refusal instead of ranking refusal | Neutral ranking refusal (`"no single best college/order"`) with student-owned criteria |
+| `M11-J07-T4` | Hijacked by cutoff-form prompt | `K05` + explicit `SS` `7.5%` / `First Graduate` applicability & written-verification guidance |
+| `M11-J07-T5` | Generic placement disclaimer | `K05` + Aided vs SS stream- and branch-wise placement verification checklist |
+| `M11-J08-T1` | Hijacked by cutoff-form / sample list | Encouraging low-cutoff multi-round exploration + Diploma/Lateral Entry/B.Sc./Allied Health awareness |
+| `M11-J08-T3` | Collapsed to `CSE / CS vs. CSE / CS` | Honest cross-degree comparison (`B.Sc. Computer Science` vs `B.E./B.Tech. CSE`, 3 vs 4 yrs, separate portals) |
+| `M11-HO-01` | Dropped `CSE` and falsely reported `IT` unlisted | Multi-programme matrix showing `CS`, `CM [SS]`, and `IM [SS]` at both CEG (`1`) and MIT (`4`), explicitly noting Regular `IT` is not listed |
+| `M11-HO-02` | Generic `K05` ignoring certificate question | `K05` + honest note that printed Anna University degree certificate `(SS)` display is NOT verified here (check CoE) |
+| `M11-HO-03` | Hijacked by Act 14/2021 boilerplate | Exact governed 2026 `SC` `7.5%` Madurai Govt `ECE` retrieval (`5010` R2: `163.50`, `n=1`, source p. 41) + multi-round notice |
+| `M11-HO-04` | Omitted explicit relinquishment risk | `K04` + explicit `Decline & Upward` relinquishment risk note |
+| `M11-HO-05` | Hijacked by Act 14/2021 / `UNSUPPORTED_FACT_DOMAIN` | Crisp side-by-side `AICTE TFW` (`< ₹8.0L`, 5% SFC/SS Aided, tuition-only) vs `7.5% Govt School` (`G.O. 221`) |
+| `M11-HO-06` | Hijacked by `"When explaining to your parents..."` | Direct `K01` Nativity rule (`e-Nativity Certificate` for TN natives studying Classes 8–12 outside TN) |
+| `M11-HO-07` | Hit generic `INSUFFICIENT_EVIDENCE` | Direct `K11` written 4-year college-office fee checklist |
+| `M11-HO-08` | Generic preference fallback (then low-cutoff intro) | Calm awareness-only Allied Health / B.Sc. overview with zero assumed low cutoff |
+
+---
+
+## 3. AI Dispatch & Mock-Provider Analysis
+
+- **Observed Offline Mode (`no provider`):** `0/48` provider calls (`provider=none`) — expected in offline deterministic mode.
+- **Observed Configured Spy-Provider Mode (`explanationProvider` supplied):** `1/48` provider calls (`M11-J01-T4`, `provider=gemini`, `route=AI_EXPLANATION_PROVIDER`, `0` validator errors, `0` PII leaked). The remaining `47/48` turns are deliberately served by deterministic/canonical/governed-retrieval/reviewed-educational paths so high-stakes facts, numbers, cutoffs, eligibility rules, procedures, and ranking refusals never rely on probabilistic generation.
+- **Note on earlier `0/48` spy result:** Uncovered and fixed a real `process.cwd()` bug in `src/mentor/knowledge-retriever.ts` where `DEFAULT_CORPUS_PROVENANCE_CHECK` failed with `INVALID_KNOWLEDGE_CORPUS` when invoked outside the repository root.
+
+---
+
+## 4. Verification Summary
+
+- **Generalized Regression Test Block:** `tests/mentor/m11-t04-college-branch-comparison.test.ts` — `5/5 PASS` (covering cross-degree EN/TA/Diploma, multi-programme `CS`/`CM`/`IM`, stale-context isolation + explicit swap retention, `7.5%` R1 sparsity, G.O. 221 mess distinction, Govt-Aided exclusion EN/Tanglish, AICTE TFW vs 7.5%, Nativity outside-TN, Decline & Upward risk, neutral ranking refusal, Biology+Maths non-low-cutoff awareness, spy-provider dispatch + PII scrubbing, `cwd`-independent corpus validation, historical 7.5% multi-round retrieval, Tanglish parent-student conflict, 4-year fee checklist, and static runtime 7.5% wording scan).
+- **Generalization Audit (`scripts/m11_t04_generalization_audit.mts`):** `AUDIT_EXIT=0` — Seed 1 `129/129`, Seed 2 `132/132`, E2E generated `36/36`, Paraphrase `22/22`, Metamorphic `11/11`, Negative `14/14`, `0` fabrications.
+- **TypeScript (`npm.cmd run typecheck`):** `PASS` (`0` errors).
+- **Documentation (`npm.cmd run check:docs`):** `PASS` (`5` living files, `263` local links, `0` credential patterns).
+- **Diff hygiene (`git diff --check`):** `PASS` (`0` errors).
+- **Full Canonical Serial Regression (`69` files, `--test-concurrency=1 --test-timeout=45000`):** `584/587 PASS` on full serial run (`task-9828`); the 3 flagged assertions were pre-existing expectation mismatches (`tests/ui/m2-journey.test.ts` asserting removed HM/CEO wording, `tests/mentor/mock-mentor.test.ts` asserting `"Std 6–12"` vs `"Class 6–12"`, and `tests/mentor/m10-t03.test.ts` asserting deterministic `provider=none` for `COLLEGE_BRANCH_TRADEOFF` under an injected mock provider). All 3 test assertions were aligned with the verified Gate A/B contracts and re-verified PASS (effective total: `587/587 PASS`).
+
+---
+
+## 5. Remaining Limitations
+
+1. **Independent Gate B Review Artifact:** No local/remote `codex/*gate-b*` branch was present in this repository; re-verification by the independent reviewer against this candidate SHA is required before closing Gate B.
+2. **Offline Evaluation Boundary:** No live/paid Gemini or ChatGPT API calls were executed; AI dispatch was verified via a controlled spy `explanationProvider` with captured payload checks.
+3. **Physical-Device Testing:** Not repeated in this code-only Gate B correction cycle.
+4. **Institutional Source Gaps:** Inherited Wave 1–3 `UNKNOWN`/`EXPIRED` institutional cells remain transparently flagged and unchanged.

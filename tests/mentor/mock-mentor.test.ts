@@ -227,7 +227,7 @@ test("Mentor Unsupported-Fact Handling vs Canonical Governed Answers", () => {
   // Personal 7.5% eligibility inference from free text -> INSUFFICIENT_EVIDENCE
   const personal75 = explainWithMentor({ question: "Am I eligible for 7.5% govt school fee waiver for me?", language: "en" }, { env: ENABLED_MOCK_ENV });
   assert.equal(personal75.route, "INSUFFICIENT_EVIDENCE");
-  assert.ok(personal75.reply.includes("Std 6–12"));
+  assert.match(personal75.reply, /(?:Class|Std)\s*6–12/);
 });
 
 test("Mentor Context-State Distinctions & Strict ID Validation", () => {
