@@ -397,3 +397,85 @@ export function loadApprovedCollegeFields(
 export function getApprovedCollegeFields(code: string): ApprovedCollegeFields | null {
   return loadApprovedCollegeFields().get(code);
 }
+
+/**
+ * Normalize booklet autonomy strings ("Yes", "yes", "No", "no") without
+ * mutating the SHA-256 verified source CSVs. Unknown values stay null.
+ */
+export function normalizeAutonomyStatus(raw: string | null | undefined): boolean | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().toLowerCase();
+  if (cleaned === "yes") return true;
+  if (cleaned === "no") return false;
+  return null;
+}
+
+/**
+ * Extract human-reviewable candidate URLs from an unsplit multi-URL booklet
+ * string (e.g. "www.annauniv.edu/www.mitindia.edu"). Never promotes an unsplit
+ * string into a verified single href automatically.
+ */
+export function extractMultiUrlCandidates(display: string): readonly string[] {
+  const cleaned = display.trim();
+  if (!cleaned) return [];
+  const parts = cleaned
+    .split(/(?:\/+|\s+|,|;)(?=www\.|https?:\/\/)/i)
+    .map((p) => p.trim().replace(/\/+$/, ""))
+    .filter((p) => p.includes("."));
+  return [...new Set(parts)];
+}
+
+export interface MetadataHygieneAuditSummary {
+  readonly totalColleges: number;
+  readonly districtHeldCodes: readonly string[];
+  readonly identityHeldCodes: readonly string[];
+  readonly multiUrlWebsiteCodes: readonly { readonly code: string; readonly display: string; readonly candidates: readonly string[] }[];
+  readonly malformedWebsiteCodes: readonly { readonly code: string; readonly display: string }[];
+  readonly missingWebsiteCodes: readonly string[];
+  readonly lowercaseAutonomyNormalizedCodes: readonly string[];
+}
+
+/**
+ * Non-mutating hygiene audit over the SHA-256 verified M4/SF-02 registry.
+ * Preserves all existing holds when authoritative source evidence is ambiguous
+ * or conflicting.
+ */
+export function auditApprovedMetadataHygiene(): MetadataHygieneAuditSummary {
+  const registry = loadApprovedCollegeFields();
+  const districtHeldCodes: string[] = [];
+  const identityHeldCodes: string[] = [];
+  const multiUrlWebsiteCodes: Array<{ code: string; display: string; candidates: readonly string[] }> = [];
+  const malformedWebsiteCodes: Array<{ code: string; display: string }> = [];
+  const missingWebsiteCodes: string[] = [];
+  const lowercaseAutonomyNormalizedCodes: string[] = [];
+
+  for (const [code, entry] of [...registry.byCode.entries()].sort((a, b) => Number(a[0]) - Number(b[0]))) {
+    if (entry.districtHeld) districtHeldCodes.push(code);
+    if (entry.identityHeld) identityHeldCodes.push(code);
+    if (!entry.officialWebsite) {
+      missingWebsiteCodes.push(code);
+    } else if (entry.officialWebsite.status === "MULTI_URL_UNSPLIT") {
+      multiUrlWebsiteCodes.push({
+        code,
+        display: entry.officialWebsite.display,
+        candidates: extractMultiUrlCandidates(entry.officialWebsite.display),
+      });
+    } else if (entry.officialWebsite.status === "MALFORMED_SOURCE_STRING") {
+      malformedWebsiteCodes.push({ code, display: entry.officialWebsite.display });
+    }
+    const rawAuto = entry.metadata.find((m) => m.field === "autonomous_status")?.value;
+    if (rawAuto && rawAuto.trim() === "yes" && normalizeAutonomyStatus(rawAuto) === true) {
+      lowercaseAutonomyNormalizedCodes.push(code);
+    }
+  }
+
+  return {
+    totalColleges: registry.byCode.size,
+    districtHeldCodes,
+    identityHeldCodes,
+    multiUrlWebsiteCodes,
+    malformedWebsiteCodes,
+    missingWebsiteCodes,
+    lowercaseAutonomyNormalizedCodes,
+  };
+}

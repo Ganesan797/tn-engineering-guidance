@@ -5,7 +5,9 @@
 - **Mode:** `RESEARCH_AND_IMPLEMENTATION_PLANNING` (no full-scale ingestion or runtime implementation authorized yet)
 - **Accepted Baseline SHA:** `94d7400bed5d4f45b4c7cdd05001160e65d823ec` (`feat/m11-t04-college-branch-comparison`, `M11-T04 = OWNER_ACCEPTED` with documented verification limitations)
 - **Reproducible T04 Audit Preserved:** [`scripts/m11_t04_generalization_audit.mts`](../../scripts/m11_t04_generalization_audit.mts)
-- **Status:** `READY_FOR_OWNER_REVIEW` (unmerged, undeployed; `M11-T05` not started)
+- **Plan Status:** `OWNER_ACCEPTED` (`2026-12-23`, `ACCEPT_WITH_SCOPE_CLARIFICATIONS` — GCT Coimbatore `2005` promoted to Wave 1; GCE Srirangam `3465` moved to Wave 2; exact `25`/`50`/`100` wave counts retained.)
+- **Accepted Baseline SHA:** `02a979b055fbdddcff8b2be85cac9e472e3158f5` (`feat/m11-t04-college-branch-comparison`)
+- **Implementation Branch:** `feat/m11-t04b-college-intelligence` (`T04B-01` foundation implemented; full Wave 1 ingestion not yet started)
 
 > **Mission Boundary:** Equip students and parents with verified institutional facts (affordability, hostel, accreditation, placement/higher-study cohorts, labs, connectivity) and deeper bilingual branch-career guidance so they can compare options independently. Never rank colleges, assign Tier 1/Tier 2 labels, guarantee admission/employment, or replace deterministic authority with LLM claims.
 
@@ -55,7 +57,7 @@ Audited directly on `94d7400bed5d4f45b4c7cdd05001160e65d823ec`:
 
 | Wave | Cumulative Count | Composition (`U` / `A` / `G` / `C` / `S`) | Districts Covered | Non-Held Allotments Covered | Share of `354,389` |
 | --- | --- | --- | --- | --- | --- |
-| **Wave 1** | **`25`** | `5` / `3` / `6` / `3` / `8` | `15` | `48,609` | `13.7%` |
+| **Wave 1** | **`25`** | `5` / `3` / `6` / `3` / `8` | `14` | `49,804` | `14.1%` |
 | **Wave 2** (`+25`) | **`50`** | `5` / `3` / `13` / `9` / `20` | `36` | `75,414` | `21.3%` |
 | **Wave 3** (`+50`) | **`100`** | `5` / `3` / `13` / `16` / `63` | `38` | `164,866` | `46.5%` |
 
@@ -64,10 +66,10 @@ Audited directly on `94d7400bed5d4f45b4c7cdd05001160e65d823ec`:
 ### Canonical College Codes by Wave
 
 - **Wave 1 (`25` colleges — `U:5, A:3, G:6, C:3, S:8`):**
-  `1, 2, 3, 4, 5, 1013, 1026, 1211, 1399, 1432, 1450, 2006, 2007, 2377, 2603, 2615, 2709, 2712, 2739, 2764, 3465, 4023, 4974, 5008, 5012`
-  *(Note: Includes all `5` University departments, all `3` Aided colleges, `6` Government colleges across distinct districts, `3` Constituent colleges, and `8` high-demand SFC colleges. `2005` GCT Coimbatore enters in Wave 2 under the automated per-district Government rule because Coimbatore was already represented in Wave 1 by `2006`/`2007` — owners may promote `2005` into Wave 1 if desired during plan acceptance.)*
+  `1, 2, 3, 4, 5, 1013, 1026, 1211, 1399, 1432, 1450, 2005, 2006, 2007, 2377, 2603, 2615, 2709, 2712, 2739, 2764, 4023, 4974, 5008, 5012`
+  *(Owner-approved promotion `2026-12-23`: GCT Coimbatore `2005` [avg26 `176.93`, allotments `2,173`] promoted into Wave 1; lowest-ranked Wave 1 Government college under the objective rule — GCE Srirangam `3465` [avg26 `153.86`, allotments `978`] — moved to Wave 2. Preserves exact `25` colleges, `U:5/A:3/G:6/C:3/S:8` balance, and all `6` dual-variant colleges.)*
 - **Wave 2 Additions (`+25` → `50` cumulative — `G:+7, C:+6, S:+12`):**
-  `1015, 1137, 1321, 1520, 1605, 2005, 2343, 2369, 2607, 2622, 2656, 2705, 3016, 3018, 3464, 3801, 3803, 3805, 3908, 4024, 4960, 5009, 5017, 5022, 5901`
+  `1015, 1137, 1321, 1520, 1605, 2343, 2369, 2607, 2622, 2656, 2705, 3016, 3018, 3464, 3465, 3801, 3803, 3805, 3908, 4024, 4960, 5009, 5017, 5022, 5901`
 - **Wave 3 Additions (`+50` → `100` cumulative — `C:+7, S:+43`):**
   `1014, 1111, 1112, 1113, 1118, 1120, 1122, 1128, 1210, 1216, 1219, 1304, 1306, 1307, 1309, 1311, 1317, 1414, 1419, 1422, 1442, 2025, 2329, 2618, 2702, 2706, 2710, 2711, 2718, 2719, 2725, 2729, 2736, 2743, 2750, 2751, 3011, 3019, 3021, 3819, 3830, 4020, 4955, 4962, 4967, 4971, 4994, 5010, 5910, 5986`
   *(`4967` retains `districtHeld: true` until officially verified.)*
