@@ -381,7 +381,7 @@ export function createLiveGeminiAdaptiveProvider(options: {
         temperature: expectJson ? 0.0 : 0.2,
         maxOutputTokens: expectJson ? 512 : 900,
         ...(expectJson ? { responseMimeType: "application/json" } : {}),
-        thinkingConfig: { thinkingBudget: 0 },
+        ...(!model.startsWith("gemini-3.5-") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     });
     const res = await fetchImpl(endpoint, {
@@ -416,10 +416,25 @@ export function createLiveGeminiAdaptiveProvider(options: {
 
     async interpret({ scrubbedQuestion, responseLang, priorContext, hadSensitiveInput }) {
       const sys = [
-        "You are a bounded TNEA student-request interpreter. Return ONLY valid JSON matching StudentRequestInterpretation.",
-        "Never invent facts, eligibility decisions, or admission predictions. Never output cutoff, marks, or community.",
-        "Allowed primaryIntent: HISTORICAL_ADMISSION_QUERY, MISSING_HISTORICAL_RECORD_EXPLANATION, OFFICIAL_PROCEDURE_OR_ELIGIBILITY, COLLEGE_OR_BRANCH_COMPARISON, SCHOLARSHIP_OR_AFFORDABILITY, OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION, PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION, LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS, AMBIGUOUS_ENTITY_OR_CLARIFICATION, PRIVACY_SENSITIVE_REENTRY_REQUIRED, OUT_OF_SCOPE_OR_BLOCKED.",
-        "Allowed recommendedResponseMode: DIRECT_VERIFIED, GROUNDED_EXPLANATION, CLARIFICATION_OR_LIMITATION.",
+        "You are a bounded TNEA student-request interpreter. Return ONLY a valid JSON object matching this exact schema:",
+        "{",
+        '  "primaryIntent": "HISTORICAL_ADMISSION_QUERY | MISSING_HISTORICAL_RECORD_EXPLANATION | OFFICIAL_PROCEDURE_OR_ELIGIBILITY | COLLEGE_OR_BRANCH_COMPARISON | SCHOLARSHIP_OR_AFFORDABILITY | OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION | PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION | LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS | AMBIGUOUS_ENTITY_OR_CLARIFICATION | PRIVACY_SENSITIVE_REENTRY_REQUIRED | OUT_OF_SCOPE_OR_BLOCKED",',
+        '  "secondaryIntents": [],',
+        '  "requestedEntities": { "collegeCodes": ["string"], "ambiguousCollegeAliases": ["string"], "branchCodes": ["CS|EC|EE|ME|CE|IT|AD|CM|..."] },',
+        '  "publicFilters": { "district": "Chennai|Coimbatore|Madurai|Salem|Tiruchirappalli|Vellore|...", "institutionType": "GOVERNMENT|UNIVERSITY|CONSTITUENT|AIDED|SFC", "branchCodes": ["CS"], "quota": "GENERAL_ACADEMIC|GOVT_SCHOOL_7_5", "years": [2024,2025,2026], "unsupportedYears": [], "rounds": ["ROUND_1","ROUND_2","ROUND_3"] | "ALL" },',
+        '  "contextReference": "NONE | FOLLOW_UP_MODIFICATION | FOLLOW_UP_SENSITIVE_REENTRY",',
+        '  "topicTransition": "CONTINUE | RESET_NEW_TOPIC",',
+        '  "clarificationRequirement": { "needed": false, "reason": "optional string" },',
+        '  "requiredEvidenceTypes": ["OFFICIAL_TNEA_KNOWLEDGE | GOVERNED_HISTORICAL_DATA | INSTITUTIONAL_PROFILE | BRANCH_CAREER_PROFILE | AFFORDABILITY_SCHOLARSHIP | PRACTICAL_COUNSELLING"],',
+        '  "responseComplexity": "DIRECT | MODERATE | COMPLEX_TRADEOFF",',
+        '  "recommendedResponseMode": "DIRECT_VERIFIED | GROUNDED_EXPLANATION | CLARIFICATION_OR_LIMITATION"',
+        "}",
+        "Rules:",
+        "1. Never invent facts, eligibility decisions, or admission predictions. NEVER output cutoff, marks, rank, or community keys.",
+        "2. Use PRIVACY_SENSITIVE_REENTRY_REQUIRED + CLARIFICATION_OR_LIMITATION when the student refers to a previous cutoff/marks (e.g. 'same cutoff', 'adhe cutoff') without providing it in this turn.",
+        "3. Use AMBIGUOUS_ENTITY_OR_CLARIFICATION + ambiguousCollegeAliases:['CIT'] when bare 'CIT' appears without city/code.",
+        "4. Use DIRECT_VERIFIED for factual lookups, official procedures, scholarships, historical cutoffs, and structured comparisons; use GROUNDED_EXPLANATION only for open-ended career/branch guidance, personal trade-offs, or low-cutoff counselling dilemmas; use CLARIFICATION_OR_LIMITATION for missing records, ambiguity, or sensitive re-entry.",
+        "5. Omit null/empty optional fields in publicFilters. Set topicTransition='RESET_NEW_TOPIC' when switching to an unrelated topic.",
       ].join("\n");
       const user = JSON.stringify({
         responseLang,

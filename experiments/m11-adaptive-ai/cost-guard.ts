@@ -6,6 +6,18 @@ export interface ModelPricingUsdPerMillion {
 }
 
 export const VERIFIED_GEMINI_PRICING: Readonly<Record<string, ModelPricingUsdPerMillion>> = {
+  "gemini-3.5-flash-lite": {
+    model: "gemini-3.5-flash-lite",
+    inputUsdPer1M: 0.30,
+    outputUsdPer1M: 2.50,
+    verifiedSourceDate: "2026-12-23",
+  },
+  "gemini-3.1-flash-lite": {
+    model: "gemini-3.1-flash-lite",
+    inputUsdPer1M: 0.25,
+    outputUsdPer1M: 1.50,
+    verifiedSourceDate: "2026-12-23",
+  },
   "gemini-2.5-flash": {
     model: "gemini-2.5-flash",
     inputUsdPer1M: 0.30,

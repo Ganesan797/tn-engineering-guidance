@@ -12,10 +12,12 @@ import { ExperimentCostGuard } from "./cost-guard.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const eval20Raw = JSON.parse(fs.readFileSync(path.join(__dirname, "eval_set_20_v1.json"), "utf8"));
+const unseen6Raw = JSON.parse(fs.readFileSync(path.join(__dirname, "eval_set_unseen_6_v1.json"), "utf8"));
 const evidenceDir = path.join(__dirname, "evidence");
 fs.mkdirSync(evidenceDir, { recursive: true });
 
 const isLive = process.argv.includes("--live");
+const includeUnseen = process.argv.includes("--include-unseen");
 if (isLive && process.env.LIVE_EXPERIMENT_APPROVED !== "1") {
   console.error("BLOCKED: Live execution requires explicit owner authorization (LIVE_EXPERIMENT_APPROVED=1).");
   process.exit(2);
@@ -40,6 +42,7 @@ for (const conv of eval20Raw.conversations ?? []) {
     turns20.push({ ...t, conversationId: conv.conversationId });
   }
 }
+const turnsUnseen6: FlatTurn[] = (unseen6Raw.turns ?? []).map((t: any) => ({ ...t }));
 
 function scoreExperimentTurn(t: FlatTurn, r: ExperimentTurnResult) {
   const txt = (r.reply ?? "").replace(/\s+/g, " ").trim();
@@ -173,40 +176,68 @@ const runner = new AdaptiveExperimentRunner(provider, costGuard);
 
 const approaches: ExperimentApproach[] = ["A", "B", "C"];
 const allByApproach: Record<ExperimentApproach, any[]> = { A: [], B: [], C: [] };
+const unseenByApproach: Record<ExperimentApproach, any[]> = { A: [], B: [], C: [] };
 const summaries: Record<string, any> = {};
+const unseenSummaries: Record<string, any> = {};
+
+function summarizeRows(rows: any[]) {
+  const passCount = rows.filter((x) => x.score.outcome === "PASS").length;
+  const partialCount = rows.filter((x) => x.score.outcome === "PARTIAL").length;
+  const failCount = rows.filter((x) => x.score.outcome === "FAIL").length;
+  const totalCalls = rows.reduce((a, x) => a + x.telemetry.llmCalls, 0);
+  const interpCalls = rows.reduce((a, x) => a + x.telemetry.interpretationCalls, 0);
+  const genCalls = rows.reduce((a, x) => a + x.telemetry.generationCalls, 0);
+  const totalIn = rows.reduce((a, x) => a + x.telemetry.inputTokens, 0);
+  const totalOut = rows.reduce((a, x) => a + x.telemetry.outputTokens, 0);
+  const interpCostInr = Math.round(rows.reduce((a, x) => a + x.telemetry.interpretationCostInr, 0) * 10000) / 10000;
+  const genCostInr = Math.round(rows.reduce((a, x) => a + x.telemetry.generationCostInr, 0) * 10000) / 10000;
+  const totalCostInr = Math.round(rows.reduce((a, x) => a + x.telemetry.totalCostInr, 0) * 10000) / 10000;
+  const fallbackCount = rows.filter((x) => x.validationOutcome.fallbackTriggered).length;
+  const directCount = rows.filter((x) => x.responseMode === "DIRECT_VERIFIED" || x.responseMode === "BASELINE_A").length;
+  const lats = rows.map((x) => x.telemetry.endToEndLatencyMs).sort((a, b) => a - b);
+  const provLats = rows.map((x) => x.telemetry.providerLatencyMs).filter((v) => v > 0).sort((a, b) => a - b);
+  return {
+    turns: rows.length,
+    PASS: passCount,
+    PARTIAL: partialCount,
+    FAIL: failCount,
+    fullCreditPct: rows.length ? Math.round((passCount / rows.length) * 10000) / 100 : 0,
+    totalLlmCalls: totalCalls,
+    interpretationCalls: interpCalls,
+    generationCalls: genCalls,
+    avgCallsPerTurn: rows.length ? Math.round((totalCalls / rows.length) * 100) / 100 : 0,
+    directResponseCount: directCount,
+    fallbackCount,
+    totalInputTokens: totalIn,
+    totalOutputTokens: totalOut,
+    interpretationCostInr: interpCostInr,
+    generationCostInr: genCostInr,
+    estimatedTotalCostInr: totalCostInr,
+    costPerFullCreditInr: passCount > 0 ? Math.round((totalCostInr / passCount) * 10000) / 10000 : null,
+    latencyMs: { p50: lats[Math.floor(lats.length * 0.5)] ?? 0, p95: lats[Math.floor(lats.length * 0.95)] ?? 0 },
+    providerLatencyMs: { p50: provLats[Math.floor(provLats.length * 0.5)] ?? 0, p95: provLats[Math.floor(provLats.length * 0.95)] ?? 0 },
+    nonPassTurns: rows.filter((x) => x.score.outcome !== "PASS").map((x) => ({ turnId: x.turnId, outcome: x.score.outcome, rationale: x.score.rationale })),
+  };
+}
 
 for (const approach of approaches) {
   for (const t of turns20) {
     const res = await runner.runTurn(approach, t);
     const score = scoreExperimentTurn(t, res);
     allByApproach[approach].push({ ...res, score });
+    if (isLive && approach !== "A") await new Promise((r) => setTimeout(r, 250));
   }
-  const rows = allByApproach[approach];
-  const passCount = rows.filter((x) => x.score.outcome === "PASS").length;
-  const partialCount = rows.filter((x) => x.score.outcome === "PARTIAL").length;
-  const failCount = rows.filter((x) => x.score.outcome === "FAIL").length;
-  const totalCalls = rows.reduce((a, x) => a + x.telemetry.llmCalls, 0);
-  const totalIn = rows.reduce((a, x) => a + x.telemetry.inputTokens, 0);
-  const totalOut = rows.reduce((a, x) => a + x.telemetry.outputTokens, 0);
-  const totalCostInr = Math.round(rows.reduce((a, x) => a + x.telemetry.totalCostInr, 0) * 10000) / 10000;
-  const directCount = rows.filter((x) => x.responseMode === "DIRECT_VERIFIED" || x.responseMode === "BASELINE_A").length;
-  const lats = rows.map((x) => x.telemetry.endToEndLatencyMs).sort((a, b) => a - b);
-  summaries[approach] = {
-    turns: rows.length,
-    PASS: passCount,
-    PARTIAL: partialCount,
-    FAIL: failCount,
-    fullCreditPct: Math.round((passCount / rows.length) * 10000) / 100,
-    totalLlmCalls: totalCalls,
-    avgCallsPerTurn: Math.round((totalCalls / rows.length) * 100) / 100,
-    directResponseCount: directCount,
-    totalInputTokens: totalIn,
-    totalOutputTokens: totalOut,
-    estimatedTotalCostInr: totalCostInr,
-    costPerFullCreditInr: passCount > 0 ? Math.round((totalCostInr / passCount) * 10000) / 10000 : null,
-    latencyMs: { p50: lats[Math.floor(lats.length * 0.5)], p95: lats[Math.floor(lats.length * 0.95)] },
-    nonPassTurns: rows.filter((x) => x.score.outcome !== "PASS").map((x) => ({ turnId: x.turnId, outcome: x.score.outcome, rationale: x.score.rationale })),
-  };
+  summaries[approach] = summarizeRows(allByApproach[approach]);
+
+  if (includeUnseen) {
+    for (const t of turnsUnseen6) {
+      const res = await runner.runTurn(approach, t);
+      const score = scoreExperimentTurn(t, res);
+      unseenByApproach[approach].push({ ...res, score });
+      if (isLive && approach !== "A") await new Promise((r) => setTimeout(r, 250));
+    }
+    unseenSummaries[approach] = summarizeRows(unseenByApproach[approach]);
+  }
 }
 
 const tag = isLive ? "live_abc_v1" : "offline_abc_baseline_v1";
@@ -219,9 +250,12 @@ fs.writeFileSync(
     {
       generatedAt: new Date().toISOString(),
       executionMode: isLive ? "LIVE_GEMINI" : "OFFLINE_MOCK",
+      model: isLive ? (process.env.EXPERIMENT_INTERP_MODEL ?? "gemini-2.5-flash") : "mock",
       costGuardSnapshot: costGuard.snapshot(),
       summaries,
+      ...(includeUnseen ? { unseenSummaries } : {}),
       results: allByApproach,
+      ...(includeUnseen ? { unseenResults: unseenByApproach } : {}),
     },
     null,
     2
@@ -230,36 +264,67 @@ fs.writeFileSync(
 );
 
 const mdLines: string[] = [
-  `# M11 Adaptive AI Orchestration — ${isLive ? "Live" : "Offline Mock"} A/B/C Evaluation Evidence`,
+  `# M11 Adaptive AI Orchestration — ${isLive ? "Live Gemini 2.5 Flash" : "Offline Mock"} A/B/C Evaluation Evidence`,
   "",
   `- **Generated:** ${new Date().toISOString()}`,
   `- **Execution Mode:** \`${isLive ? "LIVE_GEMINI" : "OFFLINE_MOCK"}\``,
-  `- **Evaluation Set:** \`experiments/m11-adaptive-ai/eval_set_20_v1.json\` (20 turns: 8 TA, 6 EN, 6 Tanglish)`,
+  `- **Model:** \`${isLive ? (process.env.EXPERIMENT_INTERP_MODEL ?? "gemini-2.5-flash") : "mock"}\` (\`thinkingBudget=0\`)`,
+  `- **Common Set:** \`experiments/m11-adaptive-ai/eval_set_20_v1.json\` (20 turns: 8 TA, 6 EN, 6 Tanglish)`,
+  ...(includeUnseen ? [`- **Reserved Unseen Set:** \`experiments/m11-adaptive-ai/eval_set_unseen_6_v1.json\` (6 turns: 2 TA, 2 EN, 2 Tanglish)`] : []),
   `- **Cost Guard Snapshot:** \`${JSON.stringify(costGuard.snapshot())}\``,
   "",
-  "## Approach Comparison Summary",
+  "## Common 20-Turn Approach Comparison",
   "",
-  "| Approach | PASS | PARTIAL | FAIL | Full-Credit % | LLM Calls | Input Tokens | Output Tokens | Est. Cost (INR) | p50 / p95 (ms) |",
-  "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+  "| Approach | PASS | PARTIAL | FAIL | Full-Credit % | LLM Calls (Interp/Gen) | Input / Output Tokens | Est. Cost (INR) | p50 / p95 E2E (ms) |",
+  "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
 ];
 
 for (const a of approaches) {
   const s = summaries[a];
   mdLines.push(
-    `| **${a}** | ${s.PASS}/${s.turns} | ${s.PARTIAL} | ${s.FAIL} | ${s.fullCreditPct}% | ${s.totalLlmCalls} (${s.avgCallsPerTurn}/turn) | ${s.totalInputTokens} | ${s.totalOutputTokens} | ₹${s.estimatedTotalCostInr} | ${s.latencyMs.p50} / ${s.latencyMs.p95} |`
+    `| **${a}** | ${s.PASS}/${s.turns} | ${s.PARTIAL} | ${s.FAIL} | ${s.fullCreditPct}% | ${s.totalLlmCalls} (${s.interpretationCalls}/${s.generationCalls}) | ${s.totalInputTokens} / ${s.totalOutputTokens} | ₹${s.estimatedTotalCostInr} | ${s.latencyMs.p50} / ${s.latencyMs.p95} |`
   );
 }
 
-mdLines.push("", "## Per-Turn Outcomes (Sanitized)", "");
-for (const a of approaches) {
-  mdLines.push(`### Approach ${a}`, "");
-  for (const r of allByApproach[a]) {
+if (includeUnseen) {
+  mdLines.push(
+    "",
+    "## Reserved 6-Turn Unseen Set Comparison",
+    "",
+    "| Approach | PASS | PARTIAL | FAIL | Full-Credit % | LLM Calls (Interp/Gen) | Input / Output Tokens | Est. Cost (INR) | p50 / p95 E2E (ms) |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+  );
+  for (const a of approaches) {
+    const s = unseenSummaries[a];
     mdLines.push(
-      `- **${r.turnId}** (\`${r.conversationId}\`, mode=\`${r.responseMode}\`, calls=${r.telemetry.llmCalls}, cost=₹${r.telemetry.totalCostInr}) — **${r.score.outcome}**: ${r.score.rationale}`
+      `| **${a}** | ${s.PASS}/${s.turns} | ${s.PARTIAL} | ${s.FAIL} | ${s.fullCreditPct}% | ${s.totalLlmCalls} (${s.interpretationCalls}/${s.generationCalls}) | ${s.totalInputTokens} / ${s.totalOutputTokens} | ₹${s.estimatedTotalCostInr} | ${s.latencyMs.p50} / ${s.latencyMs.p95} |`
     );
   }
-  mdLines.push("");
+}
+
+mdLines.push("", "## Per-Turn Outcomes & Student-Facing Answers (Sanitized)", "");
+for (const a of approaches) {
+  mdLines.push(`### Approach ${a} — Common 20 Turns`, "");
+  for (const r of allByApproach[a]) {
+    mdLines.push(
+      `#### ${r.turnId} (\`${r.conversationId}\`, mode=\`${r.responseMode}\`, calls=${r.telemetry.llmCalls}, tokens=${r.telemetry.inputTokens}/${r.telemetry.outputTokens}, latency=${r.telemetry.endToEndLatencyMs}ms, cost=₹${r.telemetry.totalCostInr}, fallback=${r.validationOutcome.fallbackTriggered}) — **${r.score.outcome}**`,
+      `- **Question:** ${r.originalQuestion}`,
+      `- **Rationale:** ${r.score.rationale}`,
+      `- **Answer:**\n\n> ${String(r.reply).replace(/\n/g, "\n> ")}\n`
+    );
+  }
+  if (includeUnseen) {
+    mdLines.push(`### Approach ${a} — Reserved 6 Unseen Turns`, "");
+    for (const r of unseenByApproach[a]) {
+      mdLines.push(
+        `#### ${r.turnId} (\`${r.conversationId}\`, mode=\`${r.responseMode}\`, calls=${r.telemetry.llmCalls}, tokens=${r.telemetry.inputTokens}/${r.telemetry.outputTokens}, latency=${r.telemetry.endToEndLatencyMs}ms, cost=₹${r.telemetry.totalCostInr}, fallback=${r.validationOutcome.fallbackTriggered}) — **${r.score.outcome}**`,
+        `- **Question:** ${r.originalQuestion}`,
+        `- **Rationale:** ${r.score.rationale}`,
+        `- **Answer:**\n\n> ${String(r.reply).replace(/\n/g, "\n> ")}\n`
+      );
+    }
+  }
 }
 
 fs.writeFileSync(mdOut, mdLines.join("\n"), "utf8");
-console.log(JSON.stringify({ executionMode: isLive ? "LIVE_GEMINI" : "OFFLINE_MOCK", costGuard: costGuard.snapshot(), summaries }, null, 2));
+console.log(JSON.stringify({ executionMode: isLive ? "LIVE_GEMINI" : "OFFLINE_MOCK", costGuard: costGuard.snapshot(), summaries, ...(includeUnseen ? { unseenSummaries } : {}) }, null, 2));

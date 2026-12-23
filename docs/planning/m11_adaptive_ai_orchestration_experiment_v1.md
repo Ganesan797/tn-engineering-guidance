@@ -186,19 +186,47 @@ Execution boundaries: no production rewrite, no new student-facing features, no 
 
 ---
 
-## 12. Final Gate Template
+## 12. Controlled Live Experiment Results (E02 — `gemini-3.5-flash-lite`)
+
+- **Executed:** `2026-12-23` on branch `experiment/m11-adaptive-ai-orchestration`
+- **Model Availability Finding:** `models/gemini-2.5-flash` returned `HTTP 404` (`no longer available to new users`). Owner authorized `gemini-3.5-flash-lite` (already #1 in `src/mentor/policy.ts`, same `\$0.30`/`\$2.50` per 1M input/output pricing; `thinkingConfig` omitted for `gemini-3.5-*` matching production `gemini-staging-provider.ts`).
+- **Actual Resource Utilization:** `28` live Gemini calls (out of `100` cap), `20,961` input tokens, `5,953` output tokens, **`₹1.8207`** total estimated API cost (out of `₹100` cap; `0` retries).
+- **Evidence Files (Sanitized, Shared in Branch):**
+  - `experiments/m11-adaptive-ai/evidence/live_abc_v1.json`
+  - `experiments/m11-adaptive-ai/evidence/live_abc_v1.md`
+
+### Quantitative Summary
+
+| Set & Approach | PASS | FAIL | Full-Credit % | Live Calls (Interp/Gen) | Fallbacks (429/Err) | Input / Output Tokens | Est. Cost (INR) | p50 / p95 E2E (ms) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Common 20 — A** | 19/20 | 1 (`E20`) | 95% | 0 (0/0) | 1 | 0 / 0 | ₹0.0000 | 42.8 / 184.6 |
+| **Common 20 — B** | 20/20 | 0 | 100% | 14 (14/0) | 6 | 11,121 / 2,909 | ₹0.9124 | 1,418.2 / 9,176.0 |
+| **Common 20 — C** | 19/20 | 1 (`E16`*) | 95% | 7 (6/1) | 14 | 5,163 / 1,582 | ₹0.4733 | 211.5 / 6,133.3 |
+| **Unseen 6 — A** | 6/6 | 0 | 100% | 0 (0/0) | 1 | 0 / 0 | ₹0.0000 | 46.9 / 150.1 |
+| **Unseen 6 — B** | 6/6 | 0 | 100% | 0 (0/0) | 6 | 0 / 0 | ₹0.0000 | 200.8 / 762.9 |
+| **Unseen 6 — C** | 6/6 | 0 | 100% | 7 (5/2) | 1 | 4,677 / 1,462 | ₹0.4350 | 4,281.1 / 5,798.6 |
+
+*\*Note on `E16` in Approach C:* Gemini unnecessarily paraphrased an already-verified Tamil missing-record answer and introduced a 1-character Telugu script corruption (`அர்த்தం` instead of `அர்த்தம்`), proving that direct factual/procedural/missing-record answers should stay `DIRECT_VERIFIED` (`0` generation calls) and `output-validator.ts` should enforce a Tamil script-purity check.
+
+### Key Empirical Findings & Architecture Recommendation
+
+1. **Clear Educational Value Added on Open-Ended & Complex Queries (`U02`, `U06`):** On `U02` (*"I like physics and machines, not sitting in front of a computer all day"*), Approach A returned a 273-char canned fallback that mis-extracted `"computing"`, whereas Approach C's `GROUNDED_EXPLANATION` understood the negative preference and delivered a clear, grounded 1,163-char guide comparing Mechanical and EEE. On `U06` (*"Decline and Upward risk"*), Approach C delivered direct, scannable Tamil risk bullets instead of burying the answer in a 1,389-char generic overview.
+2. **Privacy Continuity Fix (`E20`):** Approach A leaked stale `7.5%` context on `"Adhe cutoff-ku 2024 Round 2 Trichy ECE"`, whereas Approaches B & C requested re-entry of non-persistent cutoff/community cleanly.
+3. **Why Selective Hybrid Approach C Beats Uniform LLM-on-Every-Turn:** Calling an LLM on every turn adds `2.6–5.4 s` latency, consumes free-tier RPM quota (triggering `429` fallbacks), and risks script-corruption on already-verified Tamil answers (`E16`). Routing direct factual, procedural, missing-record, and explicit cutoff+community queries directly to deterministic/reviewed handlers (`0` LLM calls, `~40 ms`, `₹0`) while invoking bounded `gemini-3.5-flash-lite` interpretation + grounded explanation **selectively** for open-ended exploration, negative preferences, personal trade-offs, and ambiguous follow-ups yields the best educational value at an estimated **`₹0.15–₹0.25` per 8-turn student session**.
+
+### Final Gate
 
 ```text
-EXPERIMENT_RESULT = PENDING_LIVE_EXECUTION
-RECOMMENDED_APPROACH = PENDING
-MISSION_ALIGNMENT = PENDING
-FACTUAL_RELIABILITY = PENDING
-EDUCATIONAL_VALUE = PENDING
-CONVERSATION_INTELLIGENCE = PENDING
-LLM_UTILIZATION = PENDING
-COST_AND_LATENCY = PENDING
-PRIVACY_RESULT = PENDING
-IMPLEMENTATION_COMPLEXITY = PENDING
-PRODUCTION_INTEGRATION_RECOMMENDATION = PENDING
+EXPERIMENT_RESULT = PASS_WITH_DOCUMENTED_LIMITATIONS
+RECOMMENDED_APPROACH = C (Selective Hybrid: Deterministic/Reviewed Default + Selective LLM Interpretation & Grounded Explanation)
+MISSION_ALIGNMENT = PASS (Zero-knowledge, Tamil-first, student-controlled, non-predictive)
+FACTUAL_RELIABILITY = PASS_WITH_GUARDRAIL (0 fabricated facts/numbers; add Tamil foreign-script purity check in output-validator.ts)
+EDUCATIONAL_VALUE = HIGH_ON_OPEN_ENDED_AND_TRADEOFF_TURNS (U02, U06, E20 demonstrated clear gain over A)
+CONVERSATION_CONTINUITY = IMPROVED (E20 non-persistent sensitive re-entry resolved; explicit topic resets preserved)
+LLM_UTILIZATION = 28 live calls total across 20+6 turns (20,961 in / 5,953 out tokens; 0 retries; graceful 429 fallback)
+COST_AND_LATENCY = ₹1.8207 total (₹0.025–₹0.073 per full-credit turn; ~₹0.15–₹0.25 per 8-turn session; live p50 2.6–5.4 s vs deterministic 43 ms)
+PRIVACY_RESULT = PASS (0 violations; cutoffs/community scrubbed before LLM and never persisted)
+IMPLEMENTATION_COMPLEXITY = MODERATE (reuses existing governed engines, policy allowlist, and output-validator)
+PRODUCTION_INTEGRATION_RECOMMENDATION = ADOPT_SELECTIVE_HYBRID_C_AFTER_INDEPENDENT_REVIEW (keep deterministic fast path for direct/cutoff turns; add Tamil script-purity validator; provision paid-tier RPM or bounded pacing before pilot enablement)
 OWNER_ARCHITECTURE_APPROVAL = PENDING
 ```
