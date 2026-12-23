@@ -28,6 +28,15 @@ import {
   isStructuredComparisonCandidate,
 } from "./college-branch-comparison.ts";
 import { tryHandlePracticalCounselling } from "./practical-counselling.ts";
+import {
+  AdaptiveResourceGuard,
+  AdaptiveResourceLimitError,
+  createGeminiAdaptiveInterpreter,
+  detectSensitiveReentryReference,
+  scrubSensitiveInputsForLlm,
+  validateAndSanitizeInterpretation,
+  type AdaptiveInterpreterProvider,
+} from "./adaptive-orchestration.ts";
 import { buildM10GuidanceReply, classifyM10GuidanceScope } from "./m10-guidance-scope.ts";
 import {
   buildMentorWorkspaceContext,
@@ -120,6 +129,8 @@ export interface ExplainWithMentorOptions {
   readonly knowledgeCorpus?: readonly GovernedKnowledgeItem[];
   readonly includeSyntheticKnowledgeFixtures?: boolean;
   readonly allowHistoricalStaleKnowledge?: boolean;
+  readonly adaptiveInterpreter?: AdaptiveInterpreterProvider;
+  readonly resourceGuard?: AdaptiveResourceGuard;
   readonly onEvent?: (event: MentorOperationalEvent) => void;
 }
 
@@ -647,6 +658,56 @@ function handleNonExplanationOrLimit(
 
   const rawQuestionForScope = String(request.question ?? minimizedQuestion);
   const isT04StructuredCompare = isStructuredComparisonCandidate(rawQuestionForScope);
+
+  // Privacy-safe non-persistent sensitive re-entry guard: when a student refers to
+  // a prior cutoff/marks ("same cutoff", "adhe cutoff", "அதே கட்-ஆஃப்") without
+  // re-entering them in this turn, ask cleanly for re-entry instead of silently
+  // substituting stale historical context.
+  if (request.m9Mode && routed.route !== "BLOCKED_REQUEST" && detectSensitiveReentryReference(rawQuestionForScope)) {
+    const reentryReply =
+      language === "ta"
+        ? "தனியுரிமைப் பாதுகாப்புக்காக உங்கள் முந்தைய கட்-ஆஃப் மதிப்பெண்ணும் சமூகப் பிரிவும் (Community) உரையாடல்களில் சேமிக்கப்படுவதில்லை. நீங்கள் கேட்ட மாவட்டமும் பாடப்பிரிவும் கொண்டு முந்தைய ஒதுக்கீட்டுப் பதிவுகளைப் பார்க்க, இந்தக் கேள்வியில் உங்கள் கட்-ஆஃப் மற்றும் சமூகப் பிரிவை மீண்டும் உள்ளிடவும் (அல்லது கீழே உள்ள ஒப்பீட்டுப் படிவத்தைப் பயன்படுத்தவும்)."
+        : "For your privacy, your previous cutoff mark and community are not stored across turns. To check historical allotment records for the district, year, or branch you asked about, please re-enter your cutoff mark and community in this turn (or use the private comparison form below).";
+    const convCleared = {
+      ...temporaryConversation,
+      m9Search: temporaryConversation.m9Search
+        ? { ...temporaryConversation.m9Search, historicalContext: undefined }
+        : undefined,
+    };
+    const nextConv = recordServerTurn(convCleared, minimizedQuestion, reentryReply, "CLARIFICATION_REQUIRED");
+    sessionStore.saveTurn(request.sessionId, nextConv);
+    const res: MentorResponse = {
+      status: "ok",
+      responseStatus: "CLARIFICATION_REQUIRED",
+      answerPolicy: "CLARIFICATION",
+      mentorMode,
+      providerMode: mentorMode,
+      explanationSource: "DETERMINISTIC",
+      provider: "none",
+      route: "DETERMINISTIC",
+      contextOutcome: context.context_outcome,
+      language,
+      disclosure,
+      provenance,
+      reply: reentryReply,
+      contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeOfficialGuidance: false,
+        includeReset: temporaryConversation.turnCount >= 1,
+      }),
+      suggestedFollowUps:
+        language === "ta"
+          ? ["178.5 MBC 2024 Round 2 திருச்சி ECE தரவு காட்டுங்க", "கட்-ஆஃப் எப்படி கணக்கிடுவது?"]
+          : ["Show 178.5 MBC 2024 Round 2 Trichy ECE records", "How is TNEA cutoff calculated?"],
+      officialEscalation: null,
+      conversationState: nextConv,
+      groundingPacket: undefined,
+      fallbackSource: null,
+      validatorError: null,
+    };
+    return res;
+  }
 
   // M11-T05: Practical counselling, choice-order strategy, pre-lock checklist,
   // low-cutoff/alternative pathways, family alignment, affordability & official
@@ -1913,8 +1974,76 @@ async function explainWithMentorCore(
       ? { ...llmPayload, directory_matches: directorySearchPreview.directoryMatches }
       : llmPayload;
 
+  const turnBudgetKey = `${request.sessionId ?? "anon"}:${temporaryConversation.turnCount + 1}`;
+  if (request.m9Mode && localM9Fallback && options.adaptiveInterpreter) {
+    const { scrubbedText, hadSensitiveMarksOrCommunity } = scrubSensitiveInputsForLlm(
+      String(request.question ?? minimizedQuestion)
+    );
+    const interpModel = options.adaptiveInterpreter.model;
+    try {
+      options.resourceGuard?.reserveBeforeDispatch({
+        turnKey: turnBudgetKey,
+        model: interpModel,
+        projectedInputTokens: Math.max(250, Math.ceil(scrubbedText.length * 1.4) + 220),
+        projectedOutputTokens: 256,
+      });
+      const interpRes = await options.adaptiveInterpreter.interpret({
+        scrubbedQuestion: scrubbedText,
+        language,
+        priorPublicContext: temporaryConversation.m9Search
+          ? {
+              district: temporaryConversation.m9Search.district,
+              branch: temporaryConversation.m9Search.branch,
+              institutionType: temporaryConversation.m9Search.institutionType,
+              quota: temporaryConversation.m9Search.historicalContext?.quota,
+              years: temporaryConversation.m9Search.historicalContext?.years,
+            }
+          : null,
+        hadSensitiveInput: hadSensitiveMarksOrCommunity,
+      });
+      options.resourceGuard?.recordSuccess(interpRes.model, interpRes.inputTokens, interpRes.outputTokens);
+      const validatedInterp = validateAndSanitizeInterpretation(interpRes.rawJson);
+      if (
+        validatedInterp.valid &&
+        validatedInterp.sanitized.primaryIntent === "AMBIGUOUS_ENTITY_OR_CLARIFICATION" &&
+        validatedInterp.sanitized.requestedEntities.ambiguousCollegeAliases.length > 0
+      ) {
+        const aliasList = validatedInterp.sanitized.requestedEntities.ambiguousCollegeAliases.join(", ");
+        const clarReply =
+          language === "ta"
+            ? `‘${aliasList}’ என்பது ஒன்றுக்கும் மேற்பட்ட கல்லூரிகளைக் குறிக்கலாம். சரியான கல்லூரிப் பெயர் அல்லது TNEA குறியீட்டைக் குறிப்பிடுங்கள்.`
+            : `‘${aliasList}’ may refer to more than one college. Please specify the full college name or TNEA code.`;
+        activeProvider = { name: "mock", async explain() { return { reply: clarReply }; } };
+      }
+    } catch (err) {
+      if (!(err instanceof AdaptiveResourceLimitError)) {
+        options.resourceGuard?.recordFailure(interpModel, Math.ceil(scrubbedText.length * 1.2) + 180);
+      }
+      // Fail closed to existing safe governed fallback without mutating student intent.
+    }
+  }
+
+  let reservedExternalDispatch = false;
+  const dispatchModel = activeProvider.name === "gemini" ? "gemini-3.5-flash-lite" : activeProvider.name;
   try {
+    if (!selectedKnowledgeAnswer && !localM9Fallback && options.resourceGuard) {
+      const projectedIn = Math.max(400, Math.ceil(JSON.stringify(llmPayload).length / 4));
+      options.resourceGuard.reserveBeforeDispatch({
+        turnKey: turnBudgetKey,
+        model: dispatchModel,
+        projectedInputTokens: projectedIn,
+        projectedOutputTokens: 450,
+      });
+      reservedExternalDispatch = true;
+    }
     const result = await activeProvider.explain({ payload: llmPayload, groundingPacket });
+    if (reservedExternalDispatch && options.resourceGuard) {
+      options.resourceGuard.recordSuccess(
+        result.model ?? dispatchModel,
+        result.usage?.inputTokens ?? Math.ceil(JSON.stringify(llmPayload).length / 4),
+        result.usage?.outputTokens ?? Math.ceil(result.reply.length / 4)
+      );
+    }
     const latencyMs = Date.now() - started;
 
     // Mandatory post-generation validation for ALL providers (zero bypass paths)
@@ -2079,6 +2208,9 @@ async function explainWithMentorCore(
     });
     return res;
   } catch (err) {
+    if (reservedExternalDispatch && !(err instanceof AdaptiveResourceLimitError)) {
+      options.resourceGuard?.recordFailure(dispatchModel);
+    }
     const safeReason = err instanceof Error ? err.name : "provider_error";
     const httpMatch = err instanceof Error ? err.message.match(/Gemini staging HTTP (\d{3})/) : null;
     const safeHttpDetail =
@@ -2183,6 +2315,16 @@ async function explainWithMentorCore(
     return res;
   }
 }
+
+export {
+  AdaptiveResourceGuard,
+  AdaptiveResourceLimitError,
+  createGeminiAdaptiveInterpreter,
+  detectSensitiveReentryReference,
+  scrubSensitiveInputsForLlm,
+  validateAndSanitizeInterpretation,
+  type AdaptiveInterpreterProvider,
+} from "./adaptive-orchestration.ts";
 
 /** Resolve one reviewed, non-sensitive offer before normal intent routing. */
 export async function explainWithMentorAsync(

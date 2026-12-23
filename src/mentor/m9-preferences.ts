@@ -31,7 +31,17 @@ export function updateM9Preferences(prior: StudentPreferenceContext, question: s
         })()
       : input;
     const labels = choices
-      .filter(([label, re]) => (re.test(interestInput) || interestInput.includes(label)) && !(field === "interests" && label === "computing" && /new to coding|no coding|coding தெரியாது|நிரலாக்கம் தெரியாது/i.test(interestInput)))
+      .filter(
+        ([label, re]) =>
+          (re.test(interestInput) || interestInput.includes(label)) &&
+          !(
+            field === "interests" &&
+            label === "computing" &&
+            /new to coding|no coding|coding தெரியாது|நிரலாக்கம் தெரியாது|\b(?:not\s+(?:sitting\s+in\s+front\s+of|interested\s+in|liking?|wanting?)\s+(?:a\s+)?(?:computer|coding|programming)|don't\s+like\s+(?:coding|computer|programming)|avoid\s+(?:coding|computer)|coding\s+(?:pidikkadhu|vendam|vendaam))\b|(?:கணினி|கோடிங்|நிரலாக்கம்)\s*(?:பிடிக்காது|வேண்டாம்)/i.test(
+              interestInput
+            )
+          )
+      )
       .map(([label]) => label)
       .filter((label) => !(field === "constraints" && clearGovt && label === "government colleges"));
     const replace = edited || /instead|actually|correction|rather|பதிலாக|திருத்த/i.test(input);
