@@ -6,7 +6,9 @@
 - **Accepted Gate A / T03 Runtime Baseline SHA:** `e1ef22c8f4debe1e36254eac064de87615abb88f`
 - **Acceptance Handover Baseline SHA:** `f268d7b05d466a8d018feb52a7ba6ae4d412db26` (`feat/m11-t03-governed-admission-data`)
 - **Implementation Branch:** `feat/m11-t04-college-branch-comparison`
-- **Status:** `READY_FOR_OWNER_ACCEPTANCE` (Unmerged, undeployed; `M11-T05` not started.)
+- **Accepted Implementation Candidate SHA:** `94d7400bed5d4f45b4c7cdd05001160e65d823ec`
+- **Owner Decision (`2026-12-23`):** `ACCEPT_WITH_DOCUMENTED_VERIFICATION_LIMITATIONS` (`TASK_STATUS = OWNER_ACCEPTED`; unmerged, undeployed; `M11-T04B` planning authorized before `M11-T05`.)
+- **Status:** `OWNER_ACCEPTED` (Reproducible audit preserved at [`scripts/m11_t04_generalization_audit.mts`](../../scripts/m11_t04_generalization_audit.mts).)
 
 ---
 
