@@ -3,8 +3,8 @@ import { APPROVED_BRANCH_COPY, isReleasedBranchCopy } from "../m4/branch-copy.ts
 import { formatBranchCareerSummary, getBranchCareerProfile } from "../m4/branch-career-enrichment.ts";
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS, HistoricalRepository } from "../m5/historical-data.ts";
-import { getGovernedInstitutionalProfile } from "../m5/institutional-profiles-wave1.ts";
-import { isClaimActiveForDisplay } from "../m5/institutional-validation.ts";
+import { getGovernedInstitutionalProfile, getSourceGapNotes } from "../m5/institutional-profiles-wave1.ts";
+import { isClaimActiveForDisplay, isClaimExpired } from "../m5/institutional-validation.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import type { AllotmentRound, CommunityCategory, QuotaStream } from "../m5/types.ts";
 import {
@@ -191,54 +191,190 @@ function extractBranchSummary(code: string, lang: SupportedLanguage, collegeCode
     : `${formatM9BranchLabel(code, "en")} — an approved educational profile for this branch is not yet available; verify detailed subjects and labs in the official Anna University / institution syllabus.`;
 }
 
-function buildInstitutionalSummaryLine(
+export interface InstitutionalEvidenceAssessment {
+  readonly summaryLine: string | null;
+  readonly state: "COMPLETE" | "PARTIAL" | "MISSING" | "CONFLICTED" | "EXPIRED";
+  readonly missingItems: readonly string[];
+  readonly expiredItems: readonly string[];
+  readonly conflictedItems: readonly string[];
+}
+
+function formatInrCompact(amount: number): string {
+  if (amount >= 100000) {
+    const lakhs = amount / 100000;
+    return `₹${Number.isInteger(lakhs) ? lakhs : lakhs.toFixed(2).replace(/0$/, "")}L`;
+  }
+  return `₹${amount.toLocaleString("en-IN")}`;
+}
+
+export function assessInstitutionalEvidence(
   collegeCode: string,
   language: SupportedLanguage,
   asOfIsoDate = "2026-12-23"
-): string | null {
+): InstitutionalEvidenceAssessment {
   const prof = getGovernedInstitutionalProfile(collegeCode);
-  if (!prof) return null;
   const ta = language === "ta";
-  const parts: string[] = [];
+  if (!prof) {
+    return {
+      summaryLine: null,
+      state: "MISSING",
+      missingItems: [ta ? "அனைத்து நிறுவன விவரங்களும்" : "all institutional evidence dimensions"],
+      expiredItems: [],
+      conflictedItems: [],
+    };
+  }
 
-  if (prof.autonomyValidity && isClaimActiveForDisplay(prof.autonomyValidity, asOfIsoDate) && prof.autonomyValidity.value?.isAutonomous !== null) {
-    parts.push(
-      prof.autonomyValidity.value?.isAutonomous
-        ? ta
-          ? "தன்னாட்சி (Autonomous, TNEA 2026 கையேடு)"
-          : "Autonomous (TNEA 2026 booklet)"
-        : ta
-          ? "தன்னாட்சி அல்லாதது (Non-Autonomous, TNEA 2026 கையேடு)"
-          : "Non-Autonomous (TNEA 2026 booklet)"
-    );
+  const parts: string[] = [];
+  const missingItems: string[] = [];
+  const expiredItems: string[] = [];
+  const conflictedItems: string[] = [];
+
+  if (prof.autonomyValidity) {
+    if (prof.autonomyValidity.verificationStatus === "CONFLICT_HELD") {
+      conflictedItems.push(ta ? "தன்னாட்சி நிலை" : "autonomy status");
+    } else if (isClaimActiveForDisplay(prof.autonomyValidity, asOfIsoDate) && prof.autonomyValidity.value?.isAutonomous !== null) {
+      parts.push(
+        prof.autonomyValidity.value?.isAutonomous
+          ? ta ? "தன்னாட்சி (TNEA 2026 அரசுக் கையேடு)" : "Autonomous (govt-verified TNEA 2026)"
+          : ta ? "தன்னாட்சி அல்லாதது (TNEA 2026 அரசுக் கையேடு)" : "Non-Autonomous (govt-verified TNEA 2026)"
+      );
+    }
   }
+
   if (prof.establishedYear && isClaimActiveForDisplay(prof.establishedYear, asOfIsoDate)) {
-    parts.push(
-      ta
-        ? `நிறுவப்பட்ட ஆண்டு: ${prof.establishedYear.value} (நிறுவனத் தகவல்)`
-        : `Est. ${prof.establishedYear.value} (institution-reported)`
-    );
+    parts.push(ta ? `நிறுவனம்: ${prof.establishedYear.value} (நிறுவனத் தகவல்)` : `Est. ${prof.establishedYear.value} (institution-reported)`);
   }
+
   const activeAcc = prof.accreditation.filter((c) => isClaimActiveForDisplay(c, asOfIsoDate));
+  const expiredAcc = prof.accreditation.filter(
+    (c) => c.verificationStatus === "EXPIRED_NEEDS_REFRESH" || isClaimExpired(c, asOfIsoDate)
+  );
+  const conflictedAcc = prof.accreditation.filter((c) => c.verificationStatus === "CONFLICT_HELD");
+  if (conflictedAcc.length > 0) {
+    conflictedItems.push(ta ? "அங்கீகார நிலை" : "accreditation status");
+  }
+  if (expiredAcc.length > 0) {
+    const expCodes = expiredAcc.map((c) => c.value?.programmeCode ?? c.value?.body ?? "NBA").join("/");
+    expiredItems.push(ta ? `NBA காலாவதி/புதுப்பிப்பு சரிபார்க்கவும் (${expCodes})` : `NBA validity expired/renewal check needed (${expCodes})`);
+  }
   const naac = activeAcc.find((c) => c.value?.body === "NAAC");
   if (naac?.value) {
     parts.push(`NAAC ${naac.value.gradeOrStatus}${naac.value.cycleOrTier ? ` (${naac.value.cycleOrTier})` : ""}`);
   }
   const nbaProgs = activeAcc.filter((c) => c.value?.body === "NBA" && c.value.programmeCode).map((c) => c.value!.programmeCode!);
   if (nbaProgs.length > 0) {
-    parts.push(`NBA: ${nbaProgs.join("/")}`);
+    parts.push(`NBA (${ta ? "செயலில்" : "active"}): ${nbaProgs.join("/")}`);
   }
+
+  // Verified NIRF placement cohort (latest active UG 4-yr)
+  const activePlacements = prof.placementCohorts
+    .filter((c) => isClaimActiveForDisplay(c, asOfIsoDate) && c.value)
+    .sort((a, b) => (b.value!.reportingYear > a.value!.reportingYear ? 1 : -1));
+  const conflictedPlacements = prof.placementCohorts.filter((c) => c.verificationStatus === "CONFLICT_HELD");
+  if (conflictedPlacements.length > 0) {
+    conflictedItems.push(ta ? "வேலைவாய்ப்புத் தரவு (முரண்பாடு)" : "placement cohort (conflicting official data)");
+  }
+  if (activePlacements.length > 0) {
+    const latest = activePlacements[0]!.value!;
+    const medianStr = latest.medianSalaryInrPerYear !== null ? formatInrCompact(latest.medianSalaryInrPerYear) : (ta ? "இல்லை" : "N/A");
+    const isAuCombined = ["1", "2", "3", "4"].includes(collegeCode);
+    const scopeNote = isAuCombined
+      ? ta ? "AU 4-வளாகக் கூட்டுத் தரவு" : "AU combined across CEG/ACT/SAP/MIT"
+      : ta ? "கல்லூரி-அளவில்" : "institution-wide";
+    parts.push(
+      ta
+        ? `NIRF UG-4yr ${latest.reportingYear} (${scopeNote}, சுய-சமர்ப்பிப்பு): ${latest.placedStudentCount}/${latest.graduatingStudentCount} பணியில், நடுநிலைச் சம்பளம் ${medianStr}/ஆண்டு${latest.higherStudyCount !== null ? `, மேற்படிப்பு ${latest.higherStudyCount}` : ""}`
+        : `NIRF UG-4yr ${latest.reportingYear} (${scopeNote}, self-submitted): ${latest.placedStudentCount}/${latest.graduatingStudentCount} placed, median ${medianStr}/yr${latest.higherStudyCount !== null ? `, higher studies ${latest.higherStudyCount}` : ""}`
+    );
+  } else if (conflictedPlacements.length === 0) {
+    missingItems.push(ta ? "NIRF வேலைவாய்ப்பு எண்கள்" : "primary NIRF placement cohorts");
+  }
+
+  // Verified annual fees
+  const activeFees = prof.feeStructures.filter((c) => isClaimActiveForDisplay(c, asOfIsoDate) && c.value);
+  const conflictedFees = prof.feeStructures.filter((c) => c.verificationStatus === "CONFLICT_HELD");
+  if (conflictedFees.length > 0) {
+    conflictedItems.push(ta ? "கட்டணத் தரவு (முரண்பாடு)" : "fee circular (conflicting figures)");
+  }
+  if (activeFees.length > 0) {
+    const feeParts = activeFees.map((f) => {
+      const v = f.value!;
+      const label = v.fundingVariant === "SELF_SUPPORTING" ? (ta ? "SS" : "SS") : (ta ? "Regular/Govt" : "Regular/Govt");
+      const tui = v.tuitionInr !== null ? formatInrCompact(v.tuitionInr) : "N/A";
+      const addl = v.additionalInstitutionalFeesInr !== null ? `+${formatInrCompact(v.additionalInstitutionalFeesInr)}` : "";
+      return `${label} ${tui}${addl}/yr (${v.academicYear})`;
+    });
+    parts.push(ta ? `கட்டணம்: ${feeParts.join(" | ")}` : `Fees: ${feeParts.join(" | ")}`);
+  } else if (conflictedFees.length === 0) {
+    missingItems.push(ta ? "கட்டணச் சுற்றறிக்கை" : "verified fee circular");
+  }
+
+  // Labs / Centres of Excellence
+  const activeLabs = prof.labsAndResearch.filter((c) => isClaimActiveForDisplay(c, asOfIsoDate) && c.value);
+  if (activeLabs.length > 0) {
+    parts.push(ta ? `ஆய்வு/சிறப்பு மையங்கள்: ${activeLabs[0]!.value!.ta.slice(0, 110)}` : `Labs/CoEs: ${activeLabs[0]!.value!.en.slice(0, 110)}`);
+  }
+
+  // Hostel
   if (prof.hostelInfo && isClaimActiveForDisplay(prof.hostelInfo, asOfIsoDate) && prof.hostelInfo.value) {
     const h = prof.hostelInfo.value;
     if (h.boysAvailable && h.girlsAvailable) {
       parts.push(ta ? "விடுதி: மாணவர்/மாணவி (நிறுவனத் தகவல்)" : "Hostels: Boys & Girls (institution-reported)");
     }
   }
-  if (parts.length === 0) return null;
-  const suffix = ta
-    ? " | கட்டணம் & NIRF வேலைவாய்ப்பு எண்கள்: இன்னும் உறுதிப்படுத்தப்படவில்லை"
-    : " | Fees & NIRF placement cohorts: unverified here";
-  return `  ↳ ${ta ? "நிறுவன விவரம்" : "Institutional snapshot"}: ${parts.join(" · ")}${suffix}`;
+
+  // Connectivity
+  if (prof.connectivity && isClaimActiveForDisplay(prof.connectivity, asOfIsoDate) && prof.connectivity.value?.nearestRailwayStation) {
+    parts.push(
+      ta
+        ? `அருகில் ரயில்: ${prof.connectivity.value.nearestRailwayStation}`
+        : `Nearest rail: ${prof.connectivity.value.nearestRailwayStation}`
+    );
+  }
+
+  let state: InstitutionalEvidenceAssessment["state"] = "COMPLETE";
+  if (conflictedItems.length > 0) {
+    state = "CONFLICTED";
+  } else if (expiredItems.length > 0 && missingItems.length > 0) {
+    state = "EXPIRED";
+  } else if (parts.length === 0) {
+    state = "MISSING";
+  } else if (expiredItems.length > 0) {
+    state = "EXPIRED";
+  } else if (missingItems.length > 0) {
+    state = "PARTIAL";
+  }
+
+  if (parts.length === 0) {
+    return { summaryLine: null, state, missingItems, expiredItems, conflictedItems };
+  }
+
+  const gapNotes: string[] = [];
+  if (missingItems.length > 0) {
+    gapNotes.push(ta ? `இன்னும் சரிபார்க்கப்படாதவை: ${missingItems.join(", ")}` : `Unverified here: ${missingItems.join(", ")}`);
+  }
+  if (expiredItems.length > 0) {
+    gapNotes.push(ta ? `புதுப்பிப்புத் தேவை: ${expiredItems.join(", ")}` : `Needs refresh: ${expiredItems.join(", ")}`);
+  }
+  if (conflictedItems.length > 0) {
+    gapNotes.push(ta ? `முரண்பாடு (நிறுத்திவைக்கப்பட்டது): ${conflictedItems.join(", ")}` : `Held (conflict): ${conflictedItems.join(", ")}`);
+  }
+
+  return {
+    summaryLine: `  ↳ ${ta ? "நிறுவன விவரம்" : "Institutional snapshot"}: ${parts.join(" · ")}${gapNotes.length > 0 ? ` | ${gapNotes.join(" · ")}` : ""}`,
+    state,
+    missingItems,
+    expiredItems,
+    conflictedItems,
+  };
+}
+
+function buildInstitutionalSummaryLine(
+  collegeCode: string,
+  language: SupportedLanguage,
+  asOfIsoDate = "2026-12-23"
+): string | null {
+  return assessInstitutionalEvidence(collegeCode, language, asOfIsoDate).summaryLine;
 }
 
 function clauseHasGovernedEntity(clause: string): boolean {
@@ -796,11 +932,43 @@ export function buildCollegeBranchComparison(input: {
       : "Balanced trade-offs (not a ranking): each option carries distinct academic and practical trade-offs — compare your genuine subject interest, 4-year total affordability, location/commute, and curriculum depth before setting your own priority.";
   sections.push(ta ? `4. சமநிலையான பரிசீலனைகள்:\n${prefNote}` : `4. Balanced trade-offs:\n${prefNote}`);
 
-  // 5. Unknown / unverified information + practical college verification checklist (C06)
+  // 5. Evidence-aware missing/conflicting/expired guidance + practical verification steps (C06)
+  const assessments = uniqueCollegeCodes.map((code) => ({
+    code,
+    name: COHORT_300_METADATA[code]?.name ?? code,
+    assessment: assessInstitutionalEvidence(code, language),
+    gaps: getSourceGapNotes(code),
+  }));
+  const evidenceGapNotes = assessments
+    .filter((a) => a.assessment.state !== "COMPLETE")
+    .map((a) => {
+      const reasons: string[] = [];
+      if (a.assessment.expiredItems.length > 0) reasons.push(...a.assessment.expiredItems);
+      if (a.assessment.conflictedItems.length > 0) reasons.push(...a.assessment.conflictedItems);
+      if (a.assessment.missingItems.length > 0) reasons.push(...a.assessment.missingItems);
+      if (a.gaps.length > 0 && a.assessment.missingItems.length > 0) {
+        const gapCodeLabel = a.gaps[0]!.gapCode === "SCANNED_IMAGE_PDF_NEEDS_OCR"
+          ? (ta ? "ஸ்கேன் PDF/OCR நிலுவை" : "scanned PDF awaiting OCR")
+          : a.gaps[0]!.gapCode === "INACCESSIBLE_SSL_DH_KEY_TOO_SMALL"
+            ? (ta ? "இணையதள TLS வரம்பு" : "official portal TLS restriction")
+            : (ta ? "முதன்மை PDF அணுகப்படவில்லை" : "primary PDF not yet accessible");
+        reasons.push(gapCodeLabel);
+      }
+      return `${a.name} (${a.code}) [${a.assessment.state}]: ${reasons.join("; ")}`;
+    });
+
+  const epistemicLegend = ta
+    ? "தகவல் நம்பகத்தன்மை அடுக்குகள்: (1) அரசு சரிபார்த்தவை (TNEA 2026 கையேடு), (2) ஒழுங்குமுறை சுய-சமர்ப்பிப்பு (NIRF DCS — கல்லூரி-அளவில் மட்டுமே), (3) நிறுவனத் தகவல் (அதிகாரப்பூர்வ இணையதளம்/சுற்றறிக்கை), (4) பொதுக் கல்வி வழிகாட்டுதல், (5) சரிபார்க்கப்படாதவை / காலாவதியானவை."
+    : "Evidence labels: (1) govt-verified (TNEA 2026 booklet), (2) regulatory-submitted (NIRF DCS self-submitted, institution-wide only), (3) institution-reported (official website/circular), (4) general educational knowledge, (5) unavailable / expired / held.";
+
+  const gapSectionBody = ta
+    ? `${epistemicLegend}\n${evidenceGapNotes.length > 0 ? `• நிலைக் குறிப்புகள்: ${evidenceGapNotes.join(" | ")}\n` : ""}• ஏன் இது முக்கியம்: நிறுவனத் தரம் என்பது துறைவாரியான பாடத்திட்டம், ஆய்வக அணுகல், 4-ஆண்டு முழுச் செலவு (விடுதி + உணவு + பேருந்து) மற்றும் நடுநிலைச் சம்பளம் (Median — அதிகபட்ச சம்பளம் அல்ல) ஆகியவற்றைப் பொறுத்தது.\n• நடைமுறைச் சரிபார்ப்பு: (அ) 4-ஆண்டு எழுத்துப்பூர்வ கட்டணப் பட்டியல், (ஆ) nbaind.org / naac.gov.in-இல் நடப்பு அங்கீகாரம், (இ) துறைவாரியான வேலைவாய்ப்பு/NIRF அறிக்கை, (ஈ) விடுதி/பயணம் மற்றும் உதவித்தொகைப் பொருத்தம்.\n• அடுத்த கேள்விகள்: "இந்தக் கல்லூரிகளின் கடந்த 3 ஆண்டு கட்-ஆஃப் ஒப்பிடு", "முதல் பட்டதாரி / 7.5% உதவித்தொகை பொருந்துமா?", அல்லது "பாடத்திட்ட வேறுபாடுகள் என்ன?" எனக் கேட்கலாம்.`
+    : `${epistemicLegend}\n${evidenceGapNotes.length > 0 ? `• Status notes: ${evidenceGapNotes.join(" | ")}\n` : ""}• Why these factors matter: compare curriculum depth, hands-on lab access, 4-year total out-of-pocket cost (tuition + hostel + mess + transport), and median salary (not headline highest package).\n• Practical verification steps: (a) request a written 4-year fee circular, (b) check live accreditation validity on nbaind.org / naac.gov.in, (c) ask each department for branch-wise placement vs. higher-study counts, (d) confirm hostel/commute and applicable fee-waiver schemes.\n• Helpful follow-ups: ask "Compare 2024–2026 cutoffs for these options", "How does First Graduate or 7.5% quota affect fees?", or "Compare core subjects and higher-study paths".`;
+
   sections.push(
     ta
-      ? "5. இங்கு சரிபார்க்கப்படாதவை (கல்லூரியில் கேட்க வேண்டியவை): துல்லியமான கல்வி/விடுதி/உணவு/பேருந்து கட்டணங்கள், ஆய்வக வசதிகள், ஆசிரியர் விவரம், வேலைவாய்ப்பு சதவீதம் மற்றும் சம்பளத் தொகுப்புகள் இங்கு உறுதிப்படுத்தப்படவில்லை. ஒவ்வொரு கல்லூரியிலும் கேட்க வேண்டியவை: (அ) 4-ஆண்டு முழு எழுத்துப்பூர்வ கட்டணப் பட்டியல், (ஆ) பாடத்திட்டம் மற்றும் ஆய்வக வசதிகள், (இ) துறைவாரியான அதிகாரப்பூர்வ வேலைவாய்ப்பு/NIRF அறிக்கை, (ஈ) விடுதி/பேருந்து மற்றும் உதவித்தொகைப் பொருத்தம்."
-      : "5. Unknown / unverified here (questions to ask each college): Exact tuition/hostel/mess/transport fees, lab quality, faculty strength, placement percentages, and salary packages are not verified here. Checklist to ask both colleges: (a) written 4-year total fee breakdown, (b) current department syllabus & lab access, (c) branch-wise official placement/NIRF data, (d) hostel/commute and verified scholarship applicability."
+      ? `5. இங்கு சரிபார்க்கப்படாதவை மற்றும் ஆதார நிலை:\n${gapSectionBody}`
+      : `5. Unknown / unverified here & evidence status:\n${gapSectionBody}`
   );
 
   // 6. Practical next steps

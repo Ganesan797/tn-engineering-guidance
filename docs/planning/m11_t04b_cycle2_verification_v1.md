@@ -4,7 +4,7 @@
 - **Tasks:** `T04B-02` (Wave 1 Institutional Knowledge) + `T04B-03` (Branch & Career Intelligence) + `T04B-04` (Mentor Integration)
 - **Baseline SHA:** `e0d8cecc5fa5005daa78d3e97de2b87017967aa9` (`T04B-01 = OWNER_ACCEPTED` recorded in [`m11_t04b_01_verification_v1.md`](m11_t04b_01_verification_v1.md))
 - **Implementation Branch:** `feat/m11-t04b-college-intelligence`
-- **Status:** `READY_FOR_COMBINED_OWNER_ACCEPTANCE` (Waves 2–3, `M11-T05`, `M11-T06` not started; no live Gemini; unmerged, undeployed)
+- **Status:** `PARTIAL_SUPERSEDED_BY_WAVE_1_COMPLETION` — see [`m11_t04b_wave1_completion_v1.md`](m11_t04b_wave1_completion_v1.md) for primary-PDF acquisition, updated `91/325` coverage matrix, expired NBA lifecycle enforcement, evidence-aware guidance, and 20-question benchmarking. (Waves 2–3, `M11-T05`, `M11-T06` not started; no live Gemini/ChatGPT; unmerged, undeployed.)
 
 ---
 
