@@ -65,6 +65,9 @@ export interface MentorComparisonContext {
     | "C03_CROSS_COLLEGE_BRANCH"
     | "C04_REGULAR_AIDED_SS"
     | "C05_HISTORICAL";
+  /** Non-sensitive admission dimensions retained only for historical follow-ups (never stores marks/community). */
+  readonly years?: readonly number[];
+  readonly rounds?: readonly AllotmentRoundOrAll[];
 }
 
 export interface M9SearchState {

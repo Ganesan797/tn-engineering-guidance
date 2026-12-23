@@ -121,8 +121,8 @@ const FAQ_RULES: readonly FaqRule[] = [
     ],
     getAnswer: (lang) =>
       lang === "ta"
-        ? "TNEA 2026 தகவல் கையேடு (பக். 14): 'Accept & Join' தேர்வு செய்தவர்கள் 5 நாட்களுக்குள் கல்லூரியில் சேர்ந்து கட்டணம் செலுத்த வேண்டும்; 'Accept & Upward' தேர்வு செய்தவர்கள் அருகிலுள்ள TFC-ல் உரிய கட்டணத்தைச் செலுத்தி அசல் சான்றிதழ்களைச் சமர்ப்பித்து இடத்தைத் தக்கவைக்க வேண்டும். 7.5% அரசுப் பள்ளி ஒதுக்கீடு மற்றும் முதல் பட்டதாரி / PMSS சான்றிதழ் பதிவேற்றியவர்களுக்கு உரிய கட்டண விலக்கு உண்டு (tneaonline.org)."
-        : "Per the TNEA 2026 Brochure (p. 14): 'Accept & Join' candidates report to the college within 5 days with applicable fees; 'Accept & Upward' candidates pay applicable tuition fees and submit original certificates at the nearest TFC to hold the seat. Candidates allotted under the 7.5% quota or who uploaded valid First Graduate / PMSS certificates are exempted from paying applicable fees at reporting (tneaonline.org).",
+        ? "TNEA 2026 தகவல் கையேடு (பக். 14): 'Accept & Join' தேர்வு செய்தவர்கள் ஒதுக்கீட்டு ஆணையில் அச்சிடப்பட்டுள்ள கடைசி தேதிக்குள் கல்லூரியில் சேர்ந்து உரிய கட்டணம் செலுத்த வேண்டும்; 'Accept & Upward' தேர்வு செய்தவர்கள் அருகிலுள்ள TFC-ல் உரிய கட்டணத்தைச் செலுத்தி அசல் சான்றிதழ்களைச் சமர்ப்பித்து இடத்தைத் தக்கவைக்க வேண்டும். 7.5% அரசுப் பள்ளி ஒதுக்கீடு மற்றும் முதல் பட்டதாரி / PMSS சான்றிதழ் பதிவேற்றியவர்களுக்குப் பொருந்தும் கட்டண விலக்கு உண்டு — துல்லியமான காலக்கெடு மற்றும் நடைமுறைக்கு உங்கள் ஒதுக்கீட்டு ஆணையையும் tneaonline.org-ஐயும் சரிபார்க்கவும்."
+        : "Per the TNEA 2026 Brochure (p. 14): 'Accept & Join' candidates report to the college before the deadline printed on the allotment order with applicable fees; 'Accept & Upward' candidates pay applicable tuition fees and submit original certificates at the nearest TFC to hold the seat. Candidates allotted under the 7.5% quota or who uploaded valid First Graduate / PMSS certificates are exempted from paying applicable fees at reporting — always check your printed allotment order and tneaonline.org for exact deadlines.",
   },
   {
     id: "REQUIRED_DOCUMENTS",

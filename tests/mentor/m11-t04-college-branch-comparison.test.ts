@@ -68,12 +68,13 @@ test("M11-T04 C01–C03: Same branch across colleges, different branches, and cr
     assert.equal(c02Gct.route, "DETERMINISTIC");
     assert.ok(c02Gct.reply.includes("2005") && c02Gct.reply.includes("Autonomous institutions frame their own syllabi"));
 
-    // C02: Mechanical vs Production & Biotechnology vs Biomedical
+    // C02: Mechanical vs Production (PR has no released profile -> honest disclosure, no invented summary) & Biotechnology vs Biomedical
     const mechProd = await explainWithMentorAsync(
       { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "en", question: "Compare Mechanical vs Production Engineering" },
       { env: STAGING_ENV }
     );
-    assert.ok(mechProd.reply.includes("Mechanical") && mechProd.reply.includes("Production Engineering"));
+    assert.ok(mechProd.reply.includes("Mechanical") && mechProd.reply.includes("PR"));
+    assert.ok(mechProd.reply.includes("approved educational profile for this branch is not yet available"));
 
     const bioCmp = await explainWithMentorAsync(
       { intent: "GENERAL_GUIDANCE", m9Mode: true, language: "ta", question: "Biotechnology மற்றும் Biomedical Engineering வித்தியாசம் என்ன?" },

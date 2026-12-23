@@ -5,15 +5,19 @@ import { HISTORICAL_OBSERVATIONS, HistoricalRepository } from "../m5/historical-
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import type { AllotmentRound, CommunityCategory, QuotaStream } from "../m5/types.ts";
 import {
+  describeProgrammeVariant,
   extractExplicitVariantProgrammeCodes,
   extractRequestedRounds,
   extractRequestedYears,
   formatGovernedHistoricalReply,
+  formatProgrammeVariantTag,
   retrieveGovernedHistoricalRecords,
 } from "./governed-admission-retrieval.ts";
 import {
   buildM9CollegeClarification,
   detectM9EducationalBranchCodes,
+  detectM9ExplicitCollegeCodes,
+  detectM9ExplicitProgrammeCodes,
   detectM9NamedCollegeCodes,
   formatM9BranchLabel,
   hasAmbiguousM9CollegeMention,
@@ -48,7 +52,41 @@ const RELEASED_BRANCH_MAP = new Map(
 );
 
 const COMPARISON_INTENT_RE =
-  /\b(?:compare|comparison|versus|vs\.?|difference|differ|better|best|rank|ranking|which\s+(?:one|is|should)|between|instead\s+of|swap|replace)\b|ஒப்பிட|வித்தியாசம்|வேறுபாடு|இரண்டையும்|இரண்டும்\s*ஒரே|எது\s*(?:சிறந்தது|நல்லது|பொருத்தம்)|பதில்|எடுக்கலாமா/i;
+  /\b(?:compare|comparison|versus|vs\.?|difference|differ|diff|better|best|rank|ranking|which\s+(?:one|is|should)|pick\s+between|choose\s+between|between|instead\s+of|swap|replace|suit(?:s|ed)?|right\s+for|badhila|maathi|mathi|edhu\s+(?:best|better|nalladhu))\b|ஒப்பி[டடு]|ஒப்பீடு|வித்தியாசம்|வேறுபாடு|இரண்டையும்|இரண்டில்|இரண்டும்\s*ஒரே|எது\s*(?:சிறந்தது|நல்லது|பொருத்தம்|எதற்கு\s*பொருந்த)|பொருந்தும|பதிலாக|மாற்றி|பதில்|எடுக்கலாமா|தேர்ந்தெடுக்கலாம?/i;
+
+export function hasComparisonIntent(question: string): boolean {
+  const norm = toNormalizedMentorText(question);
+  return COMPARISON_INTENT_RE.test(norm) || /\bkum\b.*\bkum\b/i.test(norm);
+}
+
+/**
+ * Shared guard determining whether a query is a concrete structured comparison
+ * candidate involving canonical governed entities (colleges, codes, institution
+ * types, dual variants, or explicit branches) rather than an abstract M10
+ * trade-off question.
+ */
+export function isStructuredComparisonCandidate(
+  question: string,
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS
+): boolean {
+  const norm = toNormalizedMentorText(question);
+  if (!hasComparisonIntent(norm)) return false;
+  const collegeCodes = detectM9ExplicitCollegeCodes(norm);
+  const branchCount = new Set([
+    ...detectExtraBranchCodes(norm, collegeCodes, repository),
+    ...detectM9ExplicitProgrammeCodes(norm),
+  ]).size;
+  const hasSystemPair =
+    /\b(?:govt\.?|government)\b.*\b(?:private|self[- ]?financing|sfc)\b|அரசு.*(?:தனியார்|சுயநிதி)/i.test(norm);
+  if (hasSystemPair) return true;
+  if (collegeCodes.length >= 2 && (branchCount >= 1 || HISTORICAL_INTENT_RE.test(norm) || SS_VARIANT_RE.test(norm))) {
+    return true;
+  }
+  if (collegeCodes.length >= 1 && (SS_VARIANT_RE.test(norm) || branchCount >= 2)) {
+    return true;
+  }
+  return false;
+}
 
 const HISTORICAL_INTENT_RE =
   /\b(?:cut[- ]?off|historical|allotment|round\s*[123]|r[123]|2024|2025|2026|2027|7\.5%)\b|கட்-?ஆஃப்|வரலாற்று|ஒதுக்கீட்|சுற்று/i;
@@ -83,17 +121,6 @@ function formatInstitutionType(type: string, lang: SupportedLanguage): string {
   return map[upper] ?? upper;
 }
 
-function detectCollegeCodesInText(text: string): string[] {
-  const found = new Set(detectM9NamedCollegeCodes(text));
-  const codeRe = /(?:\b(?:college|code|tnea)\s*#?\s*|\()(\d{1,4})(?:\)|\b)/gi;
-  let m: RegExpExecArray | null;
-  while ((m = codeRe.exec(text)) !== null) {
-    const code = m[1]!;
-    if (COHORT_300_METADATA[code]) found.add(code);
-  }
-  return [...found];
-}
-
 function detectInstitutionTypeMention(text: string): MentorComparisonOptionState["institutionType"] | undefined {
   if (/\b(?:govt\.?\s*)?aided\b|அரசு\s*உதவி/i.test(text)) return "AIDED";
   if (/\b(?:private|self[- ]?financing|sfc)\b|தனியார்|சுயநிதி/i.test(text)) return "SFC";
@@ -102,13 +129,43 @@ function detectInstitutionTypeMention(text: string): MentorComparisonOptionState
   return undefined;
 }
 
-function detectExtraBranchCodes(text: string): string[] {
+const COMMON_ENGLISH_2LETTER_WORDS = new Set([
+  "AM", "AN", "AS", "AT", "BE", "BY", "DO", "GO", "HE", "IF", "IN", "IS", "IT",
+  "ME", "MY", "NO", "OF", "ON", "OR", "SO", "TO", "UP", "US", "WE", "VS", "OR",
+]);
+
+function detectExtraBranchCodes(
+  text: string,
+  collegeCodes: readonly string[] = [],
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS
+): string[] {
   const found = new Set(detectM9EducationalBranchCodes(text));
   const norm = toNormalizedMentorText(text);
   if (/\bproduction(?:\s+engineering)?\b|ப்ரொடக்ஷன்|உற்பத்திப்?\s*பொறியியல்/i.test(norm)) found.add("PR");
   if (/\b(?:biotech|biotechnology)\b|பயோடெக்|உயிரித்\s*தொழில்நுட்ப/i.test(norm)) found.add("BT");
   if (/\bbiomedical\b|பயோமெடிக்கல்|உயிர்மருத்துவ/i.test(norm)) found.add("BM");
   if (/\bautomobile\b|ஆட்டோமொபைல்|வாகனப்?\s*பொறியியல்/i.test(norm)) found.add("AU");
+
+  // Data-driven lookup: recognize any exact uppercase 2-letter TNEA programme code
+  // governed for the referenced college(s) without maintaining a hardcoded branch list.
+  if (collegeCodes.length > 0) {
+    const collegeSet = new Set(collegeCodes);
+    const offeredCodes = new Set<string>();
+    for (const off of repository.getAllGovernedOfferings()) {
+      if (collegeSet.has(off.collegeCode)) offeredCodes.add(off.programmeCode.toUpperCase());
+    }
+    const tokenRe = /(?:^|[^\p{L}\p{N}])([A-Z]{2})(?=$|[^\p{L}\p{N}]|[\u0B80-\u0BFF])/gu;
+    let m: RegExpExecArray | null;
+    while ((m = tokenRe.exec(norm)) !== null) {
+      const code = m[1]!;
+      if (offeredCodes.has(code) && !COMMON_ENGLISH_2LETTER_WORDS.has(code)) {
+        found.add(code);
+      } else if (offeredCodes.has(code) && (code === "IT" || code === "ME" || code === "AM") && m[0].includes(code)) {
+        // Uppercase exact TNEA codes ("IT", "ME", "AM") match; lowercase English words never match [A-Z]{2}.
+        found.add(code);
+      }
+    }
+  }
   return [...found];
 }
 
@@ -120,23 +177,37 @@ function extractBranchSummary(code: string, lang: SupportedLanguage): string {
     const body = lines.slice(1, 3).join(" ").trim() || lines[0] || "";
     return body.length > 240 ? `${body.slice(0, 237).trim()}...` : body;
   }
-  if (code.toUpperCase() === "PR") {
-    return lang === "ta"
-      ? "உற்பத்திப் பொறியியல் (Production Engineering): தொழிற்சாலை உற்பத்தி முறைகள், இயந்திர உற்பத்தி, தரக் கட்டுப்பாடு, ஆட்டோமேஷன் மற்றும் செயல்முறைத் திட்டமிடல் ஆகியவற்றில் கவனம் செலுத்துகிறது."
-      : "Production Engineering focuses on manufacturing processes, machining, quality control, industrial automation, and production planning.";
-  }
   return lang === "ta"
-    ? `${formatM9BranchLabel(code, "ta")} — பொதுவான பாடத்திட்ட விவரங்களை அண்ணா பல்கலைக்கழகம் / கல்லூரியின் அதிகாரப்பூர்வ பாடத்திட்டத்தில் சரிபார்க்கவும்.`
-    : `${formatM9BranchLabel(code, "en")} — verify detailed subjects and labs in the official Anna University / institution syllabus.`;
+    ? `${formatM9BranchLabel(code, "ta")} — இந்தப் பாடப்பிரிவிற்கான சரிபார்க்கப்பட்ட கல்வி விளக்கக் குறிப்பு இன்னும் வெளியிடப்படவில்லை; அதிகாரப்பூர்வ அண்ணா பல்கலைக்கழகம் / கல்லூரி பாடத்திட்டத்தைச் சரிபார்க்கவும்.`
+    : `${formatM9BranchLabel(code, "en")} — an approved educational profile for this branch is not yet available; verify detailed subjects and labs in the official Anna University / institution syllabus.`;
+}
+
+function clauseHasGovernedEntity(clause: string): boolean {
+  return (
+    detectM9ExplicitCollegeCodes(clause).length > 0 ||
+    detectExtraBranchCodes(clause).length > 0 ||
+    Boolean(detectInstitutionTypeMention(clause))
+  );
 }
 
 function splitComparisonClauses(question: string): string[] {
   const cleaned = toNormalizedMentorText(question);
-  const parts = cleaned
-    .split(/\b(?:vs\.?|versus|compared\s+to|compare\s+with)\b|மற்றும்|அல்லது|\b(?:and|or)\b(?=\s+(?:GCT|PSG|CEG|MIT|CIT|TCE|SSN|RMD|Govt|Government|Private|Aided|CSE|CS|ECE|EC|EEE|EE|ME|Mech|Mechanical|Production|Civil|IT|Biotech|Biomedical|Automobile|Self))/i)
+  const explicitParts = cleaned
+    .split(/\b(?:vs\.?|versus|compared\s+to|compare\s+with)\b|மற்றும்|அல்லது/i)
     .map((p) => p.trim())
     .filter((p) => p.length >= 2);
-  return parts.length >= 2 ? parts : [cleaned];
+  if (explicitParts.length >= 2) return explicitParts;
+
+  // Generic "and"/"or" split: accept only when both sides resolve canonical governed entities
+  const conjParts = cleaned
+    .split(/\b(?:and|or)\b/i)
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 2);
+  if (conjParts.length >= 2) {
+    const entityParts = conjParts.filter(clauseHasGovernedEntity);
+    if (entityParts.length >= 2) return entityParts;
+  }
+  return [cleaned];
 }
 
 function extractAllCommunities(question: string): CommunityCategory[] {
@@ -197,18 +268,18 @@ export function buildCollegeBranchComparison(input: {
   if (!q) return { handled: false, reply: "" };
 
   // Topic change away from comparison resets prior comparison context cleanly
-  if (NON_COMPARISON_TOPIC_RESET_RE.test(q) && !COMPARISON_INTENT_RE.test(q)) {
+  if (NON_COMPARISON_TOPIC_RESET_RE.test(q) && !hasComparisonIntent(q)) {
     return { handled: false, reply: "", updatedContext: null };
   }
 
   // Handle single-option follow-up on an active comparison ("Tell me more about PSG / the first option / second option")
   const asksSingleFollowUp =
     Boolean(priorContext && priorContext.options.length >= 2) &&
-    /(?:tell\s+me\s+more|more\s+about|focus\s+on|what\s+about\s+(?:the\s+)?(?:first|second)|முதல்\s*விருப்பம்|இரண்டாம்\s*விருப்பம்|பற்றி\s*மேலும்)/i.test(q) &&
-    !COMPARISON_INTENT_RE.test(q);
+    /(?:tell\s+me\s+more|more\s+about|focus\s+on|pathi\s+(?:sollu|sollunga)|what\s+about\s+(?:the\s+)?(?:first|second)|முதல்\s*விருப்பம்|இரண்டாம்\s*விருப்பம்|பற்றி\s*மேலும்)/i.test(q) &&
+    !hasComparisonIntent(q);
 
   if (asksSingleFollowUp && priorContext) {
-    const mentionedColleges = detectCollegeCodesInText(q);
+    const mentionedColleges = detectM9ExplicitCollegeCodes(q);
     const mentionedBranches = detectExtraBranchCodes(q);
     const pickSecond = /\b(?:second|2nd|latter)\b|இரண்டாம்|இரண்டாவது/i.test(q);
     const picked =
@@ -251,13 +322,14 @@ export function buildCollegeBranchComparison(input: {
     }
   }
 
-  // Handle follow-up swap/replacement on an active comparison ("Instead of PSG, compare with CIT Coimbatore" / "What about EEE instead of ECE?")
+  // Handle follow-up swap/replacement, variant toggle, or admission-dimension update on an active comparison
   const isFollowUpSwap =
     Boolean(priorContext && priorContext.options.length >= 2) &&
-    /\b(?:instead\s+of|replace|swap|change|what\s+about|compare\s+with)\b|பதிலாக|மாற்றி|பதில்/i.test(q);
+    (/\b(?:instead\s+of|replace|swap|change|switch|what\s+about|compare\s+with|badhila|maathi|mathi|show\s+(?:round|r\d|202\d)|only\s+round)\b|பதிலாக|மாற்றி|பதில்|மாற்று|பார்க்க|சுற்றில்|ஆண்டில்/i.test(q) ||
+      (HISTORICAL_INTENT_RE.test(q) && detectM9ExplicitCollegeCodes(q).length === 0));
 
   // Ambiguous college check (e.g., bare "CIT" or bare "PSG" without city/code)
-  if (hasAmbiguousM9CollegeMention(q) && (COMPARISON_INTENT_RE.test(q) || isFollowUpSwap)) {
+  if (hasAmbiguousM9CollegeMention(q) && (hasComparisonIntent(q) || isFollowUpSwap)) {
     const namedCodes = detectM9NamedCollegeCodes(q);
     const clarification = buildM9CollegeClarification(q, namedCodes, language);
     if (clarification) {
@@ -272,11 +344,13 @@ export function buildCollegeBranchComparison(input: {
   }
 
   // Resolve options from current turn or merge with priorContext on follow-up swap
-  const allNamedColleges = detectCollegeCodesInText(q);
-  const allBranches = detectExtraBranchCodes(q);
+  const allNamedColleges = detectM9ExplicitCollegeCodes(q);
+  const allBranches = detectExtraBranchCodes(q, allNamedColleges, repository);
   const clauses = splitComparisonClauses(q);
 
   let options: MentorComparisonOptionState[] = [];
+  let inheritedYears: readonly number[] | undefined;
+  let inheritedRounds: readonly AllotmentRound[] | undefined;
 
   if (isFollowUpSwap && priorContext) {
     const [optA, optB] = priorContext.options;
@@ -284,23 +358,67 @@ export function buildCollegeBranchComparison(input: {
     const mentionedExistingCollege = allNamedColleges.find((c) => c === optA?.collegeCode || c === optB?.collegeCode);
     const newBranches = allBranches.filter((b) => b !== optA?.branchCode && b !== optB?.branchCode);
     const mentionedExistingBranch = allBranches.find((b) => b === optA?.branchCode || b === optB?.branchCode);
+    const asksVariantSwitch =
+      SS_VARIANT_RE.test(q) || /\b(?:regular|aided)\b|ரெகுலர்|உதவி\s*பெறும்/i.test(q);
+    const asksFirstOption = /\b(?:first|1st|option\s*a)\b|முதல்/i.test(q);
+    const asksSecondOption = /\b(?:second|2nd|latter|option\s*b)\b|இரண்டாம்|இரண்டாவது/i.test(q);
+    const asksDimensionUpdate =
+      HISTORICAL_INTENT_RE.test(q) ||
+      extractRequestedYears(q, repository.getAvailableYears()).explicit;
 
-    if (newColleges.length > 0 && optA && optB) {
-      const replaceFirst = mentionedExistingCollege === optA.collegeCode;
+    if (optA && optB && newColleges.length > 0 && newBranches.length === 0) {
+      const replaceFirst = asksFirstOption || (!asksSecondOption && mentionedExistingCollege === optA.collegeCode);
       options = replaceFirst
         ? [{ ...optA, collegeCode: newColleges[0] }, optB]
         : [optA, { ...optB, collegeCode: newColleges[0] }];
-    } else if (newBranches.length > 0 && optA && optB) {
-      const replaceFirst = mentionedExistingBranch === optA.branchCode;
+    } else if (optA && optB && newBranches.length > 0 && newColleges.length === 0) {
+      const replaceFirst = asksFirstOption || (!asksSecondOption && mentionedExistingBranch === optA.branchCode);
       options = replaceFirst
         ? [{ ...optA, branchCode: newBranches[0] }, optB]
         : [optA, { ...optB, branchCode: newBranches[0] }];
+    } else if (optA && optB && newColleges.length > 0 && newBranches.length > 0) {
+      const replaceFirst = asksFirstOption || (!asksSecondOption && mentionedExistingCollege === optA.collegeCode);
+      options = replaceFirst
+        ? [{ ...optA, collegeCode: newColleges[0], branchCode: newBranches[0] }, optB]
+        : [optA, { ...optB, collegeCode: newColleges[0], branchCode: newBranches[0] }];
+    } else if (optA && optB && asksVariantSwitch) {
+      // Variant toggle (Regular <-> Self-Supporting (SS)) using governed dual-variant offerings
+      const toSS = SS_VARIANT_RE.test(q) && !/\b(?:instead\s+of\s+(?:ss|self[\s-]*supporting)|switch\s+to\s+regular|regular\s+instead)\b|(?:ss|செல்ஃப்\s*சப்போர்ட்டிங்)(?:-க்கு|\s+க்கு)?\s*பதிலாக/i.test(q);
+      const targetIdx = asksSecondOption
+        ? 1
+        : asksFirstOption
+          ? 0
+          : mentionedExistingCollege === optB.collegeCode
+            ? 1
+            : 0;
+      const updated = [optA, optB].map((opt, idx) => {
+        if (idx !== targetIdx || !opt.collegeCode || !opt.branchCode) return opt;
+        const pair = repository
+          .getDualVariantOfferings(opt.collegeCode)
+          .find(
+            (p) =>
+              p.regular.programmeCode === opt.branchCode ||
+              p.selfSupporting.programmeCode === opt.branchCode
+          );
+        if (!pair) return opt;
+        return {
+          ...opt,
+          branchCode: toSS ? pair.selfSupporting.programmeCode : pair.regular.programmeCode,
+        };
+      });
+      if (updated[0] !== optA || updated[1] !== optB) {
+        options = updated;
+      }
+    } else if (optA && optB && asksDimensionUpdate) {
+      options = [optA, optB];
+      inheritedYears = priorContext.years;
+      inheritedRounds = priorContext.rounds as readonly AllotmentRound[] | undefined;
     }
   }
 
   if (options.length === 0) {
     // Check C04: Same-college Regular vs Self-Supporting (SS) comparison (e.g., "CEG CS regular vs CS (SS)", "MIT CS vs CM")
-    if (allNamedColleges.length === 1 && SS_VARIANT_RE.test(q) && (COMPARISON_INTENT_RE.test(q) || HISTORICAL_INTENT_RE.test(q))) {
+    if (allNamedColleges.length === 1 && SS_VARIANT_RE.test(q) && (hasComparisonIntent(q) || HISTORICAL_INTENT_RE.test(q))) {
       const collegeCode = allNamedColleges[0]!;
       const variantCheck = extractExplicitVariantProgrammeCodes(q, collegeCode, allBranches[0] ?? null, repository);
       const dualPairs = repository.getDualVariantOfferings(collegeCode);
@@ -319,13 +437,13 @@ export function buildCollegeBranchComparison(input: {
     }
   }
 
-  if (options.length === 0 && COMPARISON_INTENT_RE.test(q)) {
+  if (options.length === 0 && hasComparisonIntent(q)) {
     // Parse paired clauses first (handles C03 "GCT ECE vs PSG Mechanical", "CEG Mech vs CIT Coimbatore CSE", "Govt EEE vs Private CSE")
     if (clauses.length >= 2) {
       const parsedClauses: MentorComparisonOptionState[] = [];
       for (const clause of clauses.slice(0, 2)) {
-        const cCodes = detectCollegeCodesInText(clause);
-        const bCodes = detectExtraBranchCodes(clause);
+        const cCodes = detectM9ExplicitCollegeCodes(clause);
+        const bCodes = detectExtraBranchCodes(clause, cCodes.length > 0 ? cCodes : allNamedColleges, repository);
         const iType = cCodes.length === 0 ? detectInstitutionTypeMention(clause) : undefined;
         if (cCodes.length > 0 || bCodes.length > 0 || iType) {
           parsedClauses.push({
@@ -442,10 +560,10 @@ export function buildCollegeBranchComparison(input: {
       const off = opt.branchCode ? repository.getGovernedOffering(opt.collegeCode, opt.branchCode) : undefined;
       parts.push(meta ? `${meta.name} (${meta.code}, ${meta.district} — ${formatInstitutionType(meta.type, language)})` : `College ${opt.collegeCode}`);
       if (opt.branchCode) {
-        const isSS = off ? /\(SS\)\s*$/i.test(off.programmeName) : false;
+        const descriptor = off ? describeProgrammeVariant(off.programmeName, meta?.type) : null;
         parts.push(
-          off
-            ? `${off.programmeName} (${off.programmeCode})${isSS ? " [Self-Supporting (SS)]" : " [Regular]"}`
+          off && descriptor
+            ? `${off.programmeName} (${off.programmeCode})${formatProgrammeVariantTag(descriptor, language)}`
             : `${formatM9BranchLabel(opt.branchCode, language)} (${ta ? "பட்டியலில் இல்லை" : "not listed in governed offerings"})`
         );
       }
@@ -554,8 +672,16 @@ export function buildCollegeBranchComparison(input: {
   }
 
   // C05 Historical Admission Comparison (reusing T03 retrieval + incompatible dimension protection)
+  let persistedYears: readonly number[] | undefined = inheritedYears;
+  let persistedRounds: readonly AllotmentRound[] | undefined = inheritedRounds;
   if (isHistorical && uniqueCollegeCodes.length > 0 && (opt1!.branchCode || opt2!.branchCode)) {
     const yearParse = extractRequestedYears(q, repository.getAvailableYears());
+    const activeYears = yearParse.explicit
+      ? yearParse.years
+      : inheritedYears && inheritedYears.length > 0
+        ? inheritedYears
+        : yearParse.years;
+    persistedYears = activeYears;
     const quotas = extractAllQuotas(q);
     const communities = extractAllCommunities(q);
     const incompatibleDimensions = quotas.length > 1 || communities.length > 1;
@@ -568,13 +694,18 @@ export function buildCollegeBranchComparison(input: {
     }
 
     for (const quota of quotas) {
-      const rounds: readonly AllotmentRound[] | "ALL" = extractRequestedRounds(q, quota);
+      const parsedRounds: readonly AllotmentRound[] | "ALL" = extractRequestedRounds(q, quota);
+      const rounds: readonly AllotmentRound[] | "ALL" =
+        parsedRounds === "ALL" && inheritedRounds && inheritedRounds.length > 0 && !/\ball\s+rounds?\b|எல்லா\s*சுற்று/i.test(q)
+          ? inheritedRounds
+          : parsedRounds;
+      if (rounds !== "ALL") persistedRounds = rounds;
       for (const opt of [opt1!, opt2!]) {
         if (!opt.collegeCode || !opt.branchCode) continue;
         const govQuery = {
           collegeCodes: [opt.collegeCode],
           programmeCodes: [opt.branchCode],
-          years: yearParse.years,
+          years: activeYears,
           unsupportedYears: yearParse.unsupportedYears,
           rounds,
           quota,
@@ -622,7 +753,12 @@ export function buildCollegeBranchComparison(input: {
     handled: true,
     kind,
     reply: sections.join("\n\n"),
-    updatedContext: { options, kind },
+    updatedContext: {
+      options,
+      kind,
+      ...(persistedYears && persistedYears.length > 0 ? { years: persistedYears } : {}),
+      ...(persistedRounds && persistedRounds.length > 0 ? { rounds: persistedRounds } : {}),
+    },
     actions: buildCollegeActions(uniqueCollegeCodes, language),
     evidenceCategories: ["VERIFIED", "GENERAL_GUIDANCE", "UNKNOWN"],
   };

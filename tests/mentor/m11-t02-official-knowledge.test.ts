@@ -201,7 +201,8 @@ test("M11-T02 Benchmark Re-Evaluation: GAP-01 (Nativity 8-12, Documents, Upward 
     );
     assert.equal(pudhalvanOnly.route, "INSUFFICIENT_EVIDENCE");
     assert.ok(pudhalvanOnly.reply.includes("₹1,000") && pudhalvanOnly.reply.includes("மாணவர்களுக்கு"));
-    assert.ok(pudhalvanOnly.reply.includes("UMIS"));
+    assert.ok(pudhalvanOnly.reply.includes("tn.gov.in") && pudhalvanOnly.reply.includes("உறுதிப்படுத்தப்படவில்லை"));
+    assert.ok(!pudhalvanOnly.reply.includes("UMIS") && !pudhalvanOnly.reply.includes("Nodal Officer"));
 
     assert.equal(externalCalls, 0, "Zero external LLM calls expected for deterministic K01–K12 paths");
   } finally {

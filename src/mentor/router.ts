@@ -320,7 +320,7 @@ export function routeMentorRequest(
       const offerings = HISTORICAL_OBSERVATIONS.getAllGovernedOfferings().filter(
         (o) => o.collegeCode === resolved.meta!.code
       );
-      if (resolved.meta.code === "1516") {
+      if (HISTORICAL_OBSERVATIONS.isCollegeHeld(resolved.meta.code)) {
         return {
           route: "DETERMINISTIC",
           deterministicReason: "BRANCH_LIST_LOOKUP",

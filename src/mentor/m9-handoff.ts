@@ -215,6 +215,39 @@ export function detectM9NamedCollegeCodes(question: string): string[] {
   return [...new Set(findM9NamedCollegeMatches(question).map((candidate) => candidate.code))];
 }
 
+/**
+ * Resolve explicit canonical college codes (names, aliases, contextual 1–4 digit codes,
+ * or standalone 4-digit codes present in COHORT_300_METADATA) without treating admission
+ * years (2020–2035), marks/cutoffs, rupees, or ranks as college identities.
+ */
+export function detectM9ExplicitCollegeCodes(question: string): string[] {
+  const found = new Set(detectM9NamedCollegeCodes(question));
+  const normalized = toNormalizedMentorText(question);
+  // Require explicit college/code cue (never bare "TNEA 2025", which is an admission year).
+  // Use Unicode-aware boundaries so Tamil prefixes ("கல்லூரி 2", "குறியீடு 4") match reliably.
+  const contextualRe = /(?:^|[^\p{L}\p{N}])(?:college|code|tnea\s+code|clg|கல்லூரி|குறியீடு)\s*(?:code\s*)?#?\s*(\d{1,4})(?=$|[^\p{L}\p{N}])|\(\s*(\d{1,4})\s*\)/giu;
+  let m: RegExpExecArray | null;
+  while ((m = contextualRe.exec(normalized)) !== null) {
+    const code = m[1] ?? m[2];
+    if (!code) continue;
+    const isParenOnly = m[1] === undefined;
+    if (isParenOnly && /^20[23]\d$/.test(code)) continue;
+    if (COHORT_300_METADATA[code]) found.add(code);
+  }
+  const standaloneRe = /(?<![\d.,₹%])(\d{4})(?![\d.,%])/g;
+  while ((m = standaloneRe.exec(normalized)) !== null) {
+    const code = m[1]!;
+    const num = Number(code);
+    if (num >= 2020 && num <= 2035) continue;
+    const before = normalized.slice(Math.max(0, m.index - 12), m.index);
+    const after = normalized.slice(m.index + code.length, m.index + code.length + 12);
+    if (/\b(?:rs\.?|inr|rupees?|rank|seats?|tnea)\s*$/i.test(before)) continue;
+    if (/^\s*(?:rank|rupees?|rs\.?|\/-|marks?|seats?)\b/i.test(after)) continue;
+    if (COHORT_300_METADATA[code]) found.add(code);
+  }
+  return [...found];
+}
+
 /** Finds exact meaningful programme-name mentions from governed listings. */
 export function detectM9ExplicitProgrammeCodes(question: string): string[] {
   const questionTokens = new Set((toNormalizedMentorText(question).toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []));
@@ -601,7 +634,7 @@ export function detectM9Stage3Handoff(
   const cutoff = isRawSubjectMarksQuery ? (subjectMarks?.computedCutoff ?? null) : extractCutoff(question);
   const community = extractCommunity(question, cutoff !== null);
   const quota = extractQuota(question);
-  const explicitCollegeCodes = detectM9NamedCollegeCodes(question);
+  const explicitCollegeCodes = detectM9ExplicitCollegeCodes(question);
   // A named entity such as "Anna University" is not a request to filter every
   // compared institution to UNIVERSITY type. Extract category filters only
   // from text outside the explicitly named governed institutions.
@@ -995,10 +1028,7 @@ export function buildM9CutoffHandoffReply(
   if (trimmedQ && !signal.isRawSubjectMarksQuery) {
     const yearParse = extractRequestedYears(trimmedQ);
     const hasExplicitFutureOnly = yearParse.unsupportedYears.length > 0 && yearParse.years.length === 0;
-    const hasExplicitCode1516 = /\b1516\b/.test(trimmedQ);
-    const namedColleges = hasExplicitCode1516
-      ? [...new Set([...signal.explicitCollegeCodes, "1516"])]
-      : [...signal.explicitCollegeCodes];
+    const namedColleges = [...new Set([...signal.explicitCollegeCodes, ...detectM9ExplicitCollegeCodes(trimmedQ)])];
     const hasHeldCollege = namedColleges.some((c) => HISTORICAL_OBSERVATIONS.isCollegeHeld(c));
     const asksMultiYearOrRoundOrVariant =
       yearParse.explicit ||

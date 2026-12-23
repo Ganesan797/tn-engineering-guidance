@@ -271,25 +271,26 @@ export const OFFICIAL_TNEA_KNOWLEDGE: readonly OfficialTneaKnowledgeUnit[] = Obj
     topic: "Tamil Pudhalvan scheme (Boys)",
     intent: "SCHOLARSHIP_TAMIL_PUDHALVAN",
     ta:
-      "தமிழ்ப் புதல்வன் திட்டம்: தமிழ்நாடு அரசுப் பள்ளிகள் அல்லது தமிழ் வழி அரசு உதவி பெறும் பள்ளிகளில் 6 முதல் 12-ஆம் வகுப்பு வரை படித்து, அங்கீகரிக்கப்பட்ட உயர்கல்வி (B.E./B.Tech இன்ஜினியரிங் உட்பட) பயிலும் மாணவர்களுக்கு (Boys) மாதம் ₹1,000 நேரடி வங்கிக் கணக்கில் (DBT) வழங்கப்படுகிறது (புதுமைப் பெண் மாணவிகளுக்கானது; தமிழ்ப் புதல்வன் மாணவர்களுக்கானது). கல்லூரியில் சேர்ந்த பிறகு UMIS போர்ட்டல் / கல்லூரி உதவித்தொகை ஒருங்கிணைப்பாளர் (Nodal Officer) மூலம் விண்ணப்பித்துச் சரிபார்க்க வேண்டும்; தனிப்பட்ட தகுதியை இந்தத் தளம் உறுதிப்படுத்தாது.",
+      "தமிழ்ப் புதல்வன் திட்டம்: தமிழ்நாடு அரசுப் பள்ளிகள் (மற்றும் அரசின் நடப்பு அறிவிப்பின் கீழ் வரும் தமிழ் வழி அரசு உதவி பெறும் பள்ளிகள்) ஆகியவற்றில் 6 முதல் 12-ஆம் வகுப்பு வரை படித்து, அங்கீகரிக்கப்பட்ட உயர்கல்வி (B.E./B.Tech இன்ஜினியரிங் உட்பட) பயிலும் மாணவர்களுக்கு (Boys) மாதம் ₹1,000 நேரடி வங்கிக் கணக்கில் (DBT) வழங்கப்படுகிறது (புதுமைப் பெண் மாணவிகளுக்கானது; தமிழ்ப் புதல்வன் மாணவர்களுக்கானது). துல்லியமான விண்ணப்ப நடைமுறை, அதிகாரப்பூர்வ விண்ணப்பத் தளம் மற்றும் அரசு உதவி பெறும் பள்ளி தமிழ் வழிச் சான்று சரிபார்ப்பு விவரங்கள் இங்கு முதன்மை அரசாணையின் மூலம் தனித்தனியே உறுதிப்படுத்தப்படவில்லை — நடப்பு ஆண்டு விண்ணப்ப வழிமுறைகளையும் தனிப்பட்ட தகுதியையும் தமிழ்நாடு அரசு இணையதளம் (https://www.tn.gov.in/), அதிகாரப்பூர்வ அறிவிப்புகள் மற்றும் சேரும் கல்லூரியின் அதிகாரப்பூர்வ உதவித்தொகை அறிவிப்புகளின் மூலம் சரிபார்க்கவும்; தனிப்பட்ட தகுதியை இந்தத் தளம் உறுதிப்படுத்தாது.",
     en:
-      "Tamil Pudhalvan provides Rs. 1,000 per month via Direct Benefit Transfer (DBT) to eligible boy students enrolled in recognized undergraduate/professional degrees (including B.E./B.Tech) who studied Classes 6–12 in Tamil Nadu Government schools or Tamil-medium Government-aided schools (distinct from Pudhumai Penn, which is for girl students). Apply after college admission through the UMIS portal and the college scholarship nodal officer; this pilot cannot confirm individual eligibility.",
+      "Tamil Pudhalvan provides Rs. 1,000 per month via Direct Benefit Transfer (DBT) to eligible boy students enrolled in recognized undergraduate/professional degrees (including B.E./B.Tech) who studied Classes 6–12 in Tamil Nadu Government schools (and Tamil-medium Government-aided schools as notified under current TN Government orders). This is distinct from Pudhumai Penn, which is for girl students. The exact step-by-step application workflow, portal procedure, and aided-school medium verification rules are not independently verified against primary Government Order text here — verify current application instructions and individual eligibility through official Government of Tamil Nadu notifications (https://www.tn.gov.in/) and your allotted college's official scholarship instructions; this pilot cannot confirm individual eligibility.",
     supportedClaims: [
       "Provides Rs. 1,000/month DBT to eligible boy students in recognized UG/professional courses including B.E./B.Tech.",
-      "Requires Class 6–12 TN Government school or Tamil-medium Government-aided school study per current TN Government orders.",
-      "Distinct from Pudhumai Penn (girls vs. boys); applied via UMIS / college nodal officer after admission.",
+      "Requires Class 6–12 TN Government school study (and notified Tamil-medium Govt-aided school criteria per current TN Government orders).",
+      "Distinct from Pudhumai Penn (girls vs. boys); exact application workflow and portal steps require verification against current official TN Government notifications.",
     ],
     sourceId: "SRC-05",
     sourceUrl: "https://www.tn.gov.in/",
     issuingAuthority: "Social Welfare / Higher Education Department, Government of Tamil Nadu",
     applicableYear: "2026-27 (verify current official notification)",
-    clauseReference: "Tamil Pudhalvan Scheme Guidelines & UMIS Higher Education Portal",
+    clauseReference: "Government of Tamil Nadu — Tamil Pudhalvan Scheme Guidelines (verify current G.O. notification)",
     eligibilityConditions: [
       "Boy students enrolled in recognized regular UG/diploma/ITI/professional courses (including B.E./B.Tech)",
-      "Class 6–12 TN Government school or Tamil-medium Govt-aided school",
+      "Class 6–12 TN Government school (or officially notified Tamil-medium Govt-aided school)",
     ],
     exceptionsAndLimitations: [
-      "Individual eligibility and aided-school medium proof must be verified through UMIS and the college nodal officer.",
+      "Exact application procedure, portal workflow, and aided-school medium verification requirements are UNKNOWN / not independently verified against primary G.O. text here and require official verification via https://www.tn.gov.in/.",
+      "Distance/open university courses are generally excluded; individual eligibility cannot be confirmed by this pilot.",
     ],
     verificationStatus: "VERIFIED_WITH_ANNUAL_CHECK",
     reviewStatus: "REVIEWED_FOR_M11_T02",
@@ -300,14 +301,14 @@ export const OFFICIAL_TNEA_KNOWLEDGE: readonly OfficialTneaKnowledgeUnit[] = Obj
     topic: "Post-Matric scholarships and scheme compatibility",
     intent: "SCHOLARSHIP_POST_MATRIC_AND_COMPATIBILITY",
     ta:
-      "தமிழ்நாட்டில் ஒவ்வொரு உதவித்தொகைத் திட்டத்திற்கும் தனித்தனி வருமானம் மற்றும் சமூகப் பிரிவு விதிகள் உள்ளன (அனைத்தையும் ஒரே விதியாகக் கருதக் கூடாது): (1) SC/SCA/ST & மதம் மாறிய கிறிஸ்தவ மாணவர்களுக்கான Post Matric Scholarship (PMSS): குடும்ப ஆண்டு வருமானம் ₹2,50,000-க்குக் கீழ் உள்ள தகுதியுடைய மாணவர்களுக்குப் பொருந்தும் (TNEA 2026 கையேடு பக். 12). (2) BC/MBC/DNC Post-Matric உதவித்தொகைகள் அந்தந்த நலத்துறையின் தனி வருமான வரம்பு மற்றும் அரசாணைகளுக்கு உட்பட்டவை. (3) AICTE TFW: சுயநிதி மற்றும் உதவி பெறும் (SS) பிரிவுகளில் (அதிகபட்சம் 5% இடங்கள்) குடும்ப வருமானம் ₹8 லட்சத்திற்குக் கீழ் உள்ளவர்களுக்குக் கல்விக் கட்டணத்திற்கு மட்டும் பொருந்தும். (4) திட்டப் பொருத்தம் (Compatibility): First Graduate போன்ற கல்விக் கட்டணச் சலுகையும் Post-Matric உதவித்தொகையும் ஒரே கட்டணத்திற்கு இரட்டைச் சலுகையாகப் பெற முடியுமா என்பது சமூகப் பிரிவு மற்றும் நடப்பு அரசாணையைப் பொறுத்தது — சேரும் கல்லூரியின் உதவித்தொகை ஒருங்கிணைப்பாளர் மற்றும் tneaonline.org-ல் உறுதிப்படுத்தவும்.",
+      "தமிழ்நாட்டில் ஒவ்வொரு உதவித்தொகைத் திட்டத்திற்கும் தனித்தனி வருமானம், சமூகப் பிரிவு மற்றும் விண்ணப்ப விதிகள் உள்ளன (ஒரு திட்டத்தின் விண்ணப்ப நடைமுறை மற்ற திட்டத்திற்கும் பொருந்தும் எனக் கருதக் கூடாது): (1) SC/SCA/ST & மதம் மாறிய கிறிஸ்தவ மாணவர்களுக்கான Post Matric Scholarship (PMSS): குடும்ப ஆண்டு வருமானம் ₹2,50,000-க்குக் கீழ் உள்ள தகுதியுடைய மாணவர்களுக்குப் பொருந்தும் (TNEA 2026 கையேடு பக். 12). (2) BC/MBC/DNC Post-Matric உதவித்தொகைகள் அந்தந்த நலத்துறையின் தனி வருமான வரம்பு மற்றும் அரசாணைகளுக்கு உட்பட்டவை. (3) AICTE TFW: சுயநிதி மற்றும் உதவி பெறும் (SS) பிரிவுகளில் (அதிகபட்சம் 5% இடங்கள்) குடும்ப வருமானம் ₹8 லட்சத்திற்குக் கீழ் உள்ளவர்களுக்குக் கல்விக் கட்டணத்திற்கு மட்டும் பொருந்தும். (4) விண்ணப்ப நடைமுறை மற்றும் திட்டப் பொருத்தம் (Compatibility): ஒவ்வொரு திட்டத்திற்கான துல்லியமான விண்ணப்பத் தளமும் செயல்முறையும் இங்கு தனித்தனியே உறுதிப்படுத்தப்படவில்லை; First Graduate போன்ற கல்விக் கட்டணச் சலுகையும் Post-Matric உதவித்தொகையும் ஒரே கட்டணத்திற்கு இரட்டைச் சலுகையாகப் பெற முடியுமா என்பது சமூகப் பிரிவு மற்றும் நடப்பு அரசாணையைப் பொறுத்தது — அந்தந்த தமிழ்நாடு நலத்துறை அறிவிப்புகள், சேரும் கல்லூரியின் அதிகாரப்பூர்வ உதவித்தொகை வழிமுறைகள் மற்றும் tneaonline.org-ல் உறுதிப்படுத்தவும்.",
     en:
-      "Each scholarship scheme in Tamil Nadu has separate community, income, and non-duplication rules (do not treat them as one universal rule): (1) SC/SCA/ST & converted Christian Post-Matric Scholarship (PMSS) applies for parental income < Rs. 2,50,000 (TNEA 2026 Brochure p. 12); (2) BC/MBC/DNC Post-Matric scholarships follow separate welfare-department income limits and G.O. norms; (3) AICTE TFW covers tuition only (up to 5% intake in SFC/SS Aided courses) for parental income < Rs. 8.0 lakhs; (4) Compatibility: Whether First Graduate tuition concession and a Post-Matric scholarship can be availed together without duplicating tuition reimbursement depends on community and current G.O. non-duplication rules — verify with your college scholarship nodal officer and tneaonline.org.",
+      "Each scholarship scheme in Tamil Nadu has separate community, income, application, and non-duplication rules (do not assume one scheme's application procedure applies to another): (1) SC/SCA/ST & converted Christian Post-Matric Scholarship (PMSS) applies for parental income < Rs. 2,50,000 (TNEA 2026 Brochure p. 12); (2) BC/MBC/DNC Post-Matric scholarships follow separate welfare-department income limits and G.O. norms; (3) AICTE TFW covers tuition only (up to 5% intake in SFC/SS Aided courses) for parental income < Rs. 8.0 lakhs; (4) Application procedure & compatibility: Exact step-by-step application workflows and portal procedures for each scheme are not independently verified here. Whether First Graduate tuition concession and a Post-Matric scholarship can be availed together without duplicating tuition reimbursement depends on community and current G.O. non-duplication rules — verify directly in the applicable TN welfare-department notifications, your allotted college's official scholarship instructions, and tneaonline.org.",
     supportedClaims: [
       "PMSS (SC/SCA/ST & converted Christian) has a < Rs. 2,50,000 parental income threshold per TNEA 2026 Brochure p. 12.",
-      "BC/MBC/DNC Post-Matric scholarships have separate department-specific income and eligibility rules.",
+      "BC/MBC/DNC Post-Matric scholarships have separate department-specific income, application, and eligibility rules.",
       "AICTE TFW covers tuition only for income < Rs. 8.0 lakhs in SFC/SS Aided courses (up to 5% intake).",
-      "Simultaneous compatibility with First Graduate is governed by scheme non-duplication rules and must be verified officially.",
+      "Simultaneous compatibility with First Graduate and exact scheme application workflows are governed by official non-duplication rules and require official verification.",
     ],
     sourceId: "SRC-01",
     sourceUrl: "https://www.tneaonline.org/",
@@ -315,10 +316,11 @@ export const OFFICIAL_TNEA_KNOWLEDGE: readonly OfficialTneaKnowledgeUnit[] = Obj
     applicableYear: "2026-27 (verify current income ceilings)",
     clauseReference: "TNEA 2026 Information Brochure pp. 11–12 — PMSS, BC/MBC Scholarships & AICTE TFW",
     eligibilityConditions: [
-      "Community certificate, income certificate, and official portal/college verification per scheme",
+      "Community certificate, income certificate, and official scheme-specific verification",
     ],
     exceptionsAndLimitations: [
       "Never guarantee double tuition reimbursement across First Graduate and Post-Matric schemes.",
+      "Exact application workflows, portals, and deadlines differ by community/welfare department and are not independently verified here; verify via official TN welfare-department notifications and tneaonline.org.",
     ],
     verificationStatus: "VERIFIED_WITH_ANNUAL_CHECK",
     reviewStatus: "REVIEWED_FOR_M11_T02",

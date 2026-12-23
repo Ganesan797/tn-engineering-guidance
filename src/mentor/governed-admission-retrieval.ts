@@ -10,7 +10,31 @@ import type {
 } from "../m5/types.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 
-export type ProgrammeVariantType = "REGULAR" | "SELF_SUPPORTING" | "OTHER";
+export type ProgrammeVariantType =
+  | "REGULAR"
+  | "SELF_SUPPORTING"
+  | "TAMIL_MEDIUM"
+  | "INTEGRATED_5_YEARS"
+  | "SANDWICH"
+  | "OTHER"
+  | "UNCLASSIFIED";
+
+export type ProgrammeFundingType =
+  | "SELF_SUPPORTING"
+  | "REGULAR"
+  | "AIDED_OR_REGULAR"
+  | "SELF_FINANCING"
+  | "UNKNOWN";
+
+export type ProgrammeMediumType = "TAMIL_MEDIUM" | "UNSPECIFIED";
+export type ProgrammeFormatType = "INTEGRATED_5_YEARS" | "SANDWICH" | "STANDARD";
+
+export interface ProgrammeVariantDescriptor {
+  readonly primaryVariant: ProgrammeVariantType;
+  readonly funding: ProgrammeFundingType;
+  readonly medium: ProgrammeMediumType;
+  readonly format: ProgrammeFormatType;
+}
 
 export interface GovernedHistoricalQuery {
   readonly collegeCodes: readonly string[];
@@ -28,9 +52,11 @@ export interface GovernedHistoricalQuery {
 export interface GovernedHistoricalRecord {
   readonly collegeCode: string;
   readonly collegeName: string;
+  readonly institutionType?: string;
   readonly programmeCode: string;
   readonly programmeName: string;
   readonly programmeVariant: ProgrammeVariantType;
+  readonly variantDescriptor: ProgrammeVariantDescriptor;
   readonly year: number;
   readonly round: AllotmentRound;
   readonly quota: QuotaStream;
@@ -69,10 +95,86 @@ export interface GovernedHistoricalRetrievalResult {
 const ALL_ROUNDS: readonly AllotmentRound[] = ["ROUND_1", "ROUND_2", "ROUND_3"];
 const DEFAULT_COMMUNITY_OVERVIEW: readonly CommunityCategory[] = ["OC", "BC", "MBC", "SC"];
 
-export function classifyProgrammeVariant(programmeName: string): ProgrammeVariantType {
-  if (/\(SS\)\s*$/i.test(programmeName)) return "SELF_SUPPORTING";
-  if (/\(TAMIL\s+MEDIUM\)\s*$/i.test(programmeName)) return "OTHER";
-  return "REGULAR";
+export function describeProgrammeVariant(
+  programmeName: string,
+  institutionType?: string
+): ProgrammeVariantDescriptor {
+  const isSS = /\(SS\)\s*$/i.test(programmeName) || /\(SELF[\s-]*SUPPORTING\)/i.test(programmeName);
+  const isTamilMedium = /\(TAMIL(?:\s+MEDIUM)?\)/i.test(programmeName);
+  const isIntegrated = /\(INTEGRATED\s+5\s+YEARS?\)/i.test(programmeName);
+  const isSandwich = /\(SANDWICH\)/i.test(programmeName);
+
+  const normalizedType = institutionType?.trim().toUpperCase();
+  let funding: ProgrammeFundingType = "UNKNOWN";
+  if (isSS) {
+    funding = "SELF_SUPPORTING";
+  } else if (normalizedType === "UNIVERSITY" || normalizedType === "GOVERNMENT" || normalizedType === "CONSTITUENT") {
+    funding = "REGULAR";
+  } else if (normalizedType === "AIDED") {
+    funding = "AIDED_OR_REGULAR";
+  } else if (normalizedType === "SFC") {
+    funding = "SELF_FINANCING";
+  }
+
+  const medium: ProgrammeMediumType = isTamilMedium ? "TAMIL_MEDIUM" : "UNSPECIFIED";
+  const format: ProgrammeFormatType = isIntegrated
+    ? "INTEGRATED_5_YEARS"
+    : isSandwich
+      ? "SANDWICH"
+      : "STANDARD";
+
+  let primaryVariant: ProgrammeVariantType = "UNCLASSIFIED";
+  if (funding === "SELF_SUPPORTING") {
+    primaryVariant = "SELF_SUPPORTING";
+  } else if (medium === "TAMIL_MEDIUM") {
+    primaryVariant = "TAMIL_MEDIUM";
+  } else if (format === "INTEGRATED_5_YEARS") {
+    primaryVariant = "INTEGRATED_5_YEARS";
+  } else if (format === "SANDWICH") {
+    primaryVariant = "SANDWICH";
+  } else if (funding === "REGULAR") {
+    primaryVariant = "REGULAR";
+  } else if (funding === "AIDED_OR_REGULAR" || funding === "SELF_FINANCING") {
+    primaryVariant = "OTHER";
+  }
+
+  return { primaryVariant, funding, medium, format };
+}
+
+export function classifyProgrammeVariant(
+  programmeName: string,
+  institutionType?: string
+): ProgrammeVariantType {
+  return describeProgrammeVariant(programmeName, institutionType).primaryVariant;
+}
+
+export function formatProgrammeVariantTag(
+  descriptor: ProgrammeVariantDescriptor,
+  language: SupportedLanguage = "en"
+): string {
+  const ta = language === "ta";
+  const parts: string[] = [];
+  if (descriptor.funding === "SELF_SUPPORTING") {
+    parts.push("Self-Supporting (SS)");
+  } else if (descriptor.funding === "REGULAR") {
+    parts.push("Regular");
+  } else if (descriptor.funding === "AIDED_OR_REGULAR") {
+    parts.push(ta ? "அரசு உதவி பெறும் / Regular" : "Aided / Regular");
+  } else if (descriptor.funding === "SELF_FINANCING") {
+    parts.push(ta ? "சுயநிதி" : "Self-Financing");
+  }
+  if (descriptor.medium === "TAMIL_MEDIUM") {
+    parts.push(ta ? "தமிழ் வழி" : "Tamil Medium");
+  }
+  if (descriptor.format === "INTEGRATED_5_YEARS") {
+    parts.push(ta ? "ஒருங்கிணைந்த 5-ஆண்டு" : "Integrated 5-Year");
+  } else if (descriptor.format === "SANDWICH") {
+    parts.push(ta ? "சாண்ட்விச்" : "Sandwich");
+  }
+  if (parts.length === 0) {
+    return ta ? " [வகை வகைப்படுத்தப்படவில்லை]" : " [Variant Unclassified]";
+  }
+  return ` [${parts.join(" · ")}]`;
 }
 
 export function extractRequestedYears(
@@ -267,7 +369,8 @@ export function retrieveGovernedHistoricalRecords(
         continue;
       }
 
-      const variant = classifyProgrammeVariant(offering.programmeName);
+      const variantDescriptor = describeProgrammeVariant(offering.programmeName, meta?.type);
+      const variant = variantDescriptor.primaryVariant;
       for (const year of query.years) {
         for (const community of communitiesToQuery) {
           const obsList: readonly DerivedHistoricalObservation[] = repository.getObservationsForOffering({
@@ -292,9 +395,11 @@ export function retrieveGovernedHistoricalRecords(
             records.push({
               collegeCode,
               collegeName,
+              institutionType: meta?.type,
               programmeCode: offering.programmeCode,
               programmeName: offering.programmeName,
               programmeVariant: variant,
+              variantDescriptor,
               year: obs.year,
               round: obs.round,
               quota: obs.quota,
@@ -415,7 +520,7 @@ export function formatGovernedHistoricalReply(
 
   for (const group of grouped.values()) {
     const first = group[0]!;
-    const variantTag = first.programmeVariant === "SELF_SUPPORTING" ? " [Self-Supporting (SS)]" : " [Regular]";
+    const variantTag = formatProgrammeVariantTag(first.variantDescriptor, query.language);
     const roundParts = group.map((r) => {
       const srcTitle = r.sourceTitle?.trim();
       const loc = r.locator?.trim();

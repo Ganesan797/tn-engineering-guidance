@@ -10,6 +10,8 @@ import {
   buildM9CollegeClarification,
   buildM9DeterministicCollegePreview,
   buildM9DirectoryGrounding,
+  detectM9EducationalBranchCodes,
+  detectM9ExplicitCollegeCodes,
   detectM9ExplicitProgrammeCodes,
   detectM9NamedCollegeCodes,
   hasAmbiguousM9CollegeMention,
@@ -21,7 +23,10 @@ import { findMatchingStudentQaIds, selectContextualQaSuggestions } from "./stude
 import { buildVettedFallbackReply } from "./fallback-replies.ts";
 import { selectM9AnswerPolicy } from "./m9-answer-policy.ts";
 import { buildM9PracticalGuidance } from "./m9-practical-guidance.ts";
-import { buildCollegeBranchComparison } from "./college-branch-comparison.ts";
+import {
+  buildCollegeBranchComparison,
+  isStructuredComparisonCandidate,
+} from "./college-branch-comparison.ts";
 import { buildM10GuidanceReply, classifyM10GuidanceScope } from "./m10-guidance-scope.ts";
 import {
   buildMentorWorkspaceContext,
@@ -583,10 +588,7 @@ function handleNonExplanationOrLimit(
   const isT04ComparisonBypassClarify =
     !hasAmbiguousM9CollegeMention(rawQForClarify) &&
     (Boolean(temporaryConversation.m9Search?.comparisonContext) ||
-      (/\b(?:compare|vs\.?|versus)\b|ஒப்பிட|வித்தியாசம்/i.test(rawQForClarify) &&
-        (/\b(?:govt\.?|government)\b.*\b(?:private|self[- ]?financing|sfc)\b|அரசு.*(?:தனியார்|சுயநிதி)/i.test(rawQForClarify) ||
-          (detectM9NamedCollegeCodes(rawQForClarify).length >= 2 &&
-            detectM9ExplicitProgrammeCodes(rawQForClarify).length + detectRequestedBranchCodes(rawQForClarify).length >= 1))));
+      isStructuredComparisonCandidate(rawQForClarify));
   if (request.m9Mode && separated.effectiveRequest?.clarification && !isT04ComparisonBypassClarify) {
     const collegeClarification = buildM9CollegeClarification(
       minimizedQuestion,
@@ -637,11 +639,7 @@ function handleNonExplanationOrLimit(
   }
 
   const rawQuestionForScope = String(request.question ?? minimizedQuestion);
-  const isT04StructuredCompare =
-    /\b(?:compare|vs\.?|versus)\b|ஒப்பிட|வித்தியாசம்/i.test(rawQuestionForScope) &&
-    (/\b(?:govt\.?|government)\b.*\b(?:private|self[- ]?financing|sfc)\b|அரசு.*(?:தனியார்|சுயநிதி)/i.test(rawQuestionForScope) ||
-      (detectM9NamedCollegeCodes(rawQuestionForScope).length >= 2 &&
-        detectM9ExplicitProgrammeCodes(rawQuestionForScope).length + detectRequestedBranchCodes(rawQuestionForScope).length >= 1));
+  const isT04StructuredCompare = isStructuredComparisonCandidate(rawQuestionForScope);
   const m10Scope = request.m9Mode && !isT04StructuredCompare
     ? classifyM10GuidanceScope(minimizedQuestion, separated.effectiveRequest?.pendingTask?.missingSlots.includes("metricType"))
     : null;
@@ -715,7 +713,18 @@ function handleNonExplanationOrLimit(
     return res;
   }
 
-  if (routed.route !== "AI_EXPLANATION_MOCK") {
+  const skipEarlyNeedsTwoOptionsForT04 =
+    Boolean(request.m9Mode) &&
+    routed.route === "INSUFFICIENT_EVIDENCE" &&
+    routed.insufficientReason === "COMPARISON_NEEDS_TWO_OPTIONS" &&
+    (isT04StructuredCompare || Boolean(temporaryConversation.m9Search?.comparisonContext));
+  const skipEarlyVariantFaqForT04 =
+    Boolean(request.m9Mode) &&
+    routed.route === "CANONICAL_REVIEWED" &&
+    /(?:self[\s-]*supporting|\(ss\))/i.test(String(request.question ?? minimizedQuestion)) &&
+    (isT04StructuredCompare || Boolean(temporaryConversation.m9Search?.comparisonContext));
+
+  if (routed.route !== "AI_EXPLANATION_MOCK" && !skipEarlyNeedsTwoOptionsForT04 && !skipEarlyVariantFaqForT04) {
     const isValidationError = routed.blockedReason === "CONTEXT_VALIDATION_ERROR";
     const status: MentorResponse["status"] = isValidationError
       ? "error"
@@ -768,13 +777,24 @@ function handleNonExplanationOrLimit(
       })
     : null;
   const replyText = m9EarlyPractical?.reply ?? routed.canonicalAnswer ?? "";
+  const clearComparisonOnTopicReset =
+    Boolean(request.m9Mode) &&
+    Boolean(temporaryConversation.m9Search?.comparisonContext) &&
+    !isT04StructuredCompare &&
+    !/(?:instead\s+of|replace|swap|change|switch|what\s+about|tell\s+me\s+more|more\s+about|focus\s+on|பதிலாக|மாற்றி|பதில்|பற்றி\s*மேலும்)/i.test(rawEarlyQuestion);
+  const baseConvForEarly = clearComparisonOnTopicReset
+    ? {
+        ...temporaryConversation,
+        m9Search: { ...temporaryConversation.m9Search, comparisonContext: undefined },
+      }
+    : temporaryConversation;
   const convWithLastCollege =
     request.m9Mode && resolvedEarlyCollegeCodes.length > 0
       ? {
-          ...temporaryConversation,
-          m9Search: { ...temporaryConversation.m9Search, lastCollegeCodes: resolvedEarlyCollegeCodes.slice(0, 2) },
+          ...baseConvForEarly,
+          m9Search: { ...baseConvForEarly.m9Search, lastCollegeCodes: resolvedEarlyCollegeCodes.slice(0, 2) },
         }
-      : temporaryConversation;
+      : baseConvForEarly;
   const nextConv = recordServerTurn(
     convWithLastCollege,
     minimizedQuestion,
@@ -1238,11 +1258,13 @@ async function explainWithMentorCore(
     !/\b(?:cut[- ]?off|2024|2025|2026|round\s*[123]|self[\s-]*supporting|\(ss\)|production|biotech|biomedical|automobile|mech|civil|ece|eee|cse|cs|it)\b|கட்-?ஆஃப்|மெக்கானிக்கல்|சிவில்|பயோடெக்/i.test(rawQuestionForT04) &&
     !temporaryConversation.m9Search?.comparisonContext;
 
+  const t04CollegeCount = detectM9ExplicitCollegeCodes(rawQuestionForT04).length;
+  const t04BranchCount = detectM9EducationalBranchCodes(rawQuestionForT04).length;
   const isPersonalizedNoCollegeBranchQuery =
-    (m9Handoff?.explicitCollegeCodes.length ?? 0) === 0 &&
+    t04CollegeCount === 0 &&
     !temporaryConversation.m9Search?.comparisonContext &&
     (/\bbased\s+on\s+my\s+interests?\s+and\s+strengths?\b/i.test(rawQuestionForT04) ||
-      /\bece\b.*\beee\b|\beee\b.*\bece\b/i.test(rawQuestionForT04));
+      (t04BranchCount >= 3 && !/\b(?:cut[- ]?off|202[4-7]|round\s*[123])\b/i.test(rawQuestionForT04)));
 
   if (
     request.m9Mode &&
