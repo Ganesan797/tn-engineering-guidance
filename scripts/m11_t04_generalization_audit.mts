@@ -393,7 +393,7 @@ async function runParaphraseTests() {
       name: "TA_compare_mech_vs_prod",
       q: "மெக்கானிக்கல் மற்றும் ப்ரொடக்ஷன் இன்ஜினியரிங் வித்தியாசம் என்ன?",
       lang: "ta",
-      check: (r) => r.route === "DETERMINISTIC" && r.reply.includes("ME") && r.reply.includes("PR") && r.reply.includes("வெளியிடப்படவில்லை"),
+      check: (r) => r.route === "DETERMINISTIC" && r.reply.includes("ME") && r.reply.includes("PR") && r.reply.includes("உற்பத்திப் பொறியியல்"),
     },
     {
       name: "TA_compare_ceg_mit_ec",

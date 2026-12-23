@@ -6,7 +6,8 @@
 - **Accepted Baseline SHA:** `02a979b055fbdddcff8b2be85cac9e472e3158f5` (`feat/m11-t04-college-branch-comparison`)
 - **Accepted T04 Runtime SHA:** `94d7400bed5d4f45b4c7cdd05001160e65d823ec`
 - **Implementation Branch:** `feat/m11-t04b-college-intelligence`
-- **Status:** `COMPLETE_READY_FOR_OWNER_ACCEPTANCE` (no Wave 1 ingestion started; no `T04B-02`/`T04B-03`; unmerged, undeployed; `M11-T05` not started)
+- **Owner Decision (`2026-12-23`):** `OWNER_ACCEPTED` (Accepted baseline for Combined Execution Cycle 2: `T04B-02 + T04B-03 + T04B-04`.)
+- **Status:** `OWNER_ACCEPTED` (`e0d8cecc5fa5005daa78d3e97de2b87017967aa9`; unmerged, undeployed; `M11-T05` not started)
 
 ---
 

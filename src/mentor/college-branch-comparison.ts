@@ -1,7 +1,10 @@
 import { getApprovedCollegeFields } from "../m4/approved-college-fields.ts";
 import { APPROVED_BRANCH_COPY, isReleasedBranchCopy } from "../m4/branch-copy.ts";
+import { formatBranchCareerSummary, getBranchCareerProfile } from "../m4/branch-career-enrichment.ts";
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS, HistoricalRepository } from "../m5/historical-data.ts";
+import { getGovernedInstitutionalProfile } from "../m5/institutional-profiles-wave1.ts";
+import { isClaimActiveForDisplay } from "../m5/institutional-validation.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import type { AllotmentRound, CommunityCategory, QuotaStream } from "../m5/types.ts";
 import {
@@ -169,17 +172,73 @@ function detectExtraBranchCodes(
   return [...found];
 }
 
-function extractBranchSummary(code: string, lang: SupportedLanguage): string {
-  const profile = RELEASED_BRANCH_MAP.get(code.toUpperCase());
+function extractBranchSummary(code: string, lang: SupportedLanguage, collegeCode?: string): string {
+  const upper = code.toUpperCase();
+  const profile = RELEASED_BRANCH_MAP.get(upper);
   if (profile) {
     const raw = lang === "ta" ? profile.copy.ta : profile.copy.en;
     const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
     const body = lines.slice(1, 3).join(" ").trim() || lines[0] || "";
     return body.length > 240 ? `${body.slice(0, 237).trim()}...` : body;
   }
+  const careerProfile = getBranchCareerProfile(upper, collegeCode);
+  if (careerProfile) {
+    const summary = formatBranchCareerSummary(careerProfile, lang);
+    return summary.length > 360 ? `${summary.slice(0, 357).trim()}...` : summary;
+  }
   return lang === "ta"
     ? `${formatM9BranchLabel(code, "ta")} — இந்தப் பாடப்பிரிவிற்கான சரிபார்க்கப்பட்ட கல்வி விளக்கக் குறிப்பு இன்னும் வெளியிடப்படவில்லை; அதிகாரப்பூர்வ அண்ணா பல்கலைக்கழகம் / கல்லூரி பாடத்திட்டத்தைச் சரிபார்க்கவும்.`
     : `${formatM9BranchLabel(code, "en")} — an approved educational profile for this branch is not yet available; verify detailed subjects and labs in the official Anna University / institution syllabus.`;
+}
+
+function buildInstitutionalSummaryLine(
+  collegeCode: string,
+  language: SupportedLanguage,
+  asOfIsoDate = "2026-12-23"
+): string | null {
+  const prof = getGovernedInstitutionalProfile(collegeCode);
+  if (!prof) return null;
+  const ta = language === "ta";
+  const parts: string[] = [];
+
+  if (prof.autonomyValidity && isClaimActiveForDisplay(prof.autonomyValidity, asOfIsoDate) && prof.autonomyValidity.value?.isAutonomous !== null) {
+    parts.push(
+      prof.autonomyValidity.value?.isAutonomous
+        ? ta
+          ? "தன்னாட்சி (Autonomous, TNEA 2026 கையேடு)"
+          : "Autonomous (TNEA 2026 booklet)"
+        : ta
+          ? "தன்னாட்சி அல்லாதது (Non-Autonomous, TNEA 2026 கையேடு)"
+          : "Non-Autonomous (TNEA 2026 booklet)"
+    );
+  }
+  if (prof.establishedYear && isClaimActiveForDisplay(prof.establishedYear, asOfIsoDate)) {
+    parts.push(
+      ta
+        ? `நிறுவப்பட்ட ஆண்டு: ${prof.establishedYear.value} (நிறுவனத் தகவல்)`
+        : `Est. ${prof.establishedYear.value} (institution-reported)`
+    );
+  }
+  const activeAcc = prof.accreditation.filter((c) => isClaimActiveForDisplay(c, asOfIsoDate));
+  const naac = activeAcc.find((c) => c.value?.body === "NAAC");
+  if (naac?.value) {
+    parts.push(`NAAC ${naac.value.gradeOrStatus}${naac.value.cycleOrTier ? ` (${naac.value.cycleOrTier})` : ""}`);
+  }
+  const nbaProgs = activeAcc.filter((c) => c.value?.body === "NBA" && c.value.programmeCode).map((c) => c.value!.programmeCode!);
+  if (nbaProgs.length > 0) {
+    parts.push(`NBA: ${nbaProgs.join("/")}`);
+  }
+  if (prof.hostelInfo && isClaimActiveForDisplay(prof.hostelInfo, asOfIsoDate) && prof.hostelInfo.value) {
+    const h = prof.hostelInfo.value;
+    if (h.boysAvailable && h.girlsAvailable) {
+      parts.push(ta ? "விடுதி: மாணவர்/மாணவி (நிறுவனத் தகவல்)" : "Hostels: Boys & Girls (institution-reported)");
+    }
+  }
+  if (parts.length === 0) return null;
+  const suffix = ta
+    ? " | கட்டணம் & NIRF வேலைவாய்ப்பு எண்கள்: இன்னும் உறுதிப்படுத்தப்படவில்லை"
+    : " | Fees & NIRF placement cohorts: unverified here";
+  return `  ↳ ${ta ? "நிறுவன விவரம்" : "Institutional snapshot"}: ${parts.join(" · ")}${suffix}`;
 }
 
 function clauseHasGovernedEntity(clause: string): boolean {
@@ -595,10 +654,10 @@ export function buildCollegeBranchComparison(input: {
   }
   if (differentBranches && !isRegularVsSS && opt1!.branchCode && opt2!.branchCode) {
     diffParts.push(
-      `• ${formatM9BranchLabel(opt1!.branchCode, language)}: ${extractBranchSummary(opt1!.branchCode, language)}`
+      `• ${formatM9BranchLabel(opt1!.branchCode, language)}: ${extractBranchSummary(opt1!.branchCode, language, opt1!.collegeCode)}`
     );
     diffParts.push(
-      `• ${formatM9BranchLabel(opt2!.branchCode, language)}: ${extractBranchSummary(opt2!.branchCode, language)}`
+      `• ${formatM9BranchLabel(opt2!.branchCode, language)}: ${extractBranchSummary(opt2!.branchCode, language, opt2!.collegeCode)}`
     );
     diffParts.push(
       ta
@@ -653,6 +712,8 @@ export function buildCollegeBranchComparison(input: {
           : `${opt.branchCode} NOT listed in governed offerings`
       : "";
     factLines.push(`• ${meta.name} (${meta.code}) — ${meta.district}, ${formatInstitutionType(meta.type, language)}${availPart ? ` | ${availPart}` : ""} | ${sitePart}`);
+    const instLine = buildInstitutionalSummaryLine(opt.collegeCode, language);
+    if (instLine) factLines.push(instLine);
   }
 
   // C01 explicit directory-listing summary when two colleges are compared for the same branch
