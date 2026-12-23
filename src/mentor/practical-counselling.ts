@@ -25,10 +25,10 @@ import {
   formatGovernedHistoricalReply,
   retrieveGovernedHistoricalRecords,
 } from "./governed-admission-retrieval.ts";
-import { detectM9EducationalBranchCodes } from "./m9-handoff.ts";
+import { detectM9EducationalBranchCodes, detectM9ExplicitCollegeCodes } from "./m9-handoff.ts";
 import { getOfficialKnowledgeText } from "./official-tnea-knowledge.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
-import type { MentorSiteAction } from "./types.ts";
+import type { MentorHistoricalContext, MentorSiteAction } from "./types.ts";
 
 export type PracticalCounsellingIntent =
   | "CHOICE_ORDER_BACKUP_TRAP"
@@ -53,6 +53,7 @@ export interface PracticalCounsellingResult {
   readonly followUps: readonly string[];
   readonly suppressStaleSearchActions: boolean;
   readonly evidenceCategories: readonly ("VERIFIED" | "GENERAL_GUIDANCE" | "UNKNOWN")[];
+  readonly updatedHistoricalContext?: MentorHistoricalContext | null;
 }
 
 function guideAction(ta: boolean, label?: string): MentorSiteAction {
@@ -89,6 +90,11 @@ function officialPortalAction(ta: boolean): MentorSiteAction {
 }
 
 function isLowCutoffOrAlternativeQuery(q: string): boolean {
+  // Let router.ts's deterministic Diploma/Lateral Entry scope boundary handle direct
+  // "does TNEA have lateral entry for diploma holders?" questions.
+  if (/\b(?:diploma|lateral\s+entry)\b|டிப்ளமோ|லேட்டரல்\s*என்ட்ரி/i.test(q) && /\b(?:tnea\s+la\s+irukka|through\s+tnea|in\s+tnea)\b/i.test(q) && !/\b(?:low\s+cutoff|alternative|other\s+than|instead|worried)\b|குறைந்த|மாற்று|வேற\s*நல்ல/i.test(q)) {
+    return false;
+  }
   const asksAlternatives =
     /\b(?:alternative\s+pathways?|other\s+(?:than|options?\s+besides)\s+engineering|diploma\s+lateral|lateral\s+entry|b\.?\s*sc\.?\s*(?:cs|computer|it)|allied\s+health|polytechnic|without\s+engineering|instead\s+of\s+engineering|not\s+sure\s+about\s+engineering|low\s+cutoff)\b|மாற்றுப்?\s*படிப்பு|வேறு\s*என்ன\s*படிக்கலாம்|வேற\s*நல்ல\s*படிப்பு|டிப்ளமோ|பாலிடெக்னிக்|குறைந்த\s*கட்-?ஆஃப்|கட்-?ஆஃப்\s*ரொம்ப\s*கம்மி|இன்ஜினியரிங்.*(?:பதிலா|சரியா\s*வருமா)|engineering[- ]?(?:க்கு|ku)\s*பதிலா/i.test(q);
   if (asksAlternatives) return true;
@@ -111,21 +117,72 @@ function isChoiceFillingStrategyQuery(q: string): boolean {
 }
 
 function isSevenPointFiveR1SparsityQuery(q: string): boolean {
-  return (
-    /(?:7\.5|govt\.?\s*school|government\s*school|அரசுப்?\s*பள்ளி)/i.test(q) &&
-    /\b(?:round\s*1|r1)\b|முதல்\s*சுற்று|சுற்று\s*[- ]?1/i.test(q) &&
-    /\b(?:missing|blank|empty|not\s+shown|no\s+cutoff|kaatala|kaattala|illa|illai|seat\s+illa|arthama)\b|காட்டல|இல்லை|சீட்\s*இல்ல|அர்த்தமா/i.test(q)
-  );
+  const asksMissingObs =
+    /\b(?:missing|blank|empty|not\s+shown|no\s+(?:20\d\d\s+)?(?:round\s*[123]\s+)?cut[- ]?off|why\s+is\s+there\s+no|why\s+(?:doesn't|does\s+not|isn't|is\s+not).{0,30}(?:show|cutoff)|kaatala|kaattala|seat\s+illa|arthama)\b|காட்ட(?:ல|வில்லை)|ஏன்\s*காட்ட|சீட்\s*இல்ல|அர்த்தமா/i.test(q);
+  if (!asksMissingObs) return false;
+  const hasHistoricalAnchor =
+    /(?:7\.5|govt\.?\s*school|government\s*school|அரசுப்?\s*பள்ளி|\b(?:round\s*[123]|r[123]|2024|2025|2026|cut[- ]?off)\b|முதல்\s*சுற்று|சுற்று\s*[- ]?[123]|கட்-?ஆஃப்)/i.test(q);
+  return hasHistoricalAnchor;
+}
+
+const TAMIL_DISTRICT_EXTRACTOR: readonly { readonly district: string; readonly re: RegExp }[] = [
+  { district: "Chennai", re: /\b(?:chennai|madras)\b|சென்னை/i },
+  { district: "Coimbatore", re: /\b(?:coimbatore|kovai|cbe)\b|கோவை|கோயம்புத்தூர(?:்|ில்|ுக்கு|ில)?/i },
+  { district: "Madurai", re: /\bmadurai\b|மதுரை/i },
+  { district: "Tiruchirappalli", re: /\b(?:tiruchirappalli|trichy)\b|திருச்சி/i },
+  { district: "Salem", re: /\bsalem\b|சேல(?:ம்|த்தில்|த்திற்கு|த்த)/i },
+  { district: "Erode", re: /\berode\b|ஈரோ(?:டு|ட்டில்|ட்ட)/i },
+  { district: "Vellore", re: /\bvellore\b|வேலூர(?:்|ில்|ுக்கு)?/i },
+  { district: "Thanjavur", re: /\bthanjavur\b|தஞ்சாவூர(?:்|ில்|ுக்கு)?/i },
+  { district: "Tirunelveli", re: /\b(?:tirunelveli|nellai)\b|திருநெல்வேலி/i },
+  { district: "Kanchipuram", re: /\b(?:kanchipuram|kancheepuram)\b|காஞ்சிபுர(?:ம்|த்தில்|த்த)/i },
+  { district: "Chengalpattu", re: /\bchengalpattu\b|செங்கல்பட்(?:டு|டில்|ட)/i },
+  { district: "Dindigul", re: /\bdindigul\b|திண்டுக்கல(?:்|லில்|ல)?/i },
+  { district: "Namakkal", re: /\bnamakkal\b|நாமக்கல(?:்|லில்|ல)?/i },
+  { district: "Villupuram", re: /\b(?:viluppuram|villupuram)\b|விழுப்புர(?:ம்|த்தில்|த்த)/i },
+  { district: "Thoothukudi", re: /\bthoothukudi\b|தூத்துக்குடி/i },
+  { district: "Krishnagiri", re: /\bkrishnagiri\b|கிருஷ்ணகிரி/i },
+  { district: "Tiruvannamalai", re: /\btiruvannamalai\b|திருவண்ணாமலை/i },
+  { district: "Cuddalore", re: /\bcuddalore\b|கடலூர(?:்|ில்|ுக்கு)?/i },
+  { district: "Virudhunagar", re: /\bvirudhunagar\b|விருதுநகர(?:்|ில்|ுக்கு)?/i },
+  { district: "Kanniyakumari", re: /\b(?:kanniyakumari|kanyakumari)\b|கன்னியாகுமரி/i },
+];
+
+function extractNonNegatedDistricts(q: string): string[] {
+  const found: string[] = [];
+  for (const entry of TAMIL_DISTRICT_EXTRACTOR) {
+    const m = q.match(entry.re);
+    if (!m || m.index === undefined) continue;
+    const after = q.slice(m.index + m[0].length, m.index + m[0].length + 28);
+    const before = q.slice(Math.max(0, m.index - 22), m.index);
+    if (/^\s*(?:வேண்டாம்|வேணாம்|இல்லை|இல்ல|(?:vendaam|vendam|not)\b)/i.test(after)) continue;
+    if (/\b(?:not|no|except|instead\s+of|without)\s+$/i.test(before)) continue;
+    found.push(entry.district);
+  }
+  return found;
+}
+
+function isHistoricalFollowUpQuery(q: string, prior?: MentorHistoricalContext): boolean {
+  if (!prior) return false;
+  const hasTopicChange =
+    /\b(?:nativity|first\s+graduate|pudhumai|pudhalvan|upward\s+movement|tfc|document|certificate|syllabus|scholarship|tfw|pmss|choice\s+filling|lock|diploma|b\.?\s*sc|parents?)\b|இருப்பிடச்?\s*சான்றிதழ்|முதல்\s*பட்டதாரி|புதுமை|புதல்வன்|ஆவண|சான்றிதழ்|பாடத்திட்ட|உதவித்தொகை|விருப்பப்?\s*பதிவு/i.test(q);
+  if (hasTopicChange) return false;
+  const hasYearUpdate = /\b202[4-7]\b/.test(q);
+  const hasRoundUpdate = /\b(?:round\s*[123]|r[123]|all\s+rounds?)\b|சுற்று\s*[123]|எல்லா\s*சுற்று/i.test(q);
+  const hasDistrictReplacement = extractNonNegatedDistricts(q).length > 0 && (hasYearUpdate || /\b(?:data|cutoff|cut[- ]?off|history|historical|check|show)\b|தரவு|கட்-?ஆஃப்|காட்டு/i.test(q));
+  const hasQuotaUpdate = /(?:7\.5|general\s+academic|பொதுக்?\s*கலந்தாய்வு)/i.test(q);
+  return hasYearUpdate || hasRoundUpdate || hasDistrictReplacement || hasQuotaUpdate;
 }
 
 function isHistoricalSevenPointFiveExplorationQuery(q: string): boolean {
   const has75 = /(?:7\.5|govt\.?\s*school|government\s*school|அரசுப்?\s*பள்ளி)/i.test(q);
-  const hasHist = /\b(?:cut[- ]?off|history|historical|allotment|2024|2025|2026|round\s*[123]|r[123])\b|கட்-?ஆஃப்|வரலாற்று|ஒதுக்கீட்/i.test(q);
+  const hasHist = /\b(?:cut[- ]?off|history|historical|allotment|2024|2025|2026|round\s*[123]|r[123])\b|கட்-?ஆஃப்|வரலாற்று|ஒதுக்கீட்|தரவு/i.test(q);
   const hasFeeOrEligibilityOnly =
     /\b(?:hostel|mess|development|tuition|free|waiver|scholarship|g\.?o\.?\s*221|tfw|pmss|first\s+graduate|eligible|eligibility|aided\s*school|private\s*school)\b|விடுதி|உணவு|கட்டண|இலவச|சலுகை|உதவித்தொகை|உதவி\s*பெறும்|தகுதி/i.test(q);
   const hasExplicitCollegeCode = /\b\d{3,4}\b/.test(q.replace(/\b20(?:2\d|3\d)\b/g, ""));
   const hasDistrictOrTypeScope =
-    /\b(?:govt\.?|government|aided|private|self[- ]?financing|sfc|district|madurai|chennai|coimbatore|salem|trichy|tiruchirappalli|erode|vellore|tirunelveli|thanjavur)\b|அரசு|உதவி\s*பெறும்|தனியார்|சுயநிதி|மாவட்ட|மதுரை|சென்னை|கோவை|கோயம்புத்தூர்|சேலம்|திருச்சி|ஈரோடு|வேலூர்/i.test(q);
+    extractNonNegatedDistricts(q).length > 0 ||
+    /\b(?:govt\.?|government|aided|private|self[- ]?financing|sfc|district)\b|அரசு|உதவி\s*பெறும்|தனியார்|சுயநிதி|மாவட்ட/i.test(q);
   return has75 && hasHist && !hasFeeOrEligibilityOnly && !isSevenPointFiveR1SparsityQuery(q) && !hasExplicitCollegeCode && hasDistrictOrTypeScope;
 }
 
@@ -218,7 +275,8 @@ function isAffordabilityOrScholarshipQuery(q: string): boolean {
  */
 export function tryHandlePracticalCounselling(
   rawQuestion: string,
-  language: SupportedLanguage
+  language: SupportedLanguage,
+  priorHistoricalContext?: MentorHistoricalContext
 ): PracticalCounsellingResult | null {
   const q = toNormalizedMentorText(rawQuestion);
   const ta = language === "ta";
@@ -241,71 +299,144 @@ export function tryHandlePracticalCounselling(
     };
   }
 
-  // 1b. 7.5% Round 1 sparsity explanation (never falsely implies zero seats or invents reasons!)
+  // 1b. Missing historical observation explanation (7.5% OR General, specific college OR general —
+  // answers directly WITHOUT asking for cutoff/community and NEVER invents seat absence/demand/causes!)
   if (isSevenPointFiveR1SparsityQuery(q)) {
+    const namedColleges = detectM9ExplicitCollegeCodes(q);
+    const branchCodes = detectM9EducationalBranchCodes(q);
+    const is75 = /(?:7\.5|govt\.?\s*school|government\s*school|அரசுப்?\s*பள்ளி)/i.test(q);
+    const quota = is75 ? ("GOVT_SCHOOL_7_5" as const) : ("GENERAL_ACADEMIC" as const);
+    if (namedColleges.length > 0 && branchCodes.length > 0) {
+      const yearParse = extractRequestedYears(q, HISTORICAL_OBSERVATIONS.getAvailableYears());
+      const rounds = extractRequestedRounds(q, quota);
+      const govQuery = {
+        collegeCodes: namedColleges.slice(0, 2),
+        programmeCodes: branchCodes.slice(0, 1),
+        years: yearParse.years,
+        unsupportedYears: yearParse.unsupportedYears,
+        rounds,
+        quota,
+        communities: [] as const,
+        communityExplicit: false,
+        language,
+      };
+      const govResult = retrieveGovernedHistoricalRecords(govQuery, HISTORICAL_OBSERVATIONS);
+      const formatted = formatGovernedHistoricalReply(govResult, govQuery);
+      const honestyNote = ta
+        ? "\n\nமுக்கியம்: எங்கள் ஆளுகை செய்யப்பட்ட வரலாற்றுத் தரவில் ஒரு குறிப்பிட்ட சுற்று/ஆண்டுப் பதிவு இல்லாதிருப்பது, அங்கு இடங்கள் இல்லை என்றோ போட்டி/தேவை எப்படி இருந்தது என்றோ ஊகிக்க ஆதாரம் ஆகாது. அனைத்து சுற்றுகளையும் (R1–R3) சேர்த்துப் பார்த்து, நடப்பு ஆண்டு அதிகாரப்பூர்வ இருக்கைப் பட்டியலை tneaonline.org-ல் உறுதிப்படுத்தவும்."
+        : "\n\nImportant: The absence of an approved observation for a specific round or year in our governed historical table does NOT mean zero seats exist, nor can we infer demand, competition, or why a record is absent. Inspect All Rounds (R1–R3) across 2024–2026 and verify the live seat matrix on tneaonline.org.";
+      return {
+        handled: true,
+        intent: "SEVEN_POINT_FIVE_R1_SPARSITY",
+        reply: `${formatted}${honestyNote}`,
+        actions: [guideAction(ta), officialPortalAction(ta)],
+        followUps: ta
+          ? ["அனைத்து சுற்றுகளிலும் (R1–R3) இந்தக் கல்லூரியின் 2024–2026 தரவைக் காட்ட முடியுமா?"]
+          : ["Show 2024–2026 observations across all rounds for this college"],
+        suppressStaleSearchActions: false,
+        evidenceCategories: ["VERIFIED", "UNKNOWN"],
+        updatedHistoricalContext: {
+          collegeCodes: namedColleges.slice(0, 2),
+          branch: branchCodes[0],
+          quota,
+          years: yearParse.years,
+          rounds: rounds === "ALL" ? "ALL" : [...rounds],
+        },
+      };
+    }
     const reply = ta
-      ? `இல்லை — 7.5% அரசுப் பள்ளி ஒதுக்கீட்டில் Round 1-ல் சில கல்லூரிகளுக்குக் குறைந்தபட்ச மதிப்பெண் காட்டப்படவில்லை என்றால், அங்கு 7.5% இடங்கள் இல்லை என்று அர்த்தம் அல்ல.\n\nஇதை எப்படிக் கருத வேண்டும்?\n• எங்கள் ஆளுகை செய்யப்பட்ட வரலாற்று அட்டவணையில் Round 1 பதிவு இல்லாதிருப்பது, அந்தத் துல்லியமான கல்லூரி–பிரிவு–சுற்று–சமூகப் பிரிவு தொகுப்பிற்கு அங்கீகரிக்கப்பட்ட Round 1 தரவு இங்கு இல்லை என்பதை மட்டுமே குறிக்கும் — அதற்கான காரணத்தை (காலியிடம் இல்லையா அல்லது ஒதுக்கீடு நடக்கவில்லையா) இத்தரவிலிருந்து ஊகிக்க முடியாது.\n• 7.5% ஒதுக்கீட்டிற்கான வரலாற்றுப் பதிவுகள் Round 1, Round 2, மற்றும் Round 3 ஆகிய மூன்று சுற்றுகளிலும் உள்ளன.\n• எனவே, Choice Planner-ல் 'All Rounds (R1–R3)' தேர்வு செய்து 2024–2026 அனைத்து ஆண்டுகளையும் பாருங்கள்; நடப்பு ஆண்டு 7.5% இருக்கைப் பட்டியலை tneaonline.org அதிகாரப்பூர்வத் தளத்தில் மட்டுமே உறுதிப்படுத்தவும்.`
-      : `No — a blank Round 1 entry for the 7.5% Government School quota does NOT mean there are zero seats in those colleges.\n\nHow to interpret a missing Round 1 mark:\n• A blank cell in this pilot's historical table means only that no approved Round 1 observation is available in our governed dataset for that exact college, branch, and community bucket — we cannot infer or invent why a record is absent.\n• Historical 7.5% observations appear across all three rounds (Round 1, Round 2, and Round 3), not Round 1 alone.\n• Switch to 'All Rounds (R1–R3)' across 2024–2026 in the Choice Planner, and verify the live seat matrix directly on tneaonline.org. (Viewing 7.5% history does not confirm individual eligibility.)`;
+      ? `இல்லை — ${is75 ? "7.5% அரசுப் பள்ளி ஒதுக்கீட்டில்" : "வரலாற்று அட்டவணையில்"} Round 1-ல் சில கல்லூரிகளுக்குக் குறைந்தபட்ச மதிப்பெண் காட்டப்படவில்லை என்றால், அங்கு இடங்கள் இல்லை என்று அர்த்தம் அல்ல.\n\nஇதை எப்படிக் கருத வேண்டும்?\n• எங்கள் ஆளுகை செய்யப்பட்ட வரலாற்று அட்டவணையில் ஒரு சுற்று/ஆண்டுப் பதிவு இல்லாதிருப்பது, அந்தத் துல்லியமான கல்லூரி–பிரிவு–சுற்று–சமூகப் பிரிவு தொகுப்பிற்கு அங்கீகரிக்கப்பட்ட தரவு இங்கு இல்லை என்பதை மட்டுமே குறிக்கும் — அதற்கான காரணத்தை (இடங்கள் இல்லையா, தேவை எப்படி இருந்தது, அல்லது ஒதுக்கீடு நடந்ததா) இத்தரவிலிருந்து ஊகிக்க முடியாது.\n• 7.5% ஒதுக்கீடு உட்பட வரலாற்றுப் பதிவுகள் Round 1, Round 2, மற்றும் Round 3 ஆகிய மூன்று சுற்றுகளிலும் உள்ளன.\n• எனவே, Choice Planner-ல் 'All Rounds (R1–R3)' தேர்வு செய்து 2024–2026 அனைத்து ஆண்டுகளையும் பாருங்கள்; நடப்பு ஆண்டு அதிகாரப்பூர்வ இருக்கைப் பட்டியலை tneaonline.org தளத்தில் மட்டுமே உறுதிப்படுத்தவும்.`
+      : `No — a blank Round 1 entry${is75 ? " for the 7.5% Government School quota" : ""} does NOT mean there are zero seats in those colleges.\n\nHow to interpret a missing historical mark:\n• A blank cell in this pilot's historical table means only that no approved observation is available in our governed dataset for that exact college, branch, round, and community bucket — we cannot infer seat absence, demand, or why a record is absent.\n• Historical observations (especially for the 7.5% quota) appear across all three rounds (Round 1, Round 2, and Round 3), not Round 1 alone.\n• Switch to 'All Rounds (R1–R3)' across 2024–2026 in the Choice Planner, and verify the live seat matrix directly on tneaonline.org. (Viewing 7.5% history does not confirm individual eligibility.)`;
     return {
       handled: true,
       intent: "SEVEN_POINT_FIVE_R1_SPARSITY",
       reply,
       actions: [guideAction(ta), officialPortalAction(ta)],
       followUps: ta
-        ? ["7.5% ஒதுக்கீட்டில் என்னென்ன கட்டணங்கள் அரசால் செலுத்தப்படும்?", "எனக்கு Madurai அரசுக் கல்லூரிகளின் 7.5% வரலாற்றுத் தரவைக் காட்ட முடியுமா?"]
+        ? ["7.5% ஒதுக்கீட்டில் என்னென்ன கட்டணங்கள் அரசால் செலுத்தப்படும்?", "மதுரை அரசுக் கல்லூரிகளின் 7.5% வரலாற்றுத் தரவைக் காட்ட முடியுமா?"]
         : ["What fees does G.O. 221 cover under the 7.5% quota?", "Show me multi-round 7.5% history for my district and branch"],
       suppressStaleSearchActions: true,
       evidenceCategories: ["VERIFIED", "GENERAL_GUIDANCE"],
     };
   }
 
-  // 1c. Historical 7.5% multi-round exploration (preserves exact year, district, institution type, community, branch)
-  if (isHistoricalSevenPointFiveExplorationQuery(q)) {
+  // 1c. Historical 7.5% multi-round exploration AND historical follow-ups (preserves exact year,
+  // district, institution type, community, branch, quota across follow-up turns without storing marks/community!)
+  const isFresh75Hist = isHistoricalSevenPointFiveExplorationQuery(q);
+  const isFollowUpHist = !isFresh75Hist && isHistoricalFollowUpQuery(q, priorHistoricalContext);
+  if (isFresh75Hist || isFollowUpHist) {
     const availYears = HISTORICAL_OBSERVATIONS.getAvailableYears();
     const yearParse = extractRequestedYears(q, availYears);
-    const rounds = extractRequestedRounds(q, "GOVT_SCHOOL_7_5");
+    const activeYears = yearParse.explicit
+      ? yearParse.years
+      : priorHistoricalContext?.years && priorHistoricalContext.years.length > 0
+        ? [...priorHistoricalContext.years]
+        : yearParse.years;
+    const activeQuota = /(?:7\.5|govt\.?\s*school|government\s*school|அரசுப்?\s*பள்ளி)/i.test(q)
+      ? ("GOVT_SCHOOL_7_5" as const)
+      : /\bgeneral\s+academic\b|பொதுக்?\s*கலந்தாய்வு/i.test(q)
+        ? ("GENERAL_ACADEMIC" as const)
+        : (priorHistoricalContext?.quota ?? "GOVT_SCHOOL_7_5");
+    const parsedRounds = extractRequestedRounds(q, activeQuota);
+    const hasExplicitRoundInQ = /\b(?:round\s*[123]|r[123]|all\s+rounds?)\b|சுற்று\s*[123]|எல்லா\s*சுற்று/i.test(q);
+    const rounds = hasExplicitRoundInQ
+      ? parsedRounds
+      : priorHistoricalContext?.rounds
+        ? (priorHistoricalContext.rounds as typeof parsedRounds)
+        : parsedRounds;
     const commMatch = q.match(/\b(OC|BC|BCM|MBC|SCA|SC|ST)\b/i);
     const communities: readonly CommunityCategory[] = commMatch
       ? [commMatch[1]!.toUpperCase() as CommunityCategory]
       : [];
-    const branchCodes = detectM9EducationalBranchCodes(q);
-    const wantsGovt = /\b(?:govt\.?|government)\b|அரசு/i.test(q);
-    const wantsAided = /\baided\b|உதவி\s*பெறும்/i.test(q);
-    const wantsSfc = /\b(?:private|self[- ]?financing|sfc)\b|தனியார்|சுயநிதி/i.test(q);
-    const districtEntries = [...new Set(Object.values(COHORT_300_METADATA).map((m) => m.district))];
-    const matchedDistricts = districtEntries.filter((d) =>
-      new RegExp(`\\b${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(q)
-    );
-    const matchedCollegeCodes = Object.values(COHORT_300_METADATA)
-      .filter((m) => {
-        if (matchedDistricts.length > 0 && !matchedDistricts.includes(m.district)) return false;
-        if (wantsGovt && m.type !== "GOVERNMENT" && m.type !== "UNIVERSITY" && m.type !== "CONSTITUENT") return false;
-        if (wantsAided && m.type !== "AIDED") return false;
-        if (wantsSfc && m.type !== "SFC") return false;
-        return true;
-      })
-      .map((m) => m.code)
-      .filter((code) => !HISTORICAL_OBSERVATIONS.isCollegeHeld(code))
-      .slice(0, 6);
+    const currentBranches = detectM9EducationalBranchCodes(q);
+    const branchCodes = currentBranches.length > 0
+      ? currentBranches
+      : priorHistoricalContext?.branch
+        ? [priorHistoricalContext.branch]
+        : [];
+    const wantsGovt = /\b(?:govt\.?|government)\b|அரசு/i.test(q) || (!/\b(?:aided|private|self[- ]?financing|sfc)\b|உதவி\s*பெறும்|தனியார்|சுயநிதி/i.test(q) && priorHistoricalContext?.institutionType === "GOVERNMENT");
+    const wantsAided = /\baided\b|உதவி\s*பெறும்/i.test(q) || (!/\b(?:govt\.?|government|private|self[- ]?financing|sfc)\b|அரசு|தனியார்|சுயநிதி/i.test(q) && priorHistoricalContext?.institutionType === "AIDED");
+    const wantsSfc = /\b(?:private|self[- ]?financing|sfc)\b|தனியார்|சுயநிதி/i.test(q) || (!/\b(?:govt\.?|government|aided)\b|அரசு|உதவி\s*பெறும்/i.test(q) && priorHistoricalContext?.institutionType === "SFC");
+    const currentDistricts = extractNonNegatedDistricts(q);
+    const matchedDistricts = currentDistricts.length > 0
+      ? currentDistricts
+      : priorHistoricalContext?.district
+        ? [priorHistoricalContext.district]
+        : [];
+    const explicitColleges = detectM9ExplicitCollegeCodes(q);
+    const matchedCollegeCodes = explicitColleges.length > 0
+      ? explicitColleges.filter((code) => !HISTORICAL_OBSERVATIONS.isCollegeHeld(code))
+      : Object.values(COHORT_300_METADATA)
+          .filter((m) => {
+            if (matchedDistricts.length > 0 && !matchedDistricts.includes(m.district)) return false;
+            if (wantsGovt && m.type !== "GOVERNMENT" && m.type !== "UNIVERSITY" && m.type !== "CONSTITUENT") return false;
+            if (wantsAided && m.type !== "AIDED") return false;
+            if (wantsSfc && m.type !== "SFC") return false;
+            return true;
+          })
+          .map((m) => m.code)
+          .filter((code) => !HISTORICAL_OBSERVATIONS.isCollegeHeld(code))
+          .slice(0, 6);
     if (matchedCollegeCodes.length > 0 && branchCodes.length > 0) {
       const govQuery = {
         collegeCodes: matchedCollegeCodes,
         programmeCodes: branchCodes.slice(0, 1),
-        years: yearParse.years,
+        years: activeYears,
         unsupportedYears: yearParse.unsupportedYears,
         rounds,
-        quota: "GOVT_SCHOOL_7_5" as const,
+        quota: activeQuota,
         communities,
         communityExplicit: communities.length > 0,
         language,
       };
       const govResult = retrieveGovernedHistoricalRecords(govQuery, HISTORICAL_OBSERVATIONS);
       const formatted = formatGovernedHistoricalReply(govResult, govQuery);
+      const instTypeVal = wantsGovt ? "GOVERNMENT" : wantsAided ? "AIDED" : wantsSfc ? "SFC" : undefined;
       const actionPayload: Record<string, string | boolean | undefined> = {
         tab: "colleges",
-        quota: "GOVT_SCHOOL_7_5",
+        quota: activeQuota,
         ...(matchedDistricts[0] ? { district: matchedDistricts[0] } : {}),
-        ...(wantsGovt ? { type: "GOVERNMENT" } : wantsAided ? { type: "AIDED" } : wantsSfc ? { type: "SFC" } : {}),
+        ...(instTypeVal ? { type: instTypeVal } : {}),
         ...(branchCodes[0] ? { branch: branchCodes[0] } : {}),
       };
       const filterAction: MentorSiteAction = {
@@ -315,14 +446,18 @@ export function tryHandlePracticalCounselling(
         },
         payload: actionPayload,
         displayLabel: ta
-          ? `7.5% வரலாற்று வடிகட்டலைத் திறக்கவும் (${matchedDistricts[0] ?? "தமிழ்நாடு"} · ${branchCodes[0]}) →`
-          : `Open 7.5% filtered view (${matchedDistricts[0] ?? "TN"} · ${branchCodes[0]}) →`,
+          ? `${activeQuota === "GOVT_SCHOOL_7_5" ? "7.5% " : ""}வரலாற்று வடிகட்டலைத் திறக்கவும் (${matchedDistricts[0] ?? "தமிழ்நாடு"} · ${branchCodes[0]}) →`
+          : `Open ${activeQuota === "GOVT_SCHOOL_7_5" ? "7.5% " : ""}filtered view (${matchedDistricts[0] ?? "TN"} · ${branchCodes[0]}) →`,
         requiresConfirmation: false,
         validationResult: "VALID",
       };
-      const note = ta
-        ? "\n\nகுறிப்பு: 7.5% ஒதுக்கீட்டில் Round 1, Round 2, Round 3 ஆகிய அனைத்து சுற்றுகளையும் சேர்த்துப் பார்ப்பது அவசியம். வரலாற்று மதிப்பெண்கள் சேர்க்கை உத்தரவாதமோ தனிப்பட்ட 7.5% தகுதி உறுதியோ அல்ல."
-        : "\n\nNote: Always inspect all rounds (R1–R3) for the 7.5% quota. Historical marks are provisional allotment observations — not guarantees of admission or confirmation of individual 7.5% eligibility.";
+      const note = activeQuota === "GOVT_SCHOOL_7_5"
+        ? ta
+          ? "\n\nகுறிப்பு: 7.5% ஒதுக்கீட்டில் Round 1, Round 2, Round 3 ஆகிய அனைத்து சுற்றுகளையும் சேர்த்துப் பார்ப்பது அவசியம். வரலாற்று மதிப்பெண்கள் சேர்க்கை உத்தரவாதமோ தனிப்பட்ட 7.5% தகுதி உறுதியோ அல்ல."
+          : "\n\nNote: Always inspect all rounds (R1–R3) for the 7.5% quota. Historical marks are provisional allotment observations — not guarantees of admission or confirmation of individual 7.5% eligibility."
+        : ta
+          ? "\n\nகுறிப்பு: இவை முந்தைய ஆண்டு அதிகாரப்பூர்வ தற்காலிக ஒதுக்கீட்டுக் குறைந்தபட்ச மதிப்பெண்கள் மட்டுமே; சேர்க்கை உத்தரவாதம் அல்ல."
+          : "\n\nNote: These are historical provisional allotment minimum marks only — not official closing cutoffs or admission guarantees.";
       return {
         handled: true,
         intent: "HISTORICAL_7_5_EXPLORATION",
@@ -333,6 +468,15 @@ export function tryHandlePracticalCounselling(
           : ["If a 7.5% Round 1 cell is blank, does it mean zero seats?", "What fees does G.O. 221 cover under the 7.5% quota?"],
         suppressStaleSearchActions: false,
         evidenceCategories: ["VERIFIED"],
+        updatedHistoricalContext: {
+          ...(explicitColleges.length > 0 ? { collegeCodes: explicitColleges } : {}),
+          ...(matchedDistricts[0] ? { district: matchedDistricts[0] } : {}),
+          ...(instTypeVal ? { institutionType: instTypeVal } : {}),
+          branch: branchCodes[0],
+          quota: activeQuota,
+          years: activeYears,
+          rounds: rounds === "ALL" ? "ALL" : [...rounds],
+        },
       };
     }
   }

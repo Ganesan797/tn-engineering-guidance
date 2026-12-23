@@ -275,9 +275,9 @@ export function matchCanonicalFaq(question: string, lang: SupportedLanguage): Ca
     }
     if (
       rule.id === "SEVEN_POINT_FIVE_SCOPE" &&
-      (/\b(?:cutoff|cut-off)\b|கட்-?ஆஃப்/i.test(normalized) &&
+      (/\b(?:cut[- ]?offs?|historical)\b|கட்-?ஆஃப்|வரலாற்று/i.test(normalized) &&
         (/\b(?:1\d{2}|[789]\d)(?:\.\d{1,2})?\b/.test(normalized) ||
-          /\b(?:2024|2025|2026|round\s*[123]|r[123])\b|முந்தைய\s*ஆண்டு|சுற்று\s*[123]/i.test(normalized)) &&
+          /\b(?:2024|2025|2026|round\s*[123]|r[123]|missing|blank|empty|not\s+shown)\b|முந்தைய\s*ஆண்டு|சுற்று\s*[123]|முதல்\s*சுற்ற|இரண்டாம்\s*சுற்ற|மூன்றாம்\s*சுற்ற|காட்ட(?:ல|வில்லை)/i.test(normalized)) &&
         !/\b(?:benefits?|rules?|scope|waiver|fee|fees|hostel|mess|eligibility|eligible)\b|சலுகை|விதி|கட்டண|விடுதி|உணவு|தகுதி/i.test(normalized))
     ) {
       return false;

@@ -15,7 +15,7 @@ export type M10GuidanceScope =
 
 const RANK = /\b(?:overall|general|community|category)?\s*rank\b|தரவரிசை|ரேங்க்/i;
 const HISTORICAL = /\b(?:historical|previous[- ]year|past\s+allotment|last\s+year)\b|முந்தைய|வரலாற்று/i;
-const MEANING = /\b(?:mean|meaning|show|represent|indicate|what\s+is|explain)\b|எதைக்\s*காட்டு|என்ன\s*அர்த்த|என்னவென்று/i;
+const MEANING = /\b(?:mean|meaning|represent|indicate|what\s+is|explain|what\s+does\b.{0,24}\bshow)\b|எதைக்\s*காட்டு|என்ன\s*அர்த்த|என்னவென்று/i;
 const VERIFICATION = /\b(?:verify|check|confirm|source|proof)\b|சரிபார்|உறுதி|எதை\s*verify/i;
 const EXACT_FACT = /\b(?:exact|current|actual|how\s+much|what\s+is\s+the)\b|எவ்வளவு|சரியான\s*தொகை/i;
 

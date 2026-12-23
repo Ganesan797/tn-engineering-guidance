@@ -70,6 +70,16 @@ export interface MentorComparisonContext {
   readonly rounds?: readonly AllotmentRoundOrAll[];
 }
 
+export interface MentorHistoricalContext {
+  readonly collegeCodes?: readonly string[];
+  readonly district?: string;
+  readonly institutionType?: string;
+  readonly branch?: string;
+  readonly quota?: "GENERAL_ACADEMIC" | "GOVT_SCHOOL_7_5";
+  readonly years?: readonly number[];
+  readonly rounds?: readonly string[] | "ALL";
+}
+
 export interface M9SearchState {
   readonly district?: string;
   /** Explicit multi-district scope retained separately; never coerced to one district. */
@@ -80,6 +90,8 @@ export interface M9SearchState {
   readonly lastCollegeCodes?: readonly string[];
   /** Non-sensitive governed comparison context retained across follow-up turns (never stores marks/community). */
   readonly comparisonContext?: MentorComparisonContext;
+  /** Non-sensitive governed historical-query context retained across follow-ups (never stores marks/community). */
+  readonly historicalContext?: MentorHistoricalContext;
 }
 /** Only non-sensitive intent and governed search slots are retained for the bounded session. */
 export interface M9PendingTask {

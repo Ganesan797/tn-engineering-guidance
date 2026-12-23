@@ -28,10 +28,12 @@ test("GQ: CBE is a governed alias and sends the exact local POST comparison acti
   assert.equal(providerCalls, 0);
   const post = response.suggestedActions?.find((action) => action.payload.mode === "POST_COMPARISON");
   assert.deepEqual(post?.payload, { mode: "POST_COMPARISON", cutoff: "195", community: "BC", district: "Coimbatore", branch: "CS" });
-  const stored = JSON.stringify(store.m9Snapshot("gq-cbe"));
+  const stripMetaTimestamps = (value: unknown): string =>
+    JSON.stringify(value, (key, val) => (/^(?:updatedAt|expiresAt|createdAt|lastActivityAt|timestamp)$/.test(key) ? undefined : val));
+  const stored = stripMetaTimestamps(store.m9Snapshot("gq-cbe"));
   assert.doesNotMatch(stored, /195|BC/);
   assert.doesNotMatch(stored, /cutoff|community/i);
-  assert.doesNotMatch(JSON.stringify(response.conversationState), /195|BC|cutoff|community/i);
+  assert.doesNotMatch(stripMetaTimestamps(response.conversationState), /195|BC|cutoff|community/i);
   assert.match(response.reply, /deterministic comparison/);
 });
 
@@ -43,7 +45,9 @@ test("GQ: clarified historical task resumes safely and requires private re-entry
   const pendingBefore = store.m9Snapshot("gq-pending")?.m9PendingTask;
   assert.equal(pendingBefore?.intent, "HISTORICAL_COMPARISON");
   assert.deepEqual(pendingBefore?.missingSlots, ["district", "cutoff", "community"]);
-  assert.doesNotMatch(JSON.stringify(store.m9Snapshot("gq-pending")), /195|BC|Zzyzx/i);
+  const stripMetaTs = (value: unknown): string =>
+    JSON.stringify(value, (key, val) => (/^(?:updatedAt|expiresAt|createdAt|lastActivityAt|timestamp)$/.test(key) ? undefined : val));
+  assert.doesNotMatch(stripMetaTs(store.m9Snapshot("gq-pending")), /195|BC|Zzyzx/i);
 
   const resumed = await explainWithMentorAsync({ m9Mode: true, sessionId: "gq-pending", question: "Coimbatore", language: "en" }, { env: mockEnv, sessionStore: store });
   assert.equal(resumed.m9Effective?.intent, "HISTORICAL_COMPARISON");
@@ -56,13 +60,13 @@ test("GQ: clarified historical task resumes safely and requires private re-entry
   assert.equal(resumeAction?.payload.community, undefined);
   assert.equal(store.m9Snapshot("gq-pending")?.m9PendingTask?.missingSlots.includes("cutoff"), true);
   // Slot names are intentionally retained; student-entered values are not.
-  assert.doesNotMatch(JSON.stringify(resumed.conversationState), /195|185|\bBC\b/i);
+  assert.doesNotMatch(stripMetaTs(resumed.conversationState), /195|185|\bBC\b/i);
 
   const reentered = await explainWithMentorAsync({ m9Mode: true, sessionId: "gq-pending", question: "185 BC", language: "en" }, { env: mockEnv, sessionStore: store });
   assert.equal(reentered.m9Effective?.intent, "HISTORICAL_COMPARISON");
   assert.equal(reentered.m9Effective?.activeSearch.branch, "CS");
   assert.equal(store.m9Snapshot("gq-pending")?.m9PendingTask, null);
-  assert.doesNotMatch(JSON.stringify(store.m9Snapshot("gq-pending")), /185|BC/);
+  assert.doesNotMatch(stripMetaTs(store.m9Snapshot("gq-pending")), /185|BC/);
   assert.equal(reentered.suggestedActions?.find((action) => action.payload.mode === "POST_COMPARISON")?.payload.community, "BC");
 });
 

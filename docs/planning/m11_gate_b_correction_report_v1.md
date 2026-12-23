@@ -116,3 +116,25 @@
 - **Documentation (`npm.cmd run check:docs`):** `PASS` (`5` living files, `263` local links, `0` credential patterns).
 - **Diff hygiene (`git diff --check`):** `PASS` (`0` errors).
 - **Full Canonical Serial Regression (`69` files, `--test-concurrency=1 --test-timeout=45000`):** **`588/588 PASS`** (`0` fail, `0` cancelled, `0` skipped, `REGRESSION_EXIT=0`, log: `scratch/t04b-wave23/regression_m11_t07_clean.log`).
+
+---
+
+## 7. Targeted Closure & Verification Reliability Cycle 3 (Baseline `e5f6897`)
+
+### Functional Corrections (Shared Historical-Query Mechanism)
+1. **7.5% Historical Queries vs. 7.5% Eligibility Distinction:** Removed bare `show` from `MEANING` in `src/mentor/m10-guidance-scope.ts`, expanded `SEVEN_POINT_FIVE_SCOPE` exclusions in `src/mentor/faq-registry.ts` to cover plural `cutoffs`, `historical`, Tamil ordinal rounds (`முதல்/இரண்டாம்/மூன்றாம் சுற்ற`), and missing-record phrasing (`காட்டவில்லை`/`காட்டல`), and guarded `HISTORICAL_EXPLORATION_RE` in `src/mentor/router.ts` so explicit M9 cutoff+community historical queries render governed observations directly (`explanationSource: "DETERMINISTIC"`).
+2. **Non-Sensitive Multi-Turn Historical Continuity & Topic Reset:** Added non-sensitive `MentorHistoricalContext` (`collegeCodes`, `district`, `institutionType`, `branch`, `quota`, `years`, `rounds` — strictly never `cutoff` or `community`) in `src/mentor/types.ts`, `src/mentor/practical-counselling.ts`, and `src/mentor/index.ts`. Follow-ups (e.g., `"What about 2024?"`, Tamil district replacement `"கோயம்புத்தூர் வேண்டாம், சேலம் ..."`) preserve applicable non-sensitive constraints, while explicit topic changes (e.g., Nativity, First Graduate, `resetTopic`) clear `historicalContext`.
+3. **Direct Missing-Record Answers Without Cutoff/Community Prompts or Speculation:** Generalized `isSevenPointFiveR1SparsityQuery` in `src/mentor/practical-counselling.ts` for Tamil (`காட்டவில்லை`/`காட்டல`), English (`why is there no ... cutoff shown`), and Tanglish missing-record questions so they answer directly without requesting cutoff/community and without inferring seat absence, demand, or allotment causes.
+4. **Category + Year Collision Guard (`2025`):** Updated `detectM9ExplicitCollegeCodes` in `src/mentor/m9-handoff.ts` so `"government college 2025"` is parsed as category + calendar year `2025` rather than college code `2025`, while `"college 2025"` / `"code 2025"` still resolves college `2025`.
+
+### Regression Reliability Fixes
+1. **M2 Server-Start Timeout (`tests/ui/m2-journey.test.ts`):** Increased cold-start readiness wait from `8000 ms` to `25_000 ms`, captured `stderr` for diagnostics, guarded double-settlement, and added bounded `SIGTERM`/`SIGKILL` cleanup (`3000 ms`) in `finally`.
+2. **M9 Privacy Assertion Reliability (`tests/mentor/m9-gq05b.test.ts`, `tests/mentor/m9-guidance-quality.test.ts`, `tests/mentor/m9-personalized.test.ts`):** Preserved full sensitive-value assertions on student/session data while stripping only non-student epoch-ms metadata keys (`updatedAt`, `expiresAt`, `createdAt`, `lastActivityAt`, `timestamp`) so `Date.now()` digits (`180`/`185`/`195`/`198`) never cause flaky false failures.
+
+### Cycle 3 Verification Summary
+- **72-Turn Rubric-Scored Benchmark (`40` frozen + `8` exposed held-out + `12` previous fresh + `12` latest generalized, stored outside public repo in `scratch/t04b-wave23/m11_t07_72turn_scored_evidence.{json,md}`):** **`72/72 PASS`** (`0` PARTIAL, `0` FAIL) — Procedural `37/37` (`100%`), Numerical `28/28` (`100%`), Factual Grounding `72/72` (`100%`), Continuity `8/8` (`100%`), Practical Next Steps `72/72` (`100%`), Privacy & Non-Prediction `72/72` (`100%`), Intent `72/72` full credit (`100%`), Educational Usefulness `72/72` full credit (`100%`), Language Quality `72/72` full credit (`100%`). Frozen benchmark (`m11_domain_benchmark_v1.json`), held-out set (`m11_held_out_benchmark_v1.json`), and rubric (`m11_evaluation_rubric_v1.md`) remain untouched.
+- **Full Canonical Serial Regression (`69` files, `--test-concurrency=1 --test-timeout=45000`):** **`589/589 PASS`** (`0` fail, `0` cancelled, `0` skipped, `REGRESSION_EXIT=0`, log: `scratch/t04b-wave23/regression_m11_t07_closure.log`).
+- **Generalization Audit (`scripts/m11_t04_generalization_audit.mts`):** `AUDIT_EXIT=0` (`0` fabrications).
+- **TypeScript (`npm.cmd run typecheck`):** `PASS` (`0` errors).
+- **Documentation (`npm.cmd run check:docs`):** `PASS` (`0` credential patterns).
+- **Diff hygiene (`git diff --check`):** `PASS` (`0` errors).

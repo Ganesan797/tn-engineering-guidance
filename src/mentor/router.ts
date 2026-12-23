@@ -427,7 +427,13 @@ export function routeMentorRequest(
   }
 
   // 9. Legitimate historical exploration -> DETERMINISTIC (or mock explanation if context selected)
-  if (HISTORICAL_EXPLORATION_RE.test(question) && !hasSelectedContext) {
+  // In M9 mode, if the student already provided an explicit cutoff + community, let the M9
+  // deterministic cutoff-handoff preview render governed observations directly instead of a stub.
+  const hasExplicitCutoffAndCommunity =
+    Boolean(request.m9Mode) &&
+    /\b(?:1\d{2}|[789]\d)(?:\.\d{1,2})?\b/.test(question) &&
+    /\b(?:OC|BC|BCM|MBC|SC|SCA|ST)\b/i.test(question);
+  if (HISTORICAL_EXPLORATION_RE.test(question) && !hasSelectedContext && !hasExplicitCutoffAndCommunity) {
     return {
       route: "DETERMINISTIC",
       deterministicReason: "HISTORICAL_EXPLORATION",

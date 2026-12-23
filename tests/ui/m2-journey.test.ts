@@ -405,17 +405,30 @@ test("local server serves the Tamil journey and advances a posted answer", async
   const server = spawn(process.execPath, ["--experimental-strip-types", "scripts/mvp-server.mjs"], {
     cwd: root, env: { ...process.env, PORT: "0" }, stdio: ["ignore", "pipe", "pipe"],
   });
+  let stderrOutput = "";
+  server.stderr.on("data", (data: Buffer) => {
+    stderrOutput += data.toString();
+  });
   try {
     const base = await new Promise<string>((resolve, reject) => {
       let output = "";
-      const timeout = setTimeout(() => reject(new Error("MVP server did not start")), 8000);
+      let settled = false;
+      const done = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        fn();
+      };
+      const timeout = setTimeout(() => {
+        done(() => reject(new Error(`MVP server did not start within 25s (stdout=${output.slice(-200)}, stderr=${stderrOutput.slice(-200)})`)));
+      }, 25_000);
       server.stdout.on("data", (data: Buffer) => {
         output += data.toString();
         const url = output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
-        if (url) { clearTimeout(timeout); resolve(url); }
+        if (url) done(() => resolve(url));
       });
-      server.on("error", (error) => { clearTimeout(timeout); reject(error); });
-      server.on("exit", (code) => { clearTimeout(timeout); reject(new Error(`MVP server exited: ${code}`)); });
+      server.on("error", (error) => done(() => reject(error)));
+      server.on("exit", (code) => done(() => reject(new Error(`MVP server exited: ${code} (stderr=${stderrOutput.slice(-200)})`))));
     });
     const awareness = await fetch(`${base}/journey`);
     assert.equal(awareness.status, 200);
@@ -538,7 +551,19 @@ test("local server serves the Tamil journey and advances a posted answer", async
     assert.match(unsupported, /cannot be assessed here/);
     assert.doesNotMatch(unsupported, /165.5 \/ 200/);
   } finally {
-    server.kill();
+    if (server.exitCode === null && !server.killed) {
+      server.kill("SIGTERM");
+      await new Promise<void>((resolve) => {
+        const killTimer = setTimeout(() => {
+          try { server.kill("SIGKILL"); } catch { /* already exited */ }
+          resolve();
+        }, 3000);
+        server.once("exit", () => {
+          clearTimeout(killTimer);
+          resolve();
+        });
+      });
+    }
   }
 });
 

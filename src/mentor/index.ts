@@ -402,6 +402,11 @@ function resolveAuthoritativeContext(
         !temporaryConversation.resetTriggered
         ? { comparisonContext: temporaryConversation.m9Search.comparisonContext }
         : {}),
+      ...(temporaryConversation.m9Search?.historicalContext &&
+        !request.resetTopic &&
+        !temporaryConversation.resetTriggered
+        ? { historicalContext: temporaryConversation.m9Search.historicalContext }
+        : {}),
     },
     m9PendingTask: effectiveRequest.pendingTask ?? undefined,
   };
@@ -655,19 +660,27 @@ function handleNonExplanationOrLimit(
     routed.route !== "INSUFFICIENT_EVIDENCE" &&
     !isT04StructuredCompare &&
     !/(?:compare|versus|\bvs\.?\b|ஒப்பி)/i.test(rawQuestionForScope)
-      ? tryHandlePracticalCounselling(rawQuestionForScope, language)
+      ? tryHandlePracticalCounselling(rawQuestionForScope, language, temporaryConversation.m9Search?.historicalContext)
       : null;
   if (practicalCounselling?.handled) {
     const isVerified = practicalCounselling.evidenceCategories.includes("VERIFIED");
     const responseStatus: MentorResponseStatus = isVerified ? "CANONICAL" : "REVIEWED_EDUCATIONAL";
-    const convCleaned = practicalCounselling.suppressStaleSearchActions
-      ? {
-          ...temporaryConversation,
-          m9Search: temporaryConversation.m9Search
-            ? { ...temporaryConversation.m9Search, lastCollegeCodes: undefined, comparisonContext: undefined }
-            : undefined,
-        }
-      : temporaryConversation;
+    const nextHistoricalContext =
+      practicalCounselling.updatedHistoricalContext !== undefined
+        ? practicalCounselling.updatedHistoricalContext ?? undefined
+        : practicalCounselling.suppressStaleSearchActions
+          ? undefined
+          : temporaryConversation.m9Search?.historicalContext;
+    const convCleaned = {
+      ...temporaryConversation,
+      m9Search: {
+        ...(temporaryConversation.m9Search ?? {}),
+        ...(practicalCounselling.suppressStaleSearchActions
+          ? { lastCollegeCodes: undefined, comparisonContext: undefined }
+          : {}),
+        historicalContext: nextHistoricalContext,
+      },
+    };
     const nextConv = recordServerTurn(convCleaned, minimizedQuestion, practicalCounselling.reply, responseStatus);
     sessionStore.saveTurn(request.sessionId, nextConv);
     const res: MentorResponse = {
@@ -868,9 +881,14 @@ function handleNonExplanationOrLimit(
   const baseConvForEarly = clearComparisonOnTopicReset
     ? {
         ...temporaryConversation,
-        m9Search: { ...temporaryConversation.m9Search, comparisonContext: undefined },
+        m9Search: { ...temporaryConversation.m9Search, comparisonContext: undefined, historicalContext: undefined },
       }
-    : temporaryConversation;
+    : routed.route === "CANONICAL_REVIEWED" && temporaryConversation.m9Search?.historicalContext
+      ? {
+          ...temporaryConversation,
+          m9Search: { ...temporaryConversation.m9Search, historicalContext: undefined },
+        }
+      : temporaryConversation;
   const convWithLastCollege =
     request.m9Mode && resolvedEarlyCollegeCodes.length > 0
       ? {
@@ -1291,7 +1309,7 @@ async function explainWithMentorCore(
       answerPolicy: "GOVERNED_DETERMINISTIC",
       mentorMode: providerMode,
       providerMode,
-      explanationSource: "NONE",
+      explanationSource: "DETERMINISTIC",
       provider: "none",
       route: "DETERMINISTIC",
       contextOutcome: context.context_outcome,
@@ -1506,8 +1524,25 @@ async function explainWithMentorCore(
       language,
       String(request.question ?? minimizedQuestion)
     );
+    // Persist ONLY non-sensitive public governed search scope (district/type/branch/quota) for
+    // historical follow-ups — strictly never cutoff or community!
+    const nonSensitiveHistCtx =
+      m9Handoff.branch || m9Handoff.districts.length > 0 || m9Handoff.quota || m9Handoff.type
+        ? {
+            ...(m9Handoff.districts[0] ? { district: m9Handoff.districts[0] } : {}),
+            ...(m9Handoff.type ? { institutionType: m9Handoff.type } : {}),
+            ...(m9Handoff.branch ? { branch: m9Handoff.branch } : {}),
+            ...(m9Handoff.quota ? { quota: m9Handoff.quota } : {}),
+          }
+        : undefined;
+    const convWithHist = nonSensitiveHistCtx
+      ? {
+          ...temporaryConversation,
+          m9Search: { ...(temporaryConversation.m9Search ?? {}), historicalContext: nonSensitiveHistCtx },
+        }
+      : temporaryConversation;
     const nextConv = recordServerTurn(
-      temporaryConversation,
+      convWithHist,
       "[cutoff-comparison-handoff]",
       "",
       "DETERMINISTIC"
@@ -1519,7 +1554,7 @@ async function explainWithMentorCore(
       answerPolicy: "GOVERNED_DETERMINISTIC",
       mentorMode: providerMode,
       providerMode,
-      explanationSource: "NONE",
+      explanationSource: "DETERMINISTIC",
       provider: "none",
       route: "DETERMINISTIC",
       contextOutcome: context.context_outcome,

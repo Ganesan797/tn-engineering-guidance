@@ -633,7 +633,7 @@ test("M11-T07 Root-Cause Verification — historical constraints, Tamil inflecti
     { env: MOCK_ENV, sessionStore: store }
   );
   assert.ok(!/If no candidate in a given community/i.test(r1Sp.reply), r1Sp.reply);
-  assert.match(r1Sp.reply, /cannot infer or invent why a record is absent/i);
+  assert.match(r1Sp.reply, /cannot infer seat absence, demand, or why a record is absent/i);
 
   // C1. Post-allotment order responsibilities (K12) NEVER hijacked by HISTORICAL_DATA
   const postAllot = await explainWithMentorAsync(
@@ -711,4 +711,72 @@ test("M11-T07 Root-Cause Verification — historical constraints, Tamil inflecti
   assert.equal(unsafeRes.responseStatus, "FALLBACK");
   assert.equal(unsafeRes.fallbackSource, "OUTPUT_VALIDATOR");
   assert.ok(!/guaranteed admission/i.test(unsafeRes.reply));
+});
+
+test("M11-T07 Targeted Closure — historical follow-ups, 7.5% historical vs eligibility, missing records & topic reset", async () => {
+  const store = new MentorSessionStore();
+
+  // 1. 7.5% historical query -> follow-up "What about 2024?" preserves non-sensitive constraints -> topic change clears historicalContext
+  const h1 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t07-hist-en", language: "en", question: "Show me 7.5% quota 2025 historical cutoffs for Madurai government colleges ECE" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(h1.responseStatus, "CANONICAL");
+  assert.match(h1.reply, /5010/);
+  assert.match(h1.reply, /2025/);
+  assert.ok(!/Act 14\/2021/i.test(h1.reply), "7.5% historical query must not be hijacked by Act 14/2021 eligibility");
+
+  const h2 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t07-hist-en", language: "en", question: "What about 2024?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(h2.responseStatus, "CANONICAL");
+  assert.match(h2.reply, /5010/);
+  assert.match(h2.reply, /2024/);
+  assert.ok(!/2025 R[123]/.test(h2.reply), "Follow-up year 2024 must not leak 2025 records");
+
+  const h3 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t07-hist-en", language: "en", question: "I studied Class 6-12 in Tamil Nadu, do I need a Nativity certificate?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(h3.responseStatus, "CANONICAL");
+  assert.match(h3.reply, /Classes 8 to 12 in Tamil Nadu do not need a separate Nativity Certificate/i);
+  assert.equal(store.m9Snapshot("t07-hist-en")?.m9Search?.historicalContext, undefined, "Topic change must clear stale historicalContext");
+
+  // 2. Tamil missing-record query (formal காட்டவில்லை + முதல் சுற்றில்) answered directly without requesting cutoff/community
+  const missTa = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t07-miss-ta", language: "ta", question: "7.5% ஒதுக்கீட்டில் முதல் சுற்றில் கட்-ஆஃப் ஏன் காட்டவில்லை?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.ok(!/சட்டம் 14\/2021/.test(missTa.reply), "Missing-record question must not be hijacked by Act 14/2021 eligibility");
+  assert.match(missTa.reply, /இடங்கள் இல்லை என்று அர்த்தம் அல்ல/);
+  assert.match(missTa.reply, /ஊகிக்க முடியாது/);
+  assert.ok(!/கட்-ஆஃப்.*சமூகம்.*உள்ளிடவும்/.test(missTa.reply), "Missing-record question must not request cutoff/community");
+
+  // 3. English specific-college missing-record query (GCT Coimbatore 2005 2026 Round 2 CSE) answered directly
+  const missEn = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t07-miss-en", language: "en", question: "Why is there no 2026 Round 2 cutoff shown for GCT Coimbatore CSE?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(missEn.responseStatus, "CANONICAL");
+  assert.match(missEn.reply, /do not have a verified approved historical observation/i);
+  assert.ok(!/enter your cutoff|share your community/i.test(missEn.reply), "Missing-record question must not ask for cutoff/community");
+
+  // 4. Tamil district replacement with negation ("கோயம்புத்தூர் வேண்டாம், சேலம் ...") preserves 7.5% and replaces district
+  const ta1 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t07-hist-ta", language: "ta", question: "கோயம்புத்தூர் அரசுக் கல்லூரிகளில் 7.5% ஒதுக்கீட்டில் 2025 CSE வரலாற்று கட்-ஆஃப் காட்டுங்க" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(ta1.reply, /2005/);
+  const ta2 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t07-hist-ta", language: "ta", question: "கோயம்புத்தூர் வேண்டாம், சேலம் அரசுக் கல்லூரிகளில் CSE 2025 தரவு காட்டுங்க" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(ta2.reply, /2615/);
+  assert.ok(!/\(2005\)/.test(ta2.reply), "Negated Coimbatore (2005) must not appear when replaced by Salem (2615)");
+  const taSnap = store.m9Snapshot("t07-hist-ta");
+  assert.equal(taSnap?.m9Search?.historicalContext?.district, "Salem");
+  assert.equal(taSnap?.m9Search?.historicalContext?.quota, "GOVT_SCHOOL_7_5");
+  assert.equal((taSnap?.m9Search?.historicalContext as Record<string, unknown> | undefined)?.cutoff, undefined);
+  assert.equal((taSnap?.m9Search?.historicalContext as Record<string, unknown> | undefined)?.community, undefined);
 });

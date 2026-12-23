@@ -231,7 +231,12 @@ export function detectM9ExplicitCollegeCodes(question: string): string[] {
     const code = m[1] ?? m[2];
     if (!code) continue;
     const isParenOnly = m[1] === undefined;
-    if (isParenOnly && /^20[23]\d$/.test(code)) continue;
+    const hasExplicitCodeWord = /\b(?:code|tnea\s+code)\b|குறியீடு|#/i.test(m[0]);
+    const beforeMatch = normalized.slice(Math.max(0, m.index - 24), m.index);
+    const isCategoryPlusYear =
+      !hasExplicitCodeWord &&
+      /\b(?:government|govt\.?|aided|private|self[- ]?financing|sfc|engineering)\s*$/i.test(beforeMatch);
+    if ((isParenOnly || isCategoryPlusYear) && /^20[23]\d$/.test(code)) continue;
     if (COHORT_300_METADATA[code]) found.add(code);
   }
   const standaloneRe = /(?<![\d.,₹%])(\d{4})(?![\d.,%])/g;
