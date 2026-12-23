@@ -337,7 +337,7 @@ export function buildVettedFallbackReply(input: {
   // Note: Tamil "பெற்றோருக்கு" starts with "பெற்றோரு", so match "பெற்றோர" to cover all inflections.
   if (/parents|பெற்றோர/i.test(question)) {
     const active = context.selected_evidence[0];
-    const topicLabel = active ? `${active.programmeName} (${active.programmeCode})` : "இந்தப் பாடப்பிரிவு";
+    const topicLabel = active ? `${active.programmeName} (${active.programmeCode})` : (ta ? "இந்தப் பாடப்பிரிவு" : "this branch");
     return ta
       ? `பெற்றோருக்கு எளிமையாகச் சொல்லும்போது, ${topicLabel} பிரிவில் அடிப்படைகளைப் படிப்படியாகக் கற்றுக்கொள்ளலாம் என்பதையும், சேர்க்கை கட்டணம்/பயண தூரம் மற்றும் முந்தைய ஆண்டு ஒதுக்கீட்டுத் தரவைச் சேர்த்துப் பார்த்து குடும்பத்துடன் முடிவு செய்யலாம் என்பதையும் தெளிவாகப் பகிரலாம்.`
       : `When explaining to your parents, highlight that ${topicLabel} builds fundamentals step-by-step and that your family can decide the shortlist order together using historical data, fees, and commute.`;

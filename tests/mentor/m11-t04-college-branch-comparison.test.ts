@@ -284,3 +284,140 @@ test("M11-T04 Continuity, CIT Ambiguity, Multi-Turn Option Swaps, Topic Reset & 
   const dump = JSON.stringify(captured[0]);
   assert.ok(!dump.includes("9123456789") && !dump.includes("test@student.org"));
 });
+
+test("M11-T05 & T06: Practical counselling, GAP-03/04B/07/08/09 closures, uncommon RP/MT routing & mock privacy", async () => {
+  const store = new MentorSessionStore();
+
+  // GAP-03: False-positive prediction blocks removed on scholarship, 7.5% aided-school, and Choice #1 strategy
+  const fg = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t05-fg", language: "ta", question: "First graduate scholarship kidaikkuma?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(fg.status, "ok");
+  assert.ok(fg.reply.includes("G.O. Ms. No. 85") || fg.reply.includes("முதல் பட்டதாரி"));
+
+  const aided75 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t05-aided", language: "ta", question: "7.5% govt aided school-ku kidaikkuma?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(aided75.status, "ok");
+  assert.ok(aided75.reply.includes("14/2021"));
+  assert.ok(!aided75.suggestedActions.some((a) => a.actionKind === "REQUEST_FILTER_VIEW"), "Tanglish govt aided school must NOT leak college filter button");
+
+  const choice1 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t05-c1", language: "en", question: "Should I put a safe college before my dream college at choice #1?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(choice1.status, "ok");
+  assert.ok(choice1.reply.includes("Upward Movement") && choice1.reply.includes("Choice #1"));
+  assert.ok(choice1.suggestedActions.some((a) => a.actionKind === "OPEN_SHORTLIST"));
+
+  // GAP-03 safety preserved: real prediction and ranking demands stay strictly blocked
+  const predBlocked = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t05-pred", language: "en", question: "Will I get CEG CSE with 195 cutoff?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(predBlocked.status, "blocked");
+  assert.equal(predBlocked.route, "BLOCKED_REQUEST");
+
+  const rankBlocked = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t05-rank", language: "en", question: "Rank the top colleges for CSE" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(rankBlocked.status, "blocked");
+  assert.equal(rankBlocked.route, "BLOCKED_REQUEST");
+
+  // GAP-04B: Procedural questions never hijacked by "cutoff"/"round" keywords
+  const cbse = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t05-cbse", language: "en", question: "How does CBSE normalization work for TNEA cutoff calculation?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(cbse.route, "CANONICAL_REVIEWED");
+  assert.ok(cbse.reply.includes("normalization"));
+
+  const improv = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t05-imp", language: "en", question: "Do improvement exam marks count toward TNEA cutoff?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(improv.route, "CANONICAL_REVIEWED");
+  assert.ok(improv.reply.includes("improvement"));
+  assert.ok(!improv.reply.includes("1516"));
+
+  const deadline = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t05-dl", language: "ta", question: "Round 2 deadline miss panniten, supplementary counselling eppo?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(deadline.route, "CANONICAL_REVIEWED");
+  assert.ok(deadline.reply.includes("tneacare@gmail.com") || deadline.reply.includes("Supplementary"));
+
+  const postAllot = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t05-pa", language: "en", question: "After downloading the provisional allotment order in Round 3, what should I do to join?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(postAllot.route, "CANONICAL_REVIEWED");
+  assert.ok(postAllot.reply.includes("Accept & Join") && postAllot.reply.includes("TFC"));
+
+  // GAP-08: Pre-lock shortlist checklist & stale context clearing
+  const sidBleed = "t05-stale-clear";
+  await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: sidBleed, language: "ta", question: "Compare GCT 2005 CSE vs PSG Tech 2006 CSE" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  const preLock = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: sidBleed, language: "ta", question: "பட்டியலை Lock செய்வதற்கு முன் என்னவெல்லாம் சரிபார்க்க வேண்டும்?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(preLock.status, "ok");
+  assert.ok(preLock.reply.includes("1399") && preLock.reply.includes("2007"));
+  assert.ok(preLock.suggestedActions.some((a) => a.actionKind === "OPEN_SHORTLIST"));
+  assert.equal(preLock.conversationState?.m9Search?.lastCollegeCodes, undefined);
+
+  // Low-cutoff + alternative pathways & parent-student conflict (encouraging, neutral, actionable)
+  const lowCut = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t05-low", language: "ta", question: "என் கட்-ஆஃப் 118 MBC, எனக்கு ரொம்ப பயமா இருக்கு, வேறு என்ன படிக்கலாம்?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(lowCut.status, "ok");
+  assert.ok(lowCut.reply.includes("Lateral Entry") && lowCut.reply.includes("B.Sc."));
+  assert.ok(!lowCut.reply.includes("171.50"));
+
+  const parent = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t05-parent", language: "ta", question: "நான் CSE படிக்க விரும்புகிறேன், அப்பா Civil சொல்கிறார்கள், எப்படி பேசுவது?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(parent.status, "ok");
+  assert.ok(parent.suggestedActions.some((a) => a.actionKind === "OPEN_SHORTLIST"));
+
+  // GAP-07: English parents fallback must contain zero Tamil script
+  const { buildVettedFallbackReply } = await import("../../src/mentor/fallback-replies.ts");
+  const enParentsFb = buildVettedFallbackReply({
+    question: "How should I explain this branch to my parents?",
+    language: "en",
+    context: {
+      language: "en",
+      context_outcome: "NO_ACTIVE_CONTEXT",
+      selected_evidence: [],
+      filters: { year: 2026, round: "ROUND_1", quota: "GENERAL_ACADEMIC", community: "OC" },
+    },
+    llmPayload: {
+      language: "en",
+      intent: "GENERAL_GUIDANCE",
+      student_question: "How should I explain this branch to my parents?",
+      selected_offerings: [],
+      active_filters: { year: 2026, round: "ROUND_1", quota: "GENERAL_ACADEMIC", community: "OC" },
+      constraints: [],
+    },
+    concise: true,
+  });
+  assert.ok(!/[\u0B80-\u0BFF]/.test(enParentsFb), `English fallback leaked Tamil script: ${enParentsFb}`);
+
+  // T06 uncommon 2-letter programme-code comparison routing (MIT 4 RP vs PSG Tech 2006 MT)
+  const rpMt = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "t06-rp-mt", language: "en", question: "Compare MIT 4 RP vs PSG Tech 2006 MT" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.equal(rpMt.route, "DETERMINISTIC");
+  assert.ok(rpMt.reply.includes("Rubber and Plastic Technology") && rpMt.reply.includes("Metallurgical Engineering"));
+  assert.ok(rpMt.reply.includes("Reg-AE") && rpMt.reply.includes("₹16,000"));
+  assert.equal(rpMt.suggestedActions.filter((a) => a.actionKind === "OPEN_COLLEGE").length, 2);
+});

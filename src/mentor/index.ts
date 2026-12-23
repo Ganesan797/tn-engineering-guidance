@@ -27,6 +27,7 @@ import {
   buildCollegeBranchComparison,
   isStructuredComparisonCandidate,
 } from "./college-branch-comparison.ts";
+import { tryHandlePracticalCounselling } from "./practical-counselling.ts";
 import { buildM10GuidanceReply, classifyM10GuidanceScope } from "./m10-guidance-scope.ts";
 import {
   buildMentorWorkspaceContext,
@@ -80,6 +81,7 @@ export * from "./faq-registry.ts";
 export * from "./official-tnea-knowledge.ts";
 export * from "./governed-admission-retrieval.ts";
 export * from "./college-branch-comparison.ts";
+export * from "./practical-counselling.ts";
 export * from "./output-validator.ts";
 export * from "./gemini-staging-provider.ts";
 export * from "./conversation-state.ts";
@@ -640,9 +642,82 @@ function handleNonExplanationOrLimit(
 
   const rawQuestionForScope = String(request.question ?? minimizedQuestion);
   const isT04StructuredCompare = isStructuredComparisonCandidate(rawQuestionForScope);
-  const m10Scope = request.m9Mode && !isT04StructuredCompare
-    ? classifyM10GuidanceScope(minimizedQuestion, separated.effectiveRequest?.pendingTask?.missingSlots.includes("metricType"))
-    : null;
+
+  // M11-T05: Practical counselling, choice-order strategy, pre-lock checklist,
+  // low-cutoff/alternative pathways, family alignment, affordability & official
+  // rule guidance — executes BEFORE generic cutoff/round handoffs (GAP-04B) and
+  // suppresses stale activeSearch filter chips (GAP-08), while NEVER bypassing
+  // BLOCKED_REQUEST safety guards or T04 structured comparisons.
+  const practicalCounselling =
+    request.m9Mode &&
+    routed.route !== "BLOCKED_REQUEST" &&
+    routed.route !== "CANONICAL_REVIEWED" &&
+    routed.route !== "INSUFFICIENT_EVIDENCE" &&
+    !isT04StructuredCompare &&
+    !/(?:compare|versus|\bvs\.?\b|ஒப்பி)/i.test(rawQuestionForScope)
+      ? tryHandlePracticalCounselling(rawQuestionForScope, language)
+      : null;
+  if (practicalCounselling?.handled) {
+    const isVerified = practicalCounselling.evidenceCategories.includes("VERIFIED");
+    const responseStatus: MentorResponseStatus = isVerified ? "CANONICAL" : "REVIEWED_EDUCATIONAL";
+    const convCleaned = practicalCounselling.suppressStaleSearchActions
+      ? {
+          ...temporaryConversation,
+          m9Search: temporaryConversation.m9Search
+            ? { ...temporaryConversation.m9Search, lastCollegeCodes: undefined, comparisonContext: undefined }
+            : undefined,
+        }
+      : temporaryConversation;
+    const nextConv = recordServerTurn(convCleaned, minimizedQuestion, practicalCounselling.reply, responseStatus);
+    sessionStore.saveTurn(request.sessionId, nextConv);
+    const res: MentorResponse = {
+      status: "ok",
+      responseStatus,
+      answerPolicy: isVerified ? "GOVERNED_DETERMINISTIC" : "REVIEWED_EDUCATIONAL",
+      mentorMode,
+      explanationSource: isVerified ? "CANONICAL" : "REVIEWED_EDUCATIONAL",
+      evidenceCategories: practicalCounselling.evidenceCategories,
+      provider: "none",
+      route: isVerified ? "CANONICAL_REVIEWED" : "DETERMINISTIC",
+      contextOutcome: context.context_outcome,
+      language,
+      disclosure,
+      provenance,
+      reply: practicalCounselling.reply,
+      contextCount: context.selected_evidence.length,
+      provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+        includeOfficialGuidance: false,
+        includeReset: nextConv.turnCount > 0,
+        extraActions: practicalCounselling.actions,
+      }),
+      suggestedFollowUps: practicalCounselling.followUps,
+      officialEscalation: null,
+      conversationState: nextConv,
+      ...m9EffectivePayload,
+    };
+    options.onEvent?.({
+      mentor_route: res.route,
+      mentor_status: res.status,
+      mentor_mode: mentorMode,
+      provider: res.provider,
+      response_status: res.responseStatus,
+      validation_result: "PASS",
+      retrieval_status: "NOT_USED",
+      fallback_source: null,
+      validator_category: null,
+      provider_status: "NONE",
+      latency_ms: Date.now() - started,
+    });
+    return res;
+  }
+
+  const m10Scope =
+    request.m9Mode &&
+    !isT04StructuredCompare &&
+    (routed.route !== "BLOCKED_REQUEST" || /\b(?:best\s+order|arrange|choice\s*list)\b/i.test(minimizedQuestion))
+      ? classifyM10GuidanceScope(minimizedQuestion, separated.effectiveRequest?.pendingTask?.missingSlots.includes("metricType"))
+      : null;
   if (m10Scope) {
     const governedMetric = m10Scope === "RANK_METRIC" || m10Scope === "HISTORICAL_MEANING" || m10Scope === "CHOICE_ORDER";
     let reply = buildM10GuidanceReply(
@@ -761,6 +836,7 @@ function handleNonExplanationOrLimit(
   const allowEarlyPractical =
     request.m9Mode &&
     m9HandoffEarly &&
+    !isT04StructuredCompare &&
     !isSystemOrGeneralCollegeQuery &&
     (resolvedEarlyCollegeCodes.length > 0 ||
       (routed.route === "INSUFFICIENT_EVIDENCE" && routed.insufficientReason === "UNSUPPORTED_FACT_DOMAIN"));
@@ -1255,7 +1331,7 @@ async function explainWithMentorCore(
   const isBareTwoCollegeCompareWithoutBranch =
     (m9Handoff?.explicitCollegeCodes.length ?? 0) >= 2 &&
     !m9Handoff?.branch &&
-    !/\b(?:cut[- ]?off|2024|2025|2026|round\s*[123]|self[\s-]*supporting|\(ss\)|production|biotech|biomedical|automobile|mech|civil|ece|eee|cse|cs|it)\b|கட்-?ஆஃப்|மெக்கானிக்கல்|சிவில்|பயோடெக்/i.test(rawQuestionForT04) &&
+    !isStructuredComparisonCandidate(rawQuestionForT04) &&
     !temporaryConversation.m9Search?.comparisonContext;
 
   const t04CollegeCount = detectM9ExplicitCollegeCodes(rawQuestionForT04).length;

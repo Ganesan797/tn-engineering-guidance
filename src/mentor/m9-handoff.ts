@@ -324,7 +324,7 @@ function isNegatedOccurrence(question: string, index: number, length: number): b
 
 function stripSchoolHistoryMentions(question: string): string {
   return question.replace(
-    /(?:private|govt\.?|government|aided|self[- ]?financing)\s*schools?|(?:அரசுப்?|தனியார்|உதவி\s*பெறும்)\s*பள்ளி(?:கள்|யில்|களில்)?/gi,
+    /(?:govt\.?\s*aided|government[- ]aided|private|govt\.?|government|aided|self[- ]?financing|tamil[- ]medium)\s*schools?(?:-(?:ku|la|le|oda))?|(?:arasu|arase|thaniyaar|thaniyar)\s*palli(?:-(?:ku|la))?|(?:அரசுப்?|தனியார்|உதவி\s*பெறும்|அரசு\s*உதவி\s*பெறும்)\s*பள்ளி(?:கள்|யில்|களில்|க்கு|மாணவ\S*)?/gi,
     " "
   );
 }
