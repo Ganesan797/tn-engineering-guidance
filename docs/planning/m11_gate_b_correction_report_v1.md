@@ -86,7 +86,33 @@
 
 ## 5. Remaining Limitations
 
-1. **Independent Gate B Review Artifact:** No local/remote `codex/*gate-b*` branch was present in this repository; re-verification by the independent reviewer against this candidate SHA is required before closing Gate B.
-2. **Offline Evaluation Boundary:** No live/paid Gemini or ChatGPT API calls were executed; AI dispatch was verified via a controlled spy `explanationProvider` with captured payload checks.
-3. **Physical-Device Testing:** Not repeated in this code-only Gate B correction cycle.
+1. **Independent Final Validation Required:** No local/remote `codex/*gate-b*` branch was present in this repository; independent validation against the final candidate SHA is required before declaring Gate B acceptance.
+2. **Offline Evaluation Boundary:** No live/paid Gemini or ChatGPT API calls were executed; AI dispatch, PII scrubbing, and invalid-output validator fallback were verified via controlled spy providers.
+3. **Physical-Device Testing:** Not repeated in this code-only correction cycle.
 4. **Institutional Source Gaps:** Inherited Wave 1–3 `UNKNOWN`/`EXPIRED` institutional cells remain transparently flagged and unchanged.
+
+---
+
+## 6. Root-Cause Correction Cycle 2 (Baseline `907fdbf` → Integrated Verification)
+
+### Root Causes Traced & Resolved
+1. **Tamil District Inflection Loss (`M11-J02-T1`):** `DISTRICT_PATTERNS` in `src/mentor/m9-handoff.ts` and `src/mentor/m9-preferences.ts` matched bare nominative forms (`கோயம்புத்தூர்`, `சேலம்`, `வேலூர்`) and missed Tamil locative/dative inflections (`கோயம்புத்தூரில்`, `சேலத்தில்`, `வேலூரில்`), silently dropping Coimbatore and returning Chennai colleges. Fixed across all Tamil district patterns in both files.
+2. **Hardcoded `2026` / `Round 1` Handoff Header & Preview (`M11-HO-03` & explicit year/round queries):** `buildM9DeterministicCollegePreview` and `buildM9CutoffHandoffReply` hardcoded `2026` and `Round 1` even when `7.5%` (`R1–R3`) or explicit `2024`/`2025` / `Round 2` / `Round 3` constraints were requested. Fixed by propagating `extractRequestedYears` and `extractRequestedRounds` through both preview retrieval and header rendering.
+3. **Invented Absence Reason (`M11-J02-T2`):** `SEVEN_POINT_FIVE_R1_SPARSITY` previously speculated `"If no candidate in a given community/round was provisionally allotted..."`. Replaced with honest governance wording stating only that no approved Round 1 observation is present in the dataset and we cannot infer why a record is absent.
+4. **Broad Canonical Intercepts Overriding Specific Procedures:**
+   - `router.ts:398` (`provisional allotment`) hijacked `M11-J08-T5` (post-allotment joining responsibilities) with `HISTORICAL_DATA`! Guarded against `order/download/join/report/after`.
+   - `router.ts:395` (`accept and upward`) and `faq-registry.ts` (`REQUIRED_DOCUMENTS`) hijacked `M11-J03-T3` (TFC vs college reporting). Routed directly to TFC-first `K12` guidance.
+   - `faq-registry.ts` (`REGULAR_AIDED_SS_DISTINCTION` + `INSTITUTION_TYPES`) hijacked `M11-J07-T5` (Aided vs SS placements) and `M11-HO-02` (Anna Univ `(SS)` degree certificate visual check). Skipped for placement/degree-certificate queries so specific guidance runs.
+   - `router.ts:271` (`தமிழ் புதல்வன்`) missed Tamil sandhi `தமிழ்ப் புதல்வன்` on `M11-J04-T3`, omitting `K09`. Fixed with `தமிழ்ப்?\s*புதல்வன்`.
+   - `router.ts:427` (`diploma/lateral entry` stub) intercepted `M11-J08-T2` before cross-degree comparison. Allowed explicit cross-degree comparisons through to `buildCrossDegreeComparisonReply`.
+   - `practical-counselling.ts` led directly with Round 3/Supplementary (`M11-J08-T4`) and Missed Confirmation Deadline (`M11-J03-T5`) instead of burying them under generic `K04`.
+5. **Joining-Deadline & Documentation Wording Audit:** Removed residual unverified `"within 5 days"` / `"5 நாட்களுக்குள்"` in `src/mentor/fallback-replies.ts` and aligned Tamil `REQUIRED_DOCUMENTS` item `(5)` in `src/mentor/faq-registry.ts` with Gate A `K03`.
+6. **Provider-Name Regression Assertion (`tests/mentor/m10-t03.test.ts`):** Aligned `COLLEGE_BRANCH_TRADEOFF` assertion with `syntheticSession()`'s actual configured `{ name: "mock" }` provider (`provider === "mock"`, `route === "AI_EXPLANATION_MOCK"`, `payloads.length === 1`).
+
+### Cycle 2 Verification Summary
+- **60-Turn Integrated Verification (`40` frozen + `8` exposed held-out + `12` fresh regression turns):** `60/60` executed, `0` defects (`scratch/t04b-wave23/gate_b_60_final.json`), `1` clean spy-provider dispatch (`M11-J01-T4`, `provider=gemini`), invalid-response validator fallback verified (`OUTPUT_VALIDATOR`).
+- **Generalization Audit (`scripts/m11_t04_generalization_audit.mts`):** `AUDIT_EXIT=0` (`129/129`, `132/132`, `36/36`, `22/22`, `11/11`, `14/14`, `0` fabrications).
+- **TypeScript (`npm.cmd run typecheck`):** `PASS` (`0` errors).
+- **Documentation (`npm.cmd run check:docs`):** `PASS` (`5` living files, `263` local links, `0` credential patterns).
+- **Diff hygiene (`git diff --check`):** `PASS` (`0` errors).
+- **Full Canonical Serial Regression (`69` files, `--test-concurrency=1 --test-timeout=45000`):** **`588/588 PASS`** (`0` fail, `0` cancelled, `0` skipped, `REGRESSION_EXIT=0`, log: `scratch/t04b-wave23/regression_m11_t07_clean.log`).

@@ -68,24 +68,24 @@ const GOVERNED_PROGRAMME_NAMES = (() => {
 
 const DISTRICT_PATTERNS: readonly { district: string; taLabel: string; pattern: RegExp }[] = [
   { district: "Chennai", taLabel: "சென்னை", pattern: /\b(?:chennai|madras)\b|சென்னை/i },
-  { district: "Coimbatore", taLabel: "கோவை", pattern: /\b(?:coimbatore|kovai|cbe)\b|கோவை|கோயம்புத்தூர்/i },
+  { district: "Coimbatore", taLabel: "கோவை", pattern: /\b(?:coimbatore|kovai|cbe)\b|கோவை|கோயம்புத்தூர(?:்|ில்|ுக்கு|ில)?/i },
   { district: "Madurai", taLabel: "மதுரை", pattern: /\bmadurai\b|மதுரை/i },
   { district: "Tiruchirappalli", taLabel: "திருச்சி", pattern: /\b(?:tiruchirappalli|trichy)\b|திருச்சி/i },
-  { district: "Salem", taLabel: "சேலம்", pattern: /\bsalem\b|சேலம்/i },
-  { district: "Erode", taLabel: "ஈரோடு", pattern: /\berode\b|ஈரோடு/i },
-  { district: "Vellore", taLabel: "வேலூர்", pattern: /\bvellore\b|வேலூர்/i },
-  { district: "Thanjavur", taLabel: "தஞ்சாவூர்", pattern: /\bthanjavur\b|தஞ்சாவூர்/i },
+  { district: "Salem", taLabel: "சேலம்", pattern: /\bsalem\b|சேல(?:ம்|த்தில்|த்திற்கு|த்த)/i },
+  { district: "Erode", taLabel: "ஈரோடு", pattern: /\berode\b|ஈரோ(?:டு|ட்டில்|ட்ட)/i },
+  { district: "Vellore", taLabel: "வேலூர்", pattern: /\bvellore\b|வேலூர(?:்|ில்|ுக்கு)?/i },
+  { district: "Thanjavur", taLabel: "தஞ்சாவூர்", pattern: /\bthanjavur\b|தஞ்சாவூர(?:்|ில்|ுக்கு)?/i },
   { district: "Tirunelveli", taLabel: "திருநெல்வேலி", pattern: /\b(?:tirunelveli|nellai)\b|திருநெல்வேலி/i },
-  { district: "Kanchipuram", taLabel: "காஞ்சிபுரம்", pattern: /\b(?:kanchipuram|kancheepuram)\b|காஞ்சிபுரம்/i },
-  { district: "Chengalpattu", taLabel: "செங்கல்பட்டு", pattern: /\bchengalpattu\b|செங்கல்பட்டு/i },
-  { district: "Dindigul", taLabel: "திண்டுக்கல்", pattern: /\bdindigul\b|திண்டுக்கல்/i },
-  { district: "Namakkal", taLabel: "நாமக்கல்", pattern: /\bnamakkal\b|நாமக்கல்/i },
-  { district: "Villupuram", taLabel: "விழுப்புரம்", pattern: /\b(?:viluppuram|villupuram)\b|விழுப்புரம்/i },
+  { district: "Kanchipuram", taLabel: "காஞ்சிபுரம்", pattern: /\b(?:kanchipuram|kancheepuram)\b|காஞ்சிபுர(?:ம்|த்தில்|த்த)/i },
+  { district: "Chengalpattu", taLabel: "செங்கல்பட்டு", pattern: /\bchengalpattu\b|செங்கல்பட்(?:டு|டில்|ட)/i },
+  { district: "Dindigul", taLabel: "திண்டுக்கல்", pattern: /\bdindigul\b|திண்டுக்கல(?:்|லில்|ல)?/i },
+  { district: "Namakkal", taLabel: "நாமக்கல்", pattern: /\bnamakkal\b|நாமக்கல(?:்|லில்|ல)?/i },
+  { district: "Villupuram", taLabel: "விழுப்புரம்", pattern: /\b(?:viluppuram|villupuram)\b|விழுப்புர(?:ம்|த்தில்|த்த)/i },
   { district: "Thoothukudi", taLabel: "தூத்துக்குடி", pattern: /\bthoothukudi\b|தூத்துக்குடி/i },
   { district: "Krishnagiri", taLabel: "கிருஷ்ணகிரி", pattern: /\bkrishnagiri\b|கிருஷ்ணகிரி/i },
   { district: "Tiruvannamalai", taLabel: "திருவண்ணாமலை", pattern: /\btiruvannamalai\b|திருவண்ணாமலை/i },
-  { district: "Cuddalore", taLabel: "கடலூர்", pattern: /\bcuddalore\b|கடலூர்/i },
-  { district: "Virudhunagar", taLabel: "விருதுநகர்", pattern: /\bvirudhunagar\b|விருதுநகர்/i },
+  { district: "Cuddalore", taLabel: "கடலூர்", pattern: /\bcuddalore\b|கடலூர(?:்|ில்|ுக்கு)?/i },
+  { district: "Virudhunagar", taLabel: "விருதுநகர்", pattern: /\bvirudhunagar\b|விருதுநகர(?:்|ில்|ுக்கு)?/i },
   { district: "Kanniyakumari", taLabel: "கன்னியாகுமரி", pattern: /\b(?:kanniyakumari|kanyakumari)\b|கன்னியாகுமரி/i },
 ];
 
@@ -783,7 +783,8 @@ function previewCollegeShortName(name: string): string {
 export function buildM9DeterministicCollegePreview(
   signal: M9Stage3HandoffSignal,
   language: SupportedLanguage,
-  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS,
+  options?: { readonly question?: string }
 ): M9DeterministicCollegePreview {
   const ta = language === "ta";
   const hasSearchContext =
@@ -799,6 +800,12 @@ export function buildM9DeterministicCollegePreview(
   const studentCutoff = parsedCutoff !== null && Number.isFinite(parsedCutoff) ? parsedCutoff : null;
   const community = signal.community ?? "OC";
   const quota = signal.quota ?? "GENERAL_ACADEMIC";
+  const qOpt = options?.question?.trim() ?? "";
+  const yearParse = qOpt ? extractRequestedYears(qOpt, repository.getAvailableYears()) : { years: [2026], unsupportedYears: [], explicit: false };
+  const targetYear = yearParse.explicit && yearParse.years.length > 0 ? yearParse.years[yearParse.years.length - 1]! : 2026;
+  const requestedRounds = qOpt ? extractRequestedRounds(qOpt, quota) : quota === "GOVT_SCHOOL_7_5" ? "ALL" : (["ROUND_1"] as const);
+  const explicitSingleRound =
+    Array.isArray(requestedRounds) && requestedRounds.length === 1 ? requestedRounds[0] : null;
   const hasChennaiDistrict = signal.districts.some((d) => d.trim().toLowerCase() === "chennai");
 
   const allowAltPublicForDistrict =
@@ -854,12 +861,13 @@ export function buildM9DeterministicCollegePreview(
     let observedMin: number | null = null;
     const roundObservations: { round: string; mark: number }[] = [];
     if (signal.cutoff !== null || signal.community !== null) {
-      if (quota === "GOVT_SCHOOL_7_5") {
-        // GAP-05: 7.5% quota spans R1–R3; retrieve individual rounds without synthetic aggregation.
+      if (quota === "GOVT_SCHOOL_7_5" || (Array.isArray(requestedRounds) && requestedRounds.length > 1) || (qOpt && requestedRounds === "ALL" && /\ball\s+rounds?\b|எல்லா\s*சுற்று/i.test(qOpt))) {
+        // GAP-05: Preserve explicit year and individual rounds without synthetic aggregation.
         const obsList = repository.getObservationsForOffering({
           collegeCode,
           programmeCode: chosenBranch,
-          years: [2026],
+          years: [targetYear],
+          ...(Array.isArray(requestedRounds) ? { rounds: requestedRounds } : {}),
           quota,
           community,
           includeHeld: false,
@@ -872,12 +880,13 @@ export function buildM9DeterministicCollegePreview(
           }
         }
       } else {
+        const activeRound = explicitSingleRound ?? "ROUND_1";
         const cmp = compareOffering(
           {
             studentCutoff,
-            year: 2026,
+            year: targetYear,
             stage: "PROVISIONAL_ALLOTMENT",
-            round: "ROUND_1",
+            round: activeRound,
             quota,
             community,
             collegeCode,
@@ -888,7 +897,8 @@ export function buildM9DeterministicCollegePreview(
         );
         if ((cmp.status === "AVAILABLE" || cmp.status === "STUDENT_CUTOFF_MISSING") && cmp.historicalMin !== null) {
           observedMin = cmp.historicalMin;
-          roundObservations.push({ round: "R1", mark: cmp.historicalMin });
+          const rTag = activeRound === "ROUND_1" ? "R1" : activeRound === "ROUND_2" ? "R2" : "R3";
+          roundObservations.push({ round: rTag, mark: cmp.historicalMin });
         }
       }
     }
@@ -980,13 +990,12 @@ export function buildM9DeterministicCollegePreview(
       for (const ro of row.roundObservations) groundedNumbers.add(ro.mark);
       if (quota === "GOVT_SCHOOL_7_5") {
         const roundStr = row.roundObservations.map((ro) => `${ro.round} ${ro.mark.toFixed(2)}`).join(" · ");
-        return ta
-          ? `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: 2026 (7.5%) ${roundStr} (${community})`
-          : `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: 2026 (7.5%) ${roundStr} (${community})`;
+        return `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: ${targetYear} (7.5%) ${roundStr} (${community})`;
       }
+      const roundStr = row.roundObservations.map((ro) => `${ro.round} ${ro.mark.toFixed(2)}`).join(" · ");
       return ta
-        ? `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: 2026 R1 ${row.observedMin!.toFixed(2)} (${community})`
-        : `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: 2026 R1 min ${row.observedMin!.toFixed(2)} (${community})`;
+        ? `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: ${targetYear} ${roundStr} (${community})`
+        : `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: ${targetYear} ${row.roundObservations.length === 1 ? `${row.roundObservations[0]!.round} min ${row.observedMin!.toFixed(2)}` : roundStr} (${community})`;
     }
     return `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.matchingBranches.slice(0, 3).join(", ")}`;
   });
@@ -1131,12 +1140,29 @@ export function buildM9CutoffHandoffReply(
       })()
     : "";
 
-  const preview = buildM9DeterministicCollegePreview(signal, language);
+  const preview = buildM9DeterministicCollegePreview(signal, language, HISTORICAL_OBSERVATIONS, { question: trimmedQ });
   const is75Quota = signal.quota === "GOVT_SCHOOL_7_5";
+  const hdrYearParse = trimmedQ ? extractRequestedYears(trimmedQ) : { years: [2026], unsupportedYears: [], explicit: false };
+  const hdrYear = hdrYearParse.explicit && hdrYearParse.years.length > 0 ? hdrYearParse.years[hdrYearParse.years.length - 1]! : 2026;
+  const hdrRounds = trimmedQ ? extractRequestedRounds(trimmedQ, signal.quota ?? "GENERAL_ACADEMIC") : is75Quota ? "ALL" : (["ROUND_1"] as const);
+  const hdrRoundLabelTa = is75Quota
+    ? Array.isArray(hdrRounds) && hdrRounds.length === 1
+      ? `7.5% அரசுப் பள்ளி ஒதுக்கீடு (${hdrRounds[0] === "ROUND_1" ? "சுற்று-1" : hdrRounds[0] === "ROUND_2" ? "சுற்று-2" : "சுற்று-3"})`
+      : "7.5% அரசுப் பள்ளி ஒதுக்கீடு (R1–R3)"
+    : Array.isArray(hdrRounds) && hdrRounds.length === 1
+      ? hdrRounds[0] === "ROUND_1" ? "சுற்று-1" : hdrRounds[0] === "ROUND_2" ? "சுற்று-2" : "சுற்று-3"
+      : "சுற்று-1";
+  const hdrRoundLabelEn = is75Quota
+    ? Array.isArray(hdrRounds) && hdrRounds.length === 1
+      ? `7.5% Govt School Quota (${hdrRounds[0] === "ROUND_1" ? "Round 1" : hdrRounds[0] === "ROUND_2" ? "Round 2" : "Round 3"})`
+      : "7.5% Govt School Quota (R1–R3)"
+    : Array.isArray(hdrRounds) && hdrRounds.length === 1
+      ? hdrRounds[0] === "ROUND_1" ? "Round 1" : hdrRounds[0] === "ROUND_2" ? "Round 2" : "Round 3"
+      : "Round 1";
   const previewBlock = preview.lines.length > 0
     ? (ta
-        ? `\n\n${signal.cutoff !== null ? (is75Quota ? "உங்கள் கட்-ஆஃப் மதிப்பெண்ணுக்கு அருகிலுள்ள 2026 7.5% அரசுப் பள்ளி ஒதுக்கீடு (R1–R3) மாதிரிப் பட்டியல் (அதிகம் → குறைவு; இது தரவரிசை அல்லது சேர்க்கை உத்தரவாதம் அல்ல):" : "உங்கள் கட்-ஆஃப் மதிப்பெண்ணுக்கு அருகிலுள்ள 2026 சுற்று-1 மாதிரிப் பட்டியல் (அதிகம் → குறைவு; இது தரவரிசை அல்லது சேர்க்கை உத்தரவாதம் அல்ல):") : "பொருந்தும் கல்லூரிகள் (மாதிரி):"}`
-        : `\n\n${signal.cutoff !== null ? (is75Quota ? "Sample 2026 7.5% Govt School Quota (R1–R3) observations around your cutoff (high to low — not a ranking or admission guarantee):" : "Sample 2026 Round 1 colleges around your cutoff (high to low — not a ranking or admission guarantee):") : "Matching governed colleges:"}`) +
+        ? `\n\n${signal.cutoff !== null ? `உங்கள் கட்-ஆஃப் மதிப்பெண்ணுக்கு அருகிலுள்ள ${hdrYear} ${hdrRoundLabelTa} மாதிரிப் பட்டியல் (அதிகம் → குறைவு; இது தரவரிசை அல்லது சேர்க்கை உத்தரவாதம் அல்ல):` : "பொருந்தும் கல்லூரிகள் (மாதிரி):"}`
+        : `\n\n${signal.cutoff !== null ? `Sample ${hdrYear} ${hdrRoundLabelEn} observations around your cutoff (high to low — not a ranking or admission guarantee):` : "Matching governed colleges:"}`) +
       `\n${preview.lines.join("\n")}`
     : "";
 
@@ -1168,7 +1194,7 @@ export function buildM9CutoffHandoffReply(
   }
   return signal.cutoff === null || signal.community === null
     ? `${conceptualIntro}To compare full past allotment observations, enter your cutoff mark and community in the private comparison form below (neither is saved here).${previewBlock}${mismatchNote}`
-    : `Here are past 2026 Round 1 observations ${scopeLine} (marks/community stay out of AI):${previewBlock}${mismatchNote}\n\nTo prepare a proper choice list across all colleges and rounds, check the full deterministic comparison list below.`;
+    : `Here are past ${hdrYear} ${hdrRoundLabelEn} observations ${scopeLine} (marks/community stay out of AI):${previewBlock}${mismatchNote}\n\nTo prepare a proper choice list across all colleges and rounds, check the full deterministic comparison list below.`;
 }
 
 export function proposeM9HandoffActions(

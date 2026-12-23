@@ -275,8 +275,8 @@ export function routeMentorRequest(
   }
 
   // 4c. TN State welfare schemes (Tamil Pudhalvan / Pudhumai Penn) -> verified scheme facts + honest individual verification notice
-  const mentionsPudhumai = /(?:pudhumai\s*penn|புதுமைப்\s*பெண்)/i.test(question);
-  const mentionsPudhalvan = /(?:tamil\s*pudhalvan|தமிழ்\s*புதல்வன்)/i.test(question);
+  const mentionsPudhumai = /(?:pudhumai\s*penn|புதுமை(?:ப்)?\s*பெண்)/i.test(question);
+  const mentionsPudhalvan = /(?:tamil\s*pudhalvan|தமிழ்(?:ப்)?\s*புதல்வன்)/i.test(question);
   if (mentionsPudhumai || mentionsPudhalvan) {
     const parts: string[] = [];
     if (mentionsPudhumai) parts.push(getOfficialKnowledgeText("K08", lang));
@@ -412,10 +412,16 @@ export function routeMentorRequest(
     if (/(what is cutoff|cutoff என்றால் என்ன|கட்-ஆஃப் கணக்கீடு|கட்-ஆஃப் என்றால்)/i.test(question)) {
       return { route: "CANONICAL_REVIEWED", canonicalTopic: "CUTOFF_MEANING", canonicalAnswer: getCanonicalAnswer("CUTOFF_MEANING", lang) };
     }
-    if (/(upward movement|accept and upward|தற்காலிக ஒதுக்கீடு|கலந்தாய்வு விதி)/i.test(question)) {
+    if (
+      /(upward movement|accept and upward|தற்காலிக ஒதுக்கீடு|கலந்தாய்வு விதி)/i.test(question) &&
+      !/\b(?:report\s+to|college\s+or\s+(?:to\s+)?(?:a\s+)?tfc|tfc\s+or\s+college)\b/i.test(question)
+    ) {
       return { route: "CANONICAL_REVIEWED", canonicalTopic: "COUNSELLING_TERMS", canonicalAnswer: getCanonicalAnswer("COUNSELLING_TERMS", lang) };
     }
-    if (/(closing cutoff|provisional allotment)/i.test(question)) {
+    if (
+      /(closing cutoff|provisional allotment)/i.test(question) &&
+      !/\b(?:order|download|downloading|join|joining|report|reporting|responsibilit|after)\b|ஆணை|பதிவிறக்க|சேர/i.test(question)
+    ) {
       return { route: "CANONICAL_REVIEWED", canonicalTopic: "HISTORICAL_DATA", canonicalAnswer: getCanonicalAnswer("HISTORICAL_DATA", lang) };
     }
   }
@@ -432,7 +438,13 @@ export function routeMentorRequest(
   }
 
   // 9b. Diploma / Lateral Entry scope boundary (separate from Class-12 TNEA)
-  if (/\b(?:diploma|lateral\s+entry)\b|டிப்ளமோ|லேட்டரல்\s*என்ட்ரி/i.test(question)) {
+  // Allow explicit cross-degree comparisons (e.g. "Diploma + Lateral Entry vs Direct B.E.") to reach
+  // the structured degree-level comparison handler instead of a short scope stub.
+  const isCrossDegreeDiplomaCompare =
+    Boolean(request.m9Mode) &&
+    /\b(?:compare|versus|vs\.?|difference|differ)\b|ஒப்பி|வித்தியாசம்|வேறுபாடு/i.test(question) &&
+    /\b(?:b\.?\s*e\.?|b\.?\s*tech\.?|engineering|direct(?:ly)?\s+(?:through\s+)?tnea)\b|பொறியியல்|இன்ஜினியரிங்/i.test(question);
+  if (/\b(?:diploma|lateral\s+entry)\b|டிப்ளமோ|லேட்டரல்\s*என்ட்ரி/i.test(question) && !isCrossDegreeDiplomaCompare) {
     return {
       route: "DETERMINISTIC",
       canonicalAnswer: ta

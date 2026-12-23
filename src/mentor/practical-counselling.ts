@@ -241,11 +241,11 @@ export function tryHandlePracticalCounselling(
     };
   }
 
-  // 1b. 7.5% Round 1 sparsity explanation (never falsely implies zero seats!)
+  // 1b. 7.5% Round 1 sparsity explanation (never falsely implies zero seats or invents reasons!)
   if (isSevenPointFiveR1SparsityQuery(q)) {
     const reply = ta
-      ? `இல்லை — 7.5% அரசுப் பள்ளி ஒதுக்கீட்டில் Round 1-ல் சில கல்லூரிகளுக்குக் குறைந்தபட்ச மதிப்பெண் காட்டப்படவில்லை என்றால், அங்கு 7.5% இடங்கள் இல்லை என்று அர்த்தம் அல்ல.\n\nஏன் அப்படித் தெரிகிறது?\n• 7.5% ஒதுக்கீட்டிற்கான வரலாற்று ஒதுக்கீடுகள் Round 1, Round 2, மற்றும் Round 3 ஆகிய மூன்று சுற்றுகளிலும் பரவலாக நடைபெறுகின்றன.\n• ஒரு குறிப்பிட்ட சுற்றில் (எ.கா. R1) எந்த மாணவரும் அந்தக் கல்லூரி–பாடப்பிரிவைத் தேர்வு செய்யாவிட்டால் அல்லது ஒதுக்கீடு அந்தச் சுற்றில் நடைபெறாவிட்டால், அந்தக் கட்டம் காலியாக இருக்கலாம்.\n• எனவே, Choice Planner-ல் 'All Rounds (R1–R3)' தேர்வு செய்து 2024–2026 அனைத்து ஆண்டுகளையும் சேர்த்துப் பாருங்கள். இறுதி 7.5% இருக்கைப் பட்டியலை tneaonline.org அதிகாரப்பூர்வத் தளத்தில் மட்டுமே உறுதிப்படுத்தவும்.`
-      : `No — missing cutoffs in Round 1 for the 7.5% Government School quota do NOT mean there are zero seats in those colleges.\n\nWhy Round 1 looks sparse:\n• Historical 7.5% allotments span all three rounds (Round 1, Round 2, and Round 3), not Round 1 alone.\n• If no candidate in a given community/round was provisionally allotted that specific college–branch in Round 1, that cell simply has no observation for R1.\n• Always switch to 'All Rounds (R1–R3)' across 2024–2026 records in the Choice Planner, and verify the live seat matrix directly on tneaonline.org. (Viewing 7.5% history does not confirm individual eligibility.)`;
+      ? `இல்லை — 7.5% அரசுப் பள்ளி ஒதுக்கீட்டில் Round 1-ல் சில கல்லூரிகளுக்குக் குறைந்தபட்ச மதிப்பெண் காட்டப்படவில்லை என்றால், அங்கு 7.5% இடங்கள் இல்லை என்று அர்த்தம் அல்ல.\n\nஇதை எப்படிக் கருத வேண்டும்?\n• எங்கள் ஆளுகை செய்யப்பட்ட வரலாற்று அட்டவணையில் Round 1 பதிவு இல்லாதிருப்பது, அந்தத் துல்லியமான கல்லூரி–பிரிவு–சுற்று–சமூகப் பிரிவு தொகுப்பிற்கு அங்கீகரிக்கப்பட்ட Round 1 தரவு இங்கு இல்லை என்பதை மட்டுமே குறிக்கும் — அதற்கான காரணத்தை (காலியிடம் இல்லையா அல்லது ஒதுக்கீடு நடக்கவில்லையா) இத்தரவிலிருந்து ஊகிக்க முடியாது.\n• 7.5% ஒதுக்கீட்டிற்கான வரலாற்றுப் பதிவுகள் Round 1, Round 2, மற்றும் Round 3 ஆகிய மூன்று சுற்றுகளிலும் உள்ளன.\n• எனவே, Choice Planner-ல் 'All Rounds (R1–R3)' தேர்வு செய்து 2024–2026 அனைத்து ஆண்டுகளையும் பாருங்கள்; நடப்பு ஆண்டு 7.5% இருக்கைப் பட்டியலை tneaonline.org அதிகாரப்பூர்வத் தளத்தில் மட்டுமே உறுதிப்படுத்தவும்.`
+      : `No — a blank Round 1 entry for the 7.5% Government School quota does NOT mean there are zero seats in those colleges.\n\nHow to interpret a missing Round 1 mark:\n• A blank cell in this pilot's historical table means only that no approved Round 1 observation is available in our governed dataset for that exact college, branch, and community bucket — we cannot infer or invent why a record is absent.\n• Historical 7.5% observations appear across all three rounds (Round 1, Round 2, and Round 3), not Round 1 alone.\n• Switch to 'All Rounds (R1–R3)' across 2024–2026 in the Choice Planner, and verify the live seat matrix directly on tneaonline.org. (Viewing 7.5% history does not confirm individual eligibility.)`;
     return {
       handled: true,
       intent: "SEVEN_POINT_FIVE_R1_SPARSITY",
@@ -498,13 +498,37 @@ export function tryHandlePracticalCounselling(
     };
   }
 
-  // 6. Post-allotment joining, Accept & Upward cancellation, Decline & Upward risk, missed deadline, supplementary (K04 + K12)
+  // 6. Post-allotment joining, Accept & Upward TFC reporting, Decline & Upward risk, missed deadline, supplementary (K04 + K12)
   if (isPostAllotmentOrDeadlineQuery(q)) {
-    const wantsJoining = /\b(?:after\s+downloading|joining\s+responsibilities|report\s+to\s+(?:the\s+)?college|post[- ]?allotment)\b|(?:பதிவிறக்க|சேர்வது|அடுத்தது)/i.test(q);
+    const wantsJoining = /\b(?:after\s+downloading|joining\s+responsibilities|report\s+to\s+(?:the\s+)?college|post[- ]?allotment|provisional\s+allotment\s+order)\b|(?:பதிவிறக்க|சேர்வது|அடுத்தது|ஒதுக்கீட்டு\s*ஆணை)/i.test(q);
+    const asksAcceptUpwardWhere =
+      /\baccept\s*(?:&|and)\s*upward\b/i.test(q) &&
+      /\b(?:report\s+to|college\s+or\s+(?:to\s+)?(?:a\s+)?tfc|tfc\s+or\s+college)\b|கல்லூரியா|டிஎஃப்சி/i.test(q);
+    const asksMissedDeadline =
+      /\b(?:missed\s+(?:the\s+)?deadline|miss(?:ed)?\s+(?:confirmation|allotment|reporting)|confirmation\s+deadline.{0,25}miss|miss.{0,25}confirmation\s+deadline)\b|(?:காலக்கெடு|கடைசி\s*தேதி|deadline).{0,25}(?:தவற|முடிந்த|போய்விட்ட|miss)/i.test(q);
+    const asksSupplementary =
+      /\b(?:supplementary\s+counselling|round\s*3\s+(?:or|and)\s+supplementary|round\s*3\s+(?:procedure|how|work))\b|துணைக்?\s*கலந்தாய்வு|supplementary/i.test(q);
     const asksDeclineUpward = /\bdecline\s*(?:&|and)\s*upward\b/i.test(q);
     let body = wantsJoining
       ? getOfficialKnowledgeText("K12", language)
       : getOfficialKnowledgeText("K04", language);
+    if (asksAcceptUpwardWhere) {
+      const k12 = getOfficialKnowledgeText("K12", language);
+      const lead = ta
+        ? "'Accept & Upward' தேர்வு செய்தால் நீங்கள் ஒதுக்கப்பட்ட கல்லூரிக்குப் பதிலாக அருகிலுள்ள TFC (TNEA Facilitation Centre) மையத்திற்கு அசல் சான்றிதழ்கள் மற்றும் உரிய கட்டண/விலக்கு ஆதாரத்துடன் நேரில் சென்று அறிக்கை சமர்ப்பிக்க வேண்டும் (கல்லூரியில் சேரச் செல்ல வேண்டியது 'Accept & Join' தேர்வு செய்தால் மட்டுமே).\n\n"
+        : "For 'Accept & Upward', you must report in person to your nearest TFC (TNEA Facilitation Centre) — NOT the allotted college — with your original certificates and applicable fee or verified exemption proof to hold the seat. (Reporting directly to the college applies to 'Accept & Join'.)\n\n";
+      body = `${lead}${k12}`;
+    } else if (asksMissedDeadline) {
+      const lead = ta
+        ? "தற்காலிக ஒதுக்கீட்டை உறுதிப்படுத்தும் காலக்கெடுவைத் (Confirmation Deadline) தவறவிட்டால், அந்தச் சுற்றில் ஒதுக்கப்பட்ட தற்காலிக இடத்தை இழக்கும் அபாயம் உள்ளது — அடுத்த சுற்றில் பங்கேற்க முடியுமா என்பது நடப்பு ஆண்டு TNEA அதிகாரப்பூர்வ விதிகளையே பொறுத்தது. உடனடியாக tneaonline.org அறிவிப்புகளைச் சரிபார்த்து, அருகிலுள்ள TFC மையம் அல்லது tneacare@gmail.com-ஐத் தொடர்புகொள்ளவும்.\n\n"
+        : "Missing the tentative allotment confirmation deadline risks forfeiting that tentative seat, and eligibility for subsequent rounds depends strictly on current-cycle official TNEA rules. Check your portal on tneaonline.org and contact your nearest TFC or tneacare@gmail.com immediately.\n\n";
+      body = `${lead}${body}`;
+    } else if (asksSupplementary) {
+      const lead = ta
+        ? "Round 3 மற்றும் துணைக் கலந்தாய்வு (Supplementary Counselling): (1) Round 3 என்பது முதன்மை TNEA கலந்தாய்வின் மூன்றாம் சுற்று — இதில் உங்கள் தரவரிசை வட்டத்திற்குள் விருப்பப் பதிவு, தற்காலிக ஒதுக்கீடு மற்றும் சேர்க்கை/உறுதிப்பாடு நடைபெறும். (2) முதன்மை சுற்றுகள் முடிந்த பிறகு மீதமுள்ள காலியிடங்களுக்காக DoTE அதிகாரப்பூர்வமாக அறிவித்தால் மட்டுமே Supplementary கலந்தாய்வு நடைபெறும்; தகுதி, காலி இடப் பட்டியல் மற்றும் தேதிகள் அந்தந்த ஆண்டின் tneaonline.org அறிவிப்பைப் பொறுத்தவை.\n\n"
+        : "Round 3 & Supplementary Counselling: (1) Round 3 is the third main online counselling round for candidates in that rank band, following standard choice filling, tentative allotment, and confirmation steps. (2) Supplementary counselling is conducted only after main rounds if notified by DoTE for remaining unfilled vacancies — exact eligibility, seat matrix, and schedule are governed strictly by current-year notices on tneaonline.org.\n\n";
+      body = `${lead}${body}`;
+    }
     if (asksDeclineUpward) {
       const declineNote = ta
         ? "\n\n'Decline & Upward' முக்கிய அபாயம்: இதில் நீங்கள் தற்போதைய தற்காலிக ஒதுக்கீட்டை விட்டுக்கொடுக்கிறீர்கள் (Relinquish). மேலே உள்ள விருப்பங்களில் இடம் கிடைத்தால் மட்டுமே புதிய இடம் ஒதுக்கப்படும்; மேலே இடம் கிடைக்காவிட்டால், முன்பு கிடைத்த இடமும் ரத்தாகி இந்தச் சுற்றில் இடம் இல்லாத நிலை ஏற்படலாம் — எனவே நிச்சயம் சேர விரும்பாத இடத்திற்கு மட்டுமே 'Decline & Upward' தேர்வு செய்யுங்கள்."

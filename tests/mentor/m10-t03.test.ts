@@ -47,9 +47,10 @@ test("M10 P0-01 conceptual, practical and evidence-scope questions bypass missin
     const response = await ask(question, "ta", `scope-${scope}-${question.length}`);
     if (scope === "COLLEGE_BRANCH_TRADEOFF") {
       // M11 Gate B AI Orchestration: open-ended mentorship trade-offs reach the configured
-      // explanation provider while keeping deterministic authority for facts/metrics/procedures.
-      assert.equal(response.provider, "gemini");
-      assert.equal(response.route, "AI_EXPLANATION_PROVIDER");
+      // explanation provider ("mock" in syntheticSession) while keeping deterministic authority
+      // for facts/metrics/procedures.
+      assert.equal(response.provider, "mock");
+      assert.equal(response.route, "AI_EXPLANATION_MOCK");
       assert.notEqual(response.responseStatus, "OFFICIAL_ESCALATION");
       assert.equal(response.m9Effective?.activeSearch.branch, undefined, "conceptual branch mention is not a search filter");
     } else {

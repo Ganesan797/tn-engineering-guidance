@@ -129,7 +129,7 @@ const FAQ_RULES: readonly FaqRule[] = [
     ],
     getAnswer: (lang) =>
       lang === "ta"
-        ? "TNEA கலந்தாய்வு மற்றும் ஆவணச் சரிபார்ப்புக்குப் பொதுவாகத் தேவைப்படும் ஆவணங்கள்: (1) 10-ஆம் வகுப்பு மற்றும் 12-ஆம் வகுப்பு மதிப்பெண் பட்டியல்கள், (2) மாற்றுச் சான்றிதழ் (TC), (3) சாதிச் சான்றிதழ் (பொருந்தினால்), (4) இருப்பிடச் சான்றிதழ் (Nativity — 8 முதல் 12-ஆம் வகுப்பு வரை தமிழ்நாட்டில் படித்தவர்களுக்குத் தேவையில்லை; வெளிமாநிலம்/வெளிநாட்டில் படித்த தமிழ்நாடு பூர்வீக மாணவர்களுக்கு மட்டும் e-Nativity தேவை), (5) 7.5% அரசுப் பள்ளி சான்றிதழ் (6–12 அரசுப் பள்ளி) / முதல் பட்டதாரி சான்றிதழ் (பொருந்தினால்), (6) TNEA விண்ணப்பம் மற்றும் ஒதுக்கீட்டு ஆணை. Accept & Upward அல்லது நேரில் சரிபார்ப்பு தேவைப்படும்போது, தமிழக அரசு அமைத்துள்ள TFC (TNEA Facilitation Centre) மையங்களில் அசல் சான்றிதழ்களைச் சமர்ப்பித்துச் சரிபார்க்கலாம்; அருகிலுள்ள TFC மையத்தையும் இறுதிப் பட்டியலையும் tneaonline.org-ல் சரிபார்க்கவும்."
+        ? "TNEA கலந்தாய்வு மற்றும் ஆவணச் சரிபார்ப்புக்குப் பொதுவாகத் தேவைப்படும் ஆவணங்கள்: (1) 10-ஆம் வகுப்பு மற்றும் 12-ஆம் வகுப்பு மதிப்பெண் பட்டியல்கள், (2) மாற்றுச் சான்றிதழ் (TC), (3) சாதிச் சான்றிதழ் (பொருந்தினால்), (4) இருப்பிடச் சான்றிதழ் (Nativity — 8 முதல் 12-ஆம் வகுப்பு வரை தமிழ்நாட்டில் படித்தவர்களுக்குத் தேவையில்லை; வெளிமாநிலம்/வெளிநாட்டில் படித்த தமிழ்நாடு பூர்வீக மாணவர்களுக்கு மட்டும் e-Nativity தேவை), (5) 6–12 தமிழ்நாடு அரசுப் பள்ளிப் பயில் விவர ஆவணங்கள் (7.5% கோரினால் — துல்லியமான வடிவம் மற்றும் சரிபார்ப்பு நடைமுறையை tneaonline.org-ல் உறுதிப்படுத்தவும்) / முதல் பட்டதாரி சான்றிதழ் (பொருந்தினால்), (6) TNEA விண்ணப்பம் மற்றும் ஒதுக்கீட்டு ஆணை. Accept & Upward அல்லது நேரில் சரிபார்ப்பு தேவைப்படும்போது, தமிழக அரசு அமைத்துள்ள TFC (TNEA Facilitation Centre) மையங்களில் அசல் சான்றிதழ்களைச் சமர்ப்பித்துச் சரிபார்க்கலாம்; அருகிலுள்ள TFC மையத்தையும் இறுதிப் பட்டியலையும் tneaonline.org-ல் சரிபார்க்கவும்."
         : "Common documents required for TNEA counselling and verification include: (1) Class 10 & Class 12 mark sheets, (2) Transfer Certificate (TC), (3) Community Certificate (if applicable), (4) Nativity Certificate (not required if you studied Classes 8–12 in Tamil Nadu; digitally signed e-Nativity required only for TN natives who studied any of Classes 8–12 outside TN), (5) 7.5% Govt School study records (Classes 6–12, per current official TNEA instructions) / First Graduate Certificate (if applicable), and (6) TNEA application & allotment order. When in-person verification or Accept & Upward reporting is required, original certificates are verified at designated TFC (TNEA Facilitation Centre) centres; check your nearest TFC and official checklist on tneaonline.org.",
   },
   {
@@ -231,6 +231,26 @@ export function matchCanonicalFaq(question: string, lang: SupportedLanguage): Ca
       rule.id === "UPWARD_MOVEMENT" &&
       !/\bupward\s+movement\b|மேல்நோக்கிய|அப்வேர்ட்/i.test(normalized) &&
       /\b(?:fee|fees|pay|payment|tfc)\b|கட்டணம்|டிஎஃப்சி/i.test(normalized)
+    ) {
+      return false;
+    }
+    if (
+      rule.id === "REQUIRED_DOCUMENTS" &&
+      /\baccept\s*(?:and|&)?\s*upward\b/i.test(normalized) &&
+      /\b(?:report\s+to|college\s+or\s+(?:to\s+)?(?:a\s+)?tfc|tfc\s+or\s+college)\b/i.test(normalized)
+    ) {
+      return false;
+    }
+    if (
+      rule.id === "UPWARD_MOVEMENT" &&
+      /\baccept\s*(?:and|&)?\s*upward\b/i.test(normalized) &&
+      /\b(?:report\s+to|college\s+or\s+(?:to\s+)?(?:a\s+)?tfc|tfc\s+or\s+college)\b/i.test(normalized)
+    ) {
+      return false;
+    }
+    if (
+      (rule.id === "REGULAR_AIDED_SS_DISTINCTION" || rule.id === "INSTITUTION_TYPES") &&
+      (/\b(?:placement|placements|salary|package|recruiters?|degree\s+certificate|mark\s*sheet|look\s+different|printed\s+on)\b|வேலைவாய்ப்பு|பிளேஸ்மென்ட்|சம்பளம்|பட்டச்\s*சான்றிதழ்/i.test(normalized))
     ) {
       return false;
     }

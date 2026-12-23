@@ -471,7 +471,7 @@ test("M11 Gate B — generalized corrections, cross-degree, multi-programme, 7.5
     { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-r1", language: "en", question: "In 7.5% quota Round 1, many colleges have no cutoff shown — does that mean zero seats?" },
     { env: MOCK_ENV, sessionStore: store }
   );
-  assert.match(r1.reply, /do NOT mean there are zero seats/i);
+  assert.match(r1.reply, /(?:does|do) NOT mean there are zero seats/i);
 
   const go221 = await explainWithMentorAsync(
     { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "gb-221", language: "ta", question: "7.5% அரசுப் பள்ளி ஒதுக்கீட்டில் tuition மட்டுமா free, இல்ல hostel மற்றும் mess fee-ம் free-ஆ?" },
@@ -599,4 +599,116 @@ test("M11 Gate B — generalized corrections, cross-degree, multi-programme, 7.5
     const content = fsMod.readFileSync(rel, "utf8");
     assert.ok(!/HM\s*[+\/]\s*CEO|\bbonafide\b|\bEMIS\b|தலைமை ஆசிரிய/i.test(content), `Stale 7.5% procedural wording found in ${rel}`);
   }
+  assert.ok(!/within\s+5\s+days|5\s*நாட்களுக்குள்/i.test(fsMod.readFileSync("src/mentor/fallback-replies.ts", "utf8")));
+});
+
+test("M11-T07 Root-Cause Verification — historical constraints, Tamil inflections, direct procedural routing, Tanglish parity & invalid-response fallback", async () => {
+  const store = new MentorSessionStore();
+
+  // A1. Tamil inflected district (கோயம்புத்தூரில்) MUST preserve Coimbatore (never leak Chennai colleges)
+  const cbe = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-cbe", language: "ta", question: "எனக்கு 168 கட்-ஆஃப், BC பிரிவு, 7.5% அரசுப் பள்ளி ஒதுக்கீடு. கோயம்புத்தூரில் CSE-க்கு முந்தைய ஆண்டு கட்-ஆஃப் எப்படி இருந்தது?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(cbe.reply, /கோவை/);
+  assert.ok(!cbe.reply.includes("Jeppiaar") && !cbe.reply.includes("Panimalar"), cbe.reply);
+
+  // A2. 7.5% cutoff handoff header MUST say R1–R3 (never hardcoded "2026 Round 1"), and explicit 2025 R2 must preserve 2025 R2
+  const ho3 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-ho3", language: "en", question: "155 SC 7.5% quota — Madurai pakkathula govt colleges ECE 2026 cutoff history epdi irundhuchu?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.ok(!/past 2026 Round 1 observations/i.test(ho3.reply), ho3.reply);
+  assert.match(ho3.reply, /7\.5% Govt School Quota \(R1–R3\)/);
+  const y2025r2 = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-2025", language: "en", question: "172 BC Coimbatore CSE 2025 Round 2 cutoff observations" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(y2025r2.reply, /2025 Round 2/);
+  assert.ok(!/2026 R1/.test(y2025r2.reply), y2025r2.reply);
+
+  // B. Missing R1 7.5% observation must NOT invent "no candidate was allotted"
+  const r1Sp = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-r1sp", language: "en", question: "7.5% quota la Round 1 la neraya college cutoff kaatala — adhu seat illanu arthama?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.ok(!/If no candidate in a given community/i.test(r1Sp.reply), r1Sp.reply);
+  assert.match(r1Sp.reply, /cannot infer or invent why a record is absent/i);
+
+  // C1. Post-allotment order responsibilities (K12) NEVER hijacked by HISTORICAL_DATA
+  const postAllot = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-post", language: "en", question: "If I get a seat in Round 3 and decide to join, what are my immediate responsibilities after downloading the provisional allotment order?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(postAllot.reply, /Accept & Join.*report physically/i);
+  assert.ok(!/lowest observed provisional allotment marks/i.test(postAllot.reply), postAllot.reply);
+
+  // C2. Aided vs SS placement & Anna Univ SS degree certificate reach specific handlers (not bare K05)
+  const ssPlace = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-sspl", language: "ta", question: "Government-aided கல்லூரிகளில் Aided seat-க்கும் Self-supporting seat-க்கும் placement-ல வித்தியாசம் இருக்குமா?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(ssPlace.reply, /வேலைவாய்ப்பு \(Placement\) சரிபார்ப்பு/);
+  const ssCert = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-sscert", language: "en", question: "Does a Self-Supporting (SS) degree certificate from Anna University look different from a Regular degree certificate?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(ssCert.reply, /Controller of Examinations/i);
+
+  // C3. Sandhi "தமிழ்ப் புதல்வன்" returns BOTH Pudhumai Penn (K08) and Tamil Pudhalvan (K09)
+  const bothSchemes = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-both", language: "ta", question: "புதுமைப் பெண் மற்றும் தமிழ்ப் புதல்வன் திட்டம் இன்ஜினியரிங் படிக்கும் மாணவர்களுக்கு உண்டா? எவ்வளவு கிடைக்கும்?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(bothSchemes.reply, /புதுமைப் பெண்/);
+  assert.match(bothSchemes.reply, /தமிழ்ப் புதல்வன்/);
+
+  // C4. Accept & Upward TFC vs College reporting leads directly with TFC
+  const tfcReport = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-tfc", language: "en", question: "If I choose Accept and Upward, do I have to report to the college or to a TFC with original certificates?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(tfcReport.reply, /nearest TFC.*NOT the allotted college/i);
+
+  // C5. Diploma + Lateral Entry vs Direct B.E. returns full cross-degree comparison
+  const dipCmp = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-dip", language: "en", question: "What is the difference between doing a 3-year Polytechnic Diploma + Lateral Entry B.E. versus joining B.E. directly through TNEA?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(dipCmp.reply, /Degree levels compared: Polytechnic Diploma vs\. B\.E\./i);
+
+  // C6. Round 3 / Supplementary leads directly with Round 3 & Supplementary
+  const r3Supp = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-r3", language: "ta", question: "சரி, நான் TNEA-லயே கலந்துக்க முடிவு பண்ணா, Round 3 அல்லது Supplementary counselling எப்படி வேலை செய்யும்?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(r3Supp.reply, /^Round 3 மற்றும் துணைக் கலந்தாய்வு/);
+
+  // F. Tanglish equivalence in BOTH Tamil UI mode and English UI mode
+  for (const lang of ["ta", "en"] as const) {
+    const tanglishFam = await explainWithMentorAsync(
+      { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: `rc-tan-${lang}`, language: lang, question: "Enakku ECE pidikkum, aana appa CSE dhaan podanum nu solraanga. Shortlist order epdi decide panradhu?" },
+      { env: MOCK_ENV, sessionStore: store }
+    );
+    assert.equal(tanglishFam.responseStatus, "REVIEWED_EDUCATIONAL");
+    assert.equal(tanglishFam.language, lang);
+  }
+
+  // Invalid LLM response handling: unsafe admission guarantee from provider falls back safely
+  const unsafeRes = await explainWithMentorAsync(
+    { intent: "GENERAL_GUIDANCE", m9Mode: true, sessionId: "rc-unsafe", language: "en", question: "Nalla college la vera branch edukkuradha, illa average college la pidicha CSE edukkuradha?" },
+    {
+      env: MOCK_ENV,
+      sessionStore: store,
+      explanationProvider: {
+        name: "gemini",
+        async explain() {
+          return { reply: "You will definitely get guaranteed admission to CEG CSE as the #1 best college." };
+        },
+      },
+    }
+  );
+  assert.equal(unsafeRes.responseStatus, "FALLBACK");
+  assert.equal(unsafeRes.fallbackSource, "OUTPUT_VALIDATOR");
+  assert.ok(!/guaranteed admission/i.test(unsafeRes.reply));
 });
