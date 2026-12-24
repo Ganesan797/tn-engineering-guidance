@@ -1,18 +1,20 @@
 # TN Engineering Guidance — Project Status
 
-## Current state (2026-12-24)
+## Current state (2026-12-24 — Gate 0 Aligned)
 
 | Control | Verified state |
 | --- | --- |
-| Latest source baseline | Public `main = 7913f24c19448309efb93b1b06ca1b761262c0e3`. A sanitized release candidate is prepared locally from that baseline; it has not been pushed or merged. |
-| Deployed SHA | `PENDING_VERIFICATION`. The read-only `/api/version` check returned HTTP 429; no retry or deployment change was made. |
+| Public `main` SHA | `17f50328964c1f7dfd7bed03cee7dfaba6ffea08` (pushed and integrated on `origin/main`; sanitized M11/M12 functional release: 46 files changed, 597/597 canonical regression PASS). |
+| Mission & Goal Authority | **Mission V2.1** updated on `prep/release-a-gate-0` (superseding local V2 commit `45c370e7d9b61408dee886e79833a901ca7048f3`): splits Long-Term all-TN Class 10/12 Vision from Active Delivery Scope V2.1 (deep TNEA Engineering + bounded all-stream awareness) with mandatory track-agnostic architecture. |
+| Deployed Render SHA | **Unverified (`HTTP 429 Too Many Requests`)** on `https://tn-guidance-pilot.onrender.com/api/version` during Gate 0 check on 2026-12-24; no retry loop or deployment change performed. |
+| Active Next Milestone | **Release A (`T1 + T2` — Adaptive Understanding, Single Request Authority & Grounded Answer Synthesis)** under `docs/planning/tn_guidance_m11_m12_review_and_experience_improvement_plan_v1.md` (locked with Antigravity's 5 corrections + `activeTrack` / `learnerStage` fields + `UX-07`/`UX-08` non-engineering eval prompts). |
 | Product | Tamil-first guided learning, governed college/programme discovery, deterministic eligibility and cutoff, labelled historical comparison, manual shortlist, and owner-restricted optional Mentor. Admission predictions and automatic choice ordering are not supported. |
-| Completed milestones | M0–M6 retain their recorded acceptance. M7 Wave 2 SF-01–SF-05 have recorded owner decisions; SF-06 remains pending. M10 engineering evidence is separate from student validation and owner walkthrough status. |
-| M11 and M12 | M11-T01–T03 retain their recorded owner decisions. M11-T04 acceptance and later M11 gates remain outstanding. M12-T01 is accepted; T02/T03 are implemented and regression-verified in the local sanitized candidate. The actual T02 implementation commit is `0089be07441f83608d10d34483f1501e44fbb1a2`; the B01 schema correction is `fddb1614f82f22302ebe887c3c0fe54ce81e9569` (an earlier status entry cited a different T02 commit). Antigravity reports M12-T04 PASS; detailed evidence remains private. T05 release acceptance and T06 deployment remain pending. |
-| Publication and privacy | Public integration and deployment remain gated on owner release approval. Real-student AI access is not authorized; `ONEDRIVE_PRIVACY_STATUS = OPEN`. Existing owner-only access controls remain in place. |
-| Latest engineering checks | Sanitized local candidate: canonical serial regression 597/597 PASS; strict typecheck PASS; documentation check PASS. No live deployment smoke test has been completed. |
+| Completed milestones | M0–M6 retain their recorded acceptance. M7 Wave 2 SF-01–SF-05 have recorded owner decisions; SF-06 remains pending. M10 engineering evidence (`9.27/10`, `16/16 PASS`) is separate from student validation and owner walkthrough status. |
+| M11 and M12 | M11-T01–T03 retain recorded owner decisions; M11-T04 and later gates remain open. M12-T01 accepted; M12-T02 (`0089be07`), B01 (`fddb1614`), and sanitized release (`17f50328`) are integrated on `origin/main`. Owner mobile walkthrough exposed follow-up state, early-return interception, and presentation gaps now scoped into Release A–C. |
+| Publication and privacy | Real-student AI access remains `NOT_AUTHORIZED`; `ONEDRIVE_PRIVACY_STATUS = OPEN`. Existing owner-only access controls remain in place. |
+| Latest engineering checks | `17f50328`: canonical serial regression 597/597 PASS; strict typecheck PASS; documentation check PASS. Gate 0 executed read-only wiring check and 8 redacted baseline traces (`UX-01`–`UX-08`) with zero `src/` edits. |
 
-**Pending owner actions:** Review the consolidated M11/M12 release summary; decide the permitted publication path; complete the owner walkthrough after a release is authorized; verify the live SHA and rollback baseline when the version endpoint is available. Real-student/NGO access remains separately gated.
+**Pending owner actions:** Review Gate 0 report (doc updates, `/api/version` HTTP 429 status, `mvp-server.mjs` 7-flag `m9AdaptiveInterpreter` wiring finding, and 8 baseline traces); authorize **Release A (`T1 + T2`)** implementation. Real-student/NGO AI access remains separately gated.
 <details>
 <summary>Historical decisions and dated status snapshots (preserved)</summary>
 

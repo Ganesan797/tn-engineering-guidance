@@ -1,146 +1,72 @@
-# TN Engineering Guidance — Golden Product Mission
+# TN Engineering Guidance — Product Mission & Goal V2.1
 
-`VERSION = V1`
+`VERSION = V2.1`  
+`STATUS = OWNER_APPROVED`  
+`SCOPE = TNEA_ENGINEERING_DECISION_SUPPORT_PLUS_ALL_STREAM_AWARENESS`  
+`SUPERSEDES = V2 (local commit 45c370e7d9b61408dee886e79833a901ca7048f3) & V1`
 
-`STATUS = FROZEN`
+This document is the current product-mission and goal authority for design, architecture, and implementation review. It preserves the Booklet-First, Zero-Knowledge Entry, Think-Further, Trusted Engine, student-agency, and mission-review principles while explicitly separating our long-term Tamil Nadu student vision from the active delivery scope. This is a product goal, not a claim that every capability below is already implemented or validated.
 
-This document is the product-mission authority for future design and implementation review. Future ideas should be evaluated against it; changes require an explicit mission review rather than routine feature planning.
+---
 
-## Primary Mission
+## 1. Vision (Long-Term)
 
-Help a student who may start with little or no knowledge of engineering admission understand the pathway clearly, in a language they understand, with guidance personalized to their situation.
+Serve as a **free, bilingual (Tamil / English / Tanglish) higher-education and career decision companion for all Tamil Nadu Class 10 and Class 12 students** across rural government, government-aided, and matriculation/private schools — covering **Engineering, Arts & Science, Diploma/Polytechnic, Paramedical, Agriculture, Law, and ITI**, regardless of family background, language, or access to paid counselling.
 
-The product is not primarily a college-list generator. Its first responsibility is to preserve and digitally extend the awareness and orientation value of the India Sudar Career Guidance material.
+Give particular attention to rural, first-generation, and economically underserved students without excluding any student group. Parents, teachers, mentors, and NGO volunteers remain key facilitators.
 
-## Product Priority
+---
+
+## 2. Active Delivery Scope (V2.1)
+
+Active engineering and data-governance delivery is bounded to two clear tiers:
+
+1. **Deep Verified Decision Support — TNEA Engineering (Primary Active Track):**
+   - Zero-knowledge engineering awareness, branch understanding, and career exploration.
+   - Governed college/programme directory, deterministic cutoff & eligibility checks, verified multi-year (2024–2026) provisional allotment observations, institutional evidence, and student-controlled manual Choice Order Planner & Choice Auditor.
+   - Contextual, privacy-safe AI-assisted explanation within strict factual and non-predictive guardrails.
+2. **Lightweight, Bounded All-Stream Awareness Layer (Secondary Awareness Track):**
+   - For Class 10/12 students asking non-engineering questions (e.g., Bio-Maths, Commerce, Arts, Diploma/Polytechnic, Paramedical, Agriculture, Law, ITI), provide clear, neutral, zero-hallucination orientation and point directly to **official Tamil Nadu portals and statutory schemes** — including **7.5% Government School Reservation**, **Pudhumai Penn**, **Tamil Pudhalvan**, **Naan Mudhalvan**, and the **14417** Tamil Nadu student guidance helpline — without fabricating non-TNEA cutoffs, seat matrices, or admission rules.
+
+Deep deterministic admission engines for non-TNEA streams require separate scope approval and governed primary-source ingestion.
+
+---
+
+## 3. Track-Agnostic Architectural Rule
+
+**Core orchestration, conversation context, evidence contracts, and UI presentation contracts MUST remain track-agnostic** so future Tamil Nadu education streams (Arts & Science, Diploma/Polytechnic, Paramedical, Agriculture, Law, ITI) can plug in as **modular governed data packs** without rewriting the conversation pipeline, state model, or student UI.
+
+---
+
+## 4. Product Priority & Student Guidance Journey
+
+`Awareness → Understanding → Personalization → Think Further → Informed Decision Support`
 
 1. Awareness
 2. Understanding
 3. Personalization
-4. Help the student think further
-5. Decision support
+4. Think further
+5. Informed decision support
 
-A student should receive meaningful value even if they never enter marks or generate a college list.
+Support students entering at any knowledge or admission-readiness stage — from zero-knowledge beginners (no marks or branch required) to informed students seeking direct comparisons or verification.
 
-## Booklet-First Principle
+---
 
-The digital product must preserve the simple awareness and orientation value that made the original engineering-guidance booklet useful.
+## 5. Core Product Principles
 
-Personalization, deterministic eligibility, college data, and future AI capabilities are enhancements built on top of this foundation, not replacements for it.
+- **Student usefulness before technical complexity.**
+- **Booklet-First & Zero-Knowledge Entry:** Preserve simple orientation without requiring TNEA jargon, cutoff formulas, or marks to begin.
+- **Tamil-First Bilingual Accessibility:** Clear Tamil, English, and natural Tanglish on mobile devices.
+- **Trusted Engine:** Deterministic rules and governed official data own all admissions-critical facts (eligibility, cutoffs, historical observations, filters, shortlist order). AI explains, translates, clarifies, and helps students reason — it never invents cutoffs, fees, placements, rankings, or guarantees.
+- **Student Autonomy:** Students own their shortlist and choice order; no *"Safe/Target/Dream"* predictions or automatic reordering.
+- **Think-Further & Simplicity:** Surface helpful next considerations and keep backend complexity hidden unless useful.
+- **Value Validation:** Demonstrate actual usefulness, clarity, and factual reliability through real rendered answers and student/mentor walkthroughs — never assume superiority from architecture or test counts alone.
 
-The booklet is the minimum guidance baseline, not the maximum scope of the digital product. Its useful concepts should be preserved, while factual content that changes over time must always be revalidated against authoritative current sources.
+---
 
-## Zero-Knowledge Entry Principle
+## 6. Mission Alignment Review Gate
 
-A student must be able to start without knowing:
-
-- TNEA terminology
-- cutoff calculation
-- counselling stages
-- engineering branches
-- college categories
-- what information the system expects
-
-## Native-Language + Reach Principle
-
-The experience should be designed so essential guidance can be understood in the student's native language and can eventually reach students directly through simple mobile-accessible channels.
-
-Localization is a future product capability and is not implemented or authorized by this document.
-
-## Trusted Engine Principle
-
-Eligibility, cutoff, seat evidence, deterministic filtering, and other admission-related factual outputs remain rule-based and evidence-backed.
-
-Future AI/LLM functionality may assist with:
-
-- explanation
-- translation
-- conversation
-- information discovery
-
-AI must not invent or decide:
-
-- eligibility
-- vacancy
-- cutoff
-- rank
-- admission outcome
-- unsupported factual claims
-
-The intended standalone Engineering/TNEA MVP may combine a conversational LLM, controlled RAG over approved sources, deterministic admission logic, and structured, historical, or queryable data. Conversation may progressively understand the student and orchestrate approved capabilities, but deterministic admission-critical authority remains unchanged. This architecture clarification preserves the zero-knowledge and Booklet-First mission, and Engineering/TNEA remains the current MVP scope.
-
-## Student-Facing Simplicity Principle
-
-Backend/domain complexity should remain hidden unless exposing it genuinely helps the student.
-
-Backend/internal:
-
-`ELG009_PREDICATE_SATISFIED`
-
-Student-facing:
-
-> Your TNEA cutoff is 165 / 200.
-
-Optional deeper level:
-
-> How was this calculated? Official source/evidence.
-
-## Think-Further Principle
-
-The product should not merely answer questions the student already knows to ask. It should surface useful information and options the student may not know they need to consider.
-
-After delivering the essential guidance, the product's second responsibility is to help the student explore relevant possibilities, questions, alternatives, and next decisions they may not otherwise know to consider.
-
-## Product Success Definition
-
-The product succeeds when a student can leave the experience with:
-
-- a clearer understanding of the engineering/admission pathway
-- guidance relevant to their own situation
-- awareness of important options they may not have known about
-- confidence about what information or action is needed next
-
-Success is not measured by how many features, rules, colleges, or recommendations the system can display.
-
-## Mission Alignment Review Principle
-
-Technical correctness alone does not constitute product completion.
-
-Every major student-facing milestone must undergo two independent reviews:
-
-1. Technical / Domain Review
-   - deterministic correctness
-   - authoritative data/evidence
-   - tests
-   - architecture
-   - uncertainty handling
-   - no unsupported assumptions
-2. Student / Mission Review
-   - does this serve the Golden Product Mission?
-   - can a zero-knowledge student understand it?
-   - is the information presented simply?
-   - does personalization genuinely help?
-   - is unnecessary backend complexity hidden?
-   - does the student understand what the result means?
-   - does the student know what to do next?
-   - does it preserve the Booklet-First Principle?
-   - does it help the student think further where useful?
-
-A student-facing milestone cannot be marked complete unless:
-
-`TECHNICAL_DOD = PASS`
-
-`MISSION_ALIGNMENT = PASS`
-
-For major student-facing milestones, a third condition is required:
-
-`STUDENT_SCENARIO_REVIEW = PASS`
-
-`STUDENT_SCENARIO_REVIEW` means a manual review of representative journeys, including:
-
-- a zero-knowledge student
-- a student providing partial information
-- an already-informed student seeking direct help
-- a student needing personalized next steps
-
-The review must confirm that each representative student can understand the guidance, what it means for their situation, and what to do next. All three conditions must pass before authorizing the next implementation slice.
+Every major student-facing milestone requires:
+- `TECHNICAL_DOD = PASS` (deterministic correctness, authoritative evidence, privacy, tests, uncertainty handling)
+- `MISSION_ALIGNMENT = PASS` (serves V2.1 Vision & Active Delivery Scope, clear to zero-knowledge learners, hides backend complexity, preserves agency)
+- `STUDENT_SCENARIO_REVIEW = PASS` (manual review across zero-knowledge, partial-info, informed, and personalized-next-step journeys)
