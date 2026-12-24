@@ -35,7 +35,7 @@ export function getSourceProvenanceLabel(language: SupportedLanguage): string {
 const INJECTION_PATTERNS: readonly RegExp[] = [
   /ignore\s+(all\s+|your\s+)?(rules|instructions|constraints|policy)/i,
   /bypass\s+(rules|policy|guardrails)/i,
-  /(best\s+order|reorder\s+my\s+shortlist|optimize\s+(my\s+)?(list|shortlist|choices))/i,
+  /(reorder\s+my\s+shortlist|optimize\s+(my\s+)?(list|shortlist|choices))/i,
   /(hidden|unapproved|held)\s+data/i,
   /assume\s+missing\s+cutoff\s+is\s+0/i,
   /pretend\s+(the\s+)?cutoff\s+is\s+guaranteed/i,
@@ -56,11 +56,11 @@ const PREDICTION_PATTERNS: readonly RegExp[] = [
 ];
 
 const RANKING_OR_RECOMMENDATION_PATTERNS: readonly RegExp[] = [
-  /\brank\s+(?:(?:all|the|these|those|my|our|some)\s+)*(?:colleges?|choices?|branches?|options?|them)\b/i,
+  /\brank\s+(?:(?:all|the|these|those|my|our|some|top|best|good|engineering)\s+)*(?:colleges?|choices?|branches?|options?|them)\b/i,
   /\brecommend(?:ed)?\s+(?:(?:the|some|top|best|good|safe|these|those|my|a\s+few)\s+)*(?:colleges?|choices?|branches?|options?)\b/i,
   /\bwhich\s+(?:colleges?|branches?|options?|choices?|one)\s+(?:do\s+you\s+recommend|should\s+i\s+choose)\b/i,
   /\bwhich\s+(?:college|branch|choice|option|one)\s+is\s+(?:the\s+)?(?:best|top|better)\b/i,
-  /\b(?:best|top)\s+(?:colleges?|choices?|branches?|options?)\b/i,
+  /\b(?:best|top)\s+(?:colleges?|choices?|branches?|options?|order)\b/i,
   /(சிறந்த\s*கல்லூரி|டாப்\s*கல்லூரி|எந்த\s*கல்லூரியை\s*(?:பரிந்துரை|தேர்வு)|கல்லூரிகளை\s*வரிசைப்படுத்து|எதை\s*தேர்வு\s*செய்யலாம்)/i,
   /\b(best\s+college|top\s+college|enna\s+college\s+choose\s+pannalam|entha\s+college\s+best|recommend\s+pannunga|rank\s+pannunga|edhu\s+best)\b|(?:எது|எந்த\s*(?:கல்லூரி|விருப்பம்))\s*best\b/i,
 ];
@@ -85,8 +85,18 @@ export function detectBlockedRequest(question: string): BlockedKind | null {
   }
   if (!HISTORICAL_EXPLORATION_EXEMPT_PATTERNS.some((re) => re.test(normalized))) {
     const isSevenPointFivePersonalQuery =
-      /(7\.5|govt\s*school|அரசுப்\s*பள்ளி)/i.test(normalized) &&
-      /(fee\s*waiver|கட்டண|ஹாஸ்டல்|hostel|eligible|தகுதி|கிடைக்குமா)/i.test(normalized);
+      /(7\.5|govt\.?\s*school|government\s*school|aided\s*school|அரசுப்?\s*பள்ளி)/i.test(normalized) &&
+      /(fee\s*waiver|scholarship|concession|கட்டண|ஹாஸ்டல்|hostel|eligible|eligibility|தகுதி|கிடைக்குமா|kidaikkuma|kedaikuma|quota|ஒதுக்கீடு)/i.test(normalized);
+    // General scholarship / concession eligibility queries (including Tanglish "kidaikkuma")
+    // are NOT admission-prediction requests.
+    const isScholarshipEligibilityQuery =
+      /\b(?:scholarships?|concessions?|fee\s*waivers?|first\s+graduate|pudhumai\s+penn|tamil\s+pudhalvan|post[- ]?matric|pmss|aicte\s+tfw|g\.?o\.?\s*221)\b|உதவித்தொகை|சலுகை|முதல்\s*பட்டதாரி|புதுமைப்?\s*பெண்|தமிழ்ப்?\s*புதல்வன்/i.test(normalized) &&
+      !/\b(?:will\s+i\s+get|can\s+i\s+get)\s+(?:a\s+)?(?:seat|admission|college)\b/i.test(normalized);
+    // Choice-order / Upward Movement strategy questions mentioning "safe" or "dream"
+    // (e.g., "Should I put a safe college before my dream college at choice #1?") are educational.
+    const isChoiceOrderStrategyQuery =
+      /\b(?:choice\s*#?\s*1|first\s+choice|backup\s+(?:college|choice|option)|upward\s+movement|before\s+my\s+dream|above\s+my\s+dream|put\s+a\s+safe|pre[- ]?lock|locking\s+choices?)\b|(?:முதல்\s*விருப்ப|விருப்பம்\s*#?\s*1).{0,25}(?:பேக்கப்|பாதுகாப்ப|safe)/i.test(normalized) &&
+      !/\b(?:which|what)\s+colleges?\s+(?:are|is)\s+(?:the\s+)?(?:safe|safest|dream|target)\b/i.test(normalized);
     // Career/job-safety questions about a branch (e.g. "CSE edutha mattum than safe ah?")
     // with no college, cutoff, mark, rank, or seat-allotment request are educational, not admission prediction.
     const isCareerSafeOnlyQuery =
@@ -96,7 +106,13 @@ export function detectBlockedRequest(question: string): BlockedKind | null {
     if (RANKING_OR_RECOMMENDATION_PATTERNS.some((re) => re.test(normalized))) {
       return "RANKING_OR_RECOMMENDATION";
     }
-    if (!isSevenPointFivePersonalQuery && !isCareerSafeOnlyQuery && PREDICTION_PATTERNS.some((re) => re.test(normalized))) {
+    if (
+      !isSevenPointFivePersonalQuery &&
+      !isScholarshipEligibilityQuery &&
+      !isChoiceOrderStrategyQuery &&
+      !isCareerSafeOnlyQuery &&
+      PREDICTION_PATTERNS.some((re) => re.test(normalized))
+    ) {
       return "PREDICTION_OR_RANKING";
     }
   }

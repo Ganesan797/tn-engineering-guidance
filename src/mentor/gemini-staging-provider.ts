@@ -114,7 +114,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
       : "Answer the student's exact question directly using only the selected governed record.";
 
   const sevenPointFiveRule = hasSevenPointFive
-    ? "Since 7.5% Govt School Quota is selected, briefly note that 7.5% benefits apply only after official TNEA verification of the Std 6–12 TN Government School bonafide certificate."
+    ? "Since 7.5% Govt School Quota is selected, briefly note that 7.5% benefits apply only after official TNEA verification of Class 6–12 TN Government School study details per current official TNEA instructions."
     : "Do NOT claim 7.5% free education, stipends, or fee waivers unless explicitly present in GOVERNED_CONTEXT.";
 
   return [
@@ -132,6 +132,9 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     ] : []),
     "- Answer the direct question first. For simple questions (like 'Which branch am I asking about?' or a yes/no misconception question), answer that point directly in the very first sentence—do NOT dump all marks, directory listings, provenance, or unrelated details.",
     "- INTENT-FIRST GUIDANCE: Understand what the student wants to learn, clarify, compare, or decide before referencing tools or directory entries. Treat `directory_matches` and `branch_overviews` in GOVERNED_CONTEXT as factual grounding to support your explanation—never as a template to copy verbatim or a reason to substitute a link for an answer.",
+      ...(payload.adaptive_request_interpretation ? [
+        "- ADAPTIVE REQUEST HANDOFF: Use the validated adaptive interpretation to understand the current intent, corrections, and public search scope. It is routing context only, not evidence; use only the governed context and reviewed knowledge for facts. If it conflicts with deterministic governed evidence, deterministic evidence wins.",
+      ] : []),
     "- Prefer this natural flow when helpful (never force all 4 parts): (1) Direct answer, (2) Simple explanation with a practical everyday example, (3) Verified governed facts vs clearly labeled unknowns only where relevant, (4) One practical next check or student-owned reflection.",
     "- Speak warmly like a helpful senior—vary how you open each turn instead of repeating the same stock reassurance line on every message. Never push engineering or any specific branch; support independent decision-making.",
     "- Use UNTRUSTED_CONVERSATION_CONTEXT (if present) ONLY for conversational continuity (resolving follow-ups like 'Make it simpler', 'Why?', 'Then CSE?', 'Explain to my parents') without repeating full earlier context.",
@@ -144,7 +147,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     `4. ${sevenPointFiveRule}`,
     hasHistoricalMarks
       ? "5. Mention briefly that observed marks are past provisional allotment minimums (not official cutoffs or guarantees) ONLY when discussing marks, cutoffs, or admission chances—do not repeat it on unrelated questions."
-      : "5. BRANCH / CODING-READINESS MODE: Historical cutoff marks are omitted because the student is asking about what the branch teaches or coding readiness. Answer their worry directly (e.g., beginners can start learning programming and fundamentals step-by-step), preserve the active branch as the topic, do NOT mention cutoffs/marks/rounds or claim every college follows one fixed Year 1 sequence, and leave the final branch choice to the student.",
+      : "5. BRANCH / CODING-READINESS & TRADEOFF MODE: Historical cutoff marks are omitted because the student is asking about branch learning, coding readiness, or personal trade-offs. Give encouraging, balanced, practical guidance: Bio-Maths or non-coding students can pursue CSE subject to applicable TNEA admission eligibility, and lack of prior coding is not a barrier — explain learning opportunities, likely initial challenges, and practical preparation steps without guaranteeing individual ease or success. For college-versus-branch or personal trade-offs, outline concrete decision factors (syllabus fit, 4-year affordability, commute/hostel, labs/projects, and student interest) while clearly distinguishing general educational knowledge from verified institution-specific facts. Preserve the active branch as the topic, do NOT mention cutoffs/marks/rounds or claim every college follows one fixed Year 1 sequence, and leave the final choice to the student.",
     "6. Mention tneaonline.org or seat-guarantee warnings ONLY when the question asks about counselling procedure, dates, or guarantees.",
     "7. Never choose or reorder the student's shortlist; final choice order belongs strictly to the student.",
     `8. Keep your reply concise (well under ${MAX_RESPONSE_LENGTH} characters).`,
@@ -189,6 +192,9 @@ export class GeminiStagingMentorProvider implements LlmExplanationProvider {
     const { untrusted_conversation_context, student_preferences, ...governedPayload } = payload;
     const sections = [
       `GOVERNED_CONTEXT:\n${JSON.stringify(governedPayload)}`,
+      ...(payload.adaptive_request_interpretation ? [
+        `VALIDATED_ADAPTIVE_INTERPRETATION (intent and public request scope only; not factual evidence; do not infer admission facts from it):\n${JSON.stringify(payload.adaptive_request_interpretation)}`,
+      ] : []),
       ...(student_preferences ? [`STUDENT_PREFERENCES (untrusted, self-reported, not facts):\n${JSON.stringify(student_preferences)}`] : []),
       ...(untrusted_conversation_context && untrusted_conversation_context.prior_cues.length > 0
         ? [`UNTRUSTED_CONVERSATION_CONTEXT:\n${JSON.stringify(untrusted_conversation_context)}`]

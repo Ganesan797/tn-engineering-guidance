@@ -222,8 +222,9 @@ test("M9 supports zero-knowledge -> branch -> location/type -> cutoff handoff wi
   assert.equal(turn5.route, "DETERMINISTIC");
   assert.equal(turn5.conversationState?.turnCount, 5);
   const snap = store.m9Snapshot("handoff-ta");
-  assert.ok(!JSON.stringify(snap).includes("198"), "Raw cutoff must not be stored in session snapshot");
-  assert.ok(!JSON.stringify(snap).includes('"BC"'), "Community must not be stored in session snapshot");
+  const snapNoTs = JSON.stringify(snap, (key, val) => (/^(?:updatedAt|expiresAt|createdAt|lastActivityAt|timestamp)$/.test(key) ? undefined : val));
+  assert.ok(!snapNoTs.includes("198"), "Raw cutoff must not be stored in session snapshot");
+  assert.ok(!snapNoTs.includes('"BC"'), "Community must not be stored in session snapshot");
   const t5Actions = (turn5.suggestedActions ?? []).filter((a) => a.actionKind === "REQUEST_FILTER_VIEW");
   assert.equal(t5Actions.length, 3);
   assert.equal(t5Actions[0].payload.mode, "POST_COMPARISON");
@@ -567,7 +568,9 @@ test("M9 effective request operations replace, clear and keep filters without pe
   const snap = resetStore.m9Snapshot("privacy-ops");
   assert.equal(snap?.preferences?.community, undefined);
   assert.equal(snap?.preferences?.cutoff, undefined);
-  assert.ok(!JSON.stringify(snap).includes("198"));
+  assert.ok(
+    !JSON.stringify(snap, (key, val) => (/^(?:updatedAt|expiresAt|createdAt|lastActivityAt|timestamp)$/.test(key) ? undefined : val)).includes("198")
+  );
 });
 
 test("M9 server routing applies the resolved request to actions and clarifies ambiguous corrections without Gemini", async () => {

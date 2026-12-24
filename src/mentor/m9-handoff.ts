@@ -6,10 +6,17 @@ import {
   matchesCollegeTypeFilter,
 } from "../m5/cohort-metadata.ts";
 import { compareOffering } from "../m5/comparison-engine.ts";
-import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
+import { HISTORICAL_OBSERVATIONS, HistoricalRepository } from "../m5/historical-data.ts";
+import {
+  extractExplicitVariantProgrammeCodes,
+  extractRequestedRounds,
+  extractRequestedYears,
+  formatGovernedHistoricalReply,
+  retrieveGovernedHistoricalRecords,
+} from "./governed-admission-retrieval.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
-import type { CommunityCategory } from "../m5/types.ts";
+import type { CommunityCategory, QuotaStream } from "../m5/types.ts";
 import type {
   M9ApprovedBranchOverview,
   M9DirectoryCollegeSummary,
@@ -61,24 +68,24 @@ const GOVERNED_PROGRAMME_NAMES = (() => {
 
 const DISTRICT_PATTERNS: readonly { district: string; taLabel: string; pattern: RegExp }[] = [
   { district: "Chennai", taLabel: "சென்னை", pattern: /\b(?:chennai|madras)\b|சென்னை/i },
-  { district: "Coimbatore", taLabel: "கோவை", pattern: /\b(?:coimbatore|kovai|cbe)\b|கோவை|கோயம்புத்தூர்/i },
+  { district: "Coimbatore", taLabel: "கோவை", pattern: /\b(?:coimbatore|kovai|cbe)\b|கோவை|கோயம்புத்தூர(?:்|ில்|ுக்கு|ில)?/i },
   { district: "Madurai", taLabel: "மதுரை", pattern: /\bmadurai\b|மதுரை/i },
   { district: "Tiruchirappalli", taLabel: "திருச்சி", pattern: /\b(?:tiruchirappalli|trichy)\b|திருச்சி/i },
-  { district: "Salem", taLabel: "சேலம்", pattern: /\bsalem\b|சேலம்/i },
-  { district: "Erode", taLabel: "ஈரோடு", pattern: /\berode\b|ஈரோடு/i },
-  { district: "Vellore", taLabel: "வேலூர்", pattern: /\bvellore\b|வேலூர்/i },
-  { district: "Thanjavur", taLabel: "தஞ்சாவூர்", pattern: /\bthanjavur\b|தஞ்சாவூர்/i },
+  { district: "Salem", taLabel: "சேலம்", pattern: /\bsalem\b|சேல(?:ம்|த்தில்|த்திற்கு|த்த)/i },
+  { district: "Erode", taLabel: "ஈரோடு", pattern: /\berode\b|ஈரோ(?:டு|ட்டில்|ட்ட)/i },
+  { district: "Vellore", taLabel: "வேலூர்", pattern: /\bvellore\b|வேலூர(?:்|ில்|ுக்கு)?/i },
+  { district: "Thanjavur", taLabel: "தஞ்சாவூர்", pattern: /\bthanjavur\b|தஞ்சாவூர(?:்|ில்|ுக்கு)?/i },
   { district: "Tirunelveli", taLabel: "திருநெல்வேலி", pattern: /\b(?:tirunelveli|nellai)\b|திருநெல்வேலி/i },
-  { district: "Kanchipuram", taLabel: "காஞ்சிபுரம்", pattern: /\b(?:kanchipuram|kancheepuram)\b|காஞ்சிபுரம்/i },
-  { district: "Chengalpattu", taLabel: "செங்கல்பட்டு", pattern: /\bchengalpattu\b|செங்கல்பட்டு/i },
-  { district: "Dindigul", taLabel: "திண்டுக்கல்", pattern: /\bdindigul\b|திண்டுக்கல்/i },
-  { district: "Namakkal", taLabel: "நாமக்கல்", pattern: /\bnamakkal\b|நாமக்கல்/i },
-  { district: "Villupuram", taLabel: "விழுப்புரம்", pattern: /\b(?:viluppuram|villupuram)\b|விழுப்புரம்/i },
+  { district: "Kanchipuram", taLabel: "காஞ்சிபுரம்", pattern: /\b(?:kanchipuram|kancheepuram)\b|காஞ்சிபுர(?:ம்|த்தில்|த்த)/i },
+  { district: "Chengalpattu", taLabel: "செங்கல்பட்டு", pattern: /\bchengalpattu\b|செங்கல்பட்(?:டு|டில்|ட)/i },
+  { district: "Dindigul", taLabel: "திண்டுக்கல்", pattern: /\bdindigul\b|திண்டுக்கல(?:்|லில்|ல)?/i },
+  { district: "Namakkal", taLabel: "நாமக்கல்", pattern: /\bnamakkal\b|நாமக்கல(?:்|லில்|ல)?/i },
+  { district: "Villupuram", taLabel: "விழுப்புரம்", pattern: /\b(?:viluppuram|villupuram)\b|விழுப்புர(?:ம்|த்தில்|த்த)/i },
   { district: "Thoothukudi", taLabel: "தூத்துக்குடி", pattern: /\bthoothukudi\b|தூத்துக்குடி/i },
   { district: "Krishnagiri", taLabel: "கிருஷ்ணகிரி", pattern: /\bkrishnagiri\b|கிருஷ்ணகிரி/i },
   { district: "Tiruvannamalai", taLabel: "திருவண்ணாமலை", pattern: /\btiruvannamalai\b|திருவண்ணாமலை/i },
-  { district: "Cuddalore", taLabel: "கடலூர்", pattern: /\bcuddalore\b|கடலூர்/i },
-  { district: "Virudhunagar", taLabel: "விருதுநகர்", pattern: /\bvirudhunagar\b|விருதுநகர்/i },
+  { district: "Cuddalore", taLabel: "கடலூர்", pattern: /\bcuddalore\b|கடலூர(?:்|ில்|ுக்கு)?/i },
+  { district: "Virudhunagar", taLabel: "விருதுநகர்", pattern: /\bvirudhunagar\b|விருதுநகர(?:்|ில்|ுக்கு)?/i },
   { district: "Kanniyakumari", taLabel: "கன்னியாகுமரி", pattern: /\b(?:kanniyakumari|kanyakumari)\b|கன்னியாகுமரி/i },
 ];
 
@@ -208,6 +215,44 @@ export function detectM9NamedCollegeCodes(question: string): string[] {
   return [...new Set(findM9NamedCollegeMatches(question).map((candidate) => candidate.code))];
 }
 
+/**
+ * Resolve explicit canonical college codes (names, aliases, contextual 1–4 digit codes,
+ * or standalone 4-digit codes present in COHORT_300_METADATA) without treating admission
+ * years (2020–2035), marks/cutoffs, rupees, or ranks as college identities.
+ */
+export function detectM9ExplicitCollegeCodes(question: string): string[] {
+  const found = new Set(detectM9NamedCollegeCodes(question));
+  const normalized = toNormalizedMentorText(question);
+  // Require explicit college/code cue (never bare "TNEA 2025", which is an admission year).
+  // Use Unicode-aware boundaries so Tamil prefixes ("கல்லூரி 2", "குறியீடு 4") match reliably.
+  const contextualRe = /(?:^|[^\p{L}\p{N}])(?:college|code|tnea\s+code|clg|கல்லூரி|குறியீடு)\s*(?:code\s*)?#?\s*(\d{1,4})(?=$|[^\p{L}\p{N}])|\(\s*(\d{1,4})\s*\)/giu;
+  let m: RegExpExecArray | null;
+  while ((m = contextualRe.exec(normalized)) !== null) {
+    const code = m[1] ?? m[2];
+    if (!code) continue;
+    const isParenOnly = m[1] === undefined;
+    const hasExplicitCodeWord = /\b(?:code|tnea\s+code)\b|குறியீடு|#/i.test(m[0]);
+    const beforeMatch = normalized.slice(Math.max(0, m.index - 24), m.index);
+    const isCategoryPlusYear =
+      !hasExplicitCodeWord &&
+      /\b(?:government|govt\.?|aided|private|self[- ]?financing|sfc|engineering)\s*$/i.test(beforeMatch);
+    if ((isParenOnly || isCategoryPlusYear) && /^20[23]\d$/.test(code)) continue;
+    if (COHORT_300_METADATA[code]) found.add(code);
+  }
+  const standaloneRe = /(?<![\d.,₹%])(\d{4})(?![\d.,%])/g;
+  while ((m = standaloneRe.exec(normalized)) !== null) {
+    const code = m[1]!;
+    const num = Number(code);
+    if (num >= 2020 && num <= 2035) continue;
+    const before = normalized.slice(Math.max(0, m.index - 12), m.index);
+    const after = normalized.slice(m.index + code.length, m.index + code.length + 12);
+    if (/\b(?:rs\.?|inr|rupees?|rank|seats?|tnea)\s*$/i.test(before)) continue;
+    if (/^\s*(?:rank|rupees?|rs\.?|\/-|marks?|seats?)\b/i.test(after)) continue;
+    if (COHORT_300_METADATA[code]) found.add(code);
+  }
+  return [...found];
+}
+
 /** Finds exact meaningful programme-name mentions from governed listings. */
 export function detectM9ExplicitProgrammeCodes(question: string): string[] {
   const questionTokens = new Set((toNormalizedMentorText(question).toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []));
@@ -267,6 +312,7 @@ function isNegatedOccurrence(question: string, index: number, length: number): b
   const prefix = question.slice(0, index);
   const boundary = Math.max(
     prefix.lastIndexOf(";"), prefix.lastIndexOf(","), prefix.lastIndexOf("."), prefix.lastIndexOf("!"), prefix.lastIndexOf("?"),
+    prefix.lastIndexOf("—"), prefix.lastIndexOf("–"), prefix.lastIndexOf(" - "),
     ...[" but ", " however ", " instead ", " ஆனால் "].map((part) => prefix.toLowerCase().lastIndexOf(part))
   );
   let before = prefix.slice(boundary + 1);
@@ -284,7 +330,7 @@ function isNegatedOccurrence(question: string, index: number, length: number): b
 
 function stripSchoolHistoryMentions(question: string): string {
   return question.replace(
-    /(?:private|govt\.?|government|aided|self[- ]?financing)\s*schools?|(?:அரசுப்?|தனியார்|உதவி\s*பெறும்)\s*பள்ளி(?:கள்|யில்|களில்)?/gi,
+    /(?:govt\.?\s*aided|government[- ]aided|private|govt\.?|government|aided|self[- ]?financing|tamil[- ]medium)\s*schools?(?:-(?:ku|la|le|oda))?|(?:arasu|arase|thaniyaar|thaniyar)\s*palli(?:-(?:ku|la))?|(?:அரசுப்?|தனியார்|உதவி\s*பெறும்|அரசு\s*உதவி\s*பெறும்)\s*பள்ளி(?:கள்|யில்|களில்|க்கு|மாணவ\S*)?/gi,
     " "
   );
 }
@@ -594,7 +640,7 @@ export function detectM9Stage3Handoff(
   const cutoff = isRawSubjectMarksQuery ? (subjectMarks?.computedCutoff ?? null) : extractCutoff(question);
   const community = extractCommunity(question, cutoff !== null);
   const quota = extractQuota(question);
-  const explicitCollegeCodes = detectM9NamedCollegeCodes(question);
+  const explicitCollegeCodes = detectM9ExplicitCollegeCodes(question);
   // A named entity such as "Anna University" is not a request to filter every
   // compared institution to UNIVERSITY type. Extract category filters only
   // from text outside the explicitly named governed institutions.
@@ -742,7 +788,9 @@ function previewCollegeShortName(name: string): string {
  */
 export function buildM9DeterministicCollegePreview(
   signal: M9Stage3HandoffSignal,
-  language: SupportedLanguage
+  language: SupportedLanguage,
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS,
+  options?: { readonly question?: string }
 ): M9DeterministicCollegePreview {
   const ta = language === "ta";
   const hasSearchContext =
@@ -758,6 +806,12 @@ export function buildM9DeterministicCollegePreview(
   const studentCutoff = parsedCutoff !== null && Number.isFinite(parsedCutoff) ? parsedCutoff : null;
   const community = signal.community ?? "OC";
   const quota = signal.quota ?? "GENERAL_ACADEMIC";
+  const qOpt = options?.question?.trim() ?? "";
+  const yearParse = qOpt ? extractRequestedYears(qOpt, repository.getAvailableYears()) : { years: [2026], unsupportedYears: [], explicit: false };
+  const targetYear = yearParse.explicit && yearParse.years.length > 0 ? yearParse.years[yearParse.years.length - 1]! : 2026;
+  const requestedRounds = qOpt ? extractRequestedRounds(qOpt, quota) : quota === "GOVT_SCHOOL_7_5" ? "ALL" : (["ROUND_1"] as const);
+  const explicitSingleRound =
+    Array.isArray(requestedRounds) && requestedRounds.length === 1 ? requestedRounds[0] : null;
   const hasChennaiDistrict = signal.districts.some((d) => d.trim().toLowerCase() === "chennai");
 
   const allowAltPublicForDistrict =
@@ -775,12 +829,15 @@ export function buildM9DeterministicCollegePreview(
     readonly branchCode: string;
     readonly matchingBranches: readonly string[];
     readonly observedMin: number | null;
+    readonly roundObservations: readonly { readonly round: string; readonly mark: number }[];
   }
 
   const candidates: CandidateRow[] = [];
   let includesChennaiUnivAsGovt = false;
 
   for (const [collegeCode, meta] of Object.entries(COHORT_300_METADATA)) {
+    // GAP-04A: General held-data governance — never expose held institutions in historical previews.
+    if (repository.isCollegeHeld(collegeCode)) continue;
     if (signal.explicitCollegeCodes.length > 0 && !signal.explicitCollegeCodes.includes(collegeCode)) continue;
     if (signal.districts.length > 0 && !signal.districts.some((d) => matchesCollegeDistrictFilter(meta, d, signal.type ?? ""))) {
       continue;
@@ -805,22 +862,50 @@ export function buildM9DeterministicCollegePreview(
       PREVIEW_BRANCH_PRIORITY.find((b) => offered.has(b)) ??
       [...offered][0];
     if (!chosenBranch) continue;
+    if (repository.isOfferingHeld(collegeCode, chosenBranch)) continue;
 
     let observedMin: number | null = null;
+    const roundObservations: { round: string; mark: number }[] = [];
     if (signal.cutoff !== null || signal.community !== null) {
-      const cmp = compareOffering({
-        studentCutoff,
-        year: 2026,
-        stage: "PROVISIONAL_ALLOTMENT",
-        round: "ROUND_1",
-        quota,
-        community,
-        collegeCode,
-        programmeCode: chosenBranch,
-        metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
-      });
-      if ((cmp.status === "AVAILABLE" || cmp.status === "STUDENT_CUTOFF_MISSING") && cmp.historicalMin !== null) {
-        observedMin = cmp.historicalMin;
+      if (quota === "GOVT_SCHOOL_7_5" || (Array.isArray(requestedRounds) && requestedRounds.length > 1) || (qOpt && requestedRounds === "ALL" && /\ball\s+rounds?\b|எல்லா\s*சுற்று/i.test(qOpt))) {
+        // GAP-05: Preserve explicit year and individual rounds without synthetic aggregation.
+        const obsList = repository.getObservationsForOffering({
+          collegeCode,
+          programmeCode: chosenBranch,
+          years: [targetYear],
+          ...(Array.isArray(requestedRounds) ? { rounds: requestedRounds } : {}),
+          quota,
+          community,
+          includeHeld: false,
+        });
+        for (const obs of obsList) {
+          const rTag = obs.round === "ROUND_1" ? "R1" : obs.round === "ROUND_2" ? "R2" : "R3";
+          roundObservations.push({ round: rTag, mark: obs.derivedMinimumMark });
+          if (observedMin === null || obs.derivedMinimumMark < observedMin) {
+            observedMin = obs.derivedMinimumMark;
+          }
+        }
+      } else {
+        const activeRound = explicitSingleRound ?? "ROUND_1";
+        const cmp = compareOffering(
+          {
+            studentCutoff,
+            year: targetYear,
+            stage: "PROVISIONAL_ALLOTMENT",
+            round: activeRound,
+            quota,
+            community,
+            collegeCode,
+            programmeCode: chosenBranch,
+            metricType: "DERIVED_PROVISIONAL_ALLOTMENT_MINIMUM_MARK",
+          },
+          repository
+        );
+        if ((cmp.status === "AVAILABLE" || cmp.status === "STUDENT_CUTOFF_MISSING") && cmp.historicalMin !== null) {
+          observedMin = cmp.historicalMin;
+          const rTag = activeRound === "ROUND_1" ? "R1" : activeRound === "ROUND_2" ? "R2" : "R3";
+          roundObservations.push({ round: rTag, mark: cmp.historicalMin });
+        }
       }
     }
 
@@ -837,6 +922,7 @@ export function buildM9DeterministicCollegePreview(
       branchCode: chosenBranch,
       matchingBranches: signal.branch ? [signal.branch] : [...offered].slice(0, 5),
       observedMin,
+      roundObservations,
     });
   }
 
@@ -906,11 +992,16 @@ export function buildM9DeterministicCollegePreview(
 
   const lines = picked.map((row) => {
     const typeLabel = previewTypeTag(row.metaType, language);
-    if (row.observedMin !== null) {
-      groundedNumbers.add(row.observedMin);
+    if (row.roundObservations.length > 0) {
+      for (const ro of row.roundObservations) groundedNumbers.add(ro.mark);
+      if (quota === "GOVT_SCHOOL_7_5") {
+        const roundStr = row.roundObservations.map((ro) => `${ro.round} ${ro.mark.toFixed(2)}`).join(" · ");
+        return `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: ${targetYear} (7.5%) ${roundStr} (${community})`;
+      }
+      const roundStr = row.roundObservations.map((ro) => `${ro.round} ${ro.mark.toFixed(2)}`).join(" · ");
       return ta
-        ? `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: 2026 R1 ${row.observedMin.toFixed(2)} (${community})`
-        : `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: 2026 R1 min ${row.observedMin.toFixed(2)} (${community})`;
+        ? `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: ${targetYear} ${roundStr} (${community})`
+        : `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.branchCode}: ${targetYear} ${row.roundObservations.length === 1 ? `${row.roundObservations[0]!.round} min ${row.observedMin!.toFixed(2)}` : roundStr} (${community})`;
     }
     return `• ${row.shortName} (${row.code}) [${typeLabel}] — ${row.matchingBranches.slice(0, 3).join(", ")}`;
   });
@@ -945,6 +1036,65 @@ export function buildM9CutoffHandoffReply(
     return ta
       ? `இந்தக் கல்லூரிச் சுருக்கப்பெயர் ஒன்றுக்கு மேற்பட்ட ஆளுகை செய்யப்பட்ட பதிவுகளுடன் பொருந்துகிறது: ${candidates.join("; ")}. எந்தக் கல்லூரி என்று பெயர் அல்லது குறியீட்டுடன் தெரிவிக்கவும். அதன் பிறகு, கட்-ஆஃப் மதிப்பெண்ணையும் சமூகப் பிரிவையும் தனிப்பட்ட ஒப்பீட்டுப் படிவத்தில் உள்ளிட்டு முந்தைய ஒதுக்கீட்டு தரவைப் பார்க்கலாம்; அவை உரையாடலில் சேமிக்கப்படாது.`
       : `That college abbreviation matches multiple governed records: ${candidates.join("; ")}. Tell me the exact college name or code first. Then you can enter your cutoff and community in the private comparison form; those values are not retained in this conversation.`;
+  }
+
+  // M11-T03: Direct governed multi-year, multi-round, dual-variant, held-college, or unpublished-year historical lookup
+  const trimmedQ = question.trim();
+  if (trimmedQ && !signal.isRawSubjectMarksQuery) {
+    const yearParse = extractRequestedYears(trimmedQ);
+    const hasExplicitFutureOnly = yearParse.unsupportedYears.length > 0 && yearParse.years.length === 0;
+    const namedColleges = [...new Set([...signal.explicitCollegeCodes, ...detectM9ExplicitCollegeCodes(trimmedQ)])];
+    const hasHeldCollege = namedColleges.some((c) => HISTORICAL_OBSERVATIONS.isCollegeHeld(c));
+    const asksMultiYearOrRoundOrVariant =
+      yearParse.explicit ||
+      /\b(?:round\s*[123]|r[123]|all\s+rounds?|trend|self[\s-]*supporting|\(ss\)|\bCM\b|\bEM\b)\b|மாற்றம்|2024|2025|2026|2027|சுற்று/i.test(trimmedQ);
+
+    if (hasExplicitFutureOnly || hasHeldCollege || (namedColleges.length > 0 && asksMultiYearOrRoundOrVariant)) {
+      const quota: QuotaStream = signal.quota ?? "GENERAL_ACADEMIC";
+      const rounds = extractRequestedRounds(trimmedQ, quota);
+      const communities = signal.community ? [signal.community] : [];
+      const progCodes = new Set<string>();
+      let ambiguousVariantNote = false;
+      for (const cCode of namedColleges) {
+        const res = extractExplicitVariantProgrammeCodes(trimmedQ, cCode, signal.branch);
+        for (const p of res.codes) progCodes.add(p);
+        if (res.ambiguousVariant) ambiguousVariantNote = true;
+      }
+      // Preserve explicit branch only if it is actually offered by at least one requested college
+      if (progCodes.size === 0 && signal.branch) {
+        const validForCollege = namedColleges.some((c) => OFFERINGS_BY_COLLEGE.get(c)?.has(signal.branch!));
+        if (validForCollege) progCodes.add(signal.branch);
+      }
+      // F02: Never implicitly default to CS or another branch when no programme was specified.
+      if (progCodes.size === 0 && !hasHeldCollege && !hasExplicitFutureOnly && namedColleges.length > 0) {
+        const collegeLines = namedColleges.slice(0, 2).map((cCode) => {
+          const meta = COHORT_300_METADATA[cCode];
+          const cName = meta ? `${meta.name} (${cCode})` : `College ${cCode}`;
+          const offs = HISTORICAL_OBSERVATIONS.getAllGovernedOfferings()
+            .filter((o) => o.collegeCode === cCode)
+            .sort((a, b) => a.programmeCode.localeCompare(b.programmeCode));
+          const listStr = offs.map((o) => `${o.programmeCode} (${o.programmeName})`).join(", ");
+          return `• ${cName}: ${listStr}`;
+        });
+        return ta
+          ? `ஒவ்வொரு பொறியியல் பாடப்பிரிவிற்கும் (மற்றும் Regular / Self-Supporting (SS) பிரிவுகளுக்கும்) முந்தைய கட்-ஆஃப் தனித்தனியாக மாறும்; ஒரு பிரிவின் கட்-ஆஃப்பை முழுக் கல்லூரிக்கும் பிரதிநிதியாகக் காட்ட முடியாது.\n\nகீழ்க்காணும் ஆளுகை செய்யப்பட்ட பாடப்பிரிவுகளில் எந்தப் பிரிவின் வரலாற்று கட்-ஆஃப்பைப் பார்க்க விரும்புகிறீர்கள்?\n${collegeLines.join("\n")}`
+          : `Historical cutoffs vary by engineering programme (and by Regular vs. Self-Supporting (SS) variants where offered), so no single programme can represent the entire college.\n\nWhich governed programme would you like to check from the available listings below?\n${collegeLines.join("\n")}`;
+      }
+
+      const govQuery = {
+        collegeCodes: namedColleges,
+        programmeCodes: [...progCodes],
+        years: yearParse.years,
+        unsupportedYears: yearParse.unsupportedYears,
+        rounds,
+        quota,
+        communities,
+        communityExplicit: signal.community !== null,
+        language,
+      };
+      const govResult = retrieveGovernedHistoricalRecords(govQuery);
+      return formatGovernedHistoricalReply(govResult, govQuery, { ambiguousVariantNote });
+    }
   }
   if (signal.isRawSubjectMarksQuery) {
     if (signal.subjectMarks) {
@@ -996,11 +1146,29 @@ export function buildM9CutoffHandoffReply(
       })()
     : "";
 
-  const preview = buildM9DeterministicCollegePreview(signal, language);
+  const preview = buildM9DeterministicCollegePreview(signal, language, HISTORICAL_OBSERVATIONS, { question: trimmedQ });
+  const is75Quota = signal.quota === "GOVT_SCHOOL_7_5";
+  const hdrYearParse = trimmedQ ? extractRequestedYears(trimmedQ) : { years: [2026], unsupportedYears: [], explicit: false };
+  const hdrYear = hdrYearParse.explicit && hdrYearParse.years.length > 0 ? hdrYearParse.years[hdrYearParse.years.length - 1]! : 2026;
+  const hdrRounds = trimmedQ ? extractRequestedRounds(trimmedQ, signal.quota ?? "GENERAL_ACADEMIC") : is75Quota ? "ALL" : (["ROUND_1"] as const);
+  const hdrRoundLabelTa = is75Quota
+    ? Array.isArray(hdrRounds) && hdrRounds.length === 1
+      ? `7.5% அரசுப் பள்ளி ஒதுக்கீடு (${hdrRounds[0] === "ROUND_1" ? "சுற்று-1" : hdrRounds[0] === "ROUND_2" ? "சுற்று-2" : "சுற்று-3"})`
+      : "7.5% அரசுப் பள்ளி ஒதுக்கீடு (R1–R3)"
+    : Array.isArray(hdrRounds) && hdrRounds.length === 1
+      ? hdrRounds[0] === "ROUND_1" ? "சுற்று-1" : hdrRounds[0] === "ROUND_2" ? "சுற்று-2" : "சுற்று-3"
+      : "சுற்று-1";
+  const hdrRoundLabelEn = is75Quota
+    ? Array.isArray(hdrRounds) && hdrRounds.length === 1
+      ? `7.5% Govt School Quota (${hdrRounds[0] === "ROUND_1" ? "Round 1" : hdrRounds[0] === "ROUND_2" ? "Round 2" : "Round 3"})`
+      : "7.5% Govt School Quota (R1–R3)"
+    : Array.isArray(hdrRounds) && hdrRounds.length === 1
+      ? hdrRounds[0] === "ROUND_1" ? "Round 1" : hdrRounds[0] === "ROUND_2" ? "Round 2" : "Round 3"
+      : "Round 1";
   const previewBlock = preview.lines.length > 0
     ? (ta
-        ? `\n\n${signal.cutoff !== null ? "உங்கள் கட்-ஆஃப் மதிப்பெண்ணுக்கு அருகிலுள்ள 2026 சுற்று-1 மாதிரிப் பட்டியல் (அதிகம் → குறைவு; இது தரவரிசை அல்லது சேர்க்கை உத்தரவாதம் அல்ல):" : "பொருந்தும் கல்லூரிகள் (மாதிரி):"}`
-        : `\n\n${signal.cutoff !== null ? "Sample 2026 Round 1 colleges around your cutoff (high to low — not a ranking or admission guarantee):" : "Matching governed colleges:"}`) +
+        ? `\n\n${signal.cutoff !== null ? `உங்கள் கட்-ஆஃப் மதிப்பெண்ணுக்கு அருகிலுள்ள ${hdrYear} ${hdrRoundLabelTa} மாதிரிப் பட்டியல் (அதிகம் → குறைவு; இது தரவரிசை அல்லது சேர்க்கை உத்தரவாதம் அல்ல):` : "பொருந்தும் கல்லூரிகள் (மாதிரி):"}`
+        : `\n\n${signal.cutoff !== null ? `Sample ${hdrYear} ${hdrRoundLabelEn} observations around your cutoff (high to low — not a ranking or admission guarantee):` : "Matching governed colleges:"}`) +
       `\n${preview.lines.join("\n")}`
     : "";
 
@@ -1032,7 +1200,7 @@ export function buildM9CutoffHandoffReply(
   }
   return signal.cutoff === null || signal.community === null
     ? `${conceptualIntro}To compare full past allotment observations, enter your cutoff mark and community in the private comparison form below (neither is saved here).${previewBlock}${mismatchNote}`
-    : `Here are past 2026 Round 1 observations ${scopeLine} (marks/community stay out of AI):${previewBlock}${mismatchNote}\n\nTo prepare a proper choice list across all colleges and rounds, check the full deterministic comparison list below.`;
+    : `Here are past ${hdrYear} ${hdrRoundLabelEn} observations ${scopeLine} (marks/community stay out of AI):${previewBlock}${mismatchNote}\n\nTo prepare a proper choice list across all colleges and rounds, check the full deterministic comparison list below.`;
 }
 
 export function proposeM9HandoffActions(
@@ -1268,11 +1436,12 @@ export function buildM9DirectoryGrounding(input: {
   question: string;
   preferences?: StudentPreferenceContext;
   language: SupportedLanguage;
+  repository?: HistoricalRepository;
 }): {
   directoryMatches: M9DirectoryCollegeSummary[];
   branchOverviews: M9ApprovedBranchOverview[];
 } {
-  const { signal, question, preferences, language } = input;
+  const { signal, question, preferences, language, repository = HISTORICAL_OBSERVATIONS } = input;
   const explicitlyNamedColleges = signal.explicitCollegeCodes.length > 0
     ? signal.explicitCollegeCodes
     : detectM9NamedCollegeCodes(question);
@@ -1293,6 +1462,8 @@ export function buildM9DirectoryGrounding(input: {
 
     const candidates: M9DirectoryCollegeSummary[] = [];
     for (const [collegeCode, meta] of Object.entries(COHORT_300_METADATA)) {
+      // GAP-04A: Never pass held institutions into Gemini directory grounding as approved admission evidence.
+      if (repository.isCollegeHeld(collegeCode)) continue;
       if (explicitlyNamedColleges.length > 0 && !explicitlyNamedColleges.includes(collegeCode)) continue;
       if (signal.districts.length > 0) {
         const distMatch = signal.districts.some((d) => matchesCollegeDistrictFilter(meta, d, signal.type ?? ""));
@@ -1303,9 +1474,11 @@ export function buildM9DirectoryGrounding(input: {
 
       const offered = OFFERINGS_BY_COLLEGE.get(collegeCode);
       if (!offered || offered.size === 0) continue;
+      const nonHeldOffered = [...offered].filter((b) => !repository.isOfferingHeld(collegeCode, b));
+      if (nonHeldOffered.length === 0) continue;
       // Keep every explicitly requested governed institution visible in a
       // comparison, even when its catalogue does not list the requested branch.
-      if (signal.branch && !offered.has(signal.branch) && !explicitlyNamedColleges.includes(collegeCode)) continue;
+      if (signal.branch && !nonHeldOffered.includes(signal.branch) && !explicitlyNamedColleges.includes(collegeCode)) continue;
 
       candidates.push({
         college_code: meta.code,
@@ -1313,8 +1486,8 @@ export function buildM9DirectoryGrounding(input: {
         district: meta.district,
         institution_type: metaType,
         matching_branches: signal.branch
-          ? offered.has(signal.branch) ? [signal.branch] : []
-          : [...offered].slice(0, 5),
+          ? nonHeldOffered.includes(signal.branch) ? [signal.branch] : []
+          : nonHeldOffered.slice(0, 5),
       });
     }
 

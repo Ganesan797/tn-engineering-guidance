@@ -15,7 +15,7 @@ export type M10GuidanceScope =
 
 const RANK = /\b(?:overall|general|community|category)?\s*rank\b|தரவரிசை|ரேங்க்/i;
 const HISTORICAL = /\b(?:historical|previous[- ]year|past\s+allotment|last\s+year)\b|முந்தைய|வரலாற்று/i;
-const MEANING = /\b(?:mean|meaning|show|represent|indicate|what\s+is|explain)\b|எதைக்\s*காட்டு|என்ன\s*அர்த்த|என்னவென்று/i;
+const MEANING = /\b(?:mean|meaning|represent|indicate|what\s+is|explain|what\s+does\b.{0,24}\bshow)\b|எதைக்\s*காட்டு|என்ன\s*அர்த்த|என்னவென்று/i;
 const VERIFICATION = /\b(?:verify|check|confirm|source|proof)\b|சரிபார்|உறுதி|எதை\s*verify/i;
 const EXACT_FACT = /\b(?:exact|current|actual|how\s+much|what\s+is\s+the)\b|எவ்வளவு|சரியான\s*தொகை/i;
 
@@ -35,7 +35,7 @@ export function classifyM10GuidanceScope(question: string, pendingRankMetric = f
   const isInstitutionSystemComparison = /\b(?:autonomous|affiliated|govt\.?\s*aided|self[- ]?financing|university\s+campus)\b|தன்னாட்சி|இணைப்பு/i.test(q);
   if (/\b(?:college|branch|course)\b|கல்லூரி|பாடப்பிரிவு/i.test(q) &&
       !isInstitutionSystemComparison &&
-      /\b(?:versus|vs|trade[- ]?off|how\s+(?:should|do)\s+i\s+(?:think|choose)|what\s+matters)\b|எப்படி\s*யோசிக்க|எதை\s*ஒப்பிட|முக்கியமா/i.test(q)) return "COLLEGE_BRANCH_TRADEOFF";
+      /\b(?:versus|vs|trade[- ]?off|how\s+(?:should|do)\s+i\s+(?:think|choose)|what\s+matters|edukkuradha|edukuradha|average\s+college|preferred\s+branch|pidicha)\b|எப்படி\s*யோசிக்க|எதை\s*ஒப்பிட|முக்கியமா|எடுக்குறதா|சராசரி\s*கல்லூரி/i.test(q)) return "COLLEGE_BRANCH_TRADEOFF";
   if ((/\b(?:syllabus|curriculum)\b|பாடத்திட்ட/i.test(q)) &&
       (/\b(?:compare|comparison|besides|apart\s+from|other\s+than|what\s+(?:else|to)\s+(?:check|compare))\b|ஒப்பிட|பெயரைத்\s*தவிர|தவிர\s*என்ன/i.test(q)) &&
       !unresolvedCollege && !namedCollege) return "SYLLABUS_COMPARISON";

@@ -51,6 +51,35 @@ export interface ActiveFilterContext {
 export type M9SlotOperation = "SET" | "REPLACE" | "CLEAR" | "KEEP" | "UNSPECIFIED";
 export type M9Intent = "EDUCATIONAL_EXPLORATION" | "COLLEGE_EVIDENCE" | "DIRECTORY_SEARCH" | "HISTORICAL_COMPARISON" | "CANONICAL_RULE" | "CLARIFICATION";
 export type M9PendingSlot = "district" | "branch" | "institutionType" | "cutoff" | "community" | "college" | "programme" | "metricType";
+export interface MentorComparisonOptionState {
+  readonly collegeCode?: string;
+  readonly institutionType?: "GOVERNMENT" | "AIDED" | "SFC" | "UNIVERSITY" | "CONSTITUENT";
+  readonly branchCode?: string;
+}
+
+export interface MentorComparisonContext {
+  readonly options: readonly MentorComparisonOptionState[];
+  readonly kind:
+    | "C01_SAME_BRANCH"
+    | "C02_DIFFERENT_BRANCHES"
+    | "C03_CROSS_COLLEGE_BRANCH"
+    | "C04_REGULAR_AIDED_SS"
+    | "C05_HISTORICAL";
+  /** Non-sensitive admission dimensions retained only for historical follow-ups (never stores marks/community). */
+  readonly years?: readonly number[];
+  readonly rounds?: readonly AllotmentRoundOrAll[];
+}
+
+export interface MentorHistoricalContext {
+  readonly collegeCodes?: readonly string[];
+  readonly district?: string;
+  readonly institutionType?: string;
+  readonly branch?: string;
+  readonly quota?: "GENERAL_ACADEMIC" | "GOVT_SCHOOL_7_5";
+  readonly years?: readonly number[];
+  readonly rounds?: readonly string[] | "ALL";
+}
+
 export interface M9SearchState {
   readonly district?: string;
   /** Explicit multi-district scope retained separately; never coerced to one district. */
@@ -59,6 +88,10 @@ export interface M9SearchState {
   readonly institutionType?: string;
   /** Public governed 4-digit college codes referenced in the previous turn for anaphora ("that college"). */
   readonly lastCollegeCodes?: readonly string[];
+  /** Non-sensitive governed comparison context retained across follow-up turns (never stores marks/community). */
+  readonly comparisonContext?: MentorComparisonContext;
+  /** Non-sensitive governed historical-query context retained across follow-ups (never stores marks/community). */
+  readonly historicalContext?: MentorHistoricalContext;
 }
 /** Only non-sensitive intent and governed search slots are retained for the bounded session. */
 export interface M9PendingTask {
@@ -360,6 +393,34 @@ export type MentorFallbackSource =
   | "ORCHESTRATION"
   | "OTHER";
 
+export type MentorResponseClassification =
+  | "DETERMINISTIC"
+  | "REVIEWED_EDUCATIONAL"
+  | "AI_MOCK"
+  | "AI_LIVE"
+  | "FALLBACK";
+
+export interface MentorStageTelemetry {
+  readonly invoked: boolean;
+  readonly model: string | null;
+  readonly attempts: number;
+  readonly succeeded: number;
+  readonly failed: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly latencyMs: number;
+  readonly estimatedCostInr: number;
+  readonly contribution: string;
+}
+
+export interface MentorAdaptiveTelemetry {
+  readonly responseClassification: MentorResponseClassification;
+  readonly interpretation: MentorStageTelemetry;
+  readonly generation: MentorStageTelemetry;
+  readonly fallbackUsed: boolean;
+  readonly fallbackReason: string | null;
+}
+
 export interface MentorResponse {
   readonly status: "ok" | "disabled" | "blocked" | "error";
   readonly responseStatus?: MentorResponseStatus;
@@ -386,6 +447,7 @@ export interface MentorResponse {
   readonly fallbackSource?: MentorFallbackSource | null;
   readonly validatorError?: { readonly category: string; readonly detail: string } | null;
   readonly m9Effective?: Pick<M9EffectiveRequest, "intent" | "activeSearch" | "operations" | "explicitCurrentFilters">;
+  readonly adaptiveTelemetry?: MentorAdaptiveTelemetry;
 }
 
 export const MAX_MENTOR_ACTIONS_PER_RESPONSE = 3;
@@ -531,6 +593,23 @@ export interface LlmContextPayload {
   readonly retrieved_knowledge?: readonly GovernedRetrievalGroundingItem[];
   readonly directory_matches?: readonly M9DirectoryCollegeSummary[];
   readonly branch_overviews?: readonly M9ApprovedBranchOverview[];
+  /** Validated, non-sensitive adaptive interpretation; never contains marks, rank or community values. */
+  readonly adaptive_request_interpretation?: {
+    readonly primaryIntent: string;
+    readonly secondaryIntents: readonly string[];
+    readonly requestedEntities: {
+      readonly collegeCodes: readonly string[];
+      readonly ambiguousCollegeAliases: readonly string[];
+      readonly branchCodes: readonly string[];
+    };
+    readonly publicFilters: Readonly<Record<string, unknown>>;
+    readonly contextReference: string;
+    readonly topicTransition: string;
+    readonly clarificationRequirement: Readonly<Record<string, unknown>>;
+    readonly requiredEvidenceTypes: readonly string[];
+    readonly responseComplexity: string;
+    readonly recommendedResponseMode: string;
+  };
   readonly untrusted_conversation_context?: UntrustedConversationContext;
   readonly truth_boundary: string;
 }

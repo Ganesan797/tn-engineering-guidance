@@ -33,9 +33,32 @@ const { answerJourneyQuestion, editJourneyAnswer, EMPTY_JOURNEY, nextJourneyQues
 const { parsePresentationSources } = await import("../src/student-semantics/provenance.ts");
 const { renderM2Journey } = await import("../src/ui/m2-journey.ts");
 const { loadQuestionCollection, renderQuestionCollection } = await import("../src/ui/explore-questions.ts");
-const { explainWithMentorAsync, MAX_MENTOR_BODY_BYTES, validateMentorRequestPayload } = await import("../src/mentor/index.ts");
+const {
+  AdaptiveResourceGuard,
+  createGeminiAdaptiveInterpreter,
+  explainWithMentorAsync,
+  MAX_MENTOR_BODY_BYTES,
+  validateMentorRequestPayload,
+} = await import("../src/mentor/index.ts");
 const { isVoiceInputEnabled, MAX_VOICE_BODY_BYTES, transcribeMentorVoiceAudio } = await import("../src/mentor/voice-transcribe.ts");
 const { discoverM9Fields } = await import("../src/mentor/m9-discovery.ts");
+
+// Adaptive interpretation is available only to the existing owner-only M9 Gemini route.
+// The same in-process guard is shared across interpreter and answer-generation dispatches.
+const m9AdaptiveResourceGuard = new AdaptiveResourceGuard();
+const m9AdaptiveInterpreter =
+  process.env.M9_OWNER_ENABLED === "1" &&
+  process.env.MENTOR_QA_ENABLED === "1" &&
+  Boolean((process.env.MENTOR_OWNER_QA_SECRET ?? "").trim()) &&
+  !isM9OpenPreview() &&
+  process.env.MENTOR_STAGING_AUTHORIZED === "1" &&
+  process.env.MENTOR_QA_PROVIDER === "gemini" &&
+  Boolean((process.env.GEMINI_API_KEY ?? "").trim())
+    ? createGeminiAdaptiveInterpreter({
+        apiKey: process.env.GEMINI_API_KEY.trim(),
+        model: process.env.MENTOR_STAGING_MODEL?.trim() || "gemini-3.5-flash-lite",
+      })
+    : undefined;
 
 const root = new URL("../", import.meta.url);
 const pkgJson = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
@@ -655,6 +678,9 @@ const server = createServer(async (request, response) => {
     let result;
     try {
       result = await explainWithMentorAsync(sanitizedRequest, {
+        ...(sanitizedRequest.m9Mode && m9AdaptiveInterpreter
+          ? { adaptiveInterpreter: m9AdaptiveInterpreter, resourceGuard: m9AdaptiveResourceGuard }
+          : {}),
         onEvent: (ev) => {
           console.log(
             `mentor_route=${ev.mentor_route} mentor_status=${ev.mentor_status} mentor_mode=${ev.mentor_mode} provider=${ev.provider ?? "none"} response_status=${ev.response_status ?? "na"} validation_result=${ev.validation_result ?? "na"} retrieval_status=${ev.retrieval_status ?? "NOT_USED"} fallback_source=${ev.fallback_source ?? "none"} validator_category=${ev.validator_category ?? "none"} provider_status=${ev.provider_status ?? "na"} latency_ms=${ev.latency_ms ?? 0}`

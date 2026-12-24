@@ -25,8 +25,8 @@ export function compareOffering(
 ): ComparisonResult {
   const { studentCutoff, quota, community, collegeCode, programmeCode, year, stage, round, metricType } = request;
 
-  // 1. Check if institution is held
-  if (repository.isCollegeHeld(collegeCode)) {
+  // 1. Check if institution or offering is held (general held-data governance)
+  if (repository.isCollegeHeld(collegeCode) || repository.isOfferingHeld(collegeCode, programmeCode)) {
     return {
       status: "HELD_NEEDS_REVIEW",
       evidenceSemantics: "HELD_PREVIOUS_YEAR_HEADER",

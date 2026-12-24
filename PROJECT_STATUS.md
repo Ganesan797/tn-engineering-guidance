@@ -1,22 +1,18 @@
 # TN Engineering Guidance — Project Status
 
-## Current state (2026-12-21)
+## Current state (2026-12-24)
 
 | Control | Verified state |
 | --- | --- |
-| Latest source baseline | `origin/main = dbae5d7fc5c5d2bd316350b532dbf878e9c922ee` before this DOC-06 review branch. |
-| Deployed SHA | `PENDING_VERIFICATION`. The last read-only `/api/version` request timed out; source integration does not establish a Render deployment. |
-| Product | Tamil-first guided learning, governed 300-college / 2,628-offering discovery, deterministic eligibility/cutoff, labelled 2024–2026 derived historical comparison, manual shortlist, optional Mentor and voice paths. No admission prediction or automatic choice ordering. |
-| Completed milestones | M0–M6 have recorded acceptance. M10 engineering evaluation recorded 16/16 primary conversations and 8/8 held-out PASS; its final owner pilot walkthrough/closure remains pending. These are separate from student validation. |
-| M7 student feedback | Wave 1 validation remains `IN_PROGRESS`. Five Wave 2 qualitative accounts informed SF-01–SF-06. SF-01–SF-05 are `OWNER_ACCEPTED` with documented limitations where applicable; SF-06 is `PLANNED / NOT_AUTHORIZED`. See the [Wave 2 tracker](docs/planning/m7_wave_2_implementation_plan_v1.md). |
-| Publication and privacy | `PUBLICATION = NOT_AUTHORIZED`; real-student Gemini access remains unauthorized pending provider/minors/privacy review. `ONEDRIVE_PRIVACY_STATUS = OPEN`. Voice student validation is not established as complete. |
-| Planned future milestones | **`M11` — TNEA Domain Intelligence & Practical Decision Support:** `MILESTONE_PLAN_STATUS = OWNER_ACCEPTED` (`2026-12-22`); **`M11-T01` (`RESEARCH_AND_BASELINE_EVALUATION`) = `OWNER_ACCEPTED`** (`ACCEPT_WITH_DOCUMENTED_CLARIFICATIONS`, `2026-12-22`; frozen 40-turn benchmark, 8-turn held-out set, rubric, governed data audit, live baseline `14 PASS / 6 PARTIAL / 20 FAIL`, usefulness `35.0%` full-credit / `43.75%` normalized 0–2, `0` privacy violations, `3` P0 / `6` P1 / `1` P2 gaps carried forward; see [M11-T01 Baseline Report](docs/planning/m11_t01_baseline_assessment_report_v1.md)). **`M11-T02`–`M11-T07` = `PLANNED / NOT_AUTHORIZED`** (`IMPLEMENTATION_STATUS = NOT_STARTED`; see [M11 Implementation Plan V1](docs/planning/m11_tnea_domain_intelligence_implementation_plan_v1.md)). Does not interrupt the existing pilot, M7/SF-06 closure, student validation, or NGO engagement. Google Cloud feasibility and multi-domain educational expansion remain separate future workstreams. |
-| Latest engineering checks | DOC-06 review branch from `dbae5d7`: strict typecheck PASS; complete offline test list `562/562 PASS` with bounded runner concurrency (`--test-concurrency=2`); `check:docs` passed for five living files with 257 local links and zero credential-pattern matches. The default-concurrency `npm test` run stalled under local process load and was stopped; the same test list passed with bounded concurrency. These checks do not verify the deployed build. The earlier SF-05 candidate had `540/540` PASS at `1de566e1e458060bd20452fc2eca58d8ab7b8da1`. |
+| Latest source baseline | Public `main = 7913f24c19448309efb93b1b06ca1b761262c0e3`. A sanitized release candidate is prepared locally from that baseline; it has not been pushed or merged. |
+| Deployed SHA | `PENDING_VERIFICATION`. The read-only `/api/version` check returned HTTP 429; no retry or deployment change was made. |
+| Product | Tamil-first guided learning, governed college/programme discovery, deterministic eligibility and cutoff, labelled historical comparison, manual shortlist, and owner-restricted optional Mentor. Admission predictions and automatic choice ordering are not supported. |
+| Completed milestones | M0–M6 retain their recorded acceptance. M7 Wave 2 SF-01–SF-05 have recorded owner decisions; SF-06 remains pending. M10 engineering evidence is separate from student validation and owner walkthrough status. |
+| M11 and M12 | M11-T01–T03 retain their recorded owner decisions. M11-T04 acceptance and later M11 gates remain outstanding. M12-T01 is accepted; T02/T03 are implemented and regression-verified in the local sanitized candidate. The actual T02 implementation commit is `0089be07441f83608d10d34483f1501e44fbb1a2`; the B01 schema correction is `fddb1614f82f22302ebe887c3c0fe54ce81e9569` (an earlier status entry cited a different T02 commit). Antigravity reports M12-T04 PASS; detailed evidence remains private. T05 release acceptance and T06 deployment remain pending. |
+| Publication and privacy | Public integration and deployment remain gated on owner release approval. Real-student AI access is not authorized; `ONEDRIVE_PRIVACY_STATUS = OPEN`. Existing owner-only access controls remain in place. |
+| Latest engineering checks | Sanitized local candidate: canonical serial regression 597/597 PASS; strict typecheck PASS; documentation check PASS. No live deployment smoke test has been completed. |
 
-**Pending owner actions:** Authorize SF-06 separately; complete the M10 owner phone walkthrough; verify live Render SHA and access flags, provider terms/costs, media rights and physical-device video; close the carried-forward SF-02/03/04 validation gates and decide on student revalidation. No documentation change grants deployment, public AI access or new admission-year authority.
-
-This file keeps its dated decisions below for audit. Read the table above and the [current execution plan](docs/planning/current_execution_plan.md) for present status; headings such as “current” inside the archive describe their original date.
-
+**Pending owner actions:** Review the consolidated M11/M12 release summary; decide the permitted publication path; complete the owner walkthrough after a release is authorized; verify the live SHA and rollback baseline when the version endpoint is available. Real-student/NGO access remains separately gated.
 <details>
 <summary>Historical decisions and dated status snapshots (preserved)</summary>
 

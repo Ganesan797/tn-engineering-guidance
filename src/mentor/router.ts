@@ -3,6 +3,7 @@ import { getCounsellingGuidance } from "../m5/counselling-guidance.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import { matchCanonicalFaq } from "./faq-registry.ts";
+import { getOfficialKnowledgeText } from "./official-tnea-knowledge.ts";
 import { detectBlockedRequest } from "./policy.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { BoundedExplanationContext, MentorRequest, MentorRouteType } from "./types.ts";
@@ -241,12 +242,20 @@ export function routeMentorRequest(
     /(am i eligible|do i get|check my|for me|எனக்கு.*கிடைக்குமா|நான்.*தகுதியா|என்.*இலவசமா)/i.test(question) &&
     /(7\.5|govt school|அரசுப் பள்ளி|fee waiver|கட்டண|ஹாஸ்டல்|hostel)/i.test(question)
   ) {
+    const mentionsNonEligibleSchoolType =
+      /(?:govt\.?\s*aided|government[- ]aided|aided\s*school|private\s*school|அரசு\s*உதவி|தனியார்\s*பள்ளி)/i.test(question);
+    const statutoryNoteTa = mentionsNonEligibleSchoolType
+      ? " முக்கிய விதி (தமிழ்நாடு சட்டம் 14/2021): அரசு உதவி பெறும் (Govt-Aided) மற்றும் தனியார் பள்ளிகள் 7.5% அரசுப் பள்ளி ஒதுக்கீட்டிற்குத் தகுதியற்றவை (6 முதல் 12-ஆம் வகுப்பு வரை தொடர்ந்து அரசுப் பள்ளிகளில் பயின்றிருக்க வேண்டும்)."
+      : "";
+    const statutoryNoteEn = mentionsNonEligibleSchoolType
+      ? " Statutory rule (TN Act No. 14 of 2021): Government-aided and private schools are not eligible under the 7.5% Government School quota (continuous Class 6–12 study in eligible TN Government schools is required)."
+      : "";
     return {
       route: "INSUFFICIENT_EVIDENCE",
       insufficientReason: "SEVEN_POINT_FIVE_VERIFICATION",
       canonicalAnswer: ta
-        ? "உரைக் கேள்வியின் அடிப்படையில் மட்டும் 7.5% தகுதியையோ கட்டண/விடுதிச் சலுகையையோ உறுதிப்படுத்த முடியாது. 6 முதல் 12-ஆம் வகுப்பு வரை தமிழ்நாடு அரசுப் பள்ளியில் படித்ததற்கான தலைமை ஆசிரியர் மற்றும் CEO மேலொப்பமிட்ட சான்றிதழை TNEA அதிகாரப்பூர்வ சரிபார்ப்பில் உறுதிப்படுத்த வேண்டும்."
-        : "7.5% quota eligibility and fee/hostel waivers cannot be inferred from a text question alone. Official TNEA verification of your Std 6–12 TN Government School bonafide certificate (signed by Headmaster and CEO) is required.",
+        ? `உரைக் கேள்வியின் அடிப்படையில் மட்டும் 7.5% தகுதியையோ கட்டண/விடுதிச் சலுகையையோ உறுதிப்படுத்த முடியாது.${statutoryNoteTa} 6 முதல் 12-ஆம் வகுப்பு வரை தமிழ்நாடு அரசுப் பள்ளியில் படித்த விவரங்களின் TNEA அதிகாரப்பூர்வ சரிபார்ப்பே தகுதியைத் தீர்மானிக்கும்; துல்லியமான ஆவண நடைமுறைகளுக்கு tneaonline.org அதிகாரப்பூர்வ அறிவுறுத்தல்களைப் பார்க்கவும்.`
+        : `7.5% quota eligibility and fee/hostel support cannot be inferred from a text question alone.${statutoryNoteEn} Official TNEA verification of your Class 6–12 TN Government School study details governs eligibility; refer to current official TNEA instructions on tneaonline.org for applicable documentation requirements.`,
     };
   }
 
@@ -265,14 +274,17 @@ export function routeMentorRequest(
     };
   }
 
-  // 4c. TN State welfare schemes (Tamil Pudhalvan / Pudhumai Penn) -> honest scheme-verification notice
-  if (/(?:tamil\s*pudhalvan|pudhumai\s*penn|தமிழ்\s*புதல்வன்|புதுமைப்\s*பெண்)/i.test(question)) {
+  // 4c. TN State welfare schemes (Tamil Pudhalvan / Pudhumai Penn) -> verified scheme facts + honest individual verification notice
+  const mentionsPudhumai = /(?:pudhumai\s*penn|புதுமை(?:ப்)?\s*பெண்)/i.test(question);
+  const mentionsPudhalvan = /(?:tamil\s*pudhalvan|தமிழ்(?:ப்)?\s*புதல்வன்)/i.test(question);
+  if (mentionsPudhumai || mentionsPudhalvan) {
+    const parts: string[] = [];
+    if (mentionsPudhumai) parts.push(getOfficialKnowledgeText("K08", lang));
+    if (mentionsPudhalvan) parts.push(getOfficialKnowledgeText("K09", lang));
     return {
       route: "INSUFFICIENT_EVIDENCE",
       insufficientReason: "UNSUPPORTED_FACT_DOMAIN",
-      canonicalAnswer: ta
-        ? "தமிழ் புதல்வன் மற்றும் புதுமைப் பெண் போன்ற அரசின் மாத உதவித்தொகைத் திட்டங்களின் தனிப்பட்ட தகுதி, Std 6–12 பள்ளிச் சான்று மற்றும் கல்லூரிப் பொருத்தம் ஆகியவற்றை இந்த வழிகாட்டி உறுதிப்படுத்தாது. நடப்புத் திட்ட விதிகளையும் உங்கள் தகுதியையும் அரசின் அதிகாரப்பூர்வ அறிவிப்பு மற்றும் சேரும் கல்லூரியின் உதவித்தொகைப் பிரிவு மூலம் சரிபார்க்கவும்."
-        : "Individual eligibility and institution coverage for Tamil Nadu monthly assistance schemes such as Tamil Pudhalvan and Pudhumai Penn (including Std 6–12 school verification rules) cannot be verified by this pilot. Check current Tamil Nadu Government guidelines and confirm directly with the college's scholarship nodal officer.",
+      canonicalAnswer: parts.join("\n\n"),
     };
   }
 
@@ -316,7 +328,7 @@ export function routeMentorRequest(
       const offerings = HISTORICAL_OBSERVATIONS.getAllGovernedOfferings().filter(
         (o) => o.collegeCode === resolved.meta!.code
       );
-      if (resolved.meta.code === "1516") {
+      if (HISTORICAL_OBSERVATIONS.isCollegeHeld(resolved.meta.code)) {
         return {
           route: "DETERMINISTIC",
           deterministicReason: "BRANCH_LIST_LOOKUP",
@@ -345,15 +357,27 @@ export function routeMentorRequest(
 
   // 7. Unsupported factual domains -> INSUFFICIENT_EVIDENCE (never substitute cutoff data)
   // In M9 intent-first mode, allow purely general conceptual/advisory questions (no specific college,
-  // no request for an exact institution figure) to reach grounded educational reasoning instead of an
-  // irrelevant "unverified college" wall.
+  // no request for an exact institution figure) — including "what questions to ask the college office"
+  // checklists and generic Aided-vs-SS comparisons — to reach practical counselling or grounded reasoning.
   if (UNSUPPORTED_FACT_RE.test(question)) {
+    const isGeneralSchemeRuleAsk =
+      !resolveCollegeForBranchList(question, context).meta &&
+      !EXACT_INSTITUTION_FIGURE_RE.test(question.replace(/\b(?:income\s+(?:limit|ceiling)|வருமான\s*வரம்பு)\b/gi, "")) &&
+      /(?:7\.5|g\.?o\.?\s*221|go\s*221|aicte\s*tfw|tuition\s+fee\s+waiver|\btfw\b|first\s+graduate|முதல்\s*பட்டதாரி|self[\s-]*supporting|\(ss\)|செல்ஃப்\s*சப்போர்ட்டிங்)/i.test(question) &&
+      /\b(?:free|covered|coverage|mess|hostel|development|tuition|concession|waiver|applicable|apply|differ|income|limit|eligible|eligibility)\b|மட்டுமா|விடுதி|உணவு|சலுகை|பொருந்துமா|வேறுபடுமா|வரம்பு|இலவச/i.test(question);
+    const isFeeChecklistAsk =
+      /\b(?:what\s+questions?|enna\s+questions?|questions?\s+to\s+ask|checklist|4\s*years?|four\s*years?)\b|என்ன\s*கேள்வி|என்னென்ன\s*கேள்வி|கல்லூரி\s*அலுவலகத்தில்|கேட்க\s*வேண்டும்|kekkanum/i.test(question) &&
+      /\b(?:fee|fees|hostel|mess|bus|transport|cost)\b|கட்டணம்|விடுதி|உணவு|பஸ்|செலவு/i.test(question);
+    const isGenericAidedVsSsAsk =
+      /(?:self[\s-]*supporting|\(ss\)|செல்ஃப்\s*சப்போர்ட்டிங்)/i.test(question) &&
+      /\b(?:aided|regular|govt[- ]?aided|government[- ]aided)\b|உதவி\s*பெறும்|ரெகுலர்/i.test(question) &&
+      !resolveCollegeForBranchList(question, context).meta;
     const isGeneralAdviceOnly =
       Boolean(request.m9Mode) &&
       !hasSpecificInstitutionReference(question, context) &&
       !EXACT_INSTITUTION_FIGURE_RE.test(question) &&
       CONCEPTUAL_ADVISORY_QUERY_RE.test(question);
-    if (!isGeneralAdviceOnly) {
+    if (!isGeneralAdviceOnly && !isFeeChecklistAsk && !isGenericAidedVsSsAsk && !isGeneralSchemeRuleAsk) {
       return {
         route: "INSUFFICIENT_EVIDENCE",
         insufficientReason: "UNSUPPORTED_FACT_DOMAIN",
@@ -388,16 +412,35 @@ export function routeMentorRequest(
     if (/(what is cutoff|cutoff என்றால் என்ன|கட்-ஆஃப் கணக்கீடு|கட்-ஆஃப் என்றால்)/i.test(question)) {
       return { route: "CANONICAL_REVIEWED", canonicalTopic: "CUTOFF_MEANING", canonicalAnswer: getCanonicalAnswer("CUTOFF_MEANING", lang) };
     }
-    if (/(upward movement|accept and upward|தற்காலிக ஒதுக்கீடு|கலந்தாய்வு விதி)/i.test(question)) {
+    if (
+      /(upward movement|accept and upward|தற்காலிக ஒதுக்கீடு|கலந்தாய்வு விதி)/i.test(question) &&
+      !/\b(?:report\s+to|college\s+or\s+(?:to\s+)?(?:a\s+)?tfc|tfc\s+or\s+college)\b/i.test(question)
+    ) {
       return { route: "CANONICAL_REVIEWED", canonicalTopic: "COUNSELLING_TERMS", canonicalAnswer: getCanonicalAnswer("COUNSELLING_TERMS", lang) };
     }
-    if (/(closing cutoff|provisional allotment)/i.test(question)) {
+    if (
+      /(closing cutoff|provisional allotment)/i.test(question) &&
+      !/\b(?:order|download|downloading|join|joining|report|reporting|responsibilit|after)\b|ஆணை|பதிவிறக்க|சேர/i.test(question)
+    ) {
       return { route: "CANONICAL_REVIEWED", canonicalTopic: "HISTORICAL_DATA", canonicalAnswer: getCanonicalAnswer("HISTORICAL_DATA", lang) };
     }
   }
 
   // 9. Legitimate historical exploration -> DETERMINISTIC (or mock explanation if context selected)
-  if (HISTORICAL_EXPLORATION_RE.test(question) && !hasSelectedContext) {
+  // In M9 mode, if the student already provided an explicit cutoff + community, let the M9
+  // deterministic cutoff-handoff preview render governed observations directly instead of a stub.
+  const hasExplicitCutoffAndCommunity =
+    Boolean(request.m9Mode) &&
+    /\b(?:1\d{2}|[789]\d)(?:\.\d{1,2})?\b/.test(question) &&
+    /\b(?:OC|BC|BCM|MBC|SC|SCA|ST)\b/i.test(question);
+  const isM9ComparisonWithHistory =
+    Boolean(request.m9Mode) && /\b(?:compare|versus|vs\.?)\b|ஒப்பி/i.test(question);
+  if (
+    HISTORICAL_EXPLORATION_RE.test(question) &&
+    !hasSelectedContext &&
+    !hasExplicitCutoffAndCommunity &&
+    !isM9ComparisonWithHistory
+  ) {
     return {
       route: "DETERMINISTIC",
       deterministicReason: "HISTORICAL_EXPLORATION",
@@ -408,7 +451,13 @@ export function routeMentorRequest(
   }
 
   // 9b. Diploma / Lateral Entry scope boundary (separate from Class-12 TNEA)
-  if (/\b(?:diploma|lateral\s+entry)\b|டிப்ளமோ|லேட்டரல்\s*என்ட்ரி/i.test(question)) {
+  // Allow explicit cross-degree comparisons (e.g. "Diploma + Lateral Entry vs Direct B.E.") to reach
+  // the structured degree-level comparison handler instead of a short scope stub.
+  const isCrossDegreeDiplomaCompare =
+    Boolean(request.m9Mode) &&
+    /\b(?:compare|versus|vs\.?|difference|differ)\b|ஒப்பி|வித்தியாசம்|வேறுபாடு/i.test(question) &&
+    /\b(?:b\.?\s*e\.?|b\.?\s*tech\.?|engineering|direct(?:ly)?\s+(?:through\s+)?tnea)\b|பொறியியல்|இன்ஜினியரிங்/i.test(question);
+  if (/\b(?:diploma|lateral\s+entry)\b|டிப்ளமோ|லேட்டரல்\s*என்ட்ரி/i.test(question) && !isCrossDegreeDiplomaCompare) {
     return {
       route: "DETERMINISTIC",
       canonicalAnswer: ta

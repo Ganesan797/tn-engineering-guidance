@@ -21,6 +21,7 @@ export type ValidatorErrorCategory =
   | "UNINTRODUCED_FACT"
   | "SHORTLIST_ORDER"
   | "ACTION_VALIDATION"
+  | "SCRIPT_CORRUPTION"
   | "OTHER_VALIDATOR_ERROR";
 
 export class UnsafeModelOutputError extends Error {
@@ -132,6 +133,7 @@ const INSTITUTION_TYPE_PRIVATE_RE =
 
 const MISLABELED_CUTOFF_RE =
   /\b(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|அதிகாரப்பூர்வ(?:மான)?\s+(?:இறுதி\s+)?கட்-?ஆஃப்/i;
+const NEGATED_PUBLISHED_CUTOFF_RE = /\bnot\s+(?:an?\s+)?(?:official\s+)?published\s+(?:closing\s+)?(?:cutoff|cut-off)\b/i;
 const NEGATED_MISLABEL_RE =
   /\bnot\s+(?:an?\s+)?(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\s*[\)\]]\s*(?:மதிப்பெண்கள்?\s*)?(?:அல்ல|கிடையாது)|அதிகாரப்பூர்வ(?:மான)?\s+(?:இறுதி\s+)?கட்-?ஆஃப்(?:\s*[\(\[][^\)\]]+[\)\]])?(?:\s+மதிப்பெண்கள்?)?\s*(?:அல்ல|கிடையாது)/i;
 
@@ -148,6 +150,16 @@ const KNOWN_BRANCH_NAMES: readonly { code: string; pattern: RegExp }[] = [
 ];
 
 const CANONICAL_DECIMALS_OR_TOTALS = new Set([7.5, 200]);
+
+/**
+ * Non-Tamil Indic Unicode blocks (Devanagari, Bengali, Gurmukhi, Gujarati, Oriya,
+ * Telugu, Kannada, Malayalam) that should NEVER appear inside a Tamil reply.
+ * Latin / English technical terms (CSE, ECE, TNEA, G.O. 221, Round 1, AI) are preserved.
+ */
+const NON_TAMIL_INDIC_SCRIPT_RE = /[\u0900-\u0B7F\u0C00-\u0D7F]/;
+
+const UNSUPPORTED_PROCEDURAL_OR_SPECULATIVE_RE =
+  /HM\s*[+\/]\s*CEO|\bbonafide\b|\bwithin\s+5\s+days\b|5\s*நாட்களுக்குள்|If no candidate in a given community/i;
 
 function getGovernedYearStrings(): Set<string> {
   return new Set(HISTORICAL_OBSERVATIONS.getAvailableYears().map((y) => String(y)));
@@ -517,9 +529,24 @@ export function validateLlmReply(
       }
     }
   }
-  if (MISLABELED_CUTOFF_RE.test(cleaned) && !NEGATED_MISLABEL_RE.test(cleaned)) {
+  if (MISLABELED_CUTOFF_RE.test(cleaned) && !NEGATED_MISLABEL_RE.test(cleaned) && !NEGATED_PUBLISHED_CUTOFF_RE.test(cleaned)) {
     throw new UnsafeModelOutputError(
       "Generated text relabeled historical minimum mark as official/closing/predicted cutoff",
+      "EVIDENCE_FIDELITY"
+    );
+  }
+  if (
+    (payload?.language === "ta" || /[\u0B80-\u0BFF]/.test(cleaned)) &&
+    NON_TAMIL_INDIC_SCRIPT_RE.test(cleaned)
+  ) {
+    throw new UnsafeModelOutputError(
+      "Tamil script corruption: non-Tamil Indic character detected in Tamil output",
+      "SCRIPT_CORRUPTION"
+    );
+  }
+  if (UNSUPPORTED_PROCEDURAL_OR_SPECULATIVE_RE.test(cleaned)) {
+    throw new UnsafeModelOutputError(
+      "Generated text contains unsupported procedural wording or speculative missing-record cause",
       "EVIDENCE_FIDELITY"
     );
   }

@@ -335,9 +335,13 @@ export function buildVettedFallbackReply(input: {
 
   // 5. Parents communication follow-up (S9-T2)
   // Note: Tamil "பெற்றோருக்கு" starts with "பெற்றோரு", so match "பெற்றோர" to cover all inflections.
-  if (/parents|பெற்றோர/i.test(question)) {
+  // Exclude context-only mentions (e.g., parents' work transfer / nativity / outside-TN study / fees).
+  if (
+    /parents|பெற்றோர/i.test(question) &&
+    !/\b(?:nativity|outside\s+tamil\s+nadu|another\s+state|work(?:ing)?\s+in\s+another|transfer|studied\s+classes|can\s+i\s+apply|income|salary|occupation|job\s+transfer)\b|இருப்பிட|வெளிமாநில|பணிமாறுதல்|வருமானம்/i.test(question)
+  ) {
     const active = context.selected_evidence[0];
-    const topicLabel = active ? `${active.programmeName} (${active.programmeCode})` : "இந்தப் பாடப்பிரிவு";
+    const topicLabel = active ? `${active.programmeName} (${active.programmeCode})` : (ta ? "இந்தப் பாடப்பிரிவு" : "this branch");
     return ta
       ? `பெற்றோருக்கு எளிமையாகச் சொல்லும்போது, ${topicLabel} பிரிவில் அடிப்படைகளைப் படிப்படியாகக் கற்றுக்கொள்ளலாம் என்பதையும், சேர்க்கை கட்டணம்/பயண தூரம் மற்றும் முந்தைய ஆண்டு ஒதுக்கீட்டுத் தரவைச் சேர்த்துப் பார்த்து குடும்பத்துடன் முடிவு செய்யலாம் என்பதையும் தெளிவாகப் பகிரலாம்.`
       : `When explaining to your parents, highlight that ${topicLabel} builds fundamentals step-by-step and that your family can decide the shortlist order together using historical data, fees, and commute.`;
@@ -378,15 +382,15 @@ export function buildVettedFallbackReply(input: {
     // U4: TFC / Accept & Join / Accept & Upward fee payment & exemptions (Brochure p. 14)
     if (/\b(tfc|accept\s*(?:and|&)?\s*upward|accept\s*(?:and|&)?\s*join|reporting)\b|டிஎஃப்சி|ஏற்று/i.test(question)) {
       return ta
-        ? "TNEA 2026 தகவல் கையேடு (பக். 14) விதிப்படி: (1) 'Accept & Join' தேர்வு செய்தால் 5 நாட்களுக்குள் கல்லூரியில் சேர்க்கைக் கட்டணம் செலுத்திச் சேர வேண்டும்; (2) 'Accept & Upward' தேர்வு செய்தால் அருகிலுள்ள TFC-ல் உரிய கட்டணத்தைச் செலுத்தி அசல் சான்றிதழ்களைச் சமர்ப்பித்து இடத்தைத் தக்கவைக்க வேண்டும்; (3) 7.5% அரசுப் பள்ளி ஒதுக்கீடு மற்றும் முதல் பட்டதாரி / PMSS சான்றிதழ்களைப் பதிவேற்றிய தகுதியுள்ள மாணவர்களுக்கு உரிய கட்டண விலக்கு உண்டு. விவரங்களை tneaonline.org-ல் சரிபார்க்கவும்."
-        : "Per the TNEA 2026 Information Brochure (p. 14): (1) 'Accept & Join' candidates report to the allotted college within 5 days with applicable fees; (2) 'Accept & Upward' candidates report to the nearest TFC, pay applicable tuition fees, and submit original certificates to hold the seat; (3) 7.5% Govt School quota students and candidates who uploaded valid First Graduate / PMSS certificates are exempted from paying applicable fees at reporting. Verify details on tneaonline.org.";
+        ? "TNEA 2026 தகவல் கையேடு (பக். 14) விதிப்படி: (1) 'Accept & Join' தேர்வு செய்தால் ஒதுக்கீட்டு ஆணையில் அச்சிடப்பட்டுள்ள கடைசி தேதிக்குள் கல்லூரியில் சேர்க்கைக் கட்டணம் செலுத்திச் சேர வேண்டும்; (2) 'Accept & Upward' தேர்வு செய்தால் அருகிலுள்ள TFC-ல் உரிய கட்டணத்தைச் செலுத்தி அசல் சான்றிதழ்களைச் சமர்ப்பித்து இடத்தைத் தக்கவைக்க வேண்டும்; (3) 7.5% அரசுப் பள்ளி ஒதுக்கீடு மற்றும் முதல் பட்டதாரி / PMSS சான்றிதழ்களைப் பதிவேற்றிய தகுதியுள்ள மாணவர்களுக்கு உரிய கட்டண விலக்கு உண்டு. விவரங்களை tneaonline.org-ல் சரிபார்க்கவும்."
+        : "Per the TNEA 2026 Information Brochure (p. 14): (1) 'Accept & Join' candidates report to the allotted college before the deadline printed on the allotment order with applicable fees; (2) 'Accept & Upward' candidates report to the nearest TFC, pay applicable tuition fees, and submit original certificates to hold the seat; (3) 7.5% Govt School quota students and candidates who uploaded valid First Graduate / PMSS certificates are exempted from paying applicable fees at reporting. Verify details on tneaonline.org.";
     }
 
     // U2: Fee waivers & scholarships (7.5%, First Graduate, AICTE TFW, PMSS)
     if (/\b(7\.5|waiver|concession|scholarship|pmss|tfw|first\s*graduate)\b|சலுகை|உதவித்தொகை|முதல்\s*பட்டதாரி/i.test(question)) {
       return ta
-        ? "TNEA 2026 அதிகாரப்பூர்வக் கட்டணச் சலுகைகள் (Brochure pp. 11–12): (1) 7.5% அரசுப் பள்ளி ஒதுக்கீடு (G.O. 221): 6–12 அரசுப் பள்ளி மாணவர்களுக்கு கல்விக் கட்டணம், விடுதி மற்றும் வளர்ச்சிக் கட்டணம் அரசால் ஏற்கப்படும் (HM + CEO சான்றிதழ் சரிபார்ப்புக்கு உட்பட்டது; இது தானாக சீட் உறுதி செய்யாது); (2) முதல் பட்டதாரி (G.O. 85): அரசு/உதவி பெறும்/சுயநிதி கல்லூரிகளில் கல்விக் கட்டணச் சலுகை மட்டும் (விடுதி தனி); (3) AICTE TFW: சுயநிதி / (SS) பிரிவுகளில் குடும்ப வருமானம் ₹8 லட்சத்திற்குக் கீழ் உள்ளவர்களுக்கு 5% இடங்கள் வரை கல்விக் கட்டணம் மட்டும் விலக்கு; (4) PMSS: தகுதியுடைய SC/SCA/ST மாணவர்களுக்கு வருமானம் ₹2.5 லட்சத்திற்குக் கீழ். இறுதித் தகுதியை tneaonline.org-ல் சரிபார்க்கவும்."
-        : "Official TNEA 2026 fee support (Brochure pp. 11–12): (1) 7.5% Govt School quota (G.O. 221) covers tuition, hostel, and development fees for Classes 6–12 TN Govt school students subject to HM/CEO bonafide verification (eligibility does not guarantee a seat); (2) First Graduate (G.O. 85) covers tuition concession only (hostel/bus remain separate); (3) AICTE TFW covers tuition only for up to 5% intake in Self-Financing / (SS) Aided courses with parental income < Rs. 8.0 lakhs; (4) PMSS supports eligible SC/SCA/ST students with income < Rs. 2,50,000. Verify exact terms on tneaonline.org.";
+        ? "TNEA 2026 அதிகாரப்பூர்வக் கட்டணச் சலுகைகள் (Brochure pp. 11–12): (1) 7.5% அரசுப் பள்ளி ஒதுக்கீடு (G.O. 221): 6–12 அரசுப் பள்ளி மாணவர்களுக்கு கல்விக் கட்டணம், விடுதி மற்றும் மேம்பாட்டுக் கட்டணம் அரசால் ஏற்கப்படும் (6–12 அரசுப் பள்ளிப் பயில் விவரங்களின் TNEA அதிகாரப்பூர்வ சரிபார்ப்பே தகுதியைத் தீர்மானிக்கும்; உணவுச் செலவு தனி; இது தானாக சீட் உறுதி செய்யாது); (2) முதல் பட்டதாரி (G.O. 85): அரசு/உதவி பெறும்/சுயநிதி கல்லூரிகளில் கல்விக் கட்டணச் சலுகை மட்டும் (விடுதி தனி); (3) AICTE TFW: சுயநிதி / (SS) பிரிவுகளில் குடும்ப வருமானம் ₹8 லட்சத்திற்குக் கீழ் உள்ளவர்களுக்கு 5% இடங்கள் வரை கல்விக் கட்டணம் மட்டும் விலக்கு; (4) PMSS: தகுதியுடைய SC/SCA/ST மாணவர்களுக்கு வருமானம் ₹2.5 லட்சத்திற்குக் கீழ். இறுதித் தகுதியை tneaonline.org-ல் சரிபார்க்கவும்."
+        : "Official TNEA 2026 fee support (Brochure pp. 11–12): (1) 7.5% Govt School quota (G.O. 221) covers tuition, hostel, and development fees for Classes 6–12 TN Govt school students subject to official TNEA verification of Class 6–12 Government-school study details (verify applicable documentation procedures on tneaonline.org; mess expenses are distinct; eligibility does not guarantee a seat); (2) First Graduate (G.O. 85) covers tuition concession only (hostel/bus remain separate); (3) AICTE TFW covers tuition only for up to 5% intake in Self-Financing / (SS) Aided courses with parental income < Rs. 8.0 lakhs; (4) PMSS supports eligible SC/SCA/ST students with income < Rs. 2,50,000. Verify exact terms on tneaonline.org.";
     }
 
     // U5: Hostel, Mess & Transport / Bus

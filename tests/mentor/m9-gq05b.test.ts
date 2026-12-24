@@ -139,8 +139,11 @@ test("GQ-05B missing cutoff details are requested via the private deterministic 
   const formAction = privateValues.result.suggestedActions?.find((a) => a.actionKind === "REQUEST_FILTER_VIEW" && a.payload.mode === "POST_COMPARISON");
   assert.equal(formAction?.payload.cutoff, "180");
   assert.equal(formAction?.payload.community, "BC");
-  assert.doesNotMatch(JSON.stringify(privateValues.store.m9Snapshot("gq05b-private-cutoff")), /180|\bBC\b|cutoff|community/i);
-  assert.doesNotMatch(JSON.stringify(privateValues.result.groundingPacket), /180|\bBC\b/i);
+const stripTimestamps = (value: unknown): string =>
+  JSON.stringify(value, (key, val) => (/^(?:updatedAt|expiresAt|createdAt|lastActivityAt|timestamp)$/.test(key) ? undefined : val));
+
+  assert.doesNotMatch(stripTimestamps(privateValues.store.m9Snapshot("gq05b-private-cutoff")), /180|\bBC\b|cutoff|community/i);
+  assert.doesNotMatch(stripTimestamps(privateValues.result.groundingPacket), /180|\bBC\b/i);
 });
 
 test("GQ-05B resolves ambiguous CIT before private comparison, then re-asks only for non-persistent sensitive values", async () => {
@@ -165,7 +168,10 @@ test("GQ-05B resolves ambiguous CIT before private comparison, then re-asks only
   assert.equal(privateForm?.payload.branch, "CS");
   assert.equal(privateForm?.payload.cutoff, undefined);
   assert.equal(privateForm?.payload.community, undefined);
-  assert.doesNotMatch(JSON.stringify(store.m9Snapshot("gq05b-cit-pending")), /185|\bBC\b/i);
+  assert.doesNotMatch(
+    JSON.stringify(store.m9Snapshot("gq05b-cit-pending"), (k, v) => (/^(?:updatedAt|expiresAt|createdAt|lastActivityAt|timestamp)$/.test(k) ? undefined : v)),
+    /185|\bBC\b/i
+  );
 });
 
 test("GQ-05B beginner entry gives a first explanation and bilingual starter questions", async () => {

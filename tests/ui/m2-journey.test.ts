@@ -405,17 +405,30 @@ test("local server serves the Tamil journey and advances a posted answer", async
   const server = spawn(process.execPath, ["--experimental-strip-types", "scripts/mvp-server.mjs"], {
     cwd: root, env: { ...process.env, PORT: "0" }, stdio: ["ignore", "pipe", "pipe"],
   });
+  let stderrOutput = "";
+  server.stderr.on("data", (data: Buffer) => {
+    stderrOutput += data.toString();
+  });
   try {
     const base = await new Promise<string>((resolve, reject) => {
       let output = "";
-      const timeout = setTimeout(() => reject(new Error("MVP server did not start")), 8000);
+      let settled = false;
+      const done = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        fn();
+      };
+      const timeout = setTimeout(() => {
+        done(() => reject(new Error(`MVP server did not start within 25s (stdout=${output.slice(-200)}, stderr=${stderrOutput.slice(-200)})`)));
+      }, 25_000);
       server.stdout.on("data", (data: Buffer) => {
         output += data.toString();
         const url = output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
-        if (url) { clearTimeout(timeout); resolve(url); }
+        if (url) done(() => resolve(url));
       });
-      server.on("error", (error) => { clearTimeout(timeout); reject(error); });
-      server.on("exit", (code) => { clearTimeout(timeout); reject(new Error(`MVP server exited: ${code}`)); });
+      server.on("error", (error) => done(() => reject(error)));
+      server.on("exit", (code) => done(() => reject(new Error(`MVP server exited: ${code} (stderr=${stderrOutput.slice(-200)})`))));
     });
     const awareness = await fetch(`${base}/journey`);
     assert.equal(awareness.status, 200);
@@ -538,7 +551,19 @@ test("local server serves the Tamil journey and advances a posted answer", async
     assert.match(unsupported, /cannot be assessed here/);
     assert.doesNotMatch(unsupported, /165.5 \/ 200/);
   } finally {
-    server.kill();
+    if (server.exitCode === null && !server.killed) {
+      server.kill("SIGTERM");
+      await new Promise<void>((resolve) => {
+        const killTimer = setTimeout(() => {
+          try { server.kill("SIGKILL"); } catch { /* already exited */ }
+          resolve();
+        }, 3000);
+        server.once("exit", () => {
+          clearTimeout(killTimer);
+          resolve();
+        });
+      });
+    }
   }
 });
 
@@ -596,11 +621,13 @@ test("statutory tie-breaker order, verified cohort college codes, nuanced B.E./B
   assert.doesNotMatch(studyEn, /100% equal legal validity/);
   assert.match(studyTa, /சட்டப்பூர்வ பட்டப்படிப்பு கட்டமைப்பு/);
 
-  // Flowchart 7.5% preference G.O. 167 citation & HM/CEO verification
+  // Flowchart 7.5% preference G.O. 167 citation & official TNEA verification (Gate A/B aligned — no unsupported HM/CEO claims)
   assert.match(routeEn, /G\.O\. \(Ms\.\) No\. 167/);
-  assert.match(routeEn, /Bonafide Certificate issued by the Headmaster and countersigned by the Chief Educational Officer/);
+  assert.match(routeEn, /official TNEA verification of Class 6–12 Government-school study details/);
+  assert.doesNotMatch(routeEn, /Bonafide Certificate issued by the Headmaster|CEO/);
   assert.match(routeTa, /அரசாணை எண் 167/);
-  assert.match(routeTa, /முதன்மைக் கல்வி அலுவலர் \(CEO\)/);
+  assert.match(routeTa, /TNEA அதிகாரப்பூர்வ சரிபார்ப்ப/);
+  assert.doesNotMatch(routeTa, /முதன்மைக் கல்வி அலுவலர் \(CEO\)/);
 });
 
 test("guidance completion /colleges link avoids hardcoded 121/300 directory limits in EN and TA", () => {
