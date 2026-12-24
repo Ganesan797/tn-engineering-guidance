@@ -81,6 +81,8 @@ export interface MentorHistoricalContext {
 }
 
 export interface M9SearchState {
+  /** Track-agnostic non-sensitive route context for adaptive follow-up interpretation. */
+  readonly activeTrack?: "tnea" | "tn_awareness";
   readonly district?: string;
   /** Explicit multi-district scope retained separately; never coerced to one district. */
   readonly districts?: readonly string[];
@@ -205,6 +207,7 @@ export type MentorTopicId =
 export type MentorResponseStatus =
   | "CANONICAL"
   | "DETERMINISTIC"
+  | "AI_ASSISTED"
   | "AI_ASSISTED_MOCK"
   | "REVIEWED_EDUCATIONAL"
   | "CLARIFICATION_REQUIRED"

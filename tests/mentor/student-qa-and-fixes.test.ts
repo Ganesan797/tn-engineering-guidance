@@ -191,7 +191,7 @@ test("Five shared Mentor fixes: no static branch hijack, career-safe allowed, GC
     { m9Mode: true, sessionId: "fix4-visit", question: "What questions should I ask when visiting a college?", language: "en" },
     { env: mockEnv, sessionStore: new MentorSessionStore(), explanationProvider: visitSpy.provider }
   );
-  assert.equal(visitRes.responseStatus, "AI_ASSISTED_MOCK");
+  assert.equal(visitRes.responseStatus, "AI_ASSISTED", "a provider named gemini is labeled as external-provider-assisted even when its test double supplies the response");
   assert.equal(visitRes.validatorError, null);
 
   // Mechanism 5: coarse static topic_label propagates without raw student text or numbers

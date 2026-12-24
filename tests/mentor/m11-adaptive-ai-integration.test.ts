@@ -13,7 +13,12 @@ import {
   type AdaptiveInterpreterProvider,
   type MentorExplanationProvider,
 } from "../../src/mentor/index.ts";
-import { STUDENT_REQUEST_INTERPRETATION_JSON_SCHEMA } from "../../src/mentor/adaptive-orchestration.ts";
+import {
+  STUDENT_REQUEST_INTERPRETATION_JSON_SCHEMA,
+  inferActiveGuidanceTrack,
+  inferLearnerStage,
+  sanitizePriorPublicContext,
+} from "../../src/mentor/adaptive-orchestration.ts";
 import { updateM9Preferences } from "../../src/mentor/m9-preferences.ts";
 
 const MOCK_ENV = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
@@ -153,7 +158,7 @@ test("M11 Adaptive Integration — Coordinated Paths A, B, C, privacy scrubbing,
     { m9Mode: true, sessionId: "adapt-paths", language: "en", question: "I like physics and machines, not sitting in front of a computer all day. Which branches should I explore?" },
     { env: MOCK_ENV, sessionStore: store, explanationProvider: spyProvider, resourceGuard: guard }
   );
-  assert.equal(openTurn.responseStatus, "AI_ASSISTED_MOCK");
+  assert.equal(openTurn.responseStatus, "AI_ASSISTED", "external provider answers must not be labelled as mock-generated");
   assert.equal(openTurn.adaptiveTelemetry?.responseClassification, "AI_LIVE");
   assert.equal(openTurn.adaptiveTelemetry?.generation.invoked, true);
   assert.equal(openTurn.adaptiveTelemetry?.interpretation.invoked, false);
@@ -357,6 +362,8 @@ test("M12 Gemini interpreter sends the complete contract schema and validates it
       outboundInit = init;
       return new Response(JSON.stringify({
         candidates: [{ content: { parts: [{ text: JSON.stringify({
+          activeTrack: "tnea",
+          learnerStage: "deciding",
           primaryIntent: "HISTORICAL_ADMISSION_QUERY",
           secondaryIntents: [],
           requestedEntities: { collegeCodes: ["2005"], ambiguousCollegeAliases: [], branchCodes: ["EC"] },
@@ -388,11 +395,13 @@ test("M12 Gemini interpreter sends the complete contract schema and validates it
   assert.deepEqual(requestBody.generationConfig.responseJsonSchema, STUDENT_REQUEST_INTERPRETATION_JSON_SCHEMA);
   const schema = requestBody.generationConfig.responseJsonSchema;
   assert.deepEqual(schema.required, [
-    "primaryIntent", "secondaryIntents", "requestedEntities", "publicFilters", "contextReference",
+    "activeTrack", "learnerStage", "primaryIntent", "secondaryIntents", "requestedEntities", "publicFilters", "contextReference",
     "topicTransition", "clarificationRequirement", "requiredEvidenceTypes", "responseComplexity",
     "recommendedResponseMode",
   ]);
   assert.equal(schema.additionalProperties, false);
+  assert.deepEqual(schema.properties.activeTrack.enum, ["tnea", "tn_awareness"]);
+  assert.deepEqual(schema.properties.learnerStage.enum, ["zero_knowledge", "exploring", "deciding"]);
   assert.deepEqual(schema.properties.primaryIntent.enum, [
     "HISTORICAL_ADMISSION_QUERY", "MISSING_HISTORICAL_RECORD_EXPLANATION", "OFFICIAL_PROCEDURE_OR_ELIGIBILITY",
     "COLLEGE_OR_BRANCH_COMPARISON", "SCHOLARSHIP_OR_AFFORDABILITY", "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
@@ -427,6 +436,236 @@ test("M12 Gemini interpreter sends the complete contract schema and validates it
   const validated = validateAndSanitizeInterpretation(result.rawJson);
   assert.equal(validated.valid, true, validated.rejections.join(", "));
   assert.equal(validated.sanitized.primaryIntent, "HISTORICAL_ADMISSION_QUERY");
+  assert.equal(validated.sanitized.activeTrack, "tnea");
+  assert.equal(validated.sanitized.learnerStage, "deciding");
   assert.deepEqual(validated.sanitized.publicFilters.rounds, ["ROUND_2"]);
   assert.deepEqual(validated.sanitized.publicFilters.unsupportedYears, [2027]);
+});
+
+test("Release A track and learner-stage fields default safely and infer broad Tamil Nadu orientation", () => {
+  const base = {
+    primaryIntent: "AMBIGUOUS_ENTITY_OR_CLARIFICATION",
+    secondaryIntents: [],
+    requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: [] },
+    publicFilters: {},
+    contextReference: "NONE",
+    topicTransition: "CONTINUE",
+    clarificationRequirement: { needed: false },
+    requiredEvidenceTypes: [],
+    responseComplexity: "DIRECT",
+    recommendedResponseMode: "DIRECT_VERIFIED",
+  };
+  const defaults = validateAndSanitizeInterpretation(base);
+  assert.equal(defaults.valid, true);
+  assert.equal(defaults.sanitized.activeTrack, "tnea");
+  assert.equal(defaults.sanitized.learnerStage, "exploring");
+  const inferred = validateAndSanitizeInterpretation(base, "12th Commerce mudichiten, engineering illama enna good options irukku?");
+  assert.equal(inferred.sanitized.activeTrack, "tn_awareness");
+  assert.equal(inferred.sanitized.learnerStage, "zero_knowledge");
+  assert.equal(inferActiveGuidanceTrack("12th Bio-Maths mudichiten, enna padikkalam?"), "tn_awareness");
+  assert.equal(inferActiveGuidanceTrack("What should I study in ECE?"), "tnea", "a named engineering branch stays on the TNEA track");
+  assert.equal(inferLearnerStage("12th Bio-Maths mudichiten, enna padikkalam?", "tn_awareness"), "zero_knowledge");
+  assert.equal(inferLearnerStage("I have a cutoff; compare GCT ECE historical allotments", "tnea"), "deciding");
+});
+
+test("Release A public context is allowlisted and contextual ECE follow-up retrieves the same GCT entity", async () => {
+  const store = new MentorSessionStore();
+  const makeInterpretation = (
+    primaryIntent: string,
+    collegeCodes: string[],
+    branchCodes: string[],
+    publicFilters: Record<string, unknown> = {},
+    contextReference = "NONE",
+    activeTrack = "tnea",
+    learnerStage = "deciding",
+  ) => ({
+    activeTrack,
+    learnerStage,
+    primaryIntent,
+    secondaryIntents: [],
+    requestedEntities: { collegeCodes, ambiguousCollegeAliases: [], branchCodes },
+    publicFilters,
+    contextReference,
+    topicTransition: "CONTINUE",
+    clarificationRequirement: { needed: false },
+    requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+    responseComplexity: "MODERATE",
+    recommendedResponseMode: "DIRECT_VERIFIED",
+  });
+  const initialInterpreter: AdaptiveInterpreterProvider = {
+    name: "mock-initial-history",
+    model: "gemini-3.5-flash-lite",
+    async interpret() {
+      return {
+        rawJson: makeInterpretation("HISTORICAL_ADMISSION_QUERY", ["2005"], ["ME"], {
+          district: "Coimbatore", institutionType: "GOVERNMENT", years: [2025], rounds: ["ROUND_1"], quota: "GENERAL_ACADEMIC",
+        }),
+        model: this.model, inputTokens: 70, outputTokens: 40, latencyMs: 2,
+      };
+    },
+  };
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-context", language: "en", question: "Show colleges in Springfield for CSE historical allotment" },
+    { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: initialInterpreter },
+  );
+
+  let capturedContext: unknown;
+  const followUpInterpreter: AdaptiveInterpreterProvider = {
+    name: "mock-follow-up-history",
+    model: "gemini-3.5-flash-lite",
+    async interpret(input) {
+      capturedContext = input.priorPublicContext;
+      return {
+        rawJson: makeInterpretation("HISTORICAL_ADMISSION_QUERY", [], ["EC"], {}, "FOLLOW_UP_MODIFICATION"),
+        model: this.model, inputTokens: 60, outputTokens: 35, latencyMs: 2,
+      };
+    },
+  };
+  const followUp = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-context", language: "en", question: "What about ECE in the same college?" },
+    { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: followUpInterpreter },
+  );
+  const publicContext = capturedContext as Record<string, unknown>;
+  assert.equal(publicContext.activeTrack, "tnea");
+  assert.equal(publicContext.activeTask, "historical_lookup");
+  assert.deepEqual(publicContext.activeEntities, ["2005"]);
+  assert.equal(publicContext.comparisonEntities, undefined);
+  assert.deepEqual(publicContext.years, [2025]);
+  assert.doesNotMatch(JSON.stringify(publicContext), /cutoff|community|\bBC\b|185\.5|9876543210|student@example\.com/i);
+  assert.match(followUp.reply, /2005/);
+  assert.equal(store.m9Snapshot("release-a-context")?.m9Search?.historicalContext?.branch, "EC");
+  assert.deepEqual(store.m9Snapshot("release-a-context")?.m9Search?.historicalContext?.collegeCodes, ["2005"]);
+  assert.equal(Object.hasOwn(store.m9Snapshot("release-a-context")?.m9Search?.historicalContext ?? {}, "community"), false);
+
+  const sanitized = sanitizePriorPublicContext({
+    activeTrack: "tnea", activeTask: "comparison", activeEntities: ["2005", "BC", "9876543210"], comparisonEntities: ["2005", "2006"],
+    cutoff: 185.5, community: "BC", phone: "9876543210", email: "student@example.com",
+  });
+  assert.deepEqual(sanitized, { activeTrack: "tnea", activeTask: "comparison", activeEntities: ["2005"], comparisonEntities: ["2005", "2006"] });
+});
+
+test("Release A historical defaults disclose all verified years, result caps, and absent community scope", async () => {
+  const store = new MentorSessionStore();
+  const interpreter: AdaptiveInterpreterProvider = {
+    name: "mock-broad-history",
+    model: "gemini-3.5-flash-lite",
+    async interpret() {
+      return {
+        rawJson: {
+          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "HISTORICAL_ADMISSION_QUERY", secondaryIntents: [],
+          requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["EC"] },
+          publicFilters: { district: "Coimbatore" }, contextReference: "NONE", topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: false }, requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+          responseComplexity: "MODERATE", recommendedResponseMode: "DIRECT_VERIFIED",
+        },
+        model: this.model, inputTokens: 50, outputTokens: 35, latencyMs: 2,
+      };
+    },
+  };
+  const result = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-scope", language: "en", question: "Show colleges in Springfield for CSE historical allotment" },
+    { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: interpreter },
+  );
+  assert.match(result.reply, /2024/);
+  assert.match(result.reply, /2025/);
+  assert.match(result.reply, /2026/);
+  assert.match(result.reply, /Matching colleges: \d+; shown here: 6\./);
+  assert.match(result.reply, /No community-specific filter was applied\./);
+  assert.deepEqual([...(store.m9Snapshot("release-a-scope")?.m9Search?.historicalContext?.years ?? [])].sort(), [2024, 2025, 2026]);
+});
+
+test("Release A quota follow-up preserves historical context while standalone 7.5% stays canonical", async () => {
+  const store = new MentorSessionStore();
+  const seed = {
+    maxTurns: 8, preferences: {}, topicId: "GENERAL_ENGINEERING_AWARENESS" as const, turnCount: 1,
+    recentTurns: [], workspaceRevision: "m9", clarificationState: "NONE" as const,
+    compactSummary: null, stale: false, resetTriggered: false,
+    m9Search: { activeTrack: "tnea" as const, historicalContext: {
+      collegeCodes: ["2005"], branch: "EC", quota: "GENERAL_ACADEMIC" as const, years: [2025], rounds: ["ROUND_1"],
+    } },
+  };
+  store.saveTurn("release-a-quota", seed);
+  const followUp = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-quota", language: "en", question: "Same info under 7.5% quota" },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  assert.notEqual(followUp.route, "CANONICAL_REVIEWED");
+  assert.match(followUp.reply, /2005/);
+  assert.match(followUp.reply, /7\.5% Government School quota/);
+  assert.match(followUp.reply, /No community-specific filter was applied/);
+  assert.equal(store.m9Snapshot("release-a-quota")?.m9Search?.historicalContext?.quota, "GOVT_SCHOOL_7_5");
+  assert.equal(Object.hasOwn(store.m9Snapshot("release-a-quota")?.m9Search?.historicalContext ?? {}, "community"), false);
+
+  const standalone = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-standalone-quota", language: "en", question: "Who is eligible for the 7.5% Government School quota?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(standalone.route, "CANONICAL_REVIEWED");
+  assert.equal(standalone.responseStatus, "CANONICAL");
+});
+
+test("Release A comparative affordability follows active governed colleges and states fee unknowns", async () => {
+  const store = new MentorSessionStore();
+  const compared = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-affordability", language: "en", question: "Compare GCT 2005 and PSG Tech 2006 for ECE" },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  assert.match(compared.reply, /2005/);
+  assert.match(compared.reply, /2006/);
+  assert.equal(store.m9Snapshot("release-a-affordability")?.m9Search?.comparisonContext?.options.length, 2);
+  const affordable = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-affordability", language: "en", question: "Which one is more affordable?" },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  assert.equal(affordable.route, "DETERMINISTIC");
+  assert.match(affordable.reply, /2005/);
+  assert.match(affordable.reply, /2006/);
+  assert.match(affordable.reply, /does not establish exact current annual totals/);
+  assert.match(affordable.reply, /official fee circular/);
+  assert.equal(store.m9Snapshot("release-a-affordability")?.m9Search?.comparisonContext?.options.length, 2);
+});
+
+test("Release A all-stream orientation gives Bio-Maths and Commerce students relevant TN starting points", async () => {
+  const bio = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-bio", language: "ta", question: "12th Bio-Maths mudichiten, enna padikkalam?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(bio.responseStatus, "REVIEWED_EDUCATIONAL");
+  assert.equal(bio.provider, "none");
+  for (const token of ["மருத்துவம்", "TNEA", "TNAU", "TNGASA", "14417", "Naan Mudhalvan", "tnmedicalselection.org", "tnau.ucanapply.com", "TNEA பொறியியல் தரவுக்கே"]) assert.ok(bio.reply.includes(token), token);
+  assert.equal(bio.conversationState.m9Search?.activeTrack, "tn_awareness");
+
+  const commerce = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-commerce", language: "ta", question: "12th Commerce mudichiten, engineering illama vera enna good options irukku?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(commerce.responseStatus, "REVIEWED_EDUCATIONAL");
+  for (const token of ["TNGASA", "TNDALU", "CA / CMA / CS", "tnpoly.in", "Pudhumai Penn", "Tamil Pudhalvan", "TNEA பொறியியல் தரவுக்கே"]) assert.ok(commerce.reply.includes(token), token);
+  assert.doesNotMatch(commerce.reply, /only engineering|மட்டும் பொறியியல்/i);
+
+  const informed = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-deciding", language: "en", question: "I have a TNEA cutoff and want GCT ECE historical allotment records." },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.doesNotMatch(informed.reply, /After Class 12 there are several paths/);
+  assert.doesNotMatch(informed.reply, /Arts and Commerce degrees \(TNGASA\)/);
+});
+
+test("Release A external and mock provider responses have distinct truthful status labels", async () => {
+  const makeProvider = (name: "gemini" | "mock"): MentorExplanationProvider => ({
+    name,
+    async explain() { return { reply: "Engineering combines science and design. You can explore typical subjects next." }; },
+  });
+  const external = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-live-label", language: "en", question: "I want a nuanced explanation of how engineering fields differ." },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), explanationProvider: makeProvider("gemini") },
+  );
+  assert.equal(external.responseStatus, "AI_ASSISTED");
+  assert.equal(external.explanationSource, "EXTERNAL_PROVIDER");
+  const mock = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-mock-label", language: "en", question: "I want a nuanced explanation of how engineering fields differ." },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), explanationProvider: makeProvider("mock") },
+  );
+  assert.equal(mock.responseStatus, "AI_ASSISTED_MOCK");
+  assert.equal(mock.explanationSource, "MOCK_PROVIDER");
 });

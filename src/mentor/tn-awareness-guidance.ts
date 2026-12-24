@@ -1,0 +1,49 @@
+import type { ActiveGuidanceTrack, LearnerStage } from "./adaptive-orchestration.ts";
+
+export interface TamilNaduPathwayOrientation {
+  readonly activeTrack: "tn_awareness";
+  readonly learnerStage: "zero_knowledge";
+  readonly reply: string;
+}
+
+/**
+ * A short reviewed orientation for broad post-Class-12 questions. It names
+ * official starting points only; it does not make individual eligibility,
+ * admission, scholarship or programme-availability decisions.
+ */
+export function buildTamilNaduPathwayOrientation(input: {
+  readonly question: string;
+  readonly language: "ta" | "en";
+  readonly activeTrack: ActiveGuidanceTrack;
+  readonly learnerStage: LearnerStage;
+}): TamilNaduPathwayOrientation | null {
+  const q = input.question.toLowerCase();
+  const broadPost12 =
+    /\b(?:12th|class\s*12|hsc|after\s+school|bio[- ]?maths?|biology|commerce|arts|engineering\s+illama|without\s+engineering|other\s+options|enna\s+padikkalam|enna\s+options)\b|12(?:ம்|ஆம்)?\s*வகுப்பு|உயிரியல்|வணிகவியல்|என்ன\s*படிக்கலாம்/i.test(q);
+  if (input.activeTrack !== "tn_awareness" && !(input.learnerStage === "zero_knowledge" && broadPost12)) return null;
+
+  const commerce = /\b(?:commerce|account(?:s|ing)?|business|வணிகவியல்)\b/i.test(q);
+  const bioMaths = /\b(?:bio[- ]?maths?|biology|மருத்துவ|உயிரியல்)\b/i.test(q);
+  const ta = input.language === "ta";
+  const paths = commerce
+    ? ta
+      ? "• கலை & வணிகவியல் படிப்புகள் (TNGASA)\n• சட்டம் (TNDALU)\n• CA / CMA / CS போன்ற தொழில்முறை கணக்கியல் பாதைகள்\n• பாலிடெக்னிக், திறன் பயிற்சி அல்லது ITI"
+      : "• Arts and Commerce degrees (TNGASA)\n• Law (TNDALU)\n• Professional accounting pathways such as CA, CMA and CS\n• Polytechnic, skills training or ITI"
+    : bioMaths
+      ? ta
+        ? "• மருத்துவம் மற்றும் Allied Health / Paramedical பாதைகள்\n• பொறியியல் (TNEA)\n• வேளாண்மை (TNAU)\n• தூய / பயன்பாட்டு அறிவியல் படிப்புகள் (TNGASA)\n• பாலிடெக்னிக் மற்றும் பின்னர் lateral-entry வாய்ப்புகள்"
+        : "• Medicine and allied-health / paramedical pathways\n• Engineering (TNEA)\n• Agriculture (TNAU)\n• Pure and applied science degrees (TNGASA)\n• Polytechnic and later lateral-entry pathways"
+      : ta
+        ? "• அறிவியல், கலை, வணிகவியல் மற்றும் தொழில்முறை பட்டப்படிப்புகள்\n• பொறியியல் (TNEA), மருத்துவ / Allied Health, வேளாண்மை அல்லது சட்டம் — உங்கள் பாடப்பிரிவுக்கு பொருந்துமா என அதிகாரப்பூர்வமாகச் சரிபார்க்கவும்\n• பாலிடெக்னிக், திறன் பயிற்சி அல்லது ITI"
+        : "• Science, Arts, Commerce and professional degree pathways\n• Engineering (TNEA), medicine / allied health, agriculture or law — check official subject eligibility for each\n• Polytechnic, skills training or ITI";
+  const portals = commerce
+    ? "tngasa.in · tndalu.ac.in · tnpoly.in"
+    : bioMaths
+      ? "tneaonline.org · tnmedicalselection.org · tnau.ucanapply.com · tngasa.in · tnpoly.in"
+      : "tneaonline.org · tnmedicalselection.org · tnau.ucanapply.com · tngasa.in · tndalu.ac.in · tnpoly.in";
+
+  const reply = ta
+    ? `12-ஆம் வகுப்புக்குப் பிறகு பல பாதைகள் உள்ளன; இப்போது ஒன்றை முடிவு செய்ய வேண்டியதில்லை.\n\n${paths}\n\nதொடக்க உதவி: Naan Mudhalvan; வழிகாட்டலுக்கு 14417-ஐ அணுகலாம். அதிகாரப்பூர்வ தொடக்கத் தளங்கள்: ${portals}. 7.5% ஒதுக்கீடு, Pudhumai Penn (புதுமைப் பெண்), Tamil Pudhalvan (தமிழ் புதல்வன்) போன்ற திட்டங்களின் தற்போதைய தகுதி மற்றும் நிபந்தனைகளை அதிகாரப்பூர்வமாகச் சரிபார்க்கவும்; இவை தானாகப் பொருந்தும் என்று கருத வேண்டாம்.\n\nஇங்கு ஆழமான சரிபார்க்கப்பட்ட கட்-ஆஃப் / கல்லூரி ஒப்பீடு TNEA பொறியியல் தரவுக்கே உள்ளது; மற்ற பாதைகளின் தகுதி, விண்ணப்பம் மற்றும் விவரங்களுக்கு அந்தந்த அதிகாரப்பூர்வ தளங்களைப் பார்க்கவும்.\n\nஅடுத்த படி: உங்கள் 12-ஆம் வகுப்பு பாடப்பிரிவையும் உங்களுக்கு பிடித்த 1–2 பாடங்கள் அல்லது செயல்களையும் சொல்லுங்கள்; அதற்கேற்ற பாதைகளைச் சுருக்கமாக ஒப்பிடலாம்.`
+    : `After Class 12 there are several paths; you do not have to decide on one now.\n\n${paths}\n\nStarting points: Naan Mudhalvan; you can ask for guidance through 14417. Official portals: ${portals}. Check current eligibility and conditions for schemes such as the 7.5% quota, Pudhumai Penn and Tamil Pudhalvan on their official sources; do not assume that a scheme applies automatically.\n\nDeep, verified cutoff and college comparison is currently available here for TNEA Engineering. For other tracks, verify eligibility, applications and details through the relevant official portals.\n\nNext step: tell me your Class 12 subject group and one or two subjects or activities you enjoy, and I can help compare relevant paths.`;
+  return { activeTrack: "tn_awareness", learnerStage: "zero_knowledge", reply };
+}
