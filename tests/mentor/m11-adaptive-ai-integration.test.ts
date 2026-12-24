@@ -468,7 +468,7 @@ test("Release A track and learner-stage fields default safely and infer broad Ta
   assert.equal(inferLearnerStage("I have a cutoff; compare GCT ECE historical allotments", "tnea"), "deciding");
 });
 
-test("Release A public context is allowlisted and contextual ECE follow-up retrieves the same GCT entity", async () => {
+test("Release A public context is allowlisted and contextual ECE follow-up directly retrieves the same GCT entity", async () => {
   const store = new MentorSessionStore();
   const makeInterpretation = (
     primaryIntent: string,
@@ -509,12 +509,12 @@ test("Release A public context is allowlisted and contextual ECE follow-up retri
     { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: initialInterpreter },
   );
 
-  let capturedContext: unknown;
+  let interpreterCalls = 0;
   const followUpInterpreter: AdaptiveInterpreterProvider = {
     name: "mock-follow-up-history",
     model: "gemini-3.5-flash-lite",
-    async interpret(input) {
-      capturedContext = input.priorPublicContext;
+    async interpret() {
+      interpreterCalls++;
       return {
         rawJson: makeInterpretation("HISTORICAL_ADMISSION_QUERY", [], ["EC"], {}, "FOLLOW_UP_MODIFICATION"),
         model: this.model, inputTokens: 60, outputTokens: 35, latencyMs: 2,
@@ -525,7 +525,11 @@ test("Release A public context is allowlisted and contextual ECE follow-up retri
     { m9Mode: true, sessionId: "release-a-context", language: "en", question: "What about ECE in the same college?" },
     { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: followUpInterpreter },
   );
-  const publicContext = capturedContext as Record<string, unknown>;
+  assert.equal(interpreterCalls, 0, "a contextual governed lookup does not need a model call");
+  const publicContext = sanitizePriorPublicContext({
+    activeTrack: "tnea", activeTask: "historical_lookup", activeEntities: ["2005"], years: [2025],
+    cutoff: 185.5, community: "BC", phone: "9876543210", email: "student@example.com",
+  })!;
   assert.equal(publicContext.activeTrack, "tnea");
   assert.equal(publicContext.activeTask, "historical_lookup");
   assert.deepEqual(publicContext.activeEntities, ["2005"]);
@@ -604,6 +608,33 @@ test("Release A quota follow-up preserves historical context while standalone 7.
   assert.equal(standalone.responseStatus, "CANONICAL");
 });
 
+test("Release A UX-02 → UX-03 → UX-04 keeps one governed college and the original years", async () => {
+  const store = new MentorSessionStore();
+  const questions = [
+    "Show me 2024, 2025 and 2026 Mechanical historical cutoffs for GCT Coimbatore (2005) under OC",
+    "What about ECE in the same college?",
+    "Same info under 7.5% quota",
+  ];
+  const expectedBranches = ["ME", "EC", "EC"];
+  const expectedQuotas = ["GENERAL_ACADEMIC", "GENERAL_ACADEMIC", "GOVT_SCHOOL_7_5"];
+  for (let i = 0; i < questions.length; i++) {
+    const result = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: "release-a-exact-chain", language: "en", question: questions[i]! },
+      { env: MOCK_ENV, sessionStore: store },
+    );
+    const history = store.m9Snapshot("release-a-exact-chain")?.m9Search?.historicalContext;
+    assert.equal(result.route, "DETERMINISTIC");
+    assert.equal(result.responseStatus, "DETERMINISTIC");
+    assert.deepEqual(history?.collegeCodes, ["2005"]);
+    assert.equal(history?.branch, expectedBranches[i]);
+    assert.equal(history?.quota, expectedQuotas[i]);
+    assert.deepEqual(history?.years, [2024, 2025, 2026]);
+    assert.match(result.reply, /2005/);
+    assert.doesNotMatch(result.reply, /Matching colleges: 43|shown here: 6|2006/);
+    assert.equal(Object.hasOwn(history ?? {}, "community"), false);
+  }
+});
+
 test("Release A comparative affordability follows active governed colleges and states fee unknowns", async () => {
   const store = new MentorSessionStore();
   const compared = await explainWithMentorAsync(
@@ -620,12 +651,24 @@ test("Release A comparative affordability follows active governed colleges and s
   assert.equal(affordable.route, "DETERMINISTIC");
   assert.match(affordable.reply, /2005/);
   assert.match(affordable.reply, /2006/);
-  assert.match(affordable.reply, /does not establish exact current annual totals/);
-  assert.match(affordable.reply, /official fee circular/);
+  assert.match(affordable.reply, /Government-Aided colleges may have Aided\/Regular and Self-Supporting seats/);
+  assert.match(affordable.reply, /does not contain current college-specific annual tuition or hostel fee schedules/);
+  assert.match(affordable.reply, /gct\.ac\.in|gct\.ac\.in\//);
+  assert.match(affordable.reply, /psgtech\.edu/);
+  assert.doesNotMatch(affordable.reply, /1\. Options compared|2\. Key differences/);
+  assert.ok(affordable.reply.length < compared.reply.length / 2);
   assert.equal(store.m9Snapshot("release-a-affordability")?.m9Search?.comparisonContext?.options.length, 2);
 });
 
 test("Release A all-stream orientation gives Bio-Maths and Commerce students relevant TN starting points", async () => {
+  const engineering = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "release-a-eng-beginner", language: "en", question: "I finished 12th Bio-Maths, where should I start for engineering?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(engineering.responseStatus, "REVIEWED_EDUCATIONAL");
+  assert.equal(engineering.conversationState.m9Search?.activeTrack, "tnea");
+  for (const token of ["tneaonline.org", "Maths + Physics ÷ 2 + Chemistry ÷ 2", "7.5%", "Pudhumai Penn", "Tamil Pudhalvan"]) assert.ok(engineering.reply.includes(token), token);
+  assert.doesNotMatch(engineering.reply, /After Class 12 there are several paths/);
   const bio = await explainWithMentorAsync(
     { m9Mode: true, sessionId: "release-a-bio", language: "ta", question: "12th Bio-Maths mudichiten, enna padikkalam?" },
     { env: MOCK_ENV, sessionStore: new MentorSessionStore() },

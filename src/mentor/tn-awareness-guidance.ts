@@ -1,7 +1,7 @@
 import type { ActiveGuidanceTrack, LearnerStage } from "./adaptive-orchestration.ts";
 
 export interface TamilNaduPathwayOrientation {
-  readonly activeTrack: "tn_awareness";
+  readonly activeTrack: ActiveGuidanceTrack;
   readonly learnerStage: "zero_knowledge";
   readonly reply: string;
 }
@@ -20,11 +20,24 @@ export function buildTamilNaduPathwayOrientation(input: {
   const q = input.question.toLowerCase();
   const broadPost12 =
     /\b(?:12th|class\s*12|hsc|after\s+school|bio[- ]?maths?|biology|commerce|arts|engineering\s+illama|without\s+engineering|other\s+options|enna\s+padikkalam|enna\s+options)\b|12(?:ம்|ஆம்)?\s*வகுப்பு|உயிரியல்|வணிகவியல்|என்ன\s*படிக்கலாம்/i.test(q);
+  const excludesEngineering = /\b(?:without\s+engineering|engineering\s+illama|non[- ]engineering)\b|பொறியியல்\s*வேண்டாம்/i.test(q);
+  const explicitEngineering = !excludesEngineering &&
+    /\b(?:for\s+engineering|engineering\s+(?:start|admission|path)|b\.?\s*e\.?|b\.?\s*tech\.?|tnea)\b|பொறியியல்\s*(?:படிக்க|சேர|தொடங்க)|இன்ஜினியரிங்\s*(?:படிக்க|சேர)/i.test(q);
   if (input.activeTrack !== "tn_awareness" && !(input.learnerStage === "zero_knowledge" && broadPost12)) return null;
 
   const commerce = /\b(?:commerce|account(?:s|ing)?|business|வணிகவியல்)\b/i.test(q);
   const bioMaths = /\b(?:bio[- ]?maths?|biology|மருத்துவ|உயிரியல்)\b/i.test(q);
   const ta = input.language === "ta";
+  if (explicitEngineering && input.learnerStage === "zero_knowledge") {
+    const otherPaths = bioMaths
+      ? ta ? "Bio-Maths மாணவர்களுக்கு மருத்துவம், வேளாண்மை, கலை மற்றும் அறிவியல் பாதைகளும் உள்ளன; விரும்பினால் அவற்றையும் பின்னர் பார்க்கலாம்."
+        : "Bio-Maths also opens medical, agriculture, and arts and science paths if you want to explore beyond engineering later."
+      : "";
+    const reply = ta
+      ? `பொறியியல் தொடங்க, முதலில் TNEA-வில் உங்கள் பாடத் தகுதியையும் நடப்பு ஆண்டின் அதிகாரப்பூர்வ விதிகளையும் சரிபார்க்கவும். கட்-ஆஃப் (200-க்கு) = கணிதம் + இயற்பியல் ÷ 2 + வேதியியல் ÷ 2. பின்னர் பொறியியல் பாடப்பிரிவுகளைப் புரிந்துகொண்டு, tneaonline.org-ல் பதிவு, சான்றிதழ் சரிபார்ப்பு மற்றும் கலந்தாய்வு அறிவிப்புகளைப் பாருங்கள்.\n\n7.5% அரசுப் பள்ளி ஒதுக்கீடு, புதுமைப் பெண், தமிழ் புதல்வன் திட்டங்களின் தகுதி தனித்தனியாகச் சரிபார்க்கப்பட வேண்டும்; தானாகப் பொருந்தாது. ${otherPaths}\n\nஅடுத்த படி: உங்களுக்கு எந்தப் பொறியியல் பாடம் அல்லது செயல் ஆர்வமாக உள்ளது என்று சொல்லுங்கள்; அதிலிருந்து தொடங்கலாம்.`
+      : `To start with engineering, first check your subject eligibility and the current official TNEA rules. The cutoff out of 200 is Maths + Physics ÷ 2 + Chemistry ÷ 2. Then explore engineering branches and use tneaonline.org for registration, certificate verification and counselling notices.\n\nCheck eligibility separately for the 7.5% Government School quota, Pudhumai Penn and Tamil Pudhalvan; none applies automatically. ${otherPaths}\n\nNext step: tell me one engineering subject or activity that interests you, and we can start there.`;
+    return { activeTrack: "tnea", learnerStage: "zero_knowledge", reply };
+  }
   const paths = commerce
     ? ta
       ? "• கலை & வணிகவியல் படிப்புகள் (TNGASA)\n• சட்டம் (TNDALU)\n• CA / CMA / CS போன்ற தொழில்முறை கணக்கியல் பாதைகள்\n• பாலிடெக்னிக், திறன் பயிற்சி அல்லது ITI"

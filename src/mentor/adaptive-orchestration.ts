@@ -315,7 +315,7 @@ export function inferActiveGuidanceTrack(question: string, prior?: ActiveGuidanc
 
 export function inferLearnerStage(question: string, activeTrack: ActiveGuidanceTrack): LearnerStage {
   const q = question.toLowerCase();
-  if (/\b(?:where\s+do\s+i\s+start|don.t\s+know\s+where|what\s+can\s+i\s+study|what\s+should\s+i\s+study|not\s+sure\s+what\s+to\s+study|what\s+are\s+my\s+options|what\s+options\s+are\s+there|enna\s+padikkalam|enna\s+padikkanum|enna\s+(?:good\s+)?options?\s+irukku|where\s+should\s+i\s+begin)\b|எங்கிருந்து\s*தொடங்க|என்ன\s*படிக்கலாம்|என்ன\s*படிக்கணும்|என்ன\s*வாய்ப்புகள்/i.test(q)) return "zero_knowledge";
+  if (/\b(?:where\s+(?:do|should)\s+i\s+start|don.t\s+know\s+where|what\s+can\s+i\s+study|what\s+should\s+i\s+study|not\s+sure\s+what\s+to\s+study|what\s+are\s+my\s+options|what\s+options\s+are\s+there|enna\s+padikkalam|enna\s+padikkanum|enna\s+(?:good\s+)?options?\s+irukku|where\s+should\s+i\s+begin)\b|எங்கிருந்து\s*தொடங்க|என்ன\s*படிக்கலாம்|என்ன\s*படிக்கணும்|என்ன\s*வாய்ப்புகள்/i.test(q)) return "zero_knowledge";
   if (activeTrack === "tnea" && /\b(?:cut[- ]?off|rank|allotment|choice\s+order|counselling|counseling|college\s+code|historical\s+records?)\b|கட்-?ஆஃப்|தரவரிசை|ஒதுக்கீடு|கலந்தாய்வு/i.test(q)) return "deciding";
   return "exploring";
 }
@@ -705,7 +705,7 @@ export function createGeminiAdaptiveInterpreter(options: {
         "Set activeTrack to tnea for TNEA admission, college, cutoff, historical, eligibility, or counselling work; set tn_awareness for broad post-Class-12 pathway orientation beyond TNEA. Set learnerStage to zero_knowledge for beginner/open orientation, exploring for learning alternatives, or deciding for a student actively comparing admission choices. Do not force a broad post-12th question into engineering or TNEA.",
         "Never invent facts, eligibility decisions, or admission predictions. NEVER output cutoff, marks, rank, or community keys.",
         "Use empty arrays and an empty publicFilters object when the student did not state those values. Preserve only clearly expressed public search constraints; do not turn educational interests into admission filters.",
-        "Use PRIVACY_SENSITIVE_REENTRY_REQUIRED when the student references a prior cutoff without supplying it in this turn.",
+        "When the student refers to a prior college, branch, lookup, or comparison in priorPublicContext, use FOLLOW_UP_MODIFICATION. Use PRIVACY_SENSITIVE_REENTRY_REQUIRED only when a prior cutoff, mark, or community value is needed but absent from this turn.",
         "Use DIRECT_VERIFIED for factual/procedural/historical lookups; GROUNDED_EXPLANATION only for open-ended exploration or personal trade-offs; CLARIFICATION_OR_LIMITATION for missing records, ambiguity, or sensitive re-entry.",
       ].join("\n");
       const body = JSON.stringify({

@@ -21,6 +21,7 @@ import type {
   M9ApprovedBranchOverview,
   M9DirectoryCollegeSummary,
   M9EffectiveRequest,
+  MentorHistoricalContext,
   MentorSiteAction,
   StudentPreferenceContext,
 } from "./types.ts";
@@ -1025,7 +1026,8 @@ export function buildM9DeterministicCollegePreview(
 export function buildM9CutoffHandoffReply(
   signal: M9Stage3HandoffSignal,
   language: SupportedLanguage,
-  question = ""
+  question = "",
+  onGovernedLookup?: (context: MentorHistoricalContext) => void
 ): string {
   const ta = language === "ta";
   if (signal.isCutoffOrCommunityQuery && signal.hasAmbiguousCollegeMention) {
@@ -1093,6 +1095,15 @@ export function buildM9CutoffHandoffReply(
         language,
       };
       const govResult = retrieveGovernedHistoricalRecords(govQuery);
+      onGovernedLookup?.({
+        ...(namedColleges.length ? { collegeCodes: namedColleges } : {}),
+        ...(signal.districts[0] ? { district: signal.districts[0] } : {}),
+        ...(signal.type ? { institutionType: signal.type } : {}),
+        ...(progCodes.size === 1 ? { branch: [...progCodes][0] } : {}),
+        quota,
+        years: yearParse.years,
+        rounds: rounds === "ALL" ? "ALL" : [...rounds],
+      });
       return formatGovernedHistoricalReply(govResult, govQuery, { ambiguousVariantNote });
     }
   }
