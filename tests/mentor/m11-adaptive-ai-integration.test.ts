@@ -207,4 +207,22 @@ test("M11 Adaptive Integration — Coordinated Paths A, B, C, privacy scrubbing,
   );
   assert.equal(malformedRes.status, "ok");
   assert.ok(malformedRes.reply.length > 30);
+
+  // Structured comparison mentioning "historical records" (U04) must not be hijacked by generic filter stub
+  const u04 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "adapt-u04", language: "en", question: "Compare GCE Salem (2615) and GCE Bargur (2603) for ECE across historical records and fees." },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(u04.reply, /2615/);
+  assert.match(u04.reply, /2603/);
+  assert.ok(!/Use the comparison table filters/i.test(u04.reply), u04.reply);
+
+  // 3-branch comparison (M11-CORE-02) must preserve ALL 3 branches (Mechanical, EEE, Mechatronics)
+  const core02 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "adapt-core02", language: "en", question: "I want to build physical machines or work with renewable energy, not software coding — how should I compare Mechanical, EEE, and Mechatronics?" },
+    { env: MOCK_ENV, sessionStore: store }
+  );
+  assert.match(core02.reply, /Mechanical/i);
+  assert.match(core02.reply, /EEE/i);
+  assert.match(core02.reply, /Mechatronics/i);
 });

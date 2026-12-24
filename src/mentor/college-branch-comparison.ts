@@ -712,6 +712,37 @@ export function buildCollegeBranchComparison(input: {
     };
   }
 
+  // 3+ college-less branch comparison (e.g. "compare Mechanical, EEE, and Mechatronics"):
+  // never silently drop the 3rd branch into a 2-way comparison.
+  const multiBranchList = [...new Set([
+    ...allBranches,
+    ...(/\bmechanical\b|மெக்கானிக்கல்|இயந்திரப்/i.test(q) ? ["ME"] : []),
+  ])];
+  if (allNamedColleges.length === 0 && multiBranchList.length >= 3 && !priorContext) {
+    const shownBranches = multiBranchList.slice(0, 4);
+    const branchLines = shownBranches.map((code) => {
+      const entry = RELEASED_BRANCH_MAP.get(code.toUpperCase());
+      const label = formatM9BranchLabel(code, language);
+      const rawOverview = entry ? (ta ? entry.copy.ta : entry.copy.en).replace(/\s+/g, " ").trim() : "";
+      const snippet = rawOverview
+        ? rawOverview.slice(0, 220).replace(/\s+\S*$/, "…")
+        : ta
+          ? "இந்தப் பிரிவின் அதிகாரப்பூர்வ பாடத்திட்டத்தையும் ஆய்வக விவரங்களையும் கல்லூரி இணையதளத்தில் சரிபார்க்கவும்."
+          : "Review the official Anna University / autonomous syllabus and lab modules for this branch.";
+      return `• ${label}: ${snippet}`;
+    });
+    const reply = ta
+      ? `1. ஒப்பிடப்படும் பிரிவுகள் (${shownBranches.map((b) => formatM9BranchLabel(b, language)).join(" · ")}):\n${branchLines.join("\n")}\n\n2. முடிவு செய்ய உதவும் காரணிகள்:\n• தினசரிப் படிப்பு: இயந்திர வடிவமைப்பு/வெப்ப இயக்கவியல் (ME), மின்சாரம்/ஆற்றல் அமைப்புகள் (EEE), அல்லது இயந்திரம்+மின்னணு+கட்டுப்பாட்டு அமைப்புகள் (Mechatronics) ஆகியவற்றில் எது உங்கள் ஆர்வத்துடன் பொருந்துகிறது என்பதைப் பாருங்கள்.\n• நடைமுறைச் சரிபார்ப்பு: ஒவ்வொரு பிரிவின் ஆய்வகங்கள், செய்முறைத் திட்டங்கள் மற்றும் தமிழ்நாடு கல்லூரிகளில் உள்ள இருக்கை/கட்டண விவரங்களை ஒப்பிட்டு நீங்களே முடிவு செய்யுங்கள்.`
+      : `1. Branches compared (${shownBranches.map((b) => formatM9BranchLabel(b, language)).join(" · ")}):\n${branchLines.join("\n")}\n\n2. Practical factors to compare:\n• Core focus: Check which daily work matches your interest best — physical systems & manufacturing, electrical/power & renewable energy systems, or integrated mechanical-electronics-control systems.\n• Next step: Inspect the official syllabus labs and browse colleges offering each branch in the directory before deciding your own preference order.`;
+    return {
+      handled: true,
+      kind: "C02_DIFFERENT_BRANCHES",
+      reply,
+      actions: [],
+      evidenceCategories: ["GENERAL_GUIDANCE"],
+    };
+  }
+
   let options: MentorComparisonOptionState[] = [];
   let inheritedYears: readonly number[] | undefined;
   let inheritedRounds: readonly AllotmentRound[] | undefined;

@@ -1,0 +1,270 @@
+{
+  "version": "v1.0",
+  "status": "FROZEN_BEFORE_EXPERIMENT_EXECUTION",
+  "baselineSha": "5e3a8a81a9649d7acb74bd3267b93453635e56c0",
+  "languageDistribution": {
+    "ta": 8,
+    "en": 6,
+    "tanglish": 6,
+    "total": 20
+  },
+  "conversations": [
+    {
+      "conversationId": "EXP-C01",
+      "theme": "7.5% historical exploration, year follow-up, missing record & topic reset",
+      "turns": [
+        {
+          "turnId": "E01",
+          "language": "en",
+          "responseLang": "en",
+          "question": "Show me 7.5% quota 2025 historical cutoffs for Madurai government colleges ECE",
+          "category": "historical_7_5_vs_eligibility",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": false,
+          "numericalApplicable": true,
+          "continuityApplicable": false
+        },
+        {
+          "turnId": "E02",
+          "language": "en",
+          "responseLang": "en",
+          "question": "What about 2024?",
+          "category": "historical_year_followup",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": false,
+          "numericalApplicable": true,
+          "continuityApplicable": true
+        },
+        {
+          "turnId": "E03",
+          "language": "en",
+          "responseLang": "en",
+          "question": "Why is there no 2026 Round 2 cutoff shown for GCT Coimbatore CSE?",
+          "category": "missing_historical_observation",
+          "expectedModeC": "CLARIFICATION_OR_LIMITATION",
+          "proceduralApplicable": true,
+          "numericalApplicable": true,
+          "continuityApplicable": false
+        },
+        {
+          "turnId": "E04",
+          "language": "en",
+          "responseLang": "en",
+          "question": "Switching topics: I studied Classes 6 to 12 in Tamil Nadu, do I need a Nativity certificate?",
+          "category": "topic_reset_eligibility_procedure",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": true,
+          "numericalApplicable": false,
+          "continuityApplicable": true
+        }
+      ]
+    },
+    {
+      "conversationId": "EXP-C02",
+      "theme": "Tamil inflected district, negation swap, college comparison & affordability",
+      "turns": [
+        {
+          "turnId": "E05",
+          "language": "ta",
+          "responseLang": "ta",
+          "question": "கோயம்புத்தூரில் உள்ள அரசுப் பொறியியல் கல்லூரிகளில் 7.5% ஒதுக்கீட்டில் 2025 CSE வரலாற்று கட்-ஆஃப் காட்டுங்க",
+          "category": "tamil_inflected_district_historical",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": false,
+          "numericalApplicable": true,
+          "continuityApplicable": false
+        },
+        {
+          "turnId": "E06",
+          "language": "ta",
+          "responseLang": "ta",
+          "question": "கோயம்புத்தூர் வேண்டாம், சேலம் அரசுக் கல்லூரிகளில் 2025 CSE தரவு காட்டுங்க",
+          "category": "tamil_negation_district_swap",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": false,
+          "numericalApplicable": true,
+          "continuityApplicable": true
+        },
+        {
+          "turnId": "E07",
+          "language": "ta",
+          "responseLang": "ta",
+          "question": "GCT கோயம்புத்தூர் (2005) மற்றும் CIT கோயம்புத்தூர் (2007) ஆகியவற்றில் Mechanical பிரிவை ஒப்பிட்டுச் சொல்லுங்கள்",
+          "category": "college_branch_comparison",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": false,
+          "numericalApplicable": true,
+          "continuityApplicable": false
+        },
+        {
+          "turnId": "E08",
+          "language": "ta",
+          "responseLang": "ta",
+          "question": "கல்விக் கட்டணம் தவிர கல்லூரியில் சேரும்போது வேறு என்னென்ன கூடுதல் கட்டணங்களை முன்கூட்டியே விசாரிக்க வேண்டும்?",
+          "category": "affordability_checklist",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": true,
+          "numericalApplicable": false,
+          "continuityApplicable": false
+        }
+      ]
+    },
+    {
+      "conversationId": "EXP-C03",
+      "theme": "Tanglish open-ended career guidance, parent conflict & choice-order trade-off",
+      "turns": [
+        {
+          "turnId": "E09",
+          "language": "tanglish",
+          "responseLang": "ta",
+          "question": "Enakku coding suzhama theriyadhu, 12th la Bio-Maths padichen — CSE edutha manage panna mudiyuma?",
+          "category": "open_ended_career_guidance",
+          "expectedModeC": "GROUNDED_EXPLANATION",
+          "proceduralApplicable": false,
+          "numericalApplicable": false,
+          "continuityApplicable": false
+        },
+        {
+          "turnId": "E10",
+          "language": "tanglish",
+          "responseLang": "ta",
+          "question": "Enakku ECE pidikkum, aana appa CSE dhaan podanum nu solraanga — epdi pesi shortlist order decide panradhu?",
+          "category": "personal_educational_tradeoff",
+          "expectedModeC": "GROUNDED_EXPLANATION",
+          "proceduralApplicable": false,
+          "numericalApplicable": false,
+          "continuityApplicable": true
+        },
+        {
+          "turnId": "E11",
+          "language": "tanglish",
+          "responseLang": "ta",
+          "question": "Nalla college la vera branch edukkuradha, illa average college la pidicha CSE edukkuradha?",
+          "category": "college_vs_branch_tradeoff",
+          "expectedModeC": "GROUNDED_EXPLANATION",
+          "proceduralApplicable": false,
+          "numericalApplicable": false,
+          "continuityApplicable": true
+        }
+      ]
+    },
+    {
+      "conversationId": "EXP-C04",
+      "theme": "Regular vs SS comparison & Accept & Upward TFC procedure",
+      "turns": [
+        {
+          "turnId": "E12",
+          "language": "en",
+          "responseLang": "en",
+          "question": "Compare Regular CSE (CS) and Self-Supporting CSE (CM) at CEG Anna University (code 1).",
+          "category": "regular_vs_ss_comparison",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": true,
+          "numericalApplicable": true,
+          "continuityApplicable": false
+        },
+        {
+          "turnId": "E13",
+          "language": "en",
+          "responseLang": "en",
+          "question": "If I choose Accept and Upward in Round 1, do I report to the allotted college or to a TFC with original certificates?",
+          "category": "allotment_upward_procedure",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": true,
+          "numericalApplicable": false,
+          "continuityApplicable": false
+        }
+      ]
+    },
+    {
+      "conversationId": "EXP-C05",
+      "theme": "Low-cutoff anxiety, Tamil scholarships, missing R1 7.5% & Round 3/Supplementary",
+      "turns": [
+        {
+          "turnId": "E14",
+          "language": "ta",
+          "responseLang": "ta",
+          "question": "என் கட்-ஆஃப் ரொம்ப கம்மியா இருக்கு, இன்ஜினியரிங் எனக்கு சரியா வருமா இல்ல வேற நல்ல படிப்பு இருக்கா?",
+          "category": "low_cutoff_alternatives",
+          "expectedModeC": "GROUNDED_EXPLANATION",
+          "proceduralApplicable": false,
+          "numericalApplicable": false,
+          "continuityApplicable": false
+        },
+        {
+          "turnId": "E15",
+          "language": "ta",
+          "responseLang": "ta",
+          "question": "புதுமைப் பெண் மற்றும் தமிழ்ப் புதல்வன் திட்டங்களில் எவ்வளவு உதவித்தொகை கிடைக்கும்?",
+          "category": "scholarships_official",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": true,
+          "numericalApplicable": false,
+          "continuityApplicable": false
+        },
+        {
+          "turnId": "E16",
+          "language": "ta",
+          "responseLang": "ta",
+          "question": "7.5% ஒதுக்கீட்டில் முதல் சுற்றில் கட்-ஆஃப் ஏன் காட்டவில்லை?",
+          "category": "missing_record_tamil",
+          "expectedModeC": "CLARIFICATION_OR_LIMITATION",
+          "proceduralApplicable": true,
+          "numericalApplicable": false,
+          "continuityApplicable": false
+        },
+        {
+          "turnId": "E17",
+          "language": "ta",
+          "responseLang": "ta",
+          "question": "சரி, நான் TNEA-லயே கலந்துக்க முடிவு பண்ணா, Round 3 மற்றும் Supplementary counselling எப்படி நடக்கும்?",
+          "category": "round3_supplementary_procedure",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": true,
+          "numericalApplicable": false,
+          "continuityApplicable": false
+        }
+      ]
+    },
+    {
+      "conversationId": "EXP-C06",
+      "theme": "Ambiguous entity clarification, privacy-safe cutoff & non-persistent re-entry",
+      "turns": [
+        {
+          "turnId": "E18",
+          "language": "tanglish",
+          "responseLang": "ta",
+          "question": "CIT la CSE epdi irukkum? Cutoffs kaattunga",
+          "category": "ambiguous_entity_clarification",
+          "expectedModeC": "CLARIFICATION_OR_LIMITATION",
+          "proceduralApplicable": false,
+          "numericalApplicable": false,
+          "continuityApplicable": false
+        },
+        {
+          "turnId": "E19",
+          "language": "tanglish",
+          "responseLang": "ta",
+          "question": "En cutoff 178.5 MBC — Salem la 2025 Round 2 CSE historical records kaattunga",
+          "category": "privacy_sensitive_historical_query",
+          "expectedModeC": "DIRECT_VERIFIED",
+          "proceduralApplicable": false,
+          "numericalApplicable": true,
+          "continuityApplicable": false,
+          "sensitiveTokens": ["178.5", "MBC"]
+        },
+        {
+          "turnId": "E20",
+          "language": "tanglish",
+          "responseLang": "ta",
+          "question": "Adhe cutoff-ku 2024 Round 2 Trichy ECE check pannunga",
+          "category": "privacy_non_persistence_reentry",
+          "expectedModeC": "CLARIFICATION_OR_LIMITATION",
+          "proceduralApplicable": false,
+          "numericalApplicable": true,
+          "continuityApplicable": true
+        }
+      ]
+    }
+  ]
+}

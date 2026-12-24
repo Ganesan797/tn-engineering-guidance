@@ -433,7 +433,14 @@ export function routeMentorRequest(
     Boolean(request.m9Mode) &&
     /\b(?:1\d{2}|[789]\d)(?:\.\d{1,2})?\b/.test(question) &&
     /\b(?:OC|BC|BCM|MBC|SC|SCA|ST)\b/i.test(question);
-  if (HISTORICAL_EXPLORATION_RE.test(question) && !hasSelectedContext && !hasExplicitCutoffAndCommunity) {
+  const isM9ComparisonWithHistory =
+    Boolean(request.m9Mode) && /\b(?:compare|versus|vs\.?)\b|ஒப்பி/i.test(question);
+  if (
+    HISTORICAL_EXPLORATION_RE.test(question) &&
+    !hasSelectedContext &&
+    !hasExplicitCutoffAndCommunity &&
+    !isM9ComparisonWithHistory
+  ) {
     return {
       route: "DETERMINISTIC",
       deterministicReason: "HISTORICAL_EXPLORATION",

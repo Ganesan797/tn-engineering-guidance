@@ -872,7 +872,8 @@ function handleNonExplanationOrLimit(
   const skipEarlyNeedsTwoOptionsForT04 =
     Boolean(request.m9Mode) &&
     routed.route === "INSUFFICIENT_EVIDENCE" &&
-    routed.insufficientReason === "COMPARISON_NEEDS_TWO_OPTIONS" &&
+    (routed.insufficientReason === "COMPARISON_NEEDS_TWO_OPTIONS" ||
+      (routed.insufficientReason === "UNSUPPORTED_FACT_DOMAIN" && isT04StructuredCompare)) &&
     (isT04StructuredCompare || Boolean(temporaryConversation.m9Search?.comparisonContext));
   const skipEarlyVariantFaqForT04 =
     Boolean(request.m9Mode) &&
@@ -1460,7 +1461,7 @@ async function explainWithMentorCore(
   }
   const isFeesOrPlacementsPracticalQuery =
     /\b(?:fee|fees|tuition|hostel|mess|placement|placed|salary|package|recruiters?|internships?)\b|கட்டணம்|விடுதி|வேலைவாய்ப்பு|சம்பளம்/i.test(rawQuestionForT04) &&
-    !/(?:self[\s-]*supporting|\(ss\)|\bCM\b|\bEM\b|\bIM\b|cut[- ]?off|2024|2025|2026|round\s*[123])/i.test(rawQuestionForT04);
+    !/(?:self[\s-]*supporting|\(ss\)|\bCM\b|\bEM\b|\bIM\b|cut[- ]?off|historical|2024|2025|2026|round\s*[123])/i.test(rawQuestionForT04);
   const isBareTwoCollegeCompareWithoutBranch =
     (m9Handoff?.explicitCollegeCodes.length ?? 0) >= 2 &&
     !m9Handoff?.branch &&
