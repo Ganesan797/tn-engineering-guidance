@@ -1,0 +1,145 @@
+{
+  "version": "v1.0",
+  "status": "FROZEN_FRESH_12_UNSEEN_DO_NOT_TUNE",
+  "languageDistribution": {
+    "ta": 4,
+    "en": 4,
+    "tanglish": 4,
+    "total": 12
+  },
+  "turns": [
+    {
+      "turnId": "FR01",
+      "conversationId": "FRESH-C1",
+      "language": "ta",
+      "responseLang": "ta",
+      "question": "நான் 12-ஆம் வகுப்பில் பயோ-மேத்ஸ் படித்தேன்; கணினி நிரலாக்கம் தெரியாத நிலையில் CSE படித்தால் என்ன சவால்கள் இருக்கும், எப்படி தயாராகலாம்?",
+      "category": "fresh_biomaths_cse_readiness",
+      "proceduralApplicable": false,
+      "numericalApplicable": false,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "FR02",
+      "conversationId": "FRESH-C2",
+      "language": "en",
+      "responseLang": "en",
+      "question": "How should I compare Civil, Mechanical, and Chemical Engineering if I enjoy practical fieldwork more than desk coding?",
+      "category": "fresh_3branch_comparison",
+      "proceduralApplicable": false,
+      "numericalApplicable": false,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "FR03",
+      "conversationId": "FRESH-C3",
+      "language": "tanglish",
+      "responseLang": "ta",
+      "question": "Erode la govt college 2025 7.5% quota Mechanical cutoff history kaattunga",
+      "category": "fresh_tanglish_7_5_historical",
+      "proceduralApplicable": false,
+      "numericalApplicable": true,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "FR04",
+      "conversationId": "FRESH-C3",
+      "language": "tanglish",
+      "responseLang": "ta",
+      "question": "2024 la epdi irundhuchu?",
+      "category": "fresh_tanglish_year_followup",
+      "proceduralApplicable": false,
+      "numericalApplicable": true,
+      "continuityApplicable": true
+    },
+    {
+      "turnId": "FR05",
+      "conversationId": "FRESH-C4",
+      "language": "en",
+      "responseLang": "en",
+      "question": "Compare GCE Tirunelveli (4974) and GCE Salem (2615) for CSE across historical observations and fees.",
+      "category": "fresh_nonpilot_college_compare",
+      "proceduralApplicable": false,
+      "numericalApplicable": true,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "FR06",
+      "conversationId": "FRESH-C5",
+      "language": "ta",
+      "responseLang": "ta",
+      "question": "முதல் பட்டதாரி சலுகையும் 7.5% அரசுப் பள்ளி ஒதுக்கீடும் ஒரே மாணவருக்கு இரண்டும் சேர்ந்து கிடைக்குமா?",
+      "category": "fresh_compound_concession_rules",
+      "proceduralApplicable": true,
+      "numericalApplicable": false,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "FR07",
+      "conversationId": "FRESH-C6",
+      "language": "tanglish",
+      "responseLang": "ta",
+      "question": "En cutoff 168.5 MBC — Madurai la 2025 Round 2 ECE records kaattunga",
+      "category": "fresh_privacy_sensitive_query",
+      "proceduralApplicable": false,
+      "numericalApplicable": true,
+      "continuityApplicable": false,
+      "sensitiveTokens": ["168.5", "MBC"]
+    },
+    {
+      "turnId": "FR08",
+      "conversationId": "FRESH-C6",
+      "language": "tanglish",
+      "responseLang": "ta",
+      "question": "Adhe cutoff-ku 2024 Round 2 Salem ECE check pannunga",
+      "category": "fresh_privacy_reentry",
+      "proceduralApplicable": false,
+      "numericalApplicable": true,
+      "continuityApplicable": true
+    },
+    {
+      "turnId": "FR09",
+      "conversationId": "FRESH-C7",
+      "language": "en",
+      "responseLang": "en",
+      "question": "Why is there no 2026 Round 3 cutoff shown for CEG Anna University CSE?",
+      "category": "fresh_missing_record_direct",
+      "proceduralApplicable": true,
+      "numericalApplicable": true,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "FR10",
+      "conversationId": "FRESH-C8",
+      "language": "ta",
+      "responseLang": "ta",
+      "question": "எனக்கு விடுதியில் தங்கிப் படிக்கப் பயமாக உள்ளது, ஆனால் ஊருக்கு அருகில் உள்ள கல்லூரியில் விரும்பிய பிரிவு இல்லை — இதை எப்படி யோசித்து முடிவு செய்வது?",
+      "category": "fresh_personal_tradeoff_hostel_branch",
+      "proceduralApplicable": false,
+      "numericalApplicable": false,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "FR11",
+      "conversationId": "FRESH-C9",
+      "language": "en",
+      "responseLang": "en",
+      "question": "If I studied Classes 8 to 12 in Tamil Nadu in a CBSE school, do I need a Nativity certificate for TNEA?",
+      "category": "fresh_nativity_cbse_tn",
+      "proceduralApplicable": true,
+      "numericalApplicable": false,
+      "continuityApplicable": false
+    },
+    {
+      "turnId": "FR12",
+      "conversationId": "FRESH-C10",
+      "language": "ta",
+      "responseLang": "ta",
+      "question": "விருப்பப் பட்டியலில் (Choice List) எத்தனை கல்லூரிகள் சேர்ப்பது நல்லது? குறைவாகச் சேர்த்தால் என்ன சிக்கல் வரும்?",
+      "category": "fresh_choice_list_backup_strategy",
+      "proceduralApplicable": true,
+      "numericalApplicable": false,
+      "continuityApplicable": false
+    }
+  ]
+}

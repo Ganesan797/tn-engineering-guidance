@@ -152,6 +152,10 @@ test("M11 Adaptive Integration — Coordinated Paths A, B, C, privacy scrubbing,
     { env: MOCK_ENV, sessionStore: store, explanationProvider: spyProvider, resourceGuard: guard }
   );
   assert.equal(openTurn.responseStatus, "AI_ASSISTED_MOCK");
+  assert.equal(openTurn.adaptiveTelemetry?.responseClassification, "AI_LIVE");
+  assert.equal(openTurn.adaptiveTelemetry?.generation.invoked, true);
+  assert.equal(openTurn.adaptiveTelemetry?.interpretation.invoked, false);
+  assert.equal(directTurn.adaptiveTelemetry?.responseClassification, "DETERMINISTIC");
   assert.equal(providerCalls, 1);
   assert.match(openTurn.reply, /Mechanical/i);
   assert.equal(guard.snapshot().succeededCalls, 1);

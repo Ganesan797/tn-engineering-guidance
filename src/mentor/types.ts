@@ -393,6 +393,34 @@ export type MentorFallbackSource =
   | "ORCHESTRATION"
   | "OTHER";
 
+export type MentorResponseClassification =
+  | "DETERMINISTIC"
+  | "REVIEWED_EDUCATIONAL"
+  | "AI_MOCK"
+  | "AI_LIVE"
+  | "FALLBACK";
+
+export interface MentorStageTelemetry {
+  readonly invoked: boolean;
+  readonly model: string | null;
+  readonly attempts: number;
+  readonly succeeded: number;
+  readonly failed: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly latencyMs: number;
+  readonly estimatedCostInr: number;
+  readonly contribution: string;
+}
+
+export interface MentorAdaptiveTelemetry {
+  readonly responseClassification: MentorResponseClassification;
+  readonly interpretation: MentorStageTelemetry;
+  readonly generation: MentorStageTelemetry;
+  readonly fallbackUsed: boolean;
+  readonly fallbackReason: string | null;
+}
+
 export interface MentorResponse {
   readonly status: "ok" | "disabled" | "blocked" | "error";
   readonly responseStatus?: MentorResponseStatus;
@@ -419,6 +447,7 @@ export interface MentorResponse {
   readonly fallbackSource?: MentorFallbackSource | null;
   readonly validatorError?: { readonly category: string; readonly detail: string } | null;
   readonly m9Effective?: Pick<M9EffectiveRequest, "intent" | "activeSearch" | "operations" | "explicitCurrentFilters">;
+  readonly adaptiveTelemetry?: MentorAdaptiveTelemetry;
 }
 
 export const MAX_MENTOR_ACTIONS_PER_RESPONSE = 3;

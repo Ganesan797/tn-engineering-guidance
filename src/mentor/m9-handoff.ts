@@ -312,6 +312,7 @@ function isNegatedOccurrence(question: string, index: number, length: number): b
   const prefix = question.slice(0, index);
   const boundary = Math.max(
     prefix.lastIndexOf(";"), prefix.lastIndexOf(","), prefix.lastIndexOf("."), prefix.lastIndexOf("!"), prefix.lastIndexOf("?"),
+    prefix.lastIndexOf("—"), prefix.lastIndexOf("–"), prefix.lastIndexOf(" - "),
     ...[" but ", " however ", " instead ", " ஆனால் "].map((part) => prefix.toLowerCase().lastIndexOf(part))
   );
   let before = prefix.slice(boundary + 1);

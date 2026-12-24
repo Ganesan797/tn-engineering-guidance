@@ -713,7 +713,7 @@ export function buildCollegeBranchComparison(input: {
   }
 
   // 3+ college-less branch comparison (e.g. "compare Mechanical, EEE, and Mechatronics"):
-  // never silently drop the 3rd branch into a 2-way comparison.
+  // never silently drop a requested branch or arbitrarily truncate meaningful explanations.
   const multiBranchList = [...new Set([
     ...allBranches,
     ...(/\bmechanical\b|மெக்கானிக்கல்|இயந்திரப்/i.test(q) ? ["ME"] : []),
@@ -723,17 +723,27 @@ export function buildCollegeBranchComparison(input: {
     const branchLines = shownBranches.map((code) => {
       const entry = RELEASED_BRANCH_MAP.get(code.toUpperCase());
       const label = formatM9BranchLabel(code, language);
-      const rawOverview = entry ? (ta ? entry.copy.ta : entry.copy.en).replace(/\s+/g, " ").trim() : "";
-      const snippet = rawOverview
-        ? rawOverview.slice(0, 220).replace(/\s+\S*$/, "…")
-        : ta
+      const rawOverview = entry
+        ? (ta ? entry.copy.ta : entry.copy.en)
+            .split("\n")
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .slice(1, 3)
+            .join(" ")
+            .trim()
+        : "";
+      const careerProfile = getBranchCareerProfile(code);
+      const careerSummary = careerProfile ? formatBranchCareerSummary(careerProfile, language) : "";
+      const coreText =
+        rawOverview ||
+        (ta
           ? "இந்தப் பிரிவின் அதிகாரப்பூர்வ பாடத்திட்டத்தையும் ஆய்வக விவரங்களையும் கல்லூரி இணையதளத்தில் சரிபார்க்கவும்."
-          : "Review the official Anna University / autonomous syllabus and lab modules for this branch.";
-      return `• ${label}: ${snippet}`;
+          : "Review the official Anna University / autonomous syllabus and lab modules for this branch.");
+      return `• ${label}: ${coreText}${careerSummary ? ` ${careerSummary}` : ""}`;
     });
     const reply = ta
-      ? `1. ஒப்பிடப்படும் பிரிவுகள் (${shownBranches.map((b) => formatM9BranchLabel(b, language)).join(" · ")}):\n${branchLines.join("\n")}\n\n2. முடிவு செய்ய உதவும் காரணிகள்:\n• தினசரிப் படிப்பு: இயந்திர வடிவமைப்பு/வெப்ப இயக்கவியல் (ME), மின்சாரம்/ஆற்றல் அமைப்புகள் (EEE), அல்லது இயந்திரம்+மின்னணு+கட்டுப்பாட்டு அமைப்புகள் (Mechatronics) ஆகியவற்றில் எது உங்கள் ஆர்வத்துடன் பொருந்துகிறது என்பதைப் பாருங்கள்.\n• நடைமுறைச் சரிபார்ப்பு: ஒவ்வொரு பிரிவின் ஆய்வகங்கள், செய்முறைத் திட்டங்கள் மற்றும் தமிழ்நாடு கல்லூரிகளில் உள்ள இருக்கை/கட்டண விவரங்களை ஒப்பிட்டு நீங்களே முடிவு செய்யுங்கள்.`
-      : `1. Branches compared (${shownBranches.map((b) => formatM9BranchLabel(b, language)).join(" · ")}):\n${branchLines.join("\n")}\n\n2. Practical factors to compare:\n• Core focus: Check which daily work matches your interest best — physical systems & manufacturing, electrical/power & renewable energy systems, or integrated mechanical-electronics-control systems.\n• Next step: Inspect the official syllabus labs and browse colleges offering each branch in the directory before deciding your own preference order.`;
+      ? `1. ஒப்பிடப்படும் பிரிவுகள் (${shownBranches.map((b) => formatM9BranchLabel(b, language)).join(" · ")}):\n${branchLines.join("\n")}\n\n2. முடிவு செய்ய உதவும் காரணிகள் (பொதுக் கல்வி வழிகாட்டல் — கல்லூரி-குறிப்பிட்ட விவரங்களைத் தனியாகச் சரிபார்க்கவும்):\n• தினசரிப் படிப்பு & ஆர்வம்: ஒவ்வொரு பிரிவின் அடிப்படைப் பாடங்கள், ஆய்வகச் செய்முறைகள் மற்றும் திட்டப்பணிகள் உங்கள் ஆர்வத்துடன் எவ்வளவு பொருந்துகின்றன என்பதை ஒப்பிடுங்கள்.\n• நடைமுறைச் சரிபார்ப்பு: இந்தப் பிரிவுகளை வழங்கும் கல்லூரிகளின் அதிகாரப்பூர்வ பாடத்திட்டம், ஆய்வக வசதிகள், கட்டணம் மற்றும் முந்தைய 2024–2026 ஒதுக்கீட்டுப் பதிவுகளை tneaonline.org மற்றும் கல்லூரி இணையதளங்களில் சரிபார்த்து நீங்களே முடிவு செய்யுங்கள்.`
+      : `1. Branches compared (${shownBranches.map((b) => formatM9BranchLabel(b, language)).join(" · ")}):\n${branchLines.join("\n")}\n\n2. Practical factors to compare (general educational guidance — verify college-specific details separately):\n• Daily learning & interest: Compare which core subjects, lab work, and hands-on projects match how you enjoy studying.\n• Next verification steps: Check each college's official syllabus, laboratory facilities, total 4-year fees, and governed 2024–2026 historical allotment observations on tneaonline.org before deciding your own preference order.`;
     return {
       handled: true,
       kind: "C02_DIFFERENT_BRANCHES",
