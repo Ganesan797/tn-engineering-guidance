@@ -1,9 +1,25 @@
 import type { ActiveGuidanceTrack, LearnerStage } from "./adaptive-orchestration.ts";
+import { listTrackPortalCards } from "./evidence-registry.ts";
+import type { MentorStructuredPresentation } from "./types.ts";
 
 export interface TamilNaduPathwayOrientation {
   readonly activeTrack: ActiveGuidanceTrack;
   readonly learnerStage: "zero_knowledge";
   readonly reply: string;
+  readonly presentation: MentorStructuredPresentation;
+}
+
+function awarenessPresentation(track: ActiveGuidanceTrack, stream: "engineering" | "bio" | "commerce" | "all", language: "ta" | "en", summary: string): MentorStructuredPresentation {
+  const records = listTrackPortalCards("tn_awareness", stream);
+  const selected = track === "tnea" ? records.filter((record) => ["tnea", "naanmudhalvan", "14417", "seven_point_five", "pudhumai_penn", "tamil_pudhalvan"].includes(record.entityId)) : records;
+  return {
+    kind: "awareness_cards", track, title: language === "ta" ? "எங்கே தொடங்கலாம்?" : "Where to begin",
+    summary, caveat: language === "ta" ? "ஆழமான சரிபார்க்கப்பட்ட கல்லூரி/கட்-ஆஃப் தேடல் TNEA பொறியியலுக்கு மட்டுமே; பிற பாதைகளின் தகுதியை அதிகாரப்பூர்வ தளங்களில் சரிபார்க்கவும்." : "Deep verified college/cutoff lookup is available for TNEA Engineering only; verify other tracks on their official portals.",
+    nextStep: language === "ta" ? "உங்களுக்கு விருப்பமான பாடம் அல்லது செயலைச் சொல்லுங்கள்." : "Tell me a subject or activity you enjoy.",
+    sources: selected.filter((record) => record.officialUrl).map((record) => ({ title: record.label, authority: record.authority, cycle: record.cycle, url: record.officialUrl })),
+    cards: selected.map((record) => ({ id: record.entityId, title: record.label, subtitle: record.limitation ?? record.scope, officialUrl: record.officialUrl,
+      accessBadge: record.entityId === "tnea" ? "Deep lookup live" as const : record.dimension === "official_portal" ? "Official portal" as const : "Helpline / Scheme" as const })),
+  };
 }
 
 /**
@@ -36,7 +52,7 @@ export function buildTamilNaduPathwayOrientation(input: {
     const reply = ta
       ? `பொறியியல் தொடங்க, முதலில் TNEA-வில் உங்கள் பாடத் தகுதியையும் நடப்பு ஆண்டின் அதிகாரப்பூர்வ விதிகளையும் சரிபார்க்கவும். கட்-ஆஃப் (200-க்கு) = கணிதம் + இயற்பியல் ÷ 2 + வேதியியல் ÷ 2. பின்னர் பொறியியல் பாடப்பிரிவுகளைப் புரிந்துகொண்டு, tneaonline.org-ல் பதிவு, சான்றிதழ் சரிபார்ப்பு மற்றும் கலந்தாய்வு அறிவிப்புகளைப் பாருங்கள்.\n\n7.5% அரசுப் பள்ளி ஒதுக்கீடு, புதுமைப் பெண், தமிழ் புதல்வன் திட்டங்களின் தகுதி தனித்தனியாகச் சரிபார்க்கப்பட வேண்டும்; தானாகப் பொருந்தாது. ${otherPaths}\n\nஅடுத்த படி: உங்களுக்கு எந்தப் பொறியியல் பாடம் அல்லது செயல் ஆர்வமாக உள்ளது என்று சொல்லுங்கள்; அதிலிருந்து தொடங்கலாம்.`
       : `To start with engineering, first check your subject eligibility and the current official TNEA rules. The cutoff out of 200 is Maths + Physics ÷ 2 + Chemistry ÷ 2. Then explore engineering branches and use tneaonline.org for registration, certificate verification and counselling notices.\n\nCheck eligibility separately for the 7.5% Government School quota, Pudhumai Penn and Tamil Pudhalvan; none applies automatically. ${otherPaths}\n\nNext step: tell me one engineering subject or activity that interests you, and we can start there.`;
-    return { activeTrack: "tnea", learnerStage: "zero_knowledge", reply };
+    return { activeTrack: "tnea", learnerStage: "zero_knowledge", reply, presentation: awarenessPresentation("tnea", "engineering", input.language, ta ? "TNEA பொறியியலில் உங்கள் தகுதி, பாடப்பிரிவு, விண்ணப்பப் படிகளைப் பாருங்கள்." : "Start with TNEA eligibility, branches and application steps.") };
   }
   const paths = commerce
     ? ta
@@ -58,5 +74,5 @@ export function buildTamilNaduPathwayOrientation(input: {
   const reply = ta
     ? `12-ஆம் வகுப்புக்குப் பிறகு பல பாதைகள் உள்ளன; இப்போது ஒன்றை முடிவு செய்ய வேண்டியதில்லை.\n\n${paths}\n\nதொடக்க உதவி: Naan Mudhalvan; வழிகாட்டலுக்கு 14417-ஐ அணுகலாம். அதிகாரப்பூர்வ தொடக்கத் தளங்கள்: ${portals}. 7.5% ஒதுக்கீடு, Pudhumai Penn (புதுமைப் பெண்), Tamil Pudhalvan (தமிழ் புதல்வன்) போன்ற திட்டங்களின் தற்போதைய தகுதி மற்றும் நிபந்தனைகளை அதிகாரப்பூர்வமாகச் சரிபார்க்கவும்; இவை தானாகப் பொருந்தும் என்று கருத வேண்டாம்.\n\nஇங்கு ஆழமான சரிபார்க்கப்பட்ட கட்-ஆஃப் / கல்லூரி ஒப்பீடு TNEA பொறியியல் தரவுக்கே உள்ளது; மற்ற பாதைகளின் தகுதி, விண்ணப்பம் மற்றும் விவரங்களுக்கு அந்தந்த அதிகாரப்பூர்வ தளங்களைப் பார்க்கவும்.\n\nஅடுத்த படி: உங்கள் 12-ஆம் வகுப்பு பாடப்பிரிவையும் உங்களுக்கு பிடித்த 1–2 பாடங்கள் அல்லது செயல்களையும் சொல்லுங்கள்; அதற்கேற்ற பாதைகளைச் சுருக்கமாக ஒப்பிடலாம்.`
     : `After Class 12 there are several paths; you do not have to decide on one now.\n\n${paths}\n\nStarting points: Naan Mudhalvan; you can ask for guidance through 14417. Official portals: ${portals}. Check current eligibility and conditions for schemes such as the 7.5% quota, Pudhumai Penn and Tamil Pudhalvan on their official sources; do not assume that a scheme applies automatically.\n\nDeep, verified cutoff and college comparison is currently available here for TNEA Engineering. For other tracks, verify eligibility, applications and details through the relevant official portals.\n\nNext step: tell me your Class 12 subject group and one or two subjects or activities you enjoy, and I can help compare relevant paths.`;
-  return { activeTrack: "tn_awareness", learnerStage: "zero_knowledge", reply };
+  return { activeTrack: "tn_awareness", learnerStage: "zero_knowledge", reply, presentation: awarenessPresentation("tn_awareness", commerce ? "commerce" : bioMaths ? "bio" : "all", input.language, ta ? "12-ஆம் வகுப்புக்குப் பிறகு பல பாதைகள் உள்ளன; ஒன்றை இப்போது முடிவு செய்ய வேண்டியதில்லை." : "Several paths are open after Class 12; you need not decide now.") };
 }

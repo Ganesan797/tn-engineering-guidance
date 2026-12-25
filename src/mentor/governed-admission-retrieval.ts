@@ -9,6 +9,7 @@ import type {
   QuotaStream,
 } from "../m5/types.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
+import type { MentorStructuredPresentation } from "./types.ts";
 
 export type ProgrammeVariantType =
   | "REGULAR"
@@ -459,6 +460,38 @@ function formatQuotaLabel(quota: QuotaStream, lang: SupportedLanguage): string {
     return lang === "ta" ? "7.5% அரசுப் பள்ளி ஒதுக்கீடு" : "7.5% Govt School Quota";
   }
   return lang === "ta" ? "பொதுக் கலந்தாய்வு (General Academic)" : "General Academic";
+}
+
+/** Display-only projection of the same governed result; the existing text reply remains authoritative. */
+export function buildGovernedHistoricalPresentation(
+  result: GovernedHistoricalRetrievalResult,
+  query: GovernedHistoricalQuery
+): MentorStructuredPresentation {
+  const ta = query.language === "ta";
+  const colleges = new Set(result.records.map((record) => record.collegeCode));
+  const first = result.records[0];
+  const subjectLabel = first ? `${first.collegeName} (${first.collegeCode}) — ${first.programmeName} (${first.programmeCode})`
+    : query.collegeCodes.length ? `${query.collegeCodes.join(", ")} — ${query.programmeCodes.join(", ")}` : query.programmeCodes.join(", ");
+  const sources = new Map<string, { title: string; locator?: string; authority?: string; cycle?: string }>();
+  for (const record of result.records) {
+    const key = `${record.sourceTitle}|${record.locator}|${record.year}`;
+    sources.set(key, { title: record.sourceTitle, locator: record.locator, authority: "TNEA provisional allotment publication", cycle: String(record.year) });
+  }
+  const rows = result.records.map((record) => ({
+    year: record.year, category: record.community, round: formatRoundTag(record.round),
+    value: record.derivedMinimumMark.toFixed(2), count: record.allotmentCount,
+    ...(colleges.size > 1 ? { collegeLabel: `${record.collegeName} (${record.collegeCode})` } : {}),
+  }));
+  return {
+    kind: "historical_table", track: "tnea", title: ta ? "முந்தைய ஒதுக்கீட்டுப் பதிவுகள்" : "Historical allotment observations",
+    summary: result.status === "AVAILABLE" ? subjectLabel : formatGovernedHistoricalReply(result, query),
+    subjectLabel, quotaLabel: formatQuotaLabel(query.quota, query.language),
+    yearsLabel: query.years.join(", ") || (ta ? "ஆண்டு குறிப்பிடப்படவில்லை" : "Year unspecified"),
+    scopeDisclosure: query.communityExplicit ? (ta ? "இந்தக் கேள்வியில் குறிப்பிடப்பட்ட சமூகப் பிரிவு மட்டும்" : "Only the category supplied in this request") : (ta ? "சமூகப் பிரிவு வடிகட்டி இல்லை" : "No community-specific filter applied"),
+    caveat: ta ? "பெறப்பட்ட குறைந்தபட்ச மதிப்பெண்; அதிகாரப்பூர்வ closing cutoff அல்லது சேர்க்கை உத்தரவாதம் அல்ல." : "Derived provisional allotment minimum mark; not an official closing cutoff or admission guarantee.",
+    unknowns: [...result.missingCombinations], nextStep: ta ? "அதிகாரப்பூர்வ TNEA அறிவிப்பையும் பிற சுற்றுகளையும் சரிபார்க்கவும்." : "Check official TNEA notices and other rounds.",
+    sources: [...sources.values()], rows,
+  };
 }
 
 /**

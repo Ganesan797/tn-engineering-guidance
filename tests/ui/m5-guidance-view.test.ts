@@ -4,6 +4,29 @@ import { spawn } from "node:child_process";
 import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
 import { compareOffering } from "../../src/m5/comparison-engine.ts";
 
+test("Release B Mentor shell contains safe compact presentation and collapsible sources rendering", () => {
+  const oldEnabled = process.env.MENTOR_QA_ENABLED;
+  const oldProvider = process.env.MENTOR_QA_PROVIDER;
+  try {
+    process.env.MENTOR_QA_ENABLED = "1";
+    process.env.MENTOR_QA_PROVIDER = "mock";
+    const html = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "en" }), { m9OwnerAccess: true });
+    for (const className of ["mentor-compact-table", "mentor-factor-grid", "mentor-portal-list", "mentor-compact-group", "mentor-sources-drawer"]) assert.ok(html.includes(className), className);
+    const groupStart = html.indexOf("ht.appendChild(gtr)");
+    const dataAppend = html.indexOf("ht.appendChild(tr)", groupStart);
+    assert.ok(groupStart >= 0 && dataAppend > groupStart, "college group row is appended before its first data row");
+  assert.match(html, /if\(d\.presentation\)/);
+  assert.match(html, /document\.createElement\('table'\)/);
+  assert.match(html, /el\.textContent=String\(value\|\|''\)/);
+  assert.match(html, /a\.rel='noopener noreferrer'/);
+  assert.match(html, /src\.url\.startsWith\('https:\/\/'\)/);
+  assert.match(html, /else\{d\.reply\.split/);
+  } finally {
+    if (oldEnabled === undefined) delete process.env.MENTOR_QA_ENABLED; else process.env.MENTOR_QA_ENABLED = oldEnabled;
+    if (oldProvider === undefined) delete process.env.MENTOR_QA_PROVIDER; else process.env.MENTOR_QA_PROVIDER = oldProvider;
+  }
+});
+
 test("M5 Privacy Regression: ZERO student cutoff marks or community in GET URLs, links, or form actions", () => {
   // Test with input state provided
   const htmlWithCutoff = renderM5GuidancePage(new URLSearchParams(), {
