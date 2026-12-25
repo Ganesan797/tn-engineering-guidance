@@ -502,7 +502,7 @@ test("M5 Real HTTP POST route: Submitted search term filters directory and prese
 
   try {
     const base = await new Promise<string>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`Server did not start: ${stderr}`)), 10000);
+      const timer = setTimeout(() => reject(new Error(`Server did not start: ${stderr}`)), 20000);
       child.once("error", (error) => { clearTimeout(timer); reject(error); });
       child.once("exit", (code) => { clearTimeout(timer); reject(new Error(`Server exited ${code}: ${stderr}`)); });
       child.stdout.on("data", (chunk) => {

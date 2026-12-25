@@ -108,6 +108,7 @@ export function resolveM9EffectiveRequest(input: {
   const unresolvedNamedInstitution = namedColleges.length === 0 &&
     /\b[A-Z][\p{L}\d&.'-]*(?:\s+[A-Z][\p{L}\d&.'-]*){0,4}\s+(?:College|Institute|University|Campus)\b/u.test(q) &&
     !/\b(?:Unknown|Unnamed|Any|My|This|That|Nearby)\s+(?:College|Institute|University|Campus)\b/i.test(q) &&
+    !/\b(?:government|govt\.?|aided|autonomous|affiliated|university)\s+(?:college|institute|campus)\b/i.test(q) &&
     (collegeEvidence || compare || isExplicitDirectoryAction || explicitSearchPhrase(q));
   const ambiguousCollegeReference = compare && hasAmbiguousM9CollegeMention(q);
   const hasPriorSearch = Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType);
