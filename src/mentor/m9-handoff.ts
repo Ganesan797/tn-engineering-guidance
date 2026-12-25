@@ -271,8 +271,11 @@ export function hasUnresolvedNamedInstitutionReference(
   const candidates: string[] = [];
   const anchoredEntityPattern = /\b(?:at|for|from)\s+(?:the\s+)?([\p{L}\d][\p{L}\d&.'-]*(?:\s+[\p{L}\d&.'-]+){0,4}?)(?=\s+(?:in|for|with|offering|that|which|who|during|under|202[4-7])\b|[,?.!]|$)/giu;
   for (const match of q.matchAll(anchoredEntityPattern)) candidates.push(match[1] ?? "");
-  const leadingEntityPattern = /\b(?:does|do|is|are|show|find|check)\s+(?:the\s+)?([\p{L}\d][\p{L}\d&.'-]*(?:\s+[\p{L}\d&.'-]+){0,4}?)(?=\s+(?:offer(?:s|ed)?|list(?:s|ed)?|have|has|provide(?:s|d)?|run(?:s)?|teach(?:es)?|admit(?:s)?|fees?|placement|internship|laborator(?:y|ies)|labs?|cut[- ]?off|allotment|historical)\b)/giu;
-  for (const match of q.matchAll(leadingEntityPattern)) candidates.push(match[1] ?? "");
+  // Question auxiliaries establish an institution slot only at the start of a
+  // question. Matching an interior "do" in ordinary prose ("why do students
+  // worry ...") can otherwise capture the clause subject as a college name.
+  const leadingEntityPattern = /(?:^|[.!?]\s*)(?:does|do|is|are)\s+(?:the\s+)?([\p{L}\d][\p{L}\d&.'-]*(?:\s+[\p{L}\d&.'-]+){0,4}?)(?=\s+(?:offer(?:s|ed)?|list(?:s|ed)?|have|has|provide(?:s|d)?|run(?:s)?|teach(?:es)?|admit(?:s)?|fees?|placement|internship|laborator(?:y|ies)|labs?|cut[- ]?off|allotment|historical)\b)|\b(?:show|find|check)\s+(?:the\s+)?([\p{L}\d][\p{L}\d&.'-]*(?:\s+[\p{L}\d&.'-]+){0,4}?)(?=\s+(?:offer(?:s|ed)?|list(?:s|ed)?|have|has|provide(?:s|d)?|run(?:s)?|teach(?:es)?|admit(?:s)?|fees?|placement|internship|laborator(?:y|ies)|labs?|cut[- ]?off|allotment|historical)\b)/giu;
+  for (const match of q.matchAll(leadingEntityPattern)) candidates.push(match[1] ?? match[2] ?? "");
   for (const rawCandidate of candidates) {
     const candidate = rawCandidate.trim().replace(/\s+/g, " ");
     const normalized = candidate.toLocaleLowerCase("en-IN");

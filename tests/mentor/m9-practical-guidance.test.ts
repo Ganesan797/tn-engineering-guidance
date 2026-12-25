@@ -125,9 +125,11 @@ test("named-college compound questions keep reviewed learning beside an unknown 
 test("GQ-04B unknown institution is useful but does not invent a record or invoke Gemini", async () => {
   const { response, calls } = await ask("Compare the fees and placement report at Unknown College");
   assert.equal(calls, 0);
-  assert.equal(response.answerPolicy, "UNKNOWN_VERIFICATION_REQUIRED");
-  assert.deepEqual(response.evidenceCategories, ["GENERAL_GUIDANCE", "UNKNOWN"]);
-  assert.match(response.reply, /can’t confirm an exact governed record/i);
-  assert.match(response.reply, /official fee schedule/i);
+  assert.equal(response.answerPolicy, "CLARIFICATION");
+  assert.equal(response.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.match(response.reply, /exact governed TNEA college record/i);
+  assert.match(response.reply, /full official name or four-digit TNEA code/i);
+  assert.match(response.reply, /tneaonline\.org/i);
+  assert.match(response.reply, /won’t substitute other colleges/i);
   assert.doesNotMatch(response.reply, /Unknown College.*(?:offers|has).*programme/i);
 });
