@@ -1,20 +1,20 @@
 # TN Engineering Guidance — Project Status
 
-## Current state (2026-12-24 — Gate 0 Aligned)
+## Current state (2026-12-25 — Release A Merged on `main`)
 
 | Control | Verified state |
 | --- | --- |
-| Public `main` SHA | `17f50328964c1f7dfd7bed03cee7dfaba6ffea08` (pushed and integrated on `origin/main`; sanitized M11/M12 functional release: 46 files changed, 597/597 canonical regression PASS). |
-| Mission & Goal Authority | **Mission V2.1** updated on `prep/release-a-gate-0` (superseding local V2 commit `45c370e7d9b61408dee886e79833a901ca7048f3`): splits Long-Term all-TN Class 10/12 Vision from Active Delivery Scope V2.1 (deep TNEA Engineering + bounded all-stream awareness) with mandatory track-agnostic architecture. |
-| Deployed Render SHA | **Unverified (`HTTP 429 Too Many Requests`)** on `https://tn-guidance-pilot.onrender.com/api/version` during Gate 0 check on 2026-12-24; no retry loop or deployment change performed. |
-| Active Next Milestone | **Release A (`T1 + T2` — Adaptive Understanding, Single Request Authority & Grounded Answer Synthesis)** under `docs/planning/tn_guidance_m11_m12_review_and_experience_improvement_plan_v1.md` (locked with Antigravity's 5 corrections + `activeTrack` / `learnerStage` fields + `UX-07`/`UX-08` non-engineering eval prompts). |
+| Local `main` status | Release A (`T1 + T2`, merged from `feat/release-a-t1-t2-orchestration` at `bcef74b` on top of `17f50328`) integrated cleanly on `main`; **pending owner push** (`git push origin main`). |
+| Mission & Goal Authority | **Mission V2.1** (`docs/product/product_mission.md`): splits Long-Term all-TN Class 10/12 Vision from Active Delivery Scope V2.1 (deep TNEA Engineering + bounded all-stream awareness) with mandatory track-agnostic architecture. |
+| Release A (`T1 + T2`) Verification | **PASS** — `8/8` frozen `UX-01`–`UX-08` live Gemini + `adaptiveInterpreter` traces pass, privacy boundary verified (zero PII/marks/community in `priorPublicContext` or `historicalContext`), `605/605` tests pass (`npx tsc -p tsconfig.json --noEmit`, `npm run check:docs`, `npm test -- --test-concurrency=2`). |
+| Active Next Milestone | **Release B (`T3 + T4`)** — thin evidence registry contract + compact mobile comparison/historical layouts under [the M11/M12 improvement plan](docs/planning/tn_guidance_m11_m12_review_and_experience_improvement_plan_v1.md). |
 | Product | Tamil-first guided learning, governed college/programme discovery, deterministic eligibility and cutoff, labelled historical comparison, manual shortlist, and owner-restricted optional Mentor. Admission predictions and automatic choice ordering are not supported. |
 | Completed milestones | M0–M6 retain their recorded acceptance. M7 Wave 2 SF-01–SF-05 have recorded owner decisions; SF-06 remains pending. M10 engineering evidence (`9.27/10`, `16/16 PASS`) is separate from student validation and owner walkthrough status. |
-| M11 and M12 | M11-T01–T03 retain recorded owner decisions; M11-T04 and later gates remain open. M12-T01 accepted; M12-T02 (`0089be07`), B01 (`fddb1614`), and sanitized release (`17f50328`) are integrated on `origin/main`. Owner mobile walkthrough exposed follow-up state, early-return interception, and presentation gaps now scoped into Release A–C. |
-| Publication and privacy | Real-student AI access remains `NOT_AUTHORIZED`; `ONEDRIVE_PRIVACY_STATUS = OPEN`. Existing owner-only access controls remain in place. |
-| Latest engineering checks | `17f50328`: canonical serial regression 597/597 PASS; strict typecheck PASS; documentation check PASS. Gate 0 executed read-only wiring check and 8 redacted baseline traces (`UX-01`–`UX-08`) with zero `src/` edits. |
+| M11 and M12 | M11-T01–T03 retain recorded owner decisions; M11-T04 and later gates remain open. M12-T01 accepted; M12-T02 (`0089be07`), B01 (`fddb1614`), sanitized release (`17f50328`), and Release A (`T1 + T2`, `bcef74b`) are integrated on `main`. |
+| Publication and privacy | Real-student AI access remains `NOT_AUTHORIZED`; `ONEDRIVE_PRIVACY_STATUS = OPEN`. `scripts/mvp-server.mjs` `!isM9OpenPreview()` gating remains intentionally unchanged pending privacy/consent sign-off. |
+| Latest engineering checks | Release A merged on `main`: strict typecheck (`tsc --noEmit`), `npm run check:docs`, and `npm test -- --test-concurrency=2` (`605/605` PASS, including `tests/smoke/hosting-readiness.test.ts`). |
 
-**Pending owner actions:** Review Gate 0 report (doc updates, `/api/version` HTTP 429 status, `mvp-server.mjs` 7-flag `m9AdaptiveInterpreter` wiring finding, and 8 baseline traces); authorize **Release A (`T1 + T2`)** implementation. Real-student/NGO AI access remains separately gated.
+**Pending owner actions:** Push `main` to `origin` (`git push origin main`) and authorize **Release B (`T3 + T4`)**. Real-student/NGO AI access and `!isM9OpenPreview()` exposure remain separately gated pending privacy/consent sign-off.
 <details>
 <summary>Historical decisions and dated status snapshots (preserved)</summary>
 
