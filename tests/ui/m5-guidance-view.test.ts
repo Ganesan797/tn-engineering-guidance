@@ -668,6 +668,104 @@ test("M5 Real Browser Layout Verification: Zero horizontal overflow at 320px, 36
         );
       }
     }
+
+    const oldEnabled = process.env.MENTOR_QA_ENABLED;
+    const oldProvider = process.env.MENTOR_QA_PROVIDER;
+    process.env.MENTOR_QA_ENABLED = "1";
+    process.env.MENTOR_QA_PROVIDER = "mock";
+    try {
+      const cardsResponse = {
+        status: "ok", reply: "Explore official starting points.", responseStatus: "CANONICAL", explanationSource: "CANONICAL", provider: "none",
+        presentation: { kind: "awareness_cards", title: "Where to begin", summary: "Choose an official route.", sources: [
+          { title: "TNEA official portal", locator: "Admissions", authority: "Official", cycle: "2026", url: "https://www.tneaonline.org/" },
+          { title: "Unsafe fixture", locator: "test", authority: "untrusted", cycle: "", url: "javascript:alert(1)" },
+        ], cards: [
+          { id: "tnea", title: "TNEA", subtitle: "Engineering admissions", officialUrl: "https://www.tneaonline.org/", accessBadge: "Deep lookup live" },
+          { id: "unsafe", title: "Untrusted", subtitle: "Must not become a link", officialUrl: "javascript:alert(1)", accessBadge: "Official portal" },
+        ] },
+      };
+      const comparisonResponse = {
+        status: "ok", reply: "Compare verified attributes and unknowns.", responseStatus: "DETERMINISTIC", explanationSource: "DETERMINISTIC", provider: "none",
+        presentation: { kind: "comparison_factors", title: "College comparison", summary: "Verified attributes only.", sources: [
+          { title: "GCT official website", locator: "College website", authority: "Official", cycle: "", url: "https://gct.ac.in/" },
+        ], options: [
+          { id: "gct", label: "GCT Coimbatore", badge: "Government", officialUrl: "https://gct.ac.in/" },
+          { id: "mit", label: "MIT Chromepet", badge: "University", officialUrl: "https://www.mitindia.edu/" },
+        ], factors: [ { factor: "Institution type", values: [ { text: "Government", status: "verified" }, { text: "University", status: "verified" } ] },
+          { factor: "Hostel fees", values: [ { text: "Not verified", status: "unknown" }, { text: "Not verified", status: "unknown" } ] } ], tradeOffs: ["Verify current fees on each official website."] },
+      };
+      const historyResponse = {
+        status: "ok", reply: "Historical observations are not predictions.", responseStatus: "DETERMINISTIC", explanationSource: "DETERMINISTIC", provider: "none",
+        presentation: { kind: "historical_table", title: "Historical observations", summary: "Observed allotment minimums.", sources: [
+          { title: "TNEA allotment publication", locator: "Round 1", authority: "Official", cycle: "2025", url: "https://www.tneaonline.org/" },
+        ], subjectLabel: "ECE", quotaLabel: "General", yearsLabel: "2025", scopeDisclosure: "Not an admission guarantee", rows: [
+          { year: 2025, category: "OC", round: "R1", value: "191.00", collegeLabel: "GCT Coimbatore" },
+          { year: 2025, category: "BC", round: "R1", value: "189.00", collegeLabel: "GCT Coimbatore" },
+          { year: 2025, category: "OC", round: "R1", value: "188.00", collegeLabel: "MIT Chromepet" },
+        ] },
+      };
+      const { frameId } = await sendPageCommand("Page.navigate", { url: "about:blank" });
+      const aiHtml = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "en" }), { m9OwnerAccess: true });
+      await sendPageCommand("Page.setDocumentContent", { frameId, html: aiHtml });
+      await sendPageCommand("Emulation.setDeviceMetricsOverride", { width: 360, height: 900, deviceScaleFactor: 1, mobile: true });
+      await sendPageCommand("Runtime.evaluate", { expression: `var nativeFetch=window.fetch.bind(window);window.fetch=function(_url,opts){if(_url!=='/api/mentor/explain')return nativeFetch(_url,opts);var body={};try{body=JSON.parse(opts&&opts.body||'{}')}catch(_){};if(body.m9StateOnly||body.resetTopic)return Promise.resolve({ok:true,json:function(){return Promise.resolve({session:{turnCount:0,preferences:{}}})}});return Promise.resolve({ok:true,json:function(){return Promise.resolve(window.__releaseBFixture)}})};` });
+      const evaluate = async (expression: string) => (await sendPageCommand("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+      const submitFixture = async (fixture: unknown, question: string, expectedText: string) => {
+        await sendPageCommand("Runtime.evaluate", { expression: `window.__releaseBFixture=${JSON.stringify(fixture)};document.getElementById('mentor-ai-q').value=${JSON.stringify(question)};document.getElementById('mentor-ai-submit').click();` });
+        let rendered = false;
+        for (let attempt = 0; attempt < 40; attempt++) {
+          if (await evaluate(`document.getElementById('mentor-ai-out')&&document.getElementById('mentor-ai-out').textContent.includes(${JSON.stringify(expectedText)})`)) { rendered = true; break; }
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        assert.equal(rendered, true, `fixture response should render: ${expectedText}`);
+      };
+
+      await submitFixture(cardsResponse, "Where can I start?", "Where to begin");
+      assert.equal(await evaluate(`window.innerWidth`), 360, "Chrome is using the requested 360px viewport");
+      assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-portal-list a')).map(function(a){return {href:a.href,rel:a.rel,target:a.target}})`), [
+        { href: "https://www.tneaonline.org/", rel: "noopener noreferrer", target: "_blank" },
+      ], "only the valid HTTPS card becomes a link");
+      assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-sources-drawer a')).map(function(a){return {href:a.href,rel:a.rel,target:a.target}})`), [
+        { href: "https://www.tneaonline.org/", rel: "noopener noreferrer", target: "_blank" },
+      ], "only the valid HTTPS source becomes a drawer link");
+      assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth&&document.body.scrollWidth<=innerWidth`), true, "awareness cards fit 360px viewport");
+
+      await submitFixture(comparisonResponse, "Compare these colleges", "College comparison");
+      assert.equal(await evaluate(`document.querySelectorAll('#mentor-ai-out .mentor-factor-grid td[data-option]').length`), 4, "every comparison value has an option label");
+      assert.equal(await evaluate(`document.querySelector('#mentor-ai-out .mentor-factor-grid td[data-option]').getAttribute('data-option')`), "GCT Coimbatore");
+      assert.equal(await evaluate(`document.querySelector('#mentor-ai-out .mentor-factor-grid td[data-option]').textContent.includes('Government')`), true, "comparison label retains its corresponding value");
+      assert.equal(await evaluate(`document.querySelector('#mentor-ai-out .mentor-factor-grid th .mentor-ev-badge').textContent`), "Government");
+      assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-sources-drawer a')).map(function(a){return a.href})`), ["https://gct.ac.in/"], "comparison source link is present in its source drawer");
+      assert.equal(await evaluate(`document.querySelector('#mentor-ai-out').textContent.includes('Verify current fees')`), true, "trade-off is rendered");
+      assert.equal(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-factor-grid td')).every(function(td){return td.getBoundingClientRect().width>=200})`), true, "comparison cells are readable at 360px");
+      assert.equal(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-factor-grid td')).every(function(td){return getComputedStyle(td).display==='block'})`), true, "comparison cells stack on mobile");
+      assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth&&document.body.scrollWidth<=innerWidth`), true, "comparison fits 360px viewport");
+
+      await submitFixture(historyResponse, "Show historical evidence", "Historical observations");
+      assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-compact-table tr')).map(function(row){return row.textContent.trim()})`), [
+        "YearCatRoundMark", "GCT Coimbatore", "2025OCR1191.00", "2025BCR1189.00", "MIT Chromepet", "2025OCR1188.00",
+      ], "group rows precede each college's cutoff rows");
+      assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-sources-drawer a')).map(function(a){return {href:a.href,rel:a.rel,target:a.target}})`), [
+        { href: "https://www.tneaonline.org/", rel: "noopener noreferrer", target: "_blank" },
+      ], "historical source link has the expected safe URL and rel attributes");
+
+      const tamilFrame = await sendPageCommand("Page.navigate", { url: "about:blank" });
+      const tamilHtml = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "ta" }), { m9OwnerAccess: true });
+      await sendPageCommand("Page.setDocumentContent", { frameId: tamilFrame.frameId, html: tamilHtml });
+      await sendPageCommand("Runtime.evaluate", { expression: `var nativeFetch=window.fetch.bind(window);window.fetch=function(_url,opts){if(_url!=='/api/mentor/explain')return nativeFetch(_url,opts);var body={};try{body=JSON.parse(opts&&opts.body||'{}')}catch(_){};if(body.m9StateOnly||body.resetTopic)return Promise.resolve({ok:true,json:function(){return Promise.resolve({session:{turnCount:0,preferences:{}}})}});return Promise.resolve({ok:true,json:function(){return Promise.resolve(window.__releaseBFixture)}})};` });
+      await sendPageCommand("Runtime.evaluate", { expression: `window.__releaseBFixture=${JSON.stringify(historyResponse)};document.getElementById('mentor-ai-q').value='வரலாற்றுத் தகவலைக் காட்டு';document.getElementById('mentor-ai-submit').click();` });
+      let tamilRendered = false;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        if (await evaluate(`document.getElementById('mentor-ai-out')&&document.getElementById('mentor-ai-out').textContent.includes('Historical observations')`)) { tamilRendered = true; break; }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.equal(tamilRendered, true, "Tamil historical fixture reaches the rendered presentation");
+      assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-compact-table th')).map(function(th){return th.textContent})`), ["ஆண்டு", "பிரிவு", "சுற்று", "மதிப்பெண்"], "historical headers follow the Tamil UI language");
+      assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth&&document.body.scrollWidth<=innerWidth`), true, "Tamil presentation fits 360px viewport");
+    } finally {
+      if (oldEnabled === undefined) delete process.env.MENTOR_QA_ENABLED; else process.env.MENTOR_QA_ENABLED = oldEnabled;
+      if (oldProvider === undefined) delete process.env.MENTOR_QA_PROVIDER; else process.env.MENTOR_QA_PROVIDER = oldProvider;
+    }
   } finally {
     ws.close();
     child.kill();
