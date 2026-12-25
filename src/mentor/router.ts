@@ -289,6 +289,24 @@ export function routeMentorRequest(
     };
   }
 
+  // Explicit current schedule requests outrank incidental document/certificate
+  // wording. Preserve the reviewed document answer when the student genuinely
+  // asks both questions, while keeping the schedule itself an official check.
+  const asksCurrentSchedule =
+    /\b(counselling|choice\s*filling|rank\s*list|registration|certificate\s+upload|application)\s*(date|dates|schedule|deadline|window)\b|\bwhen\s+(?:does|is|are|will)\b.{0,36}\b(counselling|choice\s*filling|tnea|registration)\b|\b(?:counselling|choice\s*filling|tnea|registration)\b.{0,36}\b(?:schedule|dates?|deadline|window)\b|\btnea\b.{0,36}\beppo(?:zhudhu)?\b|\btnea\b.{0,120}\b(?:date|dates|schedule|deadline|window)\b|(கலந்தாய்வு\s*(?:தேதி|எப்போது|அட்டவணை|தொடங்கும்)|(?:தேதி|அட்டவணை).{0,28}(?:கலந்தாய்வு|சான்றிதழ்|ஆவணம்)|(?:சான்றிதழ்|ஆவணம்).{0,28}(?:தேதி|அட்டவணை)|விண்ணப்ப\s*தேதி|தேர்வுப்\s*பட்டியல்\s*எப்போது)/i.test(question);
+  if (asksCurrentSchedule) {
+    const documentsFaq = matchCanonicalFaq(question, lang);
+    const scheduleAnswer = ta
+      ? "தற்போதைய TNEA கலந்தாய்வு தேதிகள் மற்றும் கால அட்டவணையை அதிகாரப்பூர்வ tneaonline.org தளத்தில் அல்லது உங்கள் TFC மையத்தில் சரிபார்க்கவும்."
+      : "Current TNEA counselling dates and schedules must be checked directly on the official tneaonline.org portal or at a TFC centre.";
+    const documentsAnswer = documentsFaq?.id === "REQUIRED_DOCUMENTS" ? `\n\n${documentsFaq.answer}` : "";
+    return {
+      route: "INSUFFICIENT_EVIDENCE",
+      insufficientReason: "OFFICIAL_SCHEDULE_ESCALATION",
+      canonicalAnswer: scheduleAnswer + documentsAnswer,
+    };
+  }
+
   // 5. Canonical FAQ Registry (Upward Movement, 7.5% Act 14/2021 scope, CSE/IT/AI&DS, First Graduate, Documents)
   // Note: college-specific hostel/placement/fee questions still route to INSUFFICIENT_EVIDENCE unless asking general 7.5% rules.
   const faqMatch = matchCanonicalFaq(question, lang);
@@ -394,21 +412,6 @@ export function routeMentorRequest(
           : "The current governed information does not establish this (placement, fee, hostel, or current vacancy figures are not available here), so I cannot guess them. Please verify those directly through the official college or TNEA source — I can still help explain the governed branch and historical details shown here.",
       };
     }
-  }
-
-  // 7b. Official schedule / current counselling dates -> OFFICIAL_ESCALATION (never generated from model memory)
-  if (
-    /\b(counselling|choice\s*filling|rank\s*list|registration)\s*(date|dates|schedule|deadline|window)\b|\bwhen\s+(?:does|is|are|will)\b.{0,36}\b(counselling|choice\s*filling|tnea|registration)\b|\b(?:counselling|choice\s*filling|tnea|registration)\b.{0,36}\b(?:schedule|dates?|deadline|window)\b|\btnea\b.{0,36}\beppo(?:zhudhu)?\b|(கலந்தாய்வு\s*(?:தேதி|எப்போது|அட்டவணை|தொடங்கும்)|விண்ணப்ப\s*தேதி|தேர்வுப்\s*பட்டியல்\s*எப்போது)/i.test(
-      question
-    )
-  ) {
-    return {
-      route: "INSUFFICIENT_EVIDENCE",
-      insufficientReason: "OFFICIAL_SCHEDULE_ESCALATION",
-      canonicalAnswer: ta
-        ? "தற்போதைய TNEA கலந்தாய்வு தேதிகள் மற்றும் கால அட்டவணையை அதிகாரப்பூர்வ tneaonline.org தளத்தில் அல்லது உங்கள் TFC மையத்தில் மட்டுமே சரிபார்க்கவும்."
-        : "Current TNEA counselling dates and schedules must be checked directly on the official tneaonline.org portal or at a TFC centre.",
-    };
   }
 
   // 8. Canonical general TNEA / cutoff / counselling terms (when no selected context)

@@ -1,6 +1,12 @@
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
-import { detectM9EducationalBranchCodes } from "./m9-handoff.ts";
+import {
+  detectM9EducationalBranchCodes,
+  detectM9ExplicitCollegeCodes,
+  detectM9ExplicitProgrammeCodes,
+  detectM9NamedCollegeCodes,
+  detectM9Stage3Handoff,
+} from "./m9-handoff.ts";
 
 export const PRIMARY_INTERPRETATION_INTENTS = [
   "HISTORICAL_ADMISSION_QUERY",
@@ -309,6 +315,9 @@ const GOVERNED_DISTRICTS = new Map<string, string>(
     .map((d) => [d.toLowerCase(), d])
 );
 const ALLOWED_YEARS = new Set(HISTORICAL_OBSERVATIONS.getAvailableYears());
+const GOVERNED_PROGRAMME_CODES = new Set(
+  HISTORICAL_OBSERVATIONS.getAllGovernedOfferings().map((offering) => offering.programmeCode.toUpperCase())
+);
 const VALID_ACTIVE_TASKS = new Set<ActivePublicTask>(["historical_lookup", "comparison", "awareness", "exploration"]);
 const SENSITIVE_PUBLIC_ENTITY_TOKENS = new Set(["OC", "BC", "BCM", "MBC", "SC", "SCA", "ST"]);
 
@@ -555,22 +564,30 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     ? obj.requestedEntities
     : {}) as Record<string, unknown>;
 
-  const collegeCodes: string[] = [];
-  if (Array.isArray(reqEnt.collegeCodes)) {
-    for (const c of reqEnt.collegeCodes) {
-      const s = String(c).trim();
-      if (COHORT_300_METADATA[s]) collegeCodes.push(s);
-      else rejections.push(`UNVERIFIED_COLLEGE_CODE:${s}`);
-    }
-  }
-
   const ambiguousCollegeAliases = Array.isArray(reqEnt.ambiguousCollegeAliases)
     ? reqEnt.ambiguousCollegeAliases.map((x) => String(x).trim()).filter(Boolean)
     : [];
 
-  const branchCodes = Array.isArray(reqEnt.branchCodes)
-    ? [...new Set(reqEnt.branchCodes.map((x) => String(x).trim().toUpperCase()).filter((b) => /^[A-Z]{2,3}$/.test(b)))]
-    : [];
+  const collegeCodes: string[] = [];
+  if (Array.isArray(reqEnt.collegeCodes)) {
+    for (const c of reqEnt.collegeCodes) {
+      const rawIdentity = String(c).trim();
+      const canonical = rawIdentity.toUpperCase();
+      if (COHORT_300_METADATA[canonical]) {
+        collegeCodes.push(canonical);
+        continue;
+      }
+      const matches = [...new Set([
+        ...detectM9ExplicitCollegeCodes(rawIdentity),
+        ...detectM9NamedCollegeCodes(rawIdentity),
+      ])].filter((code) => Boolean(COHORT_300_METADATA[code]));
+      if (matches.length === 1) collegeCodes.push(matches[0]!);
+      else if (matches.length > 1) {
+        rejections.push(`AMBIGUOUS_COLLEGE_IDENTITY:${rawIdentity}`);
+        ambiguousCollegeAliases.push(rawIdentity);
+      } else rejections.push(`UNVERIFIED_COLLEGE_IDENTITY:${rawIdentity}`);
+    }
+  }
 
   const pf = (obj.publicFilters && typeof obj.publicFilters === "object"
     ? obj.publicFilters
@@ -578,10 +595,35 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
 
   let district: string | undefined;
   if (typeof pf.district === "string" && pf.district.trim()) {
-    const canon = GOVERNED_DISTRICTS.get(pf.district.trim().toLowerCase());
-    if (canon) district = canon;
-    else rejections.push(`UNKNOWN_DISTRICT:${pf.district}`);
+    const rawDistrict = pf.district.trim();
+    const canon = GOVERNED_DISTRICTS.get(rawDistrict.toLowerCase());
+    const aliasMatches = detectM9Stage3Handoff(rawDistrict).districts;
+    const resolved = canon ? [canon] : [...new Set(aliasMatches)];
+    if (resolved.length === 1) district = resolved[0];
+    else rejections.push(`${resolved.length > 1 ? "AMBIGUOUS_DISTRICT" : "UNKNOWN_DISTRICT"}:${rawDistrict}`);
   }
+
+  const rawBranchValues = [
+    ...(Array.isArray(reqEnt.branchCodes) ? reqEnt.branchCodes : []),
+    ...(Array.isArray(pf.branchCodes) ? pf.branchCodes : []),
+  ];
+  const branchCodes: string[] = [];
+  for (const rawBranch of rawBranchValues) {
+    const value = String(rawBranch).trim();
+    const canonical = value.toUpperCase();
+    if (GOVERNED_PROGRAMME_CODES.has(canonical)) {
+      branchCodes.push(canonical);
+      continue;
+    }
+    const matches = [...new Set([
+      ...detectM9EducationalBranchCodes(value),
+      ...detectM9ExplicitProgrammeCodes(value),
+    ])].map((code) => code.toUpperCase()).filter((code) => GOVERNED_PROGRAMME_CODES.has(code));
+    const unique = [...new Set(matches)];
+    if (unique.length === 1) branchCodes.push(unique[0]!);
+    else rejections.push(`${unique.length > 1 ? "AMBIGUOUS_PROGRAMME_IDENTITY" : "UNSUPPORTED_PROGRAMME_IDENTITY"}:${value}`);
+  }
+  const canonicalBranchCodes = [...new Set(branchCodes)];
 
   let institutionType: PublicAdmissionFilters["institutionType"];
   if (typeof pf.institutionType === "string" && pf.institutionType.trim()) {
@@ -593,8 +635,9 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     }
   }
 
-  const quota =
-    pf.quota === "GOVT_SCHOOL_7_5" || pf.quota === "GENERAL_ACADEMIC" ? pf.quota : undefined;
+  let quota: PublicAdmissionFilters["quota"];
+  if (pf.quota === "GOVT_SCHOOL_7_5" || pf.quota === "GENERAL_ACADEMIC") quota = pf.quota;
+  else if (pf.quota !== undefined && pf.quota !== null && pf.quota !== "") rejections.push(`INVALID_QUOTA:${String(pf.quota)}`);
 
   const years: number[] = [];
   const unsupportedYears: number[] = [];
@@ -604,7 +647,7 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
       if (Number.isInteger(n)) {
         if (ALLOWED_YEARS.has(n)) years.push(n);
         else unsupportedYears.push(n);
-      }
+      } else rejections.push(`INVALID_YEAR:${String(y)}`);
     }
   }
   if (Array.isArray(pf.unsupportedYears)) {
@@ -623,7 +666,10 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     const validR = pf.rounds.filter((r): r is "ROUND_1" | "ROUND_2" | "ROUND_3" =>
       VALID_ROUNDS.has(String(r))
     );
+    if (validR.length !== pf.rounds.length) rejections.push("INVALID_ROUND_FILTER");
     if (validR.length > 0) rounds = validR;
+  } else if (pf.rounds !== undefined && pf.rounds !== null) {
+    rejections.push("INVALID_ROUND_FILTER");
   }
 
   const contextReference =
@@ -676,11 +722,11 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     learnerStage,
     primaryIntent,
     secondaryIntents,
-    requestedEntities: { collegeCodes, ambiguousCollegeAliases, branchCodes },
+    requestedEntities: { collegeCodes: [...new Set(collegeCodes)], ambiguousCollegeAliases, branchCodes: canonicalBranchCodes },
     publicFilters: {
       ...(district ? { district } : {}),
       ...(institutionType ? { institutionType } : {}),
-      ...(branchCodes.length > 0 ? { branchCodes } : {}),
+      ...(canonicalBranchCodes.length > 0 ? { branchCodes: canonicalBranchCodes } : {}),
       ...(quota ? { quota } : {}),
       ...(years.length > 0 ? { years } : {}),
       ...(unsupportedYears.length > 0 ? { unsupportedYears } : {}),
@@ -699,7 +745,8 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     (r) =>
       r.startsWith("INVALID_PRIMARY_INTENT") ||
       r === "SENSITIVE_FIELD_PROHIBITED_IN_INTERPRETATION" ||
-      r === "MALFORMED_INTERPRETATION_OBJECT"
+      r === "MALFORMED_INTERPRETATION_OBJECT" ||
+      /^(?:UNVERIFIED_COLLEGE_IDENTITY|AMBIGUOUS_COLLEGE_IDENTITY|AMBIGUOUS_DISTRICT|UNKNOWN_DISTRICT|INVALID_INSTITUTION_TYPE|INVALID_QUOTA|INVALID_YEAR|INVALID_ROUND_FILTER|AMBIGUOUS_PROGRAMME_IDENTITY|UNSUPPORTED_PROGRAMME_IDENTITY)(?::|$)/.test(r)
   );
 
   return { valid: !hasHardRejection, sanitized, rejections };

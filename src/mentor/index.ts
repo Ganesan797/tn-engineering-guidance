@@ -860,7 +860,8 @@ function handleNonExplanationOrLimit(
     ? detectM9Stage3Handoff(minimizedQuestion, m9HandoffPreferences(separated), separated.effectiveRequest)
     : null;
   const skipEarlyForGovernedHistoricalLookup = Boolean(
-    earlyStage3Signal?.isCutoffOrCommunityQuery &&
+    earlyStage3Signal &&
+    (earlyStage3Signal.isCutoffOrCommunityQuery || separated.effectiveRequest?.intent === "HISTORICAL_COMPARISON") &&
     routed.route !== "BLOCKED_REQUEST" &&
     (earlyStage3Signal.explicitCollegeCodes.length > 0 || earlyStage3Signal.branch || activeHistorical?.collegeCodes?.length)
   );
@@ -1105,8 +1106,25 @@ function handleNonExplanationOrLimit(
   const skipEarlyForHistoricalBranchFollowUp = hasContextualHistoricalBranchFollowUp;
   const skipEarlyForComparisonAffordabilityFollowUp = isComparativeAffordabilityFollowUp;
   const skipEarlyForContextualQuotaSwitch = isContextualQuotaSwitchFollowUp;
+  const explicitDistrictDiscovery =
+    /\b(?:all|any|every|across\s+(?:the\s+)?district|district[- ]wide|all\s+colleges?|any\s+colleges?)\b|(?:அனைத்து|எல்லா|மாவட்டம்\s*முழுவதும்|மாவட்டக்?\s*கல்லூரிகள்|கல்லூரிகள்\s*(?:உள்ள|இல்|பட்டியல்))/i.test(rawQuestionForScope);
+  const adaptiveDistrictEntityResolution = Boolean(
+    request.m9Mode && options.adaptiveInterpreter &&
+    (earlyStage3Signal?.districts.length ?? 0) > 0 &&
+    Boolean(earlyStage3Signal?.branch) &&
+    (earlyStage3Signal?.explicitCollegeCodes.length ?? 0) === 0 &&
+    !explicitDistrictDiscovery
+  );
+  const skipEarlyForAdaptiveEntityResolution = Boolean(
+    request.m9Mode && options.adaptiveInterpreter &&
+    (hasSpecificUnresolvedCollegeReference(rawQuestionForScope, detectM9ExplicitCollegeCodes(rawQuestionForScope)) ||
+      adaptiveDistrictEntityResolution ||
+      (Boolean(separated.effectiveRequest?.clarification) &&
+        (earlyStage3Signal?.districts.length ?? 0) > 0 &&
+        (earlyStage3Signal?.explicitCollegeCodes.length ?? 0) === 0))
+  );
 
-  if (routed.route !== "AI_EXPLANATION_MOCK" && beginnerEngineeringOrientation?.activeTrack !== "tnea" && !skipEarlyNeedsTwoOptionsForT04 && !skipEarlyVariantFaqForT04 && !skipEarlyForHistoricalBranchFollowUp && !skipEarlyForComparisonAffordabilityFollowUp && !skipEarlyForContextualQuotaSwitch && !isPersonalHostelPreferenceQuestion && !isEducationalTradeoffQuestion && !hasHistoricalDimensionFollowUp && !skipEarlyForGovernedHistoricalLookup && !namedCollegeBranchLearningRequest && !needsAdaptiveComparisonScope) {
+  if (routed.route !== "AI_EXPLANATION_MOCK" && beginnerEngineeringOrientation?.activeTrack !== "tnea" && !skipEarlyNeedsTwoOptionsForT04 && !skipEarlyVariantFaqForT04 && !skipEarlyForHistoricalBranchFollowUp && !skipEarlyForComparisonAffordabilityFollowUp && !skipEarlyForContextualQuotaSwitch && !skipEarlyForAdaptiveEntityResolution && !isPersonalHostelPreferenceQuestion && !isEducationalTradeoffQuestion && !hasHistoricalDimensionFollowUp && !skipEarlyForGovernedHistoricalLookup && !namedCollegeBranchLearningRequest && !needsAdaptiveComparisonScope) {
     const isValidationError = routed.blockedReason === "CONTEXT_VALIDATION_ERROR";
     const status: MentorResponse["status"] = isValidationError
       ? "error"
@@ -1551,6 +1569,16 @@ async function explainWithMentorCore(
   const hasUnresolvedNamedInstitutionReference = hasSpecificUnresolvedCollegeReference(
     rawQuestionForScope,
     detectM9ExplicitCollegeCodes(rawQuestionForScope)
+  );
+  const adaptiveDistrictEntitySignal = detectM9Stage3Handoff(rawQuestionForScope);
+  const explicitDistrictDiscoveryForAdaptive =
+    /\b(?:all|any|every|across\s+(?:the\s+)?district|district[- ]wide|all\s+colleges?|any\s+colleges?)\b|(?:அனைத்து|எல்லா|மாவட்டம்\s*முழுவதும்|மாவட்டக்?\s*கல்லூரிகள்|கல்லூரிகள்\s*(?:உள்ள|இல்|பட்டியல்))/i.test(rawQuestionForScope);
+  const adaptiveDistrictEntityResolution = Boolean(
+    request.m9Mode && options.adaptiveInterpreter &&
+    adaptiveDistrictEntitySignal.districts.length > 0 &&
+    Boolean(adaptiveDistrictEntitySignal.branch) &&
+    adaptiveDistrictEntitySignal.explicitCollegeCodes.length === 0 &&
+    !explicitDistrictDiscoveryForAdaptive
   );
   const contextualQuotaSwitch =
     Boolean(request.m9Mode && activeHistorical?.branch && activeHistorical.collegeCodes?.length) &&
@@ -2028,6 +2056,7 @@ async function explainWithMentorCore(
   if (
     request.m9Mode &&
     m9Handoff?.isCutoffOrCommunityQuery &&
+    !adaptiveDistrictEntityResolution &&
     !needsAdaptiveComparisonScope &&
     !hasHistoricalDimensionFollowUp &&
     !isEducationalTradeoffQuestion &&
@@ -2492,7 +2521,7 @@ async function explainWithMentorCore(
 
   if (
     request.m9Mode && options.adaptiveInterpreter &&
-    (localM9Fallback || Boolean(separated.effectiveRequest?.clarification) || m9AnswerPolicy === "LLM_GROUNDED_EXPLANATION" || hasContextualHistoricalBranchFollowUp || hasHistoricalDimensionFollowUp || isEducationalTradeoffQuestion || needsAdaptiveComparisonScope)
+    (localM9Fallback || Boolean(separated.effectiveRequest?.clarification) || m9AnswerPolicy === "LLM_GROUNDED_EXPLANATION" || hasContextualHistoricalBranchFollowUp || hasHistoricalDimensionFollowUp || isEducationalTradeoffQuestion || needsAdaptiveComparisonScope || hasUnresolvedNamedInstitutionReference || adaptiveDistrictEntityResolution)
   ) {
     const { scrubbedText, hadSensitiveMarksOrCommunity } = scrubSensitiveInputsForLlm(
       String(request.question ?? minimizedQuestion)
@@ -2678,7 +2707,9 @@ async function explainWithMentorCore(
               ? "நீங்கள் கேட்கும் கல்லூரி, பாடப்பிரிவு அல்லது தலைப்பை இன்னும் தெளிவாகக் குறிப்பிடுங்கள்."
               : "Please clarify which college, branch, or counselling topic you would like to explore.";
           interpTelemetry = { ...interpTelemetry, contribution: "ROUTED_ENTITY_CLARIFICATION" };
-        } else if (hasUnresolvedNamedInstitutionReference &&
+        } else if ((hasUnresolvedNamedInstitutionReference || (adaptiveDistrictEntityResolution && s.clarificationRequirement.needed) ||
+            (Boolean(separated.effectiveRequest?.clarification) && m9Handoff?.districts.length && m9Handoff.explicitCollegeCodes.length === 0)) &&
+            effectiveInterpretedCollegeCodes.length === 0 &&
             (s.primaryIntent === "HISTORICAL_ADMISSION_QUERY" || s.primaryIntent === "MISSING_HISTORICAL_RECORD_EXPLANATION")) {
           interpResolvedAsClarification = true;
           interpResolvedDirectReply = language === "ta"
@@ -2795,6 +2826,16 @@ async function explainWithMentorCore(
         }
       } else {
         interpTelemetry = { ...interpTelemetry, contribution: `VALIDATION_REJECTED:${validatedInterp.rejections.join(",")}` };
+        const governedIdentityRejected = validatedInterp.rejections.some((rejection) =>
+          /^(?:UNVERIFIED_COLLEGE_IDENTITY|AMBIGUOUS_COLLEGE_IDENTITY|AMBIGUOUS_DISTRICT|UNKNOWN_DISTRICT|INVALID_INSTITUTION_TYPE|INVALID_QUOTA|INVALID_YEAR|INVALID_ROUND_FILTER|AMBIGUOUS_PROGRAMME_IDENTITY|UNSUPPORTED_PROGRAMME_IDENTITY)(?::|$)/.test(rejection)
+        );
+        if (governedIdentityRejected) {
+          interpResolvedAsClarification = true;
+          interpResolvedDirectReply = language === "ta"
+            ? "இந்த வடிகட்டலில் உள்ள கல்லூரி, மாவட்டம் அல்லது பாடப்பிரிவை ஆளுகை செய்யப்பட்ட பதிவுகளுடன் உறுதிப்படுத்த முடியவில்லை. சரியான அதிகாரப்பூர்வ கல்லூரிப் பெயர் அல்லது TNEA குறியீடு, மாவட்டம், பாடப்பிரிவு குறியீடு ஆகியவற்றைத் தெரிவிக்கவும். அடையாளம் உறுதியாகும் வரை வரலாற்றுத் தரவைத் தேடவோ வேறு கல்லூரிகளை மாற்றிக் காட்டவோ மாட்டேன்."
+            : "I could not match one of the requested college, district, programme, or admission filters to a governed identity. Please provide the official college name or TNEA code and the programme code. I will not run historical retrieval or substitute other colleges until the requested identity and filters are clear.";
+          interpTelemetry = { ...interpTelemetry, contribution: "CLARIFIED_UNVALIDATED_GOVERNED_IDENTITY" };
+        }
       }
     } catch (err) {
       interpTelemetry = {

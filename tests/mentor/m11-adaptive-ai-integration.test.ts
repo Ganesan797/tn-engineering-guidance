@@ -480,6 +480,40 @@ test("Release A track and learner-stage fields default safely and infer broad Ta
   assert.equal(inferLearnerStage("I have a cutoff; compare GCT ECE historical allotments", "tnea"), "deciding");
 });
 
+test("interpreted governed aliases normalize before execution; unsupported identities fail closed", () => {
+  const base = {
+    activeTrack: "tnea",
+    learnerStage: "deciding",
+    primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+    secondaryIntents: [],
+    requestedEntities: { collegeCodes: ["Government College of Technology"], ambiguousCollegeAliases: [], branchCodes: ["CSE"] },
+    publicFilters: { district: "Kovai", branchCodes: ["ECE"], quota: "GENERAL_ACADEMIC", years: [2025], rounds: ["ROUND_1"] },
+    contextReference: "NONE",
+    topicTransition: "CONTINUE",
+    clarificationRequirement: { needed: false },
+    requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+    responseComplexity: "DIRECT",
+    recommendedResponseMode: "DIRECT_VERIFIED",
+  };
+  const normalized = validateAndSanitizeInterpretation(base);
+  assert.equal(normalized.valid, true, normalized.rejections.join(", "));
+  assert.deepEqual(normalized.sanitized.requestedEntities.collegeCodes, ["2005"]);
+  assert.deepEqual(normalized.sanitized.requestedEntities.branchCodes, ["CS", "EC"]);
+  assert.deepEqual(normalized.sanitized.publicFilters.branchCodes, ["CS", "EC"]);
+  assert.equal(normalized.sanitized.publicFilters.district, "Coimbatore");
+
+  const invalid = validateAndSanitizeInterpretation({
+    ...base,
+    requestedEntities: { collegeCodes: ["unregistered institution id"], ambiguousCollegeAliases: [], branchCodes: ["QXZ"] },
+    publicFilters: { ...base.publicFilters, branchCodes: ["QXZ"] },
+  });
+  assert.equal(invalid.valid, false);
+  assert.deepEqual(invalid.sanitized.requestedEntities.collegeCodes, []);
+  assert.deepEqual(invalid.sanitized.requestedEntities.branchCodes, []);
+  assert.ok(invalid.rejections.some((reason) => reason.startsWith("UNVERIFIED_COLLEGE_IDENTITY:")));
+  assert.ok(invalid.rejections.some((reason) => reason.startsWith("UNSUPPORTED_PROGRAMME_IDENTITY:")));
+});
+
 test("Release A public context is allowlisted and contextual ECE follow-up directly retrieves the same GCT entity", async () => {
   const store = new MentorSessionStore();
   const makeInterpretation = (
@@ -656,6 +690,34 @@ test("P02 historical district requests return governed rows in Tamil, and schedu
     assert.match(result.reply, /tneaonline\.org/i);
     assert.doesNotMatch(result.reply, /cutoff comparison form|கட்-ஆஃப்.*படிவம்/i);
   }
+
+  const compoundSchedule = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "p02-schedule-and-documents", language: "en", question: "When is the counselling schedule, and what documents are required?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(compoundSchedule.responseStatus, "OFFICIAL_ESCALATION");
+  assert.match(compoundSchedule.reply, /current TNEA counselling dates and schedules.*tneaonline\.org/i);
+  assert.match(compoundSchedule.reply, /Class 10.*Class 12|mark sheets/i,
+    "the compound request retains the supported document guidance after answering the schedule question first");
+
+  const documentsOnly = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "p02-documents-only", language: "en", question: "Which certificates are required for TNEA counselling?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(documentsOnly.responseStatus, "CANONICAL");
+  assert.doesNotMatch(documentsOnly.reply, /current TNEA counselling dates and schedules/i);
+
+  for (const [language, question] of [
+    ["en", "What is the TNEA certificate submission date?"],
+    ["ta", "TNEA சான்றிதழ் சமர்ப்பிக்கும் தேதி எப்போது?"],
+  ] as const) {
+    const schedule = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `p02-schedule-date-${language}`, language, question },
+      { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+    );
+    assert.equal(schedule.responseStatus, "OFFICIAL_ESCALATION", schedule.reply);
+    assert.match(schedule.reply, /tneaonline\.org/i);
+  }
 });
 
 test("Release A quota follow-up preserves historical context while standalone 7.5% stays canonical", async () => {
@@ -738,6 +800,120 @@ test("Release A comparative affordability follows active governed colleges and s
   assert.doesNotMatch(affordable.reply, /1\. Options compared|2\. Key differences/);
   assert.ok(affordable.reply.length < compared.reply.length / 2);
   assert.equal(store.m9Snapshot("release-a-affordability")?.m9Search?.comparisonContext?.options.length, 2);
+});
+
+test("P02-U02 adaptive programme aliases drive both comparison updates and governed historical retrieval", async () => {
+  const store = new MentorSessionStore();
+  const sessionId = "p02-u02-canonical-alias";
+  const initial = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "Compare colleges 5901 and 2615 for ECE." },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  assert.equal(initial.conversationState?.m9Search?.comparisonContext?.options.length, 2, initial.reply);
+  assert.deepEqual(initial.conversationState?.m9Search?.comparisonContext?.options.map((option) => option.collegeCode), ["5901", "2615"]);
+  let receivedPrior: unknown;
+  const interpreter: AdaptiveInterpreterProvider = {
+    name: "observed-identifier-replay",
+    model: "injected",
+    async interpret(input) {
+      receivedPrior = input.priorPublicContext;
+      return {
+        rawJson: {
+          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+          secondaryIntents: [], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["CSE"] },
+          publicFilters: { branchCodes: ["CSE"], years: [2025], rounds: ["ROUND_1"], quota: "GENERAL_ACADEMIC" },
+          contextReference: "FOLLOW_UP_MODIFICATION", comparisonContextScope: "ALL_ACTIVE_OPTIONS", topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: false }, requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+          responseComplexity: "MODERATE", recommendedResponseMode: "DIRECT_VERIFIED",
+        },
+        model: this.model, inputTokens: 80, outputTokens: 40, latencyMs: 1,
+      };
+    },
+  };
+  const result = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "Change the compared programme to CSE and show 2025 Round 1 historical observations." },
+    { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: interpreter },
+  );
+  const state = store.m9Snapshot(sessionId)?.m9Search;
+  assert.deepEqual((receivedPrior as { comparisonEntities?: string[] } | null)?.comparisonEntities, ["5901", "2615"]);
+  assert.equal(result.adaptiveTelemetry?.interpretation.contribution, "DROVE_GOVERNED_HISTORICAL_RETRIEVAL", result.reply);
+  assert.equal(state?.comparisonContext?.options.every((option) => option.branchCode === "CS"), true,
+    "the same normalized programme modification must reach every requested comparison option");
+  assert.equal(state?.historicalContext?.branch, "CS", "interpreter alias CSE must be canonicalized before state or retrieval");
+  assert.deepEqual(state?.historicalContext?.collegeCodes, ["5901", "2615"]);
+  assert.equal(result.presentation?.kind, "historical_table");
+  assert.ok(result.presentation.rows.length > 0, result.reply);
+  const shownCollegeLabels = result.presentation.rows.map((row) => row.collegeLabel ?? "").join(" ");
+  assert.match(shownCollegeLabels, /5901/);
+  assert.match(shownCollegeLabels, /2615/);
+  assert.match(result.reply, /COMPUTER SCIENCE AND ENGINEERING \(CS\)/i);
+  assert.doesNotMatch(result.reply, /observations are unavailable|no records found/i,
+    "a valid CSE alias must not be mislabeled as missing historical evidence");
+});
+
+test("unresolved named institution is clarified instead of becoming a district-wide retrieval", async () => {
+  let calls = 0;
+  const interpreter: AdaptiveInterpreterProvider = {
+    name: "unresolved-entity-interpreter",
+    model: "injected",
+    async interpret() {
+      calls += 1;
+      return {
+        rawJson: {
+          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "AMBIGUOUS_ENTITY_OR_CLARIFICATION",
+          secondaryIntents: [], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: ["Unlisted Technical Campus"], branchCodes: ["EC"] },
+          publicFilters: { district: "Madurai", years: [2025] }, contextReference: "NONE", topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: true }, requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+          responseComplexity: "DIRECT", recommendedResponseMode: "CLARIFICATION_OR_LIMITATION",
+        },
+        model: this.model, inputTokens: 60, outputTokens: 30, latencyMs: 1,
+      };
+    },
+  };
+  const result = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "p02-unresolved-institution", language: "en", question: "Show 2025 ECE historical records at Unlisted Technical Campus in Madurai." },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), adaptiveInterpreter: interpreter },
+  );
+  assert.equal(calls, 1);
+  assert.equal(result.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.match(result.reply, /may refer to more than one college|could not resolve this institution to a governed TNEA code/i);
+  assert.equal(result.presentation?.kind, undefined);
+  assert.doesNotMatch(result.reply, /Madurai district.*35|matching colleges/i);
+
+  let tamilCalls = 0;
+  const tamilInterpreter: AdaptiveInterpreterProvider = {
+    name: "multilingual-unresolved-entity-interpreter",
+    model: "injected",
+    async interpret() {
+      tamilCalls += 1;
+      return {
+        rawJson: {
+          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "AMBIGUOUS_ENTITY_OR_CLARIFICATION",
+          secondaryIntents: [], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: ["Unlisted Campus"], branchCodes: ["EC"] },
+          publicFilters: { district: "Madurai", years: [2025] }, contextReference: "NONE", topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: true }, requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+          responseComplexity: "DIRECT", recommendedResponseMode: "CLARIFICATION_OR_LIMITATION",
+        },
+        model: this.model, inputTokens: 60, outputTokens: 30, latencyMs: 1,
+      };
+    },
+  };
+  const tamilResult = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "p02-unresolved-institution-ta", language: "ta", question: "மதுரை மாவட்டத்தில் Unlisted Campus ECE 2025 வரலாற்று ஒதுக்கீட்டுப் பதிவுகள் காட்டுங்கள்." },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), adaptiveInterpreter: tamilInterpreter },
+  );
+  assert.equal(tamilCalls, 1, `${tamilResult.route} ${tamilResult.answerPolicy}: ${tamilResult.reply}`);
+  assert.equal(tamilResult.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.equal(tamilResult.presentation?.kind, undefined);
+  assert.doesNotMatch(tamilResult.reply, /மதுரை.*கல்லூரிகள்|Madurai district.*matching/i);
+
+  const tanglishResult = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "p02-unresolved-institution-tanglish", language: "ta", question: "Madurai la Unlisted Campus ECE 2025 historical allotment records kaatunga." },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), adaptiveInterpreter: tamilInterpreter },
+  );
+  assert.equal(tanglishResult.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.equal(tanglishResult.presentation?.kind, undefined);
+  assert.doesNotMatch(tanglishResult.reply, /matching colleges|மதுரை.*பதிவுகள்.*கல்லூரிகள்/i);
 });
 
 test("Release A all-stream orientation gives Bio-Maths and Commerce students relevant TN starting points", async () => {

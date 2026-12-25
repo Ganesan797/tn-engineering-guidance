@@ -124,7 +124,7 @@ const FAQ_RULES: readonly FaqRule[] = [
   {
     id: "REQUIRED_DOCUMENTS",
     patterns: [
-      /\b(?:required\s+documents?|documents?\s+(?:needed|required|checklist)|certificate\s+(?:verification|checklist)|original\s+certificates?|tfc\s*(?:centres?|centers?))\b/i,
+      /\b(?:required\s+documents?|documents?\s+(?:needed|required|checklist)|(?:what|which)\s+documents?\s+(?:are\s+)?(?:required|needed)|(?:what|which)\s+certificates?\s+(?:are\s+)?(?:required|needed)|certificate\s+(?:verification|checklist)|original\s+certificates?|tfc\s*(?:centres?|centers?))\b/i,
       /(தேவையான\s*(?:ஆவணங்கள்|சான்றிதழ்கள்)|ஆவணச்\s*சரிபார்ப்பு|சான்றிதழ்\s*சரிபார்ப்ப|சான்றிதழ்கள்\s*(?:என்ன|தேவை)|என்னென்ன\s*(?:ஆவணங்கள்|சான்றிதழ்கள்)|அசல்\s*சான்றிதழ்)/i,
     ],
     getAnswer: (lang) =>
