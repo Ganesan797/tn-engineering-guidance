@@ -424,6 +424,22 @@ export interface MentorAdaptiveTelemetry {
   readonly fallbackReason: string | null;
 }
 
+export type MentorEvidenceStatus = "verified" | "reported" | "unknown" | "held" | "expired";
+
+export type MentorStructuredPresentation = {
+  readonly track: "tnea" | "tn_awareness";
+  readonly title: string;
+  readonly summary: string;
+  readonly caveat?: string;
+  readonly unknowns?: readonly string[];
+  readonly nextStep?: string;
+  readonly sources: readonly { readonly title: string; readonly locator?: string; readonly authority?: string; readonly cycle?: string; readonly url?: string }[];
+} & (
+  | { readonly kind: "historical_table"; readonly subjectLabel: string; readonly quotaLabel: string; readonly yearsLabel: string; readonly scopeDisclosure: string; readonly rows: readonly { readonly year: number; readonly category: string; readonly round: string; readonly value: string; readonly count?: number; readonly collegeLabel?: string }[] }
+  | { readonly kind: "comparison_factors"; readonly options: readonly { readonly id: string; readonly label: string; readonly badge?: string; readonly officialUrl?: string }[]; readonly factors: readonly { readonly factor: string; readonly values: readonly { readonly text: string; readonly status: MentorEvidenceStatus }[] }[]; readonly tradeOffs?: readonly string[] }
+  | { readonly kind: "awareness_cards"; readonly cards: readonly { readonly id: string; readonly title: string; readonly subtitle: string; readonly officialUrl?: string; readonly accessBadge: "Deep lookup live" | "Official portal" | "Helpline / Scheme" }[] }
+);
+
 export interface MentorResponse {
   readonly status: "ok" | "disabled" | "blocked" | "error";
   readonly responseStatus?: MentorResponseStatus;
@@ -440,6 +456,7 @@ export interface MentorResponse {
   readonly disclosure: string;
   readonly provenance: string;
   readonly reply: string;
+  readonly presentation?: MentorStructuredPresentation;
   readonly contextCount: number;
   readonly provenanceRecords?: readonly MentorProvenanceRecord[];
   readonly suggestedActions?: readonly MentorSiteAction[];

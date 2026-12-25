@@ -45,8 +45,10 @@ import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { getApprovedCollegeFields } from "../m4/approved-college-fields.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import {
+  buildGovernedHistoricalPresentation,
   formatGovernedHistoricalReply,
   retrieveGovernedHistoricalRecords,
+  type GovernedHistoricalQuery,
 } from "./governed-admission-retrieval.ts";
 import { buildM10GuidanceReply, classifyM10GuidanceScope } from "./m10-guidance-scope.ts";
 import { buildTamilNaduPathwayOrientation } from "./tn-awareness-guidance.ts";
@@ -88,6 +90,7 @@ import {
   type MentorComparisonContext,
   type MentorHistoricalContext,
   type MentorComparisonOptionState,
+  type MentorStructuredPresentation,
   type M9SearchState,
   type MentorSiteAction,
   type MentorProvider,
@@ -537,6 +540,22 @@ function buildComparativeAffordabilityReply(
   return ta
     ? `சரிபார்க்கப்பட்ட கல்லூரி வகைகள்: ${facts}. அரசு உதவி பெறும் கல்லூரியில் Aided/Regular மற்றும் Self-Supporting இடங்களுக்கு வெவ்வேறு கட்டண அமைப்புகள் இருக்கலாம். வகையை மட்டும் வைத்து எது மலிவு என்று முடிவு செய்ய முடியாது.\n\nஇந்தச் சரிபார்க்கப்பட்ட கட்-ஆஃப் தரவில் கல்லூரி வாரியான நடப்பு ஆண்டு கல்வி மற்றும் விடுதிக் கட்டண அட்டவணைகள் இல்லை; துல்லியமான ரூபாய் தொகையோ இறுதி மலிவான தேர்வையோ உறுதிப்படுத்த முடியாது.\n\nசரிபார்க்க வேண்டியது:\n• நடப்பு கல்விக் கட்டணம் — Aided/Regular மற்றும் Self-Supporting இட வகை வாரியாக.\n• விடுதி, உணவு மற்றும் பயணச் செலவுகள்.\n• பொருந்தினால் 7.5% அரசுப் பள்ளி ஒதுக்கீட்டின் கல்வி/விடுதி/வளர்ச்சிக் கட்டண ஆதரவு, முதல் பட்டதாரி சலுகை, புதுமைப் பெண் அல்லது தமிழ் புதல்வன் மாதம் ₹1,000 திட்டத் தகுதி.\n• அதிகாரப்பூர்வ கட்டண அறிவிப்பு / இணையதளங்கள்: ${sites}.`
     : `Verified institution types: ${facts}. Government-Aided colleges may have Aided/Regular and Self-Supporting seats with different fee structures. Institution type alone cannot establish which option costs less.\n\nThis verified cutoff dataset does not contain current college-specific annual tuition or hostel fee schedules, so I cannot give an exact rupee total or declare a cheaper college.\n\nCheck:\n• Current tuition for the applicable Aided/Regular or Self-Supporting seat type.\n• Hostel, mess and travel costs.\n• If eligible, 7.5% Government School tuition/hostel/development-fee support, First Graduate concession, and Pudhumai Penn or Tamil Pudhalvan ₹1,000 monthly support.\n• Current official fee circulars and websites: ${sites}.`;
+}
+
+function buildAffordabilityPresentation(base: MentorStructuredPresentation | undefined, language: "ta" | "en"): MentorStructuredPresentation | undefined {
+  if (!base || base.kind !== "comparison_factors") return base;
+  const ta = language === "ta";
+  const byName = (name: string) => base.factors.find((factor) => factor.factor === name);
+  const types = byName(ta ? "கல்லூரி வகை" : "Institution type");
+  const fees = byName(ta ? "கட்டண அட்டவணை" : "Fee schedule");
+  const sites = byName(ta ? "அதிகாரப்பூர்வ இணையதளம்" : "Official website");
+  const schemes = { factor: ta ? "கட்டணச் சலுகைகள்" : "Fee-relief schemes",
+    values: base.options.map(() => ({ text: ta ? "7.5%, முதல் பட்டதாரி, புதுமைப் பெண் / தமிழ் புதல்வன்: தகுதியைச் சரிபார்க்கவும்" : "7.5%, First Graduate, Pudhumai Penn / Tamil Pudhalvan: verify eligibility", status: "unknown" as const })) };
+  return { ...base, title: ta ? "செலவு ஒப்பீடு" : "Affordability comparison",
+    summary: ta ? "சரிபார்க்கப்பட்ட கல்லூரி வகை வேறுபாடு கீழே உள்ளது; துல்லியமான நடப்புக் கட்டணங்கள் இங்கு இல்லை." : "Verified institution types differ; exact current fees are unavailable here.",
+    unknowns: [ta ? "கல்லூரி வாரியான நடப்பு கல்வி/விடுதிக் கட்டணத்தை அதிகாரப்பூர்வமாகச் சரிபார்க்கவும்." : "Verify current college-specific tuition and hostel fees officially."],
+    factors: [types, fees, schemes, sites].filter((factor): factor is NonNullable<typeof factor> => Boolean(factor)),
+  };
 }
 
 function buildM9EffectivePayload(
@@ -1443,6 +1462,7 @@ async function explainWithMentorCore(
       ? `இந்தத் தேடலில் ${nextQuota === "GOVT_SCHOOL_7_5" ? "7.5% அரசுப் பள்ளி ஒதுக்கீடு" : "General Academic ஒதுக்கீடு"} பயன்படுத்தப்பட்டது. Community அடிப்படையிலான வடிகட்டல் பயன்படுத்தப்படவில்லை; முந்தைய சமூகப் பிரிவு இங்கு சேமிக்கப்படுவதில்லை.`
       : `This lookup uses the ${nextQuota === "GOVT_SCHOOL_7_5" ? "7.5% Government School" : "General Academic"} quota. No community-specific filter was applied; a previous community category is not stored here.`;
     const reply = formatGovernedHistoricalReply(governedResult, govQuery) + "\n\n" + scopeNote;
+    const historicalPresentation = buildGovernedHistoricalPresentation(governedResult, govQuery);
     const nextConversation = recordServerTurn(
       {
         ...temporaryConversation,
@@ -1472,6 +1492,7 @@ async function explainWithMentorCore(
       disclosure,
       provenance,
       reply,
+      presentation: historicalPresentation,
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
@@ -1533,6 +1554,7 @@ async function explainWithMentorCore(
       disclosure,
       provenance,
       reply: pathwayOrientation.reply,
+      presentation: pathwayOrientation.presentation,
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
@@ -1808,6 +1830,7 @@ async function explainWithMentorCore(
         disclosure,
         provenance,
         reply: comparisonReply,
+        presentation: isComparativeAffordabilityFollowUp ? buildAffordabilityPresentation(t04Cmp.presentation, language) : t04Cmp.presentation,
         contextCount: context.selected_evidence.length,
         provenanceRecords: governedWorkspace.historicalEvidenceRefs,
         suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
@@ -1865,6 +1888,19 @@ async function explainWithMentorCore(
       String(request.question ?? minimizedQuestion),
       (scope) => { governedHistoricalContext = scope; }
     );
+    const handoffScope = governedHistoricalContext as MentorHistoricalContext | undefined;
+    const handoffPresentation = handoffScope?.collegeCodes?.length && handoffScope.branch
+      ? (() => {
+          const query: GovernedHistoricalQuery = {
+            collegeCodes: handoffScope.collegeCodes!, programmeCodes: [handoffScope.branch!],
+            years: handoffScope.years ?? [], unsupportedYears: [],
+            rounds: handoffScope.rounds === "ALL" || !handoffScope.rounds ? "ALL" : handoffScope.rounds.filter((round): round is "ROUND_1" | "ROUND_2" | "ROUND_3" => round === "ROUND_1" || round === "ROUND_2" || round === "ROUND_3"),
+            quota: handoffScope.quota ?? "GENERAL_ACADEMIC", communities: m9Handoff.community ? [m9Handoff.community] : [],
+            communityExplicit: Boolean(m9Handoff.community), language,
+          };
+          return buildGovernedHistoricalPresentation(retrieveGovernedHistoricalRecords(query, HISTORICAL_OBSERVATIONS), query);
+        })()
+      : undefined;
     // Persist ONLY non-sensitive public governed search scope (district/type/branch/quota) for
     // historical follow-ups — strictly never cutoff or community!
     const nonSensitiveHistCtx = governedHistoricalContext ?? (
@@ -1903,6 +1939,7 @@ async function explainWithMentorCore(
       disclosure,
       provenance,
       reply: handoffReply,
+      presentation: handoffPresentation,
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
@@ -2269,6 +2306,7 @@ async function explainWithMentorCore(
     contribution: "NOT_NEEDED_DETERMINISTIC_OR_REVIEWED",
   };
   let interpResolvedDirectReply: string | null = null;
+  let interpPresentation: MentorStructuredPresentation | undefined;
   let interpResolvedAsClarification = false;
   let interpResolvedAsHistorical = false;
   let interpResolvedAsComparison = false;
@@ -2325,6 +2363,7 @@ async function explainWithMentorCore(
             learnerStage: s.learnerStage,
           });
           if (interpretedOrientation) {
+            interpPresentation = interpretedOrientation.presentation;
             activeAnswerPolicy = "REVIEWED_EDUCATIONAL";
             selectedKnowledgeAnswer = true;
             activeProvider = { name: "mock", async explain() { return { reply: interpretedOrientation.reply }; } };
@@ -2500,6 +2539,7 @@ async function explainWithMentorCore(
               : "No community-specific filter was applied.",
           ].filter(Boolean).join(" ");
           interpResolvedDirectReply = formatGovernedHistoricalReply(govResult, govQuery) + "\n\n" + resultScopeNote;
+          interpPresentation = buildGovernedHistoricalPresentation(govResult, govQuery);
           interpResolvedAsHistorical = true;
           interpUpdatedHistoricalContext = {
             ...(effColleges.length > 0 ? { collegeCodes: effColleges } : {}),
@@ -2522,6 +2562,9 @@ async function explainWithMentorCore(
           });
           if (cmpFromInterp.handled) {
             interpResolvedDirectReply = cmpFromInterp.reply;
+            interpPresentation = isComparativeAffordabilityFollowUp
+              ? buildAffordabilityPresentation(cmpFromInterp.presentation, language)
+              : cmpFromInterp.presentation;
             interpResolvedAsComparison = true;
             interpUpdatedComparisonContext = cmpFromInterp.updatedContext ?? undefined;
             interpComparisonActions = cmpFromInterp.actions ?? [];
@@ -2736,6 +2779,7 @@ async function explainWithMentorCore(
       disclosure,
       provenance,
       reply,
+      ...(interpPresentation ? { presentation: interpPresentation } : {}),
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {

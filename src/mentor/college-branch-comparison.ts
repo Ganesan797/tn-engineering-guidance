@@ -1,4 +1,5 @@
 import { getApprovedCollegeFields } from "../m4/approved-college-fields.ts";
+import { lookupEvidenceRecord } from "./evidence-registry.ts";
 import { APPROVED_BRANCH_COPY, isReleasedBranchCopy } from "../m4/branch-copy.ts";
 import { formatBranchCareerSummary, getBranchCareerProfile } from "../m4/branch-career-enrichment.ts";
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
@@ -31,6 +32,7 @@ import type {
   MentorComparisonContext,
   MentorComparisonOptionState,
   MentorSiteAction,
+  MentorStructuredPresentation,
 } from "./types.ts";
 
 export type ComparisonCapabilityKind =
@@ -44,6 +46,7 @@ export interface CollegeBranchComparisonResult {
   readonly handled: boolean;
   readonly kind?: ComparisonCapabilityKind;
   readonly reply: string;
+  readonly presentation?: MentorStructuredPresentation;
   readonly clarificationRequired?: boolean;
   readonly updatedContext?: MentorComparisonContext | null;
   readonly actions?: readonly MentorSiteAction[];
@@ -531,6 +534,43 @@ function buildCollegeActions(collegeCodes: readonly string[], lang: SupportedLan
  * and T03 governed historical retrieval with zero fabricated claims, zero silent defaults,
  * and zero held-data leakage.
  */
+function buildComparisonPresentation(options: readonly MentorComparisonOptionState[], language: SupportedLanguage): MentorStructuredPresentation {
+  const ta = language === "ta";
+  const entries = options.map((option) => {
+    const college = option.collegeCode ? COHORT_300_METADATA[option.collegeCode] : undefined;
+    const site = option.collegeCode ? lookupEvidenceRecord("tnea", option.collegeCode, "official_website") : null;
+    return { option, college, site };
+  });
+  const record = (code: string | undefined, dimension: string) => code ? lookupEvidenceRecord("tnea", code, dimension) : null;
+  const values = (dimension: string) => entries.map(({ option }) => {
+    const item = record(option.collegeCode, dimension);
+    return { text: item?.value ?? (ta ? "இங்கு உறுதிப்படுத்தப்படவில்லை" : "Not verified here"), status: item?.status ?? "unknown" as const };
+  });
+  const factors = [
+    { factor: ta ? "மாவட்டம்" : "District", values: values("district") },
+    { factor: ta ? "கல்லூரி வகை" : "Institution type", values: values("institution_type") },
+    { factor: ta ? "பாடப் பட்டியல்" : "Programme listing", values: entries.map(({ option }) => {
+      const item = option.collegeCode && option.branchCode ? lookupEvidenceRecord("tnea", `${option.collegeCode}~${option.branchCode}`, "offering_status") : null;
+      return { text: item?.value ?? (ta ? "சரிபார்க்கவும்" : "Verify listing"), status: item?.status ?? "unknown" as const };
+    }) },
+    { factor: ta ? "அதிகாரப்பூர்வ இணையதளம்" : "Official website", values: values("official_website") },
+    { factor: ta ? "தன்னாட்சி" : "Autonomy", values: values("autonomy_status") },
+    { factor: ta ? "NAAC" : "NAAC", values: values("accreditation_naac") },
+    { factor: ta ? "NBA" : "NBA", values: values("accreditation_nba") },
+    { factor: ta ? "முந்தைய ஒதுக்கீடு" : "Historical context", values: entries.map(() => ({ text: ta ? "ஆண்டு/சுற்று/பிரிவுடன் தனியாக ஒப்பிடவும்" : "Compare by year, round and category separately", status: "unknown" as const })) },
+    { factor: ta ? "கட்டண அட்டவணை" : "Fee schedule", values: values("fee_schedule") },
+  ];
+  return { kind: "comparison_factors", track: "tnea", title: ta ? "கல்லூரி / பிரிவு ஒப்பீடு" : "College / branch comparison",
+    summary: ta ? "சரிபார்க்கப்பட்ட வேறுபாடுகளைப் பாருங்கள்; இறுதித் தேர்வு உங்களுடையது." : "Compare verified attributes; the final choice remains yours.",
+    caveat: ta ? "கல்லூரி வகையை மட்டும் வைத்து கட்டணம், தரம் அல்லது சேர்க்கை வாய்ப்பை ஊகிக்க முடியாது." : "Institution type does not establish fees, quality or admission chances.",
+    unknowns: [ta ? "நடப்பு கட்டணம் மற்றும் விடுதி செலவுகளை அதிகாரப்பூர்வமாகச் சரிபார்க்கவும்." : "Verify current fees and hostel costs officially."],
+    nextStep: ta ? "கல்லூரித் தளங்களில் கட்டணமும் பாடத்திட்டமும் சரிபார்க்கவும்." : "Check current fee and curriculum notices on official college sites.",
+    options: entries.map(({ option, college, site }) => ({ id: option.collegeCode ?? option.branchCode ?? "unknown", label: college ? `${college.name} (${college.code})` : option.branchCode ?? "Unknown", badge: college?.type, officialUrl: site?.status === "verified" ? site.officialUrl : undefined })),
+    factors, tradeOffs: [ta ? "பயணம், செலவு, பாட ஆர்வம் ஆகியவற்றை நீங்களே எடைபோடுங்கள்." : "Weigh travel, cost and branch interest yourself."],
+    sources: entries.flatMap(({ site }) => site?.status === "verified" && site.officialUrl ? [{ title: site.label, locator: site.sourceLocator, authority: site.authority, cycle: site.cycle, url: site.officialUrl }] : []),
+  };
+}
+
 export function buildCollegeBranchComparison(input: {
   readonly question: string;
   readonly language: SupportedLanguage;
@@ -1225,6 +1265,7 @@ export function buildCollegeBranchComparison(input: {
     handled: true,
     kind,
     reply: sections.join("\n\n"),
+    presentation: buildComparisonPresentation(options, language),
     updatedContext: {
       options,
       kind,
