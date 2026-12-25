@@ -548,6 +548,30 @@ test("Release A public context is allowlisted and contextual ECE follow-up direc
   assert.deepEqual(sanitized, { activeTrack: "tnea", activeTask: "comparison", activeEntities: ["2005"], comparisonEntities: ["2005", "2006"] });
 });
 
+test("historical context replacement changes the college while retaining branch, year, round and quota", async () => {
+  const store = new MentorSessionStore();
+  const first = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "ab-historical-replace", language: "en", question: "Show GCT 2005 ECE 2025 OC Round 1 historical allotment observations." },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  assert.match(first.reply, /2005/);
+  const corrected = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "ab-historical-replace", language: "en", question: "Actually change the college to PSG Tech 2006, same branch, year and round." },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  const history = store.m9Snapshot("ab-historical-replace")?.m9Search?.historicalContext;
+  assert.equal(corrected.route, "DETERMINISTIC");
+  assert.match(corrected.reply, /PSG College of Technology.*\(2006\)/);
+  assert.match(corrected.reply, /\| 2025 \| OC \| R1:/);
+  assert.doesNotMatch(corrected.reply, /Government College of Technology.*\(2005\)/);
+  assert.deepEqual(history?.collegeCodes, ["2006"]);
+  assert.equal(history?.branch, "EC");
+  assert.equal(history?.quota, "GENERAL_ACADEMIC");
+  assert.deepEqual(history?.years, [2025]);
+  assert.deepEqual(history?.rounds, ["ROUND_1"]);
+  assert.equal(Object.hasOwn(history ?? {}, "community"), false);
+});
+
 test("Release A historical defaults disclose all verified years, result caps, and absent community scope", async () => {
   const store = new MentorSessionStore();
   const interpreter: AdaptiveInterpreterProvider = {

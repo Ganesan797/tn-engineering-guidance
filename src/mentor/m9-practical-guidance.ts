@@ -21,9 +21,11 @@ export interface M9PracticalGuidanceInput {
   readonly asksForOutcomes?: boolean;
 }
 
-const PRACTICAL_QUESTION = /\b(?:fee|fees|tuition|scholarship|concession|waiver|hostel|mess|transport|bus|cost|placement|placed|salary|package|recruiters?|internships?|labs?|laborator(?:y|ies)|projects?|compare|comparison|difference|versus|\bvs\b|career|jobs?|tell\s+me\s+(?:a\s+few\s+things\s+)?about)\b|கட்டணம்|உதவித்தொகை|சலுகை|விடுதி|உணவு|போக்குவரத்து|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி|ஒப்பிட|வித்தியாசம்|பற்றி/i;
+const PRACTICAL_QUESTION = /\b(?:fee|fees|tuition|scholarship|concession|waiver|hostel|mess|transport|bus|cost|placement|placed|salary|package|recruiters?|internships?|labs?|laborator(?:y|ies)|projects?|compare|comparison|difference|versus|\bvs\b|career|jobs?|tell\s+me\s+(?:a\s+few\s+things\s+)?about)\b|கட்டணம்|உதவித்தொகை|சலுகை|விடுதி|உணவு|போக்குவரத்து|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|இன்டர்ன்|ஆய்வகம்|திட்டப்பணி|ஒப்பிட|வித்தியாசம்|பற்றி/i;
 const FEE_QUESTION = /\b(?:fee|fees|tuition|scholarship|concession|waiver|hostel|mess|transport|bus|cost)\b|கட்டணம்|உதவித்தொகை|சலுகை|விடுதி|உணவு|போக்குவரத்து/i;
-const OUTCOME_QUESTION = /\b(?:placements?|placed|salary|package|recruiters?|internships?|labs?|laborator(?:y|ies)|projects?|career|jobs?)\b|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|திட்டப்பணி/i;
+const OUTCOME_QUESTION = /\b(?:placements?|placed|salary|package|recruiters?|internships?|labs?|laborator(?:y|ies)|projects?|career|jobs?)\b|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|இன்டர்ன்|ஆய்வகம்|திட்டப்பணி/i;
+const STUDY_QUESTION = /\b(?:what\s+(?:(?:do|would|will)\s+(?:i|students?)\s+(?:learn|study)|(?:i|students?)\s+(?:would|will)\s+(?:learn|study))|subjects?|coursework|curriculum|syllabus)\b|\benna\s+(?:padippanga|padipanga|padikkanga|kathukuvanga)\b|என்ன\s*(?:கற்ப|படிப்ப)|எந்தப்?\s*பாடங்கள்|பாடத்திட்ட/i;
+const PLACEMENT_REPORT_QUESTION = /\b(?:placements?|placed|salary|package|recruiters?|career|jobs?)\b|வேலைவாய்ப்பு|சம்பளம்|தொழில்/i;
 
 function typeLabel(value: string, language: SupportedLanguage): string {
   if (language !== "ta") return value;
@@ -89,6 +91,10 @@ export function buildM9PracticalGuidance(input: M9PracticalGuidanceInput): M9Pra
 
   const overview = input.branchOverviews.length === 1 ? input.branchOverviews[0] : null;
   const overviewSentence = overview ? extractCleanFirstSentence(overview.overview, 160) : undefined;
+  const reviewedCurriculumLine = overview?.overview
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .find((line) => /\bcurriculum\s+(?:lists|includes)\b|மேற்கோள்.*பாடத்திட்டத்தில்|பாடத்திட்டத்தில்.*(?:உள்ளன|உள்ளது)/i.test(line));
   const intro = overview
     ? ta
       ? `பொது ${formatM9BranchLabel(overview.code, "ta")} வழிகாட்டல் (கல்லூரி வேலைவாய்ப்பு முடிவு அல்ல): ${overviewSentence}.`
@@ -99,8 +105,14 @@ export function buildM9PracticalGuidance(input: M9PracticalGuidanceInput): M9Pra
   const careerGuide = ta
     ? `${intro} திட்டப்பணி/இன்டர்ன்ஷிப்பைக் கேளுங்கள். அதிகாரப்பூர்வ வேலைவாய்ப்பு அறிக்கையில் ஒரே ஆண்டு/பாடப்பிரிவின் தகுதியானோர், வேலை பெற்றோர், சராசரி/நடுத்தர சம்பளத்தைப் பாருங்கள்; கல்லூரி மற்றும் பாடப்பிரிவு எண்ணிக்கைகள் ஒன்றல்ல.`
     : `${intro} In the official college placement report compare same-year, same-branch eligible/placed counts and median/average pay; college-wide and branch figures are not interchangeable. Ask about projects/internships.`;
+  const studyGuidance = STUDY_QUESTION.test(q) && overview && reviewedCurriculumLine
+    ? ta
+      ? `பொதுப் பாடப்பிரிவு கற்றல் (மேற்கோள் பாடத்திட்டச் சுருக்கம்; இந்தக் கல்லூரியின் பாடத்திட்டம் என்று உறுதி செய்யாது): ${reviewedCurriculumLine}\nசரியான செமஸ்டர் பாடங்கள் மற்றும் ஆய்வக அணுகலைக் கல்லூரியின் நடப்பு அதிகாரப்பூர்வப் பாடத்திட்டத்தில் சரிபார்க்கவும்.`
+      : `General branch learning (reviewed curriculum summary, not verified as this college’s syllabus): ${reviewedCurriculumLine}\nCheck the college’s current official syllabus for exact semester subjects and lab access.`
+    : null;
 
   let replyParts = [verified];
+  if (studyGuidance) replyParts.push(studyGuidance);
   const canonicalConcession = isFee ? matchCanonicalFaq(q, input.language) : null;
   if (isFee) {
     replyParts.push(ta
@@ -120,7 +132,13 @@ export function buildM9PracticalGuidance(input: M9PracticalGuidanceInput): M9Pra
     replyParts.push(ta
       ? "இந்தக் கல்லூரியின் ஆய்வகம், வேலைவாய்ப்பு, சம்பளம், இன்டர்ன்ஷிப் விவரங்கள் சரிபார்க்கப்படவில்லை."
       : "College-specific lab, placement, salary and internship details are not verified here.");
-    replyParts.push(careerGuide);
+    if (PLACEMENT_REPORT_QUESTION.test(q)) {
+      replyParts.push(careerGuide);
+    } else {
+      replyParts.push(ta
+        ? "ஆய்வக அணுகல் மற்றும் இன்டர்ன்ஷிப் வாய்ப்புகளைத் துறை அலுவலகத்திலும் நடப்பு அதிகாரப்பூர்வ அறிவிப்பிலும் சரிபார்க்கவும்."
+        : "Verify lab access and internship opportunities with the department and its current official notices.");
+    }
   }
   if (isCompare) {
     const requestedCode = input.requestedBranchCodes?.length === 1 ? input.requestedBranchCodes[0] : undefined;
@@ -167,6 +185,7 @@ export function buildM9PracticalGuidance(input: M9PracticalGuidanceInput): M9Pra
         ...(isOutcome ? [ta
           ? "கல்லூரி ஆய்வகம்/வேலைவாய்ப்பு விவரங்கள் சரிபார்க்கப்படவில்லை. அதிகாரப்பூர்வ அறிக்கையில் ஒரே ஆண்டு/பாடப்பிரிவின் தகுதியானோர், வேலை பெற்றோர், சராசரி/நடுத்தர சம்பளத்தை ஒப்பிடுங்கள்; கல்லூரி முழு எண்ணிக்கை பாடப்பிரிவு முடிவல்ல."
           : "College-specific labs and outcomes are unverified. Compare the official report by year and branch: eligible/placed counts and median/average pay. Institution totals are not branch results."] : []),
+        ...(studyGuidance ? [studyGuidance] : []),
         ...(isCompare ? [ta
           ? "பாடத்திட்டம், செலவு, பயணம், நடைமுறை அனுபவத்தை இரண்டிலும் ஒப்பிடுங்கள்; இது தரவரிசை அல்ல."
           : "Compare syllabus, total cost, travel and practical access at both; this is not a ranking."] : []),

@@ -113,6 +113,29 @@ test("M11-T04 C01–C03: Same branch across colleges, different branches, and cr
   }
 });
 
+test("compound comparison retains branch learning in the structured presentation and governed historical answer", async () => {
+  const result = await explainWithMentorAsync(
+    {
+      intent: "GENERAL_GUIDANCE",
+      m9Mode: true,
+      sessionId: "ab-compound-presentation",
+      language: "en",
+      question: "Can you compare GCT 2005 ECE and PSG Tech 2006 ECE, explain the learning differences, and show their 2025 OC Round 1 observations?",
+    },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(result.route, "DETERMINISTIC");
+  assert.match(result.reply, /Additional branch learning/);
+  assert.match(result.reply, /cited R2025 Revised 1 curriculum lists circuits, digital systems, signals, microcontrollers and communication/i);
+  assert.match(result.reply, /derived provisional allotment minimum mark.*not an official published closing cutoff/i);
+  assert.match(result.reply, /not an admission guarantee/i);
+  assert.equal(result.presentation?.kind, "comparison_factors");
+  assert.deepEqual(result.presentation?.options?.map((option) => option.id), ["2005", "2006"]);
+  assert.match(result.presentation?.narrative ?? "", /Additional branch learning/);
+  assert.match(result.presentation?.narrative ?? "", /2025 \| OC \| R1:/);
+  assert.doesNotMatch(result.reply, /admission chance|guaranteed admission|best college/i);
+});
+
 test("M11-T04 C04–C07: Regular/SS, Historical compatibility, Held-data exclusion, Student preferences, and Non-ranking", async () => {
   // C04 / M11-J01-T2 (Tanglish): CEG CS Regular vs CS (SS)
   const j01t2 = buildCollegeBranchComparison({

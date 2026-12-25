@@ -242,7 +242,10 @@ function extractBranchSummary(code: string, lang: SupportedLanguage, collegeCode
     const raw = lang === "ta" ? profile.copy.ta : profile.copy.en;
     const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
     const body = lines.slice(1, 3).join(" ").trim() || lines[0] || "";
-    return body.length > 240 ? `${body.slice(0, 237).trim()}...` : body;
+    if (body.length <= 240) return body;
+    const cut = body.slice(0, 237);
+    const sentenceEnd = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "), cut.lastIndexOf("。"));
+    return sentenceEnd >= 90 ? cut.slice(0, sentenceEnd + (cut[sentenceEnd] === "。" ? 1 : 1)).trim() : `${cut.trim()}...`;
   }
   const careerProfile = getBranchCareerProfile(upper, collegeCode);
   if (careerProfile) {
@@ -534,7 +537,11 @@ function buildCollegeActions(collegeCodes: readonly string[], lang: SupportedLan
  * and T03 governed historical retrieval with zero fabricated claims, zero silent defaults,
  * and zero held-data leakage.
  */
-function buildComparisonPresentation(options: readonly MentorComparisonOptionState[], language: SupportedLanguage): MentorStructuredPresentation {
+function buildComparisonPresentation(
+  options: readonly MentorComparisonOptionState[],
+  language: SupportedLanguage,
+  additionalTradeOffs: readonly string[] = [],
+): MentorStructuredPresentation {
   const ta = language === "ta";
   const entries = options.map((option) => {
     const college = option.collegeCode ? COHORT_300_METADATA[option.collegeCode] : undefined;
@@ -566,7 +573,10 @@ function buildComparisonPresentation(options: readonly MentorComparisonOptionSta
     unknowns: [ta ? "நடப்பு கட்டணம் மற்றும் விடுதி செலவுகளை அதிகாரப்பூர்வமாகச் சரிபார்க்கவும்." : "Verify current fees and hostel costs officially."],
     nextStep: ta ? "கல்லூரித் தளங்களில் கட்டணமும் பாடத்திட்டமும் சரிபார்க்கவும்." : "Check current fee and curriculum notices on official college sites.",
     options: entries.map(({ option, college, site }) => ({ id: option.collegeCode ?? option.branchCode ?? "unknown", label: college ? `${college.name} (${college.code})` : option.branchCode ?? "Unknown", badge: college?.type, officialUrl: site?.status === "verified" ? site.officialUrl : undefined })),
-    factors, tradeOffs: [ta ? "பயணம், செலவு, பாட ஆர்வம் ஆகியவற்றை நீங்களே எடைபோடுங்கள்." : "Weigh travel, cost and branch interest yourself."],
+    factors, tradeOffs: [
+      ta ? "பயணம், செலவு, பாட ஆர்வம் ஆகியவற்றை நீங்களே எடைபோடுங்கள்." : "Weigh travel, cost and branch interest yourself.",
+      ...additionalTradeOffs,
+    ],
     sources: entries.flatMap(({ site }) => site?.status === "verified" && site.officialUrl ? [{ title: site.label, locator: site.sourceLocator, authority: site.authority, cycle: site.cycle, url: site.officialUrl }] : []),
   };
 }
@@ -1193,6 +1203,25 @@ export function buildCollegeBranchComparison(input: {
     );
   }
 
+  // Keep an explicitly requested learning explanation alongside institution
+  // facts. This is general branch guidance and does not claim a college-specific
+  // syllabus, lab, internship, or outcome.
+  const asksLearningDetails =
+    /\b(?:what\s+(?:(?:would|will|do)\s+(?:i|students?)\s+(?:learn|study)|(?:i|students?)\s+(?:would|will|do)\s+(?:learn|study)|subjects?|coursework)|learn(?:ing)?\s+differences?|curriculum\s+differences?|explain\s+(?:the\s+)?(?:learning|subjects?))\b|என்ன\s*(?:கற்ப|படிப்ப)|எந்தப்?\s*பாடங்கள்|கற்றல்\s*வேறுபாடு|பாடத்திட்ட\s*வேறுபாடு/i.test(q);
+  const learningBranches = [...new Set([opt1!.branchCode, opt2!.branchCode].filter((code): code is string => Boolean(code)))];
+  const educationalTradeOffs = asksLearningDetails && learningBranches.length > 0
+    ? [
+        ...(ta ? ["பொதுப் பாடப்பிரிவு வழிகாட்டல் (கல்லூரி-குறிப்பிட்ட பாடத்திட்டம் அல்ல):"] : ["General branch learning (not a college-specific syllabus):"]),
+        ...learningBranches.map((code) => `• ${formatM9BranchLabel(code, language)}: ${extractBranchSummary(code, language)}`),
+        ...(ta
+          ? ["சரியான செமஸ்டர் பாடங்கள் மற்றும் ஆய்வக அணுகலை ஒவ்வொரு கல்லூரியின் நடப்பு அதிகாரப்பூர்வ பாடத்திட்டத்தில் சரிபார்க்கவும்."]
+          : ["Verify exact semester subjects and lab access in each college's current official syllabus."]),
+      ].join("\n")
+    : null;
+  if (educationalTradeOffs) {
+    sections.push(ta ? `கூடுதல் பாடப்பிரிவு கற்றல்:\n${educationalTradeOffs}` : `Additional branch learning:\n${educationalTradeOffs}`);
+  }
+
   // 4. Balanced trade-offs & Student-centred considerations (C07)
   const prefNote = STUDENT_PREFERENCE_RE.test(q)
     ? ta
@@ -1266,7 +1295,7 @@ export function buildCollegeBranchComparison(input: {
     handled: true,
     kind,
     reply: sections.join("\n\n"),
-    presentation: buildComparisonPresentation(options, language),
+    presentation: buildComparisonPresentation(options, language, educationalTradeOffs ? [educationalTradeOffs] : []),
     updatedContext: {
       options,
       kind,

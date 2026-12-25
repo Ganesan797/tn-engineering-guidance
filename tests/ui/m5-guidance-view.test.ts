@@ -686,7 +686,7 @@ test("M5 Real Browser Layout Verification: Zero horizontal overflow at 320px, 36
       };
       const comparisonResponse = {
         status: "ok", reply: "Compare verified attributes and unknowns.", responseStatus: "DETERMINISTIC", explanationSource: "DETERMINISTIC", provider: "none",
-        presentation: { kind: "comparison_factors", title: "College comparison", summary: "Verified attributes only.", sources: [
+        presentation: { kind: "comparison_factors", title: "College comparison", summary: "Verified attributes only.", narrative: "The approved curriculum summary explains circuits and communication; this is not either college’s exact syllabus.", sources: [
           { title: "GCT official website", locator: "College website", authority: "Official", cycle: "", url: "https://gct.ac.in/" },
         ], options: [
           { id: "gct", label: "GCT Coimbatore", badge: "Government", officialUrl: "https://gct.ac.in/" },
@@ -744,6 +744,7 @@ test("M5 Real Browser Layout Verification: Zero horizontal overflow at 320px, 36
       assert.equal(await evaluate(`document.querySelector('#mentor-ai-out .mentor-factor-grid th .mentor-ev-badge').textContent`), "Government");
       assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-sources-drawer a')).map(function(a){return a.href})`), ["https://gct.ac.in/"], "comparison source link is present in its source drawer");
       assert.equal(await evaluate(`document.querySelector('#mentor-ai-out').textContent.includes('Verify current fees')`), true, "trade-off is rendered");
+      assert.equal(await evaluate(`document.querySelector('#mentor-ai-out .mentor-comparison-narrative').textContent.includes('approved curriculum summary explains circuits and communication')`), true, "structured comparison keeps the full approved educational narrative available");
       assert.equal(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-factor-grid td')).every(function(td){return td.getBoundingClientRect().width>=200})`), true, "comparison cells are readable at 360px");
       assert.equal(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-factor-grid td')).every(function(td){return getComputedStyle(td).display==='block'})`), true, "comparison cells stack on mobile");
       assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth&&document.body.scrollWidth<=innerWidth`), true, "comparison fits 360px viewport");

@@ -430,6 +430,8 @@ export type MentorStructuredPresentation = {
   readonly track: "tnea" | "tn_awareness";
   readonly title: string;
   readonly summary: string;
+  /** Optional complete answer narrative retained when a compact structured view is also rendered. */
+  readonly narrative?: string;
   readonly caveat?: string;
   readonly unknowns?: readonly string[];
   readonly nextStep?: string;

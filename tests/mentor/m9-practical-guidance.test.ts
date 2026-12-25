@@ -103,6 +103,24 @@ test("GQ-04B Tamil and Tanglish keep the same unknown boundary and concise next 
   assert.doesNotMatch(tanglish.response.reply, /₹\s?\d|Rs\.?\s?\d|\d+\s?%|excellent placements/i);
 });
 
+test("named-college branch questions answer reviewed learning before separating unknown college facts", async () => {
+  const cases = [
+    { question: "What would I study in ECE at GCT, and does the college have verified labs or internship details?", language: "en" as const, subject: /circuits, digital systems, signals, microcontrollers and communication/i },
+    { question: "GCT-ல் ECE என்ன படிப்பார்கள்? அங்குள்ள ஆய்வகமும் இன்டர்ன்ஷிப்பும் உறுதிப்படுத்தப்பட்டதா?", language: "ta" as const, subject: /மின்சுற்றுகள்.*டிஜிட்டல் அமைப்புகள்.*சமிக்ஞைகள்.*மைக்ரோகன்ட்ரோலர்கள்.*தகவல் தொடர்பு/ },
+    { question: "GCT-la ECE enna padippanga, lab internship verified ah?", language: "ta" as const, subject: /மின்சுற்றுகள்.*டிஜிட்டல் அமைப்புகள்.*சமிக்ஞைகள்.*மைக்ரோகன்ட்ரோலர்கள்.*தகவல் தொடர்பு/ },
+    { question: "At GCT Coimbatore, EEE subjects enna? Lab access verified ah?", language: "ta" as const, subject: /மின்சுற்றுகள்.*மின்னணுவியல்.*மின்மாற்றிகள்.*மின் இயந்திரங்கள்.*கட்டுப்பாட்டு அமைப்புகள்/ },
+  ];
+  for (const item of cases) {
+    const { response, calls } = await ask(item.question, item.language);
+    assert.equal(calls, 0, "approved curriculum summary should not need a provider call");
+    assert.equal(response.answerPolicy, "REVIEWED_EDUCATIONAL");
+    assert.match(response.reply, item.subject);
+    assert.match(response.reply, /not verified here|சரிபார்க்கப்படவில்லை/);
+    assert.match(response.reply, /current official syllabus|நடப்பு அதிகாரப்பூர்வப் பாடத்திட்டத்தில்/);
+    assert.doesNotMatch(response.reply, /GCT.*(?:has|provides|offers).*labs|PSG.*(?:has|provides|offers).*labs/i);
+  }
+});
+
 test("GQ-04B unknown institution is useful but does not invent a record or invoke Gemini", async () => {
   const { response, calls } = await ask("Compare the fees and placement report at Unknown College");
   assert.equal(calls, 0);
