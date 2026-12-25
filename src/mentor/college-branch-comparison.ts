@@ -641,6 +641,7 @@ export function buildCollegeBranchComparison(input: {
     !isFreshBranchOnlyCompare &&
     Boolean(priorContext && priorContext.options.length >= 2) &&
     (/\b(?:instead\s+of|replace|swap|change|switch|what\s+about|compare\s+with|badhila|maathi|mathi|show\s+(?:round|r\d|202\d)|only\s+round)\b|பதிலாக|மாற்றி|பதில்|மாற்று|பார்க்க|சுற்றில்|ஆண்டில்/i.test(q) ||
+      /(?:which\s+(?:one|is)\s+(?:more\s+)?(?:affordable|cheaper)|which\s+is\s+cheaper|more\s+affordable|fee\s+difference|எது\s*(?:குறைந்த\s*செலவு|மலிவு)|கட்டண\s*வேறுபாடு)/i.test(q) ||
       (HISTORICAL_INTENT_RE.test(q) && allNamedColleges.length === 0));
 
   // Ambiguous college check (e.g., bare "CIT" or bare "PSG" without city/code)
@@ -782,6 +783,7 @@ export function buildCollegeBranchComparison(input: {
     const asksSecondOption = /\b(?:second|2nd|latter|option\s*b)\b|இரண்டாம்|இரண்டாவது/i.test(q);
     const asksDimensionUpdate =
       HISTORICAL_INTENT_RE.test(q) ||
+      /(?:affordable|cheaper|fee|fees|cost|குறைந்த\s*செலவு|மலிவு|கட்டணம்)/i.test(q) ||
       extractRequestedYears(q, repository.getAvailableYears()).explicit;
 
     if (optA && optB && newColleges.length > 0 && newBranches.length === 0) {

@@ -1,6 +1,6 @@
 # TN Engineering Guidance
 
-Tamil-first engineering education and TNEA guidance for students starting with little admission knowledge. The site supports guided learning before personal comparison; admission rules and governed evidence remain deterministic, missing facts stay unknown, and students control their choice order. See the frozen [Product Mission](docs/product/product_mission.md) and [Student Journey](docs/product/student_journey_v1.md).
+Tamil-first higher-education and TNEA guidance starting with accessible engineering and admission education for students with little prior knowledge. Under [Product Mission V2.1](docs/product/product_mission.md), our **Long-Term Vision** serves all Tamil Nadu Class 10/12 students across streams, while **Active Delivery Scope (V2.1)** provides deep verified TNEA Engineering decision support plus bounded all-stream awareness pointing to official TN portals and schemes (`7.5%`, `Pudhumai Penn`, `Tamil Pudhalvan`, `Naan Mudhalvan`, `14417`). Admission rules and governed evidence remain deterministic, missing facts stay unknown, and students control their choice order; see also [Student Journey V1](docs/product/student_journey_v1.md).
 
 ## Current product and status
 
@@ -41,7 +41,7 @@ M0/M1 and bounded M2/M3 are accepted. M4-A1 is accepted for synthetic fixtures. 
 
 Browse the [documentation guide](docs/README.md) for content batches, evidence, reviews and technical documents.
 
-See [Golden Product Mission](docs/product/product_mission.md), [Student Journey V1](docs/product/student_journey_v1.md), [Student Input & Output V1](docs/product/student_input_output_v1.md), [Technical Gap Mapping V1](docs/planning/technical_gap_mapping_v1.md), [Implementation Plan V1](docs/planning/implementation_plan_v1.md), and [Project Status](PROJECT_STATUS.md).
+See [Product Mission V2.1](docs/product/product_mission.md), [Student Journey V1](docs/product/student_journey_v1.md), [Student Input & Output V1](docs/product/student_input_output_v1.md), [Technical Gap Mapping V1](docs/planning/technical_gap_mapping_v1.md), [Implementation Plan V1](docs/planning/implementation_plan_v1.md), and [Project Status](PROJECT_STATUS.md).
 
 ## Run locally
 

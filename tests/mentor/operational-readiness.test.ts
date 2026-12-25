@@ -351,7 +351,7 @@ test("M8-T09A Shared-Alias Entity Fidelity: grounded PSG (2006) allows 'PSG' whi
       },
     }
   );
-  assert.equal(groundedRes.responseStatus, "AI_ASSISTED_MOCK");
+  assert.equal(groundedRes.responseStatus, "AI_ASSISTED", "a provider named gemini is labeled as external-provider-assisted even when its test double supplies the response");
   assert.equal(groundedRes.provider, "gemini");
   assert.equal(groundedRes.fallbackSource, null);
 

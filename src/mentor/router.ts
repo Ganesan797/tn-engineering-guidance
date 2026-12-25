@@ -156,7 +156,8 @@ const HISTORICAL_EXPLORATION_RE =
 export function routeMentorRequest(
   request: MentorRequest,
   rawQuestion: string,
-  context: BoundedExplanationContext
+  context: BoundedExplanationContext,
+  options: { readonly hasActiveHistoricalContext?: boolean } = {}
 ): RoutedDecision {
   const question = toNormalizedMentorText(rawQuestion);
   const lang: SupportedLanguage = context.language;
@@ -292,7 +293,14 @@ export function routeMentorRequest(
   // Note: college-specific hostel/placement/fee questions still route to INSUFFICIENT_EVIDENCE unless asking general 7.5% rules.
   const faqMatch = matchCanonicalFaq(question, lang);
   if (faqMatch) {
-    if (faqMatch.id === "SEVEN_POINT_FIVE_SCOPE" && /\b(hostel\s*fee|tuition\s*fee|placement|salary|vacanc)\b/i.test(question) && !/(7\.5%|7\.5|திட்டம்|சலுகை|அரசுப் பள்ளி)/i.test(question)) {
+    const contextualQuotaSwitch =
+      options.hasActiveHistoricalContext === true &&
+      faqMatch.id === "SEVEN_POINT_FIVE_SCOPE" &&
+      /(?:same\s+(?:info|information|data)|under\s+(?:the\s+)?7\.5\s*%?|what\s+about\s+(?:the\s+)?7\.5|7\.5\s*%?\s*(?:quota|ல|ல்)|அதே.*(?:தரவு|விவரம்)|7\.5.*(?:ஒதுக்கீடு|கட்-?ஆஃப்))/i.test(question) &&
+      !/(?:who\s+is\s+eligible|eligibility|eligible|தகுதியானவர்|தகுதி\s*என்ன)/i.test(question);
+    if (contextualQuotaSwitch) {
+      // The M9 contextual lookup applies this quota to the active historical request.
+    } else if (faqMatch.id === "SEVEN_POINT_FIVE_SCOPE" && /\b(hostel\s*fee|tuition\s*fee|placement|salary|vacanc)\b/i.test(question) && !/(7\.5%|7\.5|திட்டம்|சலுகை|அரசுப் பள்ளி)/i.test(question)) {
       // fall through to unsupported fact check
     } else {
       return {

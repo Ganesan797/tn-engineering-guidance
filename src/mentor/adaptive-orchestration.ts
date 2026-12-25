@@ -1,5 +1,6 @@
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
+import { detectM9EducationalBranchCodes } from "./m9-handoff.ts";
 
 export const PRIMARY_INTERPRETATION_INTENTS = [
   "HISTORICAL_ADMISSION_QUERY",
@@ -35,6 +36,9 @@ export type AdaptiveResponseMode = (typeof ADAPTIVE_RESPONSE_MODES)[number];
 
 export const RESPONSE_COMPLEXITIES = ["DIRECT", "MODERATE", "COMPLEX_TRADEOFF"] as const;
 export type ResponseComplexity = (typeof RESPONSE_COMPLEXITIES)[number];
+export type ActiveGuidanceTrack = "tnea" | "tn_awareness";
+export type LearnerStage = "zero_knowledge" | "exploring" | "deciding";
+export type ActivePublicTask = "historical_lookup" | "comparison" | "awareness" | "exploration";
 export const CONTEXT_REFERENCES = ["NONE", "FOLLOW_UP_MODIFICATION", "FOLLOW_UP_SENSITIVE_REENTRY"] as const;
 export type ContextReference = (typeof CONTEXT_REFERENCES)[number];
 export const TOPIC_TRANSITIONS = ["CONTINUE", "RESET_NEW_TOPIC"] as const;
@@ -57,6 +61,8 @@ export interface PublicAdmissionFilters {
 }
 
 export interface StudentRequestInterpretation {
+  readonly activeTrack: ActiveGuidanceTrack;
+  readonly learnerStage: LearnerStage;
   readonly primaryIntent: PrimaryInterpretationIntent;
   readonly secondaryIntents: readonly PrimaryInterpretationIntent[];
   readonly requestedEntities: {
@@ -76,6 +82,18 @@ export interface StudentRequestInterpretation {
   readonly recommendedResponseMode: AdaptiveResponseMode;
 }
 
+export interface PriorPublicContext {
+  readonly activeTrack?: ActiveGuidanceTrack;
+  readonly activeTask?: string;
+  readonly activeEntities?: readonly string[];
+  readonly comparisonEntities?: readonly string[];
+  readonly district?: string;
+  readonly branch?: string;
+  readonly institutionType?: string;
+  readonly quota?: string;
+  readonly years?: readonly number[];
+}
+
 export interface ValidatedInterpretationResult {
   readonly valid: boolean;
   readonly sanitized: StudentRequestInterpretation;
@@ -85,13 +103,7 @@ export interface ValidatedInterpretationResult {
 export interface AdaptiveInterpreterInput {
   readonly scrubbedQuestion: string;
   readonly language: "ta" | "en";
-  readonly priorPublicContext: {
-    readonly district?: string;
-    readonly branch?: string;
-    readonly institutionType?: string;
-    readonly quota?: string;
-    readonly years?: readonly number[];
-  } | null;
+  readonly priorPublicContext: PriorPublicContext | null;
   readonly hadSensitiveInput: boolean;
 }
 
@@ -285,6 +297,71 @@ const GOVERNED_DISTRICTS = new Map<string, string>(
     .map((d) => [d.toLowerCase(), d])
 );
 const ALLOWED_YEARS = new Set(HISTORICAL_OBSERVATIONS.getAvailableYears());
+const VALID_ACTIVE_TASKS = new Set<ActivePublicTask>(["historical_lookup", "comparison", "awareness", "exploration"]);
+const SENSITIVE_PUBLIC_ENTITY_TOKENS = new Set(["OC", "BC", "BCM", "MBC", "SC", "SCA", "ST"]);
+
+export function inferActiveGuidanceTrack(question: string, prior?: ActiveGuidanceTrack): ActiveGuidanceTrack {
+  const q = question.toLowerCase();
+  const explicitNoEngineering = /\b(?:without\s+engineering|engineering\s+illama)\b/i.test(q);
+  const namedEngineeringBranch = detectM9EducationalBranchCodes(question).length > 0;
+  if (
+    /\b(?:tnea|cut[- ]?off|allotment|counselling|counseling|college\s+code|choice\s+order)\b|கட்-?ஆஃப்|ஒதுக்கீடு|கலந்தாய்வு/i.test(q) ||
+    namedEngineeringBranch ||
+    (/\bengineering\b/i.test(q) && !explicitNoEngineering)
+  ) return "tnea";
+  if (/\b(?:12th|class\s*12|hsc|bio[- ]?maths?|commerce|arts|after\s+school|what\s+can\s+i\s+study|what\s+should\s+i\s+study|engineering\s+illama|without\s+engineering|other\s+options)\b|12(?:ம்|ஆம்)?\s*வகுப்பு|வணிகவியல்|என்ன\s*படிக்கலாம்/i.test(q)) return "tn_awareness";
+  return prior ?? "tnea";
+}
+
+export function inferLearnerStage(question: string, activeTrack: ActiveGuidanceTrack): LearnerStage {
+  const q = question.toLowerCase();
+  if (/\b(?:where\s+(?:do|should)\s+i\s+start|don.t\s+know\s+where|what\s+can\s+i\s+study|what\s+should\s+i\s+study|not\s+sure\s+what\s+to\s+study|what\s+are\s+my\s+options|what\s+options\s+are\s+there|enna\s+padikkalam|enna\s+padikkanum|enna\s+(?:good\s+)?options?\s+irukku|where\s+should\s+i\s+begin)\b|எங்கிருந்து\s*தொடங்க|என்ன\s*படிக்கலாம்|என்ன\s*படிக்கணும்|என்ன\s*வாய்ப்புகள்/i.test(q)) return "zero_knowledge";
+  if (activeTrack === "tnea" && /\b(?:cut[- ]?off|rank|allotment|choice\s+order|counselling|counseling|college\s+code|historical\s+records?)\b|கட்-?ஆஃப்|தரவரிசை|ஒதுக்கீடு|கலந்தாய்வு/i.test(q)) return "deciding";
+  return "exploring";
+}
+
+/** Whitelists public context fields; private/student values are never copied through. */
+export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const input = raw as Record<string, unknown>;
+  const activeTrack: ActiveGuidanceTrack | undefined = input.activeTrack === "tn_awareness" ? "tn_awareness" : input.activeTrack === "tnea" ? "tnea" : undefined;
+  const safeContext: {
+    activeTrack?: ActiveGuidanceTrack;
+    activeTask?: string;
+    activeEntities?: string[];
+    comparisonEntities?: string[];
+    district?: string;
+    branch?: string;
+    institutionType?: string;
+    quota?: string;
+    years?: number[];
+  } = {};
+  if (activeTrack) safeContext.activeTrack = activeTrack;
+  if (typeof input.activeTask === "string" && VALID_ACTIVE_TASKS.has(input.activeTask as ActivePublicTask)) safeContext.activeTask = input.activeTask;
+  const sanitizeEntities = (value: unknown): string[] | undefined => {
+    if (!Array.isArray(value)) return undefined;
+    const entries = [...new Set(value.filter((entry): entry is string => typeof entry === "string").map((entry) => entry.trim().toUpperCase()))]
+      .filter((entry) => !SENSITIVE_PUBLIC_ENTITY_TOKENS.has(entry))
+      .filter((entry) => COHORT_300_METADATA[entry] !== undefined || (activeTrack === "tn_awareness" && /^[A-Z][A-Z0-9_-]{1,31}$/.test(entry)));
+    return entries.length > 0 ? entries : undefined;
+  };
+  const activeEntities = sanitizeEntities(input.activeEntities);
+  const comparisonEntities = sanitizeEntities(input.comparisonEntities);
+  if (activeEntities) safeContext.activeEntities = activeEntities;
+  if (comparisonEntities) safeContext.comparisonEntities = comparisonEntities;
+  if (typeof input.district === "string") {
+    const canonical = GOVERNED_DISTRICTS.get(input.district.trim().toLowerCase());
+    if (canonical) safeContext.district = canonical;
+  }
+  if (typeof input.branch === "string" && /^[A-Z]{2,3}$/i.test(input.branch.trim()) && !SENSITIVE_PUBLIC_ENTITY_TOKENS.has(input.branch.trim().toUpperCase())) safeContext.branch = input.branch.trim().toUpperCase();
+  if (typeof input.institutionType === "string" && VALID_INST_TYPES.has(input.institutionType.trim().toUpperCase())) safeContext.institutionType = input.institutionType.trim().toUpperCase();
+  if (input.quota === "GENERAL_ACADEMIC" || input.quota === "GOVT_SCHOOL_7_5") safeContext.quota = input.quota;
+  if (Array.isArray(input.years)) {
+    const years = [...new Set(input.years.filter((year): year is number => typeof year === "number" && Number.isInteger(year) && ALLOWED_YEARS.has(year)))];
+    if (years.length > 0) safeContext.years = years;
+  }
+  return Object.keys(safeContext).length > 0 ? safeContext : null;
+}
 
 /**
  * Gemini's constrained-output schema is assembled from the exact enum authorities
@@ -296,6 +373,8 @@ export const STUDENT_REQUEST_INTERPRETATION_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: [
+    "activeTrack",
+    "learnerStage",
     "primaryIntent",
     "secondaryIntents",
     "requestedEntities",
@@ -308,6 +387,8 @@ export const STUDENT_REQUEST_INTERPRETATION_JSON_SCHEMA = {
     "recommendedResponseMode",
   ],
   properties: {
+    activeTrack: { type: "string", enum: ["tnea", "tn_awareness"] },
+    learnerStage: { type: "string", enum: ["zero_knowledge", "exploring", "deciding"] },
     primaryIntent: { type: "string", enum: PRIMARY_INTERPRETATION_INTENTS },
     secondaryIntents: { type: "array", items: { type: "string", enum: PRIMARY_INTERPRETATION_INTENTS } },
     requestedEntities: {
@@ -404,6 +485,8 @@ export function detectSensitiveReentryReference(question: string): boolean {
 
 export function buildFallbackInterpretation(reason: string): StudentRequestInterpretation {
   return {
+    activeTrack: "tnea",
+    learnerStage: "exploring",
     primaryIntent: "AMBIGUOUS_ENTITY_OR_CLARIFICATION",
     secondaryIntents: [],
     requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: [] },
@@ -421,7 +504,7 @@ export function buildFallbackInterpretation(reason: string): StudentRequestInter
  * Deterministically validates any structured interpretation returned by an LLM interpreter.
  * Rejects unverified college codes, unknown districts, unsupported years, and sensitive fields.
  */
-export function validateAndSanitizeInterpretation(raw: unknown): ValidatedInterpretationResult {
+export function validateAndSanitizeInterpretation(raw: unknown, question = ""): ValidatedInterpretationResult {
   const rejections: string[] = [];
   if (!raw || typeof raw !== "object") {
     return {
@@ -557,7 +640,16 @@ export function validateAndSanitizeInterpretation(raw: unknown): ValidatedInterp
       ? obj.recommendedResponseMode
       : "DIRECT_VERIFIED";
 
+  const activeTrack: ActiveGuidanceTrack = obj.activeTrack === "tnea" || obj.activeTrack === "tn_awareness"
+    ? obj.activeTrack
+    : inferActiveGuidanceTrack(question);
+  const learnerStage: LearnerStage = obj.learnerStage === "zero_knowledge" || obj.learnerStage === "exploring" || obj.learnerStage === "deciding"
+    ? obj.learnerStage
+    : inferLearnerStage(question, activeTrack);
+
   const sanitized: StudentRequestInterpretation = {
+    activeTrack,
+    learnerStage,
     primaryIntent,
     secondaryIntents,
     requestedEntities: { collegeCodes, ambiguousCollegeAliases, branchCodes },
@@ -609,10 +701,11 @@ export function createGeminiAdaptiveInterpreter(options: {
       const t0 = performance.now();
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       const sys = [
-        "You are a bounded TNEA student-request interpreter. Return ONLY one JSON object matching the complete StudentRequestInterpretation schema; include every required field and use only its declared enum values.",
+        "You are a bounded Tamil Nadu student-guidance request interpreter. Return ONLY one JSON object matching the complete StudentRequestInterpretation schema; include every required field and use only its declared enum values.",
+        "Set activeTrack to tnea for TNEA admission, college, cutoff, historical, eligibility, or counselling work; set tn_awareness for broad post-Class-12 pathway orientation beyond TNEA. Set learnerStage to zero_knowledge for beginner/open orientation, exploring for learning alternatives, or deciding for a student actively comparing admission choices. Do not force a broad post-12th question into engineering or TNEA.",
         "Never invent facts, eligibility decisions, or admission predictions. NEVER output cutoff, marks, rank, or community keys.",
         "Use empty arrays and an empty publicFilters object when the student did not state those values. Preserve only clearly expressed public search constraints; do not turn educational interests into admission filters.",
-        "Use PRIVACY_SENSITIVE_REENTRY_REQUIRED when the student references a prior cutoff without supplying it in this turn.",
+        "When the student refers to a prior college, branch, lookup, or comparison in priorPublicContext, use FOLLOW_UP_MODIFICATION. Use PRIVACY_SENSITIVE_REENTRY_REQUIRED only when a prior cutoff, mark, or community value is needed but absent from this turn.",
         "Use DIRECT_VERIFIED for factual/procedural/historical lookups; GROUNDED_EXPLANATION only for open-ended exploration or personal trade-offs; CLARIFICATION_OR_LIMITATION for missing records, ambiguity, or sensitive re-entry.",
       ].join("\n");
       const body = JSON.stringify({
