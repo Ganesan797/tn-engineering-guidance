@@ -4,6 +4,23 @@ import { lookupEvidenceRecord, listTrackPortalCards } from "../../src/mentor/evi
 import { explainWithMentorAsync, MentorSessionStore } from "../../src/mentor/index.ts";
 
 const env = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
+
+test("Release B adaptive interpreter response retains its structured presentation", async () => {
+  const adaptiveInterpreter = {
+    name: "release-b-test-interpreter", model: "test-model",
+    async interpret() {
+      return { model: this.model, inputTokens: 10, outputTokens: 10, latencyMs: 1, rawJson: {
+        activeTrack: "tn_awareness", learnerStage: "zero_knowledge", primaryIntent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
+        secondaryIntents: [], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: [] },
+        publicFilters: {}, contextReference: "NONE", topicTransition: "CONTINUE", clarificationRequirement: { needed: false },
+        requiredEvidenceTypes: [], responseComplexity: "DIRECT", recommendedResponseMode: "DIRECT_VERIFIED",
+      } };
+    },
+  };
+  const response = await explainWithMentorAsync({ m9Mode: true, sessionId: "release-b-adaptive-presentation", language: "en", question: "12th Bio-Maths mudichiten, enna padikkalam?" }, { env, sessionStore: new MentorSessionStore(), adaptiveInterpreter });
+  assert.equal(response.presentation?.kind, "awareness_cards");
+});
+
 test("Release B evidence wrapper preserves governed verification, gaps and holds", () => {
   assert.equal(lookupEvidenceRecord("tnea", "2005", "institution_type").status, "verified");
   assert.equal(lookupEvidenceRecord("tnea", "2005", "official_website").officialUrl?.startsWith("https://"), true);

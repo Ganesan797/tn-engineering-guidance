@@ -12,6 +12,9 @@ test("Release B Mentor shell contains safe compact presentation and collapsible 
     process.env.MENTOR_QA_PROVIDER = "mock";
     const html = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "en" }), { m9OwnerAccess: true });
     for (const className of ["mentor-compact-table", "mentor-factor-grid", "mentor-portal-list", "mentor-compact-group", "mentor-sources-drawer"]) assert.ok(html.includes(className), className);
+    const groupStart = html.indexOf("ht.appendChild(gtr)");
+    const dataAppend = html.indexOf("ht.appendChild(tr)", groupStart);
+    assert.ok(groupStart >= 0 && dataAppend > groupStart, "college group row is appended before its first data row");
   assert.match(html, /if\(d\.presentation\)/);
   assert.match(html, /document\.createElement\('table'\)/);
   assert.match(html, /el\.textContent=String\(value\|\|''\)/);
