@@ -113,6 +113,28 @@ test("M11-T04 C01–C03: Same branch across colleges, different branches, and cr
   }
 });
 
+test("P02 applies a shared explicit branch replacement to every compared option and preserves college identity", async () => {
+  const sessionStore = new MentorSessionStore();
+  const initial = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "p02-shared-branch-change", language: "en", question: "Compare CEG ECE with MIT Mechanical." },
+    { env: MOCK_ENV, sessionStore },
+  );
+  assert.equal(initial.responseStatus, "DETERMINISTIC");
+  const changed = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "p02-shared-branch-change", language: "en", question: "Change both college options to EEE." },
+    { env: MOCK_ENV, sessionStore },
+  );
+  const options = sessionStore.m9Snapshot("p02-shared-branch-change")?.m9Search?.comparisonContext?.options ?? [];
+  assert.equal(options.length, 2);
+  assert.deepEqual(options.map((option) => option.collegeCode), ["1", "4"]);
+  assert.deepEqual(options.map((option) => option.branchCode), ["EE", "EE"]);
+  assert.match(changed.reply, /Option A:.*ELECTRICAL AND ELECTRONICS ENGINEERING/);
+  assert.match(changed.reply, /Option B:.*EEE \(not listed in governed offerings\)/);
+  assert.match(changed.reply, /CEG|College of Engineering|\(1\)/i);
+  assert.match(changed.reply, /MIT|Institute of Technology|\(4\)/i);
+  assert.doesNotMatch(changed.reply, /ranked first|best college|admission guaranteed/i);
+});
+
 test("compound comparison retains branch learning in the structured presentation and governed historical answer", async () => {
   const result = await explainWithMentorAsync(
     {

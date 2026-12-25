@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
 import { explainWithMentorAsync, MentorSessionStore } from "../../src/mentor/index.ts";
 
@@ -10,6 +13,7 @@ test("SF-01 real browser continues an offered question on mobile and desktop", a
   const chromePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
   const previousEnabled = process.env.MENTOR_QA_ENABLED;
   process.env.MENTOR_QA_ENABLED = "1";
+  const chromeProfile = mkdtempSync(join(tmpdir(), "tn-guidance-sf01-chrome-"));
   const store = new MentorSessionStore();
   let providerCalls = 0;
   let lastRoute = "";
@@ -50,9 +54,9 @@ test("SF-01 real browser continues an offered question on mobile and desktop", a
   await once(server, "listening");
   const address = server.address();
   assert.ok(address && typeof address !== "string");
-  const chrome = spawn(chromePath, ["--headless=new", "--disable-gpu", "--remote-debugging-port=0", "about:blank"], { stdio: ["ignore", "pipe", "pipe"] });
+  const chrome = spawn(chromePath, ["--headless=new", "--disable-gpu", `--user-data-dir=${chromeProfile}`, "--remote-debugging-port=0", "about:blank"], { stdio: ["ignore", "pipe", "pipe"] });
   let ws: WebSocket | undefined;
-  t.after(() => { ws?.close(); chrome.kill(); server.closeAllConnections(); server.close(); if (previousEnabled === undefined) delete process.env.MENTOR_QA_ENABLED; else process.env.MENTOR_QA_ENABLED = previousEnabled; });
+  t.after(() => { ws?.close(); chrome.kill(); server.closeAllConnections(); server.close(); rmSync(chromeProfile, { recursive: true, force: true }); if (previousEnabled === undefined) delete process.env.MENTOR_QA_ENABLED; else process.env.MENTOR_QA_ENABLED = previousEnabled; });
   const wsUrl = await new Promise<string>((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error("Chrome unavailable")), 25000);
     chrome.stderr.on("data", (chunk: Buffer) => {

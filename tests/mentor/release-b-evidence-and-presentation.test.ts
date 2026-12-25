@@ -169,16 +169,21 @@ test("Pass 2 treats cutoff and community as background to a branch trade-off and
   assert.equal(result.suggestedActions?.some((action) => action.actionKind === "REQUEST_FILTER_VIEW"), false);
 });
 
-test("Pass 2 clarifies an unresolved named institution instead of substituting district history", async () => {
-  const adaptiveInterpreter = interpreterFor(() => interpretation({ intent: "HISTORICAL_ADMISSION_QUERY", branches: ["ME"], filters: { district: "Coimbatore" } }));
-  const result = await explainWithMentorAsync({ m9Mode: true, sessionId: "pass2-unknown-college", language: "en", question: "Show the Mechanical historical cutoff for Northstar Institute in Coimbatore" }, { env, sessionStore: new MentorSessionStore(), adaptiveInterpreter });
-  assert.equal(result.presentation?.kind === "historical_table", false);
-  assert.match(result.reply, /full official name|four-digit TNEA code/i);
-  assert.match(result.reply, /tneaonline\.org/i);
-  assert.doesNotMatch(result.reply, /Government College of Technology|PSG College of Technology|2005|2006/i);
+test("Pass 2 clarifies unresolved named institutions before district retrieval without interpreter help", async () => {
+  for (const [index, question] of [
+    "Show the Mechanical historical cutoff for Northstar Institute in Coimbatore",
+    "Find ECE allotment history for Riverstone College in Chennai",
+  ].entries()) {
+    const result = await explainWithMentorAsync({ m9Mode: true, sessionId: `pass2-unknown-college-${index}`, language: "en", question }, { env, sessionStore: new MentorSessionStore() });
+    assert.equal(result.responseStatus, "CLARIFICATION_REQUIRED", `${question}: ${result.reply}`);
+    assert.equal(result.presentation?.kind === "historical_table", false);
+    assert.match(result.reply, /full official name|four-digit TNEA code/i);
+    assert.match(result.reply, /tneaonline\.org/i);
+    assert.doesNotMatch(result.reply, /Government College of Technology|PSG College of Technology|2005|2006/i);
+  }
 });
 
-test("Pass 2 validated historical follow-up changes year and round while retaining its exact college and branch", async () => {
+test("Pass 2 deterministic historical follow-up changes year and round while retaining its exact college and branch", async () => {
   const store = new MentorSessionStore();
   const first = await explainWithMentorAsync({ m9Mode: true, sessionId: "pass2-history-dimensions", language: "en", question: "Show me 2024, 2025 and 2026 ECE historical cutoffs for GCT Coimbatore (2005) under OC" }, { env, sessionStore: store });
   assert.equal(first.conversationState?.m9Search?.historicalContext?.collegeCodes?.[0], "2005");
@@ -188,13 +193,14 @@ test("Pass 2 validated historical follow-up changes year and round while retaini
     intent: "MISSING_HISTORICAL_RECORD_EXPLANATION", filters: { years: [2024], rounds: ["ROUND_2"] }, contextReference: "FOLLOW_UP_MODIFICATION",
   }), seen);
   const followUp = await explainWithMentorAsync({ m9Mode: true, sessionId: "pass2-history-dimensions", language: "en", question: "What about 2024 round 2?" }, { env, sessionStore: store, adaptiveInterpreter: followUpInterpreter });
-  assert.equal(seen.length, 1, `${followUp.route} ${followUp.answerPolicy}: ${followUp.reply}`);
-  assert.equal((seen[0]?.priorPublicContext as { rounds?: unknown })?.rounds, "ALL");
+  assert.equal(seen.length, 0, "the exact active historical follow-up is fully resolvable from public context and uses the deterministic retrieval path");
+  assert.match(followUp.reply, /2024/);
+  assert.match(followUp.reply, /Round 2|R2/i);
   assert.equal(followUp.presentation?.kind, "historical_table");
   if (followUp.presentation?.kind === "historical_table") {
     assert.match(followUp.presentation.subjectLabel, /2005/);
     assert.equal(followUp.presentation.rows.length, 0, "Unavailable exact bucket must remain empty, not be filled with unrelated colleges");
-    assert.match(followUp.reply, /exact college\/programme\/year\/round|specific.*year.*round/i);
+    assert.match(followUp.reply, /requested scope:.*2024.*R2/i);
   }
   assert.deepEqual(followUp.conversationState?.m9Search?.historicalContext?.collegeCodes, ["2005"]);
   assert.deepEqual(followUp.conversationState?.m9Search?.historicalContext?.years, [2024]);

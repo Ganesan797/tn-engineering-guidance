@@ -275,6 +275,12 @@ test("M12 adaptive interpretation resolves ambiguous requests into governed retr
   assert.equal(historical.adaptiveTelemetry?.interpretation.contribution, "DROVE_GOVERNED_HISTORICAL_RETRIEVAL");
   assert.match(historical.reply, /2005/);
   assert.match(historical.reply, /2024/);
+  assert.equal(historical.presentation?.kind, "historical_table", "validated interpretation drives the rendered governed historical result");
+  if (historical.presentation?.kind === "historical_table") {
+    assert.match(historical.presentation.subjectLabel, /2005/);
+    assert.match(historical.presentation.subjectLabel, /CS/);
+    assert.equal(historical.presentation.rows.every((row) => row.year === 2024), true);
+  }
   const histCtx = store.m9Snapshot("m12-adaptive-history")?.m9Search?.historicalContext;
   assert.equal(histCtx?.quota, "GENERAL_ACADEMIC");
   assert.deepEqual(histCtx?.years, [2024]);
@@ -299,6 +305,10 @@ test("M12 adaptive interpretation resolves ambiguous requests into governed retr
   assert.equal(comparison.validatorError, null);
   assert.match(comparison.reply, /2005/);
   assert.match(comparison.reply, /2007/);
+  assert.equal(comparison.presentation?.kind, "comparison_factors", "validated comparison interpretation is reflected in structured presentation");
+  if (comparison.presentation?.kind === "comparison_factors") {
+    assert.deepEqual(comparison.presentation.options.map((option) => option.id), ["2005", "2007"]);
+  }
   const comparisonState = store.m9Snapshot("m12-adaptive-comparison")?.m9Search;
   assert.deepEqual(comparisonState?.lastCollegeCodes, ["2005", "2007"]);
   assert.equal(comparisonState?.comparisonContext?.options.length, 2);
@@ -600,6 +610,50 @@ test("Release A historical defaults disclose all verified years, result caps, an
   assert.match(result.reply, /Matching colleges: \d+; shown here: 6\./);
   assert.match(result.reply, /No community-specific filter was applied\./);
   assert.deepEqual([...(store.m9Snapshot("release-a-scope")?.m9Search?.historicalContext?.years ?? [])].sort(), [2024, 2025, 2026]);
+});
+
+test("P02 historical district requests return governed rows in Tamil, and schedules stay procedural", async () => {
+  const store = new MentorSessionStore();
+  const districtHistory = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "p02-district-history-ta", language: "ta", question: "2025ல் கோவை மாவட்டத்தில் ECE வரலாற்று ஒதுக்கீட்டுப் பதிவுகள் என்ன?" },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  assert.equal(districtHistory.route, "DETERMINISTIC");
+  assert.equal(districtHistory.presentation?.kind, "historical_table");
+  assert.ok(districtHistory.presentation?.kind === "historical_table" && districtHistory.presentation.rows.length > 0,
+    `${districtHistory.route} ${districtHistory.answerPolicy}: ${districtHistory.reply}`);
+  assert.match(districtHistory.reply, /கோவை|கோயம்புத்தூர்|Coimbatore/i);
+  assert.match(districtHistory.reply, /2025/);
+  assert.match(districtHistory.reply, /2005|2006|2007/);
+  assert.doesNotMatch(districtHistory.reply, /சென்னை|Chennai/);
+  const historyState = store.m9Snapshot("p02-district-history-ta")?.m9Search?.historicalContext;
+  assert.equal(historyState?.district, "Coimbatore");
+  assert.equal(historyState?.branch, "EC");
+  assert.deepEqual(historyState?.years, [2025]);
+  assert.equal(Object.hasOwn(historyState ?? {}, "community"), false);
+  const tanglishHistory = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "p02-district-history-tanglish", language: "en", question: "Kovai district la 2025 ECE historical allotment records enna?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(tanglishHistory.presentation?.kind, "historical_table");
+  assert.ok(tanglishHistory.presentation?.kind === "historical_table" && tanglishHistory.presentation.rows.length > 0);
+  assert.match(tanglishHistory.reply, /Coimbatore district.*2025.*ECE/i);
+
+  const scheduleQuestions = [
+    { language: "en" as const, question: "When is the TNEA counselling schedule for 2026?" },
+    { language: "ta" as const, question: "2026 TNEA கலந்தாய்வு அட்டவணை எப்போது?" },
+    { language: "en" as const, question: "2026 TNEA counselling dates eppo?" },
+  ];
+  for (const [index, item] of scheduleQuestions.entries()) {
+    const result = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `p02-schedule-${index}`, language: item.language, question: item.question },
+      { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+    );
+    assert.equal(result.route, "INSUFFICIENT_EVIDENCE", `${item.question}: ${result.reply}`);
+    assert.ok(result.officialEscalation, `${item.question} should direct the student to an official schedule source`);
+    assert.match(result.reply, /tneaonline\.org/i);
+    assert.doesNotMatch(result.reply, /cutoff comparison form|கட்-ஆஃப்.*படிவம்/i);
+  }
 });
 
 test("Release A quota follow-up preserves historical context while standalone 7.5% stays canonical", async () => {

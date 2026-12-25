@@ -528,9 +528,20 @@ export function formatGovernedHistoricalReply(
 
   if (result.status === "NO_HISTORICAL_DATA") {
     const quotaLabel = formatQuotaLabel(query.quota, query.language);
+    const requestedInstitutions = query.collegeCodes.map((code) => {
+      const meta = COHORT_300_METADATA[code];
+      return meta ? `${meta.name} (${code})` : `College ${code}`;
+    }).join(", ");
+    const requestedProgrammes = query.programmeCodes.join(", ");
+    const requestedYears = query.years.length > 0 ? query.years.join(", ") : (ta ? "குறிப்பிடப்படவில்லை" : "not specified");
+    const requestedRounds = query.rounds === "ALL"
+      ? "R1–R3"
+      : query.rounds.map(formatRoundTag).join(", ");
+    const requestedScope = [requestedInstitutions, requestedProgrammes, requestedYears, requestedRounds, quotaLabel]
+      .filter(Boolean).join(" | ");
     return ta
-      ? `கேட்கப்பட்ட கல்லூரி/பிரிவு/ஆண்டு/சுற்று (${quotaLabel}) தொகுப்பிற்கு சரிபார்க்கப்பட்ட ஆளுகை செய்யப்பட்ட வரலாற்றுப் பதிவு எங்களிடம் இல்லை. இதனால் அங்கு ஒதுக்கீடு நடக்கவில்லை என்றோ சேர்க்கை சாத்தியமில்லை என்றோ முடிவு செய்ய முடியாது — இந்தத் தொகுப்பிற்கு சரிபார்க்கப்பட்ட தரவு கிடைக்கவில்லை என்பதை மட்டுமே இது குறிக்கும் (அதிகாரப்பூர்வ இறுதி closing cutoff மதிப்பு இங்கு வெளியிடப்படவில்லை). பிற சுற்றுகளையும் ஆண்டுகளையும் ஒப்பீட்டுக் கருவியில் சரிபார்க்கவும் (tneaonline.org).`
-      : `We do not have a verified approved historical observation for this exact college/programme/year/round (${quotaLabel}) combination. This does not establish that no allotment occurred or that admission was impossible — only that no approved record is available in our governed dataset for this bucket (and official published closing cutoffs are not available here). Check other rounds or years in the deterministic comparison tool (tneaonline.org).`;
+      ? `கேட்கப்பட்ட தொகுப்பிற்கு சரிபார்க்கப்பட்ட ஆளுகை செய்யப்பட்ட வரலாற்றுப் பதிவு எங்களிடம் இல்லை: ${requestedScope}. இது அங்கு ஒதுக்கீடு நடக்கவில்லை என்றோ சேர்க்கை சாத்தியமில்லை என்றோ பொருளல்ல — இந்தத் துல்லியமான தொகுப்பிற்கு சரிபார்க்கப்பட்ட தரவு கிடைக்கவில்லை என்பதை மட்டுமே குறிக்கும் (அதிகாரப்பூர்வ இறுதி closing cutoff மதிப்பு இங்கு வெளியிடப்படவில்லை). பிற சுற்றுகள் அல்லது ஆண்டுகளை ஒப்பீட்டுக் கருவியில் சரிபார்க்கவும் (tneaonline.org).${query.communityExplicit ? "" : " Community அடிப்படையிலான தனி வடிகட்டல் பயன்படுத்தப்படவில்லை."}`
+      : `We do not have a verified approved historical observation for the requested scope: ${requestedScope}. This does not establish that no allotment occurred or that admission was impossible — only that no approved record is available for this exact institution/programme/year/round/quota bucket (and official published closing cutoffs are not available here).${query.communityExplicit ? "" : " No community-specific filter was applied."} Check other rounds or years in the deterministic comparison tool (tneaonline.org).`;
   }
 
   const quotaLabel = formatQuotaLabel(query.quota, query.language);

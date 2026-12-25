@@ -1047,6 +1047,47 @@ export function buildM9CutoffHandoffReply(
     const hasExplicitFutureOnly = yearParse.unsupportedYears.length > 0 && yearParse.years.length === 0;
     const namedColleges = [...new Set([...signal.explicitCollegeCodes, ...detectM9ExplicitCollegeCodes(trimmedQ)])];
     const hasHeldCollege = namedColleges.some((c) => HISTORICAL_OBSERVATIONS.isCollegeHeld(c));
+    const asksDistrictHistoricalRows =
+      signal.cutoff === null && signal.community === null &&
+      namedColleges.length === 0 && signal.districts.length === 1 && Boolean(signal.branch) && yearParse.explicit &&
+      /\b(?:historical|allotment|observation|observations|records?|cut[- ]?offs?)\b|வரலாற்று|ஒதுக்கீட்டுப்?\s*பதிவ|கட்-?ஆஃப்|முந்தைய\s*ஒதுக்கீடு/i.test(trimmedQ);
+    if (asksDistrictHistoricalRows) {
+      const district = signal.districts[0]!;
+      const districtCollegeCodes = Object.entries(COHORT_300_METADATA)
+        .filter(([code, meta]) =>
+          matchesCollegeDistrictFilter(meta, district) &&
+          (!signal.type || matchesCollegeTypeFilter({ code, type: meta.type }, meta.type, signal.type, district)) &&
+          OFFERINGS_BY_COLLEGE.get(code)?.has(signal.branch!)
+        )
+        .map(([code]) => code)
+        .sort((a, b) => Number(a) - Number(b));
+      const rounds = extractRequestedRounds(trimmedQ, signal.quota ?? "GENERAL_ACADEMIC");
+      const query = {
+        collegeCodes: districtCollegeCodes,
+        programmeCodes: [signal.branch!],
+        years: yearParse.years,
+        unsupportedYears: yearParse.unsupportedYears,
+        rounds,
+        quota: signal.quota ?? "GENERAL_ACADEMIC" as const,
+        communities: signal.community ? [signal.community] : [],
+        communityExplicit: signal.community !== null,
+        language,
+      };
+      const result = retrieveGovernedHistoricalRecords(query);
+      onGovernedLookup?.({
+        district,
+        ...(signal.type ? { institutionType: signal.type } : {}),
+        branch: signal.branch!,
+        quota: query.quota,
+        years: yearParse.years,
+        rounds: rounds === "ALL" ? "ALL" : [...rounds],
+      });
+      const districtLabel = formatDistrictLabel(district, language);
+      const districtLead = language === "ta"
+        ? `${districtLabel} மாவட்டம் · ${yearParse.years.join(", ")} · ${formatM9BranchLabel(signal.branch!, "ta")} — கேட்ட வரலாற்று வரம்பு:`
+        : `Requested historical scope — ${districtLabel} district · ${yearParse.years.join(", ")} · ${formatM9BranchLabel(signal.branch!, "en")}:`;
+      return `${districtLead}\n${formatGovernedHistoricalReply(result, query)}`;
+    }
     const asksMultiYearOrRoundOrVariant =
       yearParse.explicit ||
       /\b(?:round\s*[123]|r[123]|all\s+rounds?|trend|self[\s-]*supporting|\(ss\)|\bCM\b|\bEM\b)\b|மாற்றம்|2024|2025|2026|2027|சுற்று/i.test(trimmedQ);

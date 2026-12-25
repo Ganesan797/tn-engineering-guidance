@@ -2017,10 +2017,19 @@ async function explainWithMentorCore(
       (scope) => { governedHistoricalContext = scope; }
     );
     const handoffScope = governedHistoricalContext as MentorHistoricalContext | undefined;
-    const handoffPresentation = handoffScope?.collegeCodes?.length && handoffScope.branch
+    const presentationCollegeCodes = handoffScope?.collegeCodes?.length
+      ? handoffScope.collegeCodes
+      : handoffScope?.district && handoffScope.branch
+        ? Object.entries(COHORT_300_METADATA)
+            .filter(([code, meta]) => meta.district === handoffScope.district &&
+              (!handoffScope.institutionType || meta.type === handoffScope.institutionType) &&
+              HISTORICAL_OBSERVATIONS.getGovernedOffering(code, handoffScope.branch!))
+            .map(([code]) => code)
+        : [];
+    const handoffPresentation = presentationCollegeCodes.length && handoffScope?.branch
       ? (() => {
           const query: GovernedHistoricalQuery = {
-            collegeCodes: handoffScope.collegeCodes!, programmeCodes: [handoffScope.branch!],
+            collegeCodes: presentationCollegeCodes, programmeCodes: [handoffScope.branch!],
             years: handoffScope.years ?? [], unsupportedYears: [],
             rounds: handoffScope.rounds === "ALL" || !handoffScope.rounds ? "ALL" : handoffScope.rounds.filter((round): round is "ROUND_1" | "ROUND_2" | "ROUND_3" => round === "ROUND_1" || round === "ROUND_2" || round === "ROUND_3"),
             quota: handoffScope.quota ?? "GENERAL_ACADEMIC", communities: m9Handoff.community ? [m9Handoff.community] : [],

@@ -398,7 +398,7 @@ export function routeMentorRequest(
 
   // 7b. Official schedule / current counselling dates -> OFFICIAL_ESCALATION (never generated from model memory)
   if (
-    /\b(counselling|choice\s*filling|rank\s*list|registration)\s*(date|dates|schedule|deadline|window)\b|\bwhen\s+does\s+(counselling|choice\s*filling|tnea)\s+start\b|(கலந்தாய்வு\s*(தேதி|எப்போது|தொடங்கும்)|விண்ணப்ப\s*தேதி|தேர்வுப்\s*பட்டியல்\s*எப்போது)/i.test(
+    /\b(counselling|choice\s*filling|rank\s*list|registration)\s*(date|dates|schedule|deadline|window)\b|\bwhen\s+(?:does|is|are|will)\b.{0,36}\b(counselling|choice\s*filling|tnea|registration)\b|\b(?:counselling|choice\s*filling|tnea|registration)\b.{0,36}\b(?:schedule|dates?|deadline|window)\b|\btnea\b.{0,36}\beppo(?:zhudhu)?\b|(கலந்தாய்வு\s*(?:தேதி|எப்போது|அட்டவணை|தொடங்கும்)|விண்ணப்ப\s*தேதி|தேர்வுப்\s*பட்டியல்\s*எப்போது)/i.test(
       question
     )
   ) {

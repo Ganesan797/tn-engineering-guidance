@@ -120,8 +120,9 @@ test("GQ-04 separates directory facts from institution-specific curriculum and u
 
   const namedCurriculum = await ask("What subjects will I study in GCT CSE?");
   assert.equal(namedCurriculum.result.answerPolicy, "UNKNOWN_VERIFICATION_REQUIRED");
-  assert.match(namedCurriculum.result.reply, /not a verified syllabus for this college/i);
+  assert.match(namedCurriculum.result.reply, /General branch guidance.*not a verified syllabus for this college/i);
   assert.match(namedCurriculum.result.reply, /check this college’s current syllabus/i);
+  assert.match(namedCurriculum.result.reply, /computer fundamentals|programming languages/i, "reviewed branch learning remains useful alongside the unknown college syllabus");
   assert.equal(namedCurriculum.calls, 0);
 
   const unreviewedPair = await ask("What will I study in RMD Computer Science and Business Systems?");

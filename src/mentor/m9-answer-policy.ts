@@ -53,17 +53,21 @@ export function selectM9AnswerPolicy(input: M9AnswerPolicyInput): M9AnswerPolicy
   if (input.intent === "HISTORICAL_COMPARISON" || input.intent === "CANONICAL_RULE") {
     return "GOVERNED_DETERMINISTIC";
   }
-  // Separate the general learning question from adjacent unsupported college
-  // claims. If the exact governed college-programme pair is present, reviewed
-  // branch knowledge can answer what students learn while those institutional
-  // details remain explicitly unknown in the response.
-  if (input.hasNamedCollege && input.hasExactGovernedProgrammeMatch && GENERAL_BRANCH_LEARNING.test(q)) {
+  // A named-college syllabus/curriculum request remains an institution-specific
+  // evidence question. The response builder may still add a clearly labeled
+  // reviewed branch summary, but that general content must not change the
+  // authority label for the unverified college syllabus.
+  if (input.hasNamedCollege && COLLEGE_FACT_REQUEST.test(q)) return "UNKNOWN_VERIFICATION_REQUIRED";
+  // General branch learning can be answered from reviewed content when the
+  // exact governed college-programme pair is established and no unavailable
+  // institution-specific attribute is being requested.
+  if (input.hasNamedCollege && input.hasExactGovernedProgrammeMatch && GENERAL_BRANCH_LEARNING.test(q) &&
+      !/\b(?:syllabus|curriculum)\b|பாடத்திட்ட/i.test(q)) {
     return "REVIEWED_EDUCATIONAL";
   }
   if (input.hasNamedCollege && generalAdviceWithCollege && !input.hasAmbiguousInstitutionReference && !input.hasUnresolvedInstitutionReference) {
     return "LLM_GROUNDED_EXPLANATION";
   }
-  if (input.hasNamedCollege && COLLEGE_FACT_REQUEST.test(q)) return "UNKNOWN_VERIFICATION_REQUIRED";
   if (input.hasUnresolvedInstitutionReference) return "UNKNOWN_VERIFICATION_REQUIRED";
   if (input.hasAmbiguousInstitutionReference && input.intent === "COLLEGE_EVIDENCE") return "CLARIFICATION";
   if ((input.namedCollegeCount ?? (input.hasNamedCollege ? 1 : 0)) > 1 && COLLEGE_COMPARISON.test(q)) {

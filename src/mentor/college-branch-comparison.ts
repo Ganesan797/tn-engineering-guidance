@@ -832,6 +832,8 @@ export function buildCollegeBranchComparison(input: {
       SS_VARIANT_RE.test(q) || /\b(?:regular|aided)\b|ரெகுலர்|உதவி\s*பெறும்/i.test(q);
     const asksFirstOption = /\b(?:first|1st|option\s*a)\b|முதல்/i.test(q);
     const asksSecondOption = /\b(?:second|2nd|latter|option\s*b)\b|இரண்டாம்|இரண்டாவது/i.test(q);
+    const targetsAllOptions =
+      /\b(?:both|all|each|every)\b.{0,48}\b(?:options?|colleges?|branches?|choices?)\b|\b(?:options?|colleges?|branches?|choices?)\b.{0,48}\b(?:both|all|each|every)\b|\b(?:same|apply)\b.{0,24}\b(?:both|each|all)\b|இரண்டிலும்|இரண்டு\s*(?:கல்லூரி|விருப்பம்).{0,32}(?:இரண்டிலும்|மாற்று|ஒரே)|rendu\s+(?:college|option)s?\s*(?:kum|க்கும்)|both\s+of\s+them/i.test(q);
     const asksDimensionUpdate =
       HISTORICAL_INTENT_RE.test(q) ||
       /(?:affordable|cheaper|fee|fees|cost|குறைந்த\s*செலவு|மலிவு|கட்டணம்)/i.test(q) ||
@@ -843,10 +845,20 @@ export function buildCollegeBranchComparison(input: {
         ? [{ ...optA, collegeCode: newColleges[0] }, optB]
         : [optA, { ...optB, collegeCode: newColleges[0] }];
     } else if (optA && optB && newBranches.length > 0 && newColleges.length === 0) {
-      const replaceFirst = asksFirstOption || (!asksSecondOption && mentionedExistingBranch === optA.branchCode);
-      options = replaceFirst
-        ? [{ ...optA, branchCode: newBranches[0] }, optB]
-        : [optA, { ...optB, branchCode: newBranches[0] }];
+      if (targetsAllOptions) {
+        // A shared branch correction applies to every compared option. Keep
+        // each college identity and let the governed-offering checks below
+        // disclose any option that does not list the requested programme.
+        options = [
+          { ...optA, branchCode: newBranches[0] },
+          { ...optB, branchCode: newBranches[0] },
+        ];
+      } else {
+        const replaceFirst = asksFirstOption || (!asksSecondOption && mentionedExistingBranch === optA.branchCode);
+        options = replaceFirst
+          ? [{ ...optA, branchCode: newBranches[0] }, optB]
+          : [optA, { ...optB, branchCode: newBranches[0] }];
+      }
     } else if (optA && optB && newColleges.length > 0 && newBranches.length > 0) {
       const replaceFirst = asksFirstOption || (!asksSecondOption && mentionedExistingCollege === optA.collegeCode);
       options = replaceFirst

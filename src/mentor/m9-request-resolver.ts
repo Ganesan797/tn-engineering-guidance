@@ -101,6 +101,14 @@ export function resolveM9EffectiveRequest(input: {
     !isNamedCollegeGeneralAdvice &&
     (!isEducationalPhrase || Boolean(detected.branch) || isExplicitOfferingOrAttributeQuery);
   const namedColleges = detectM9NamedCollegeCodes(q);
+  // A specific, title-cased institution name that is not in the governed
+  // registry is unresolved identity, not permission to broaden to its city.
+  // Keep this detection limited to institution-name forms and actual college,
+  // comparison, directory or historical requests.
+  const unresolvedNamedInstitution = namedColleges.length === 0 &&
+    /\b[A-Z][\p{L}\d&.'-]*(?:\s+[A-Z][\p{L}\d&.'-]*){0,4}\s+(?:College|Institute|University|Campus)\b/u.test(q) &&
+    !/\b(?:Unknown|Unnamed|Any|My|This|That|Nearby)\s+(?:College|Institute|University|Campus)\b/i.test(q) &&
+    (collegeEvidence || compare || isExplicitDirectoryAction || explicitSearchPhrase(q));
   const ambiguousCollegeReference = compare && hasAmbiguousM9CollegeMention(q);
   const hasPriorSearch = Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType);
   const isShortFollowUpFilter = hasPriorSearch && !isEducationalPhrase && q.trim().length <= 40 &&
@@ -181,11 +189,11 @@ export function resolveM9EffectiveRequest(input: {
   const correction = /\b(?:actually|instead|rather|correction|change|switch|not|don't|didn't|without|avoid|vendaam|vendam|venam)\b|பதிலாக|மாற்று|வேண்டாம்|சொல்லவே\s*இல்ல(?:ை)?|கேட்கவில்லை|கேக்கல/i.test(q);
   const unknownLocation = useSearchTerms && !detected.districts.length && !anyDistrict &&
     hasUnknownCapitalizedLocation(q, namedColleges.length > 0);
-  const ambiguous = ambiguousCollegeReference || unknownLocation || (correction && !filterMention && !isEducationalPhrase && !branchTopic && Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType));
+  const ambiguous = ambiguousCollegeReference || unresolvedNamedInstitution || unknownLocation || (correction && !filterMention && !isEducationalPhrase && !branchTopic && Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType));
   const clarification = ambiguous
     ? input.language === "ta"
       ? ambiguousCollegeReference ? "இந்தக் கல்லூரிச் சுருக்கப்பெயர் ஒன்றுக்கு மேற்பட்ட ஆளுகை செய்யப்பட்ட கல்லூரிகளுடன் பொருந்துகிறது. சரியான கல்லூரிப் பெயர் அல்லது நான்கு இலக்கக் குறியீட்டைத் தெரிவிக்கவும்; பிறகு பாதுகாப்பான ஒப்பீட்டைத் தொடரலாம்." : unknownLocation ? "இந்த இடம் அங்கீகரிக்கப்பட்ட மாவட்டப் பட்டியலில் தெளிவாக இல்லை. எந்த மாவட்டம் அல்லது அருகிலுள்ள நகரத்தைத் தேட வேண்டும்?" : "மாவட்டம், படிப்பு, அல்லது கல்லூரி வகை—இதில் எதை மாற்ற விரும்புகிறீர்கள்?"
-      : ambiguousCollegeReference ? "That college abbreviation matches multiple governed institutions. Which exact college name or four-digit code do you mean? Then I can continue the historical comparison." : unknownLocation ? "I couldn’t match that place to a governed district. Which district or nearby city should I search?" : "Which filter would you like to change: district, branch, or college type?"
+      : ambiguousCollegeReference ? "That college abbreviation matches multiple governed institutions. Which exact college name or four-digit code do you mean? Then I can continue the historical comparison." : unresolvedNamedInstitution ? "I couldn’t resolve that institution to an exact governed TNEA college record. Please share its full official name or four-digit TNEA code; I won’t substitute other colleges from the same district. You can verify the official listing on tneaonline.org." : unknownLocation ? "I couldn’t match that place to a governed district. Which district or nearby city should I search?" : "Which filter would you like to change: district, branch, or college type?"
     : null;
   const currentIntent = conceptualScope === "RANK_METRIC" ? "CANONICAL_RULE"
     : conceptualScope ? "EDUCATIONAL_EXPLORATION"
@@ -213,6 +221,7 @@ export function resolveM9EffectiveRequest(input: {
     const pendingIntent = compare ? "HISTORICAL_COMPARISON" : collegeEvidence ? "COLLEGE_EVIDENCE" : "DIRECTORY_SEARCH";
     const missingSlots: M9PendingSlot[] = [];
     if (unknownLocation) missingSlots.push("district");
+    if (unresolvedNamedInstitution) missingSlots.push("college");
     if (ambiguousCollegeReference) missingSlots.push("college");
     if (pendingIntent === "HISTORICAL_COMPARISON") missingSlots.push("cutoff", "community");
     if (namedColleges.length > 0 && !positiveBranch) missingSlots.push("programme");
