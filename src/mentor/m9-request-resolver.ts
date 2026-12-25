@@ -2,7 +2,7 @@ import type { M9EffectiveRequest, M9RequestOperations, M9SearchState, StudentPre
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import { updateM9Preferences } from "./m9-preferences.ts";
 import { detectRequestedBranchCodes } from "./context-resolver.ts";
-import { detectM9EducationalBranchCodes, detectM9NamedCollegeCodes, detectM9Stage3Handoff, hasAmbiguousM9CollegeMention, hasNegatedM9SearchFilter } from "./m9-handoff.ts";
+import { detectM9EducationalBranchCodes, detectM9NamedCollegeCodes, detectM9Stage3Handoff, hasAmbiguousM9CollegeMention, hasNegatedM9SearchFilter, hasUnresolvedNamedInstitutionReference } from "./m9-handoff.ts";
 import { classifyM10GuidanceScope } from "./m10-guidance-scope.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { M9PendingSlot, M9PendingTask } from "./types.ts";
@@ -101,15 +101,11 @@ export function resolveM9EffectiveRequest(input: {
     !isNamedCollegeGeneralAdvice &&
     (!isEducationalPhrase || Boolean(detected.branch) || isExplicitOfferingOrAttributeQuery);
   const namedColleges = detectM9NamedCollegeCodes(q);
-  // A specific, title-cased institution name that is not in the governed
-  // registry is unresolved identity, not permission to broaden to its city.
-  // Keep this detection limited to institution-name forms and actual college,
-  // comparison, directory or historical requests.
-  const unresolvedNamedInstitution = namedColleges.length === 0 &&
-    /\b[A-Z][\p{L}\d&.'-]*(?:\s+[A-Z][\p{L}\d&.'-]*){0,4}\s+(?:College|Institute|University|Campus)\b/u.test(q) &&
-    !/\b(?:Unknown|Unnamed|Any|My|This|That|Nearby)\s+(?:College|Institute|University|Campus)\b/i.test(q) &&
-    !/\b(?:government|govt\.?|aided|autonomous|affiliated|university)\s+(?:college|institute|campus)\b/i.test(q) &&
-    (collegeEvidence || compare || isExplicitDirectoryAction || explicitSearchPhrase(q));
+  // An unresolved specific institution is not permission to broaden to its
+  // district. Detection is based on the request's entity slot, not casing or
+  // an institution-name suffix.
+  const unresolvedNamedInstitution = (collegeEvidence || compare || isExplicitDirectoryAction || explicitSearchPhrase(q)) &&
+    hasUnresolvedNamedInstitutionReference(q, namedColleges);
   const ambiguousCollegeReference = compare && hasAmbiguousM9CollegeMention(q);
   const hasPriorSearch = Boolean(priorSearch.district || priorSearch.districts?.length || priorSearch.branch || priorSearch.institutionType);
   const isShortFollowUpFilter = hasPriorSearch && !isEducationalPhrase && q.trim().length <= 40 &&

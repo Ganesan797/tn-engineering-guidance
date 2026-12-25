@@ -430,6 +430,7 @@ test("M12 Gemini interpreter sends the complete contract schema and validates it
   assert.deepEqual(schema.properties.publicFilters.properties.rounds.anyOf[0].enum, ["ALL"]);
   assert.deepEqual(schema.properties.publicFilters.properties.rounds.anyOf[1].items.enum, ["ROUND_1", "ROUND_2", "ROUND_3"]);
   assert.deepEqual(schema.properties.contextReference.enum, ["NONE", "FOLLOW_UP_MODIFICATION", "FOLLOW_UP_SENSITIVE_REENTRY"]);
+  assert.deepEqual(schema.properties.comparisonContextScope.enum, ["UNSPECIFIED", "ALL_ACTIVE_OPTIONS", "FIRST_ACTIVE_OPTION", "SECOND_ACTIVE_OPTION", "NAMED_ACTIVE_OPTIONS", "NEW_TASK"]);
   assert.deepEqual(schema.properties.topicTransition.enum, ["CONTINUE", "RESET_NEW_TOPIC"]);
   assert.deepEqual(schema.properties.requiredEvidenceTypes.items.enum, [
     "OFFICIAL_TNEA_KNOWLEDGE", "GOVERNED_HISTORICAL_DATA", "INSTITUTIONAL_PROFILE",
@@ -469,6 +470,7 @@ test("Release A track and learner-stage fields default safely and infer broad Ta
   assert.equal(defaults.valid, true);
   assert.equal(defaults.sanitized.activeTrack, "tnea");
   assert.equal(defaults.sanitized.learnerStage, "exploring");
+  assert.equal(defaults.sanitized.comparisonContextScope, "UNSPECIFIED");
   const inferred = validateAndSanitizeInterpretation(base, "12th Commerce mudichiten, engineering illama enna good options irukku?");
   assert.equal(inferred.sanitized.activeTrack, "tn_awareness");
   assert.equal(inferred.sanitized.learnerStage, "zero_knowledge");
@@ -789,4 +791,140 @@ test("Release A external and mock provider responses have distinct truthful stat
   );
   assert.equal(mock.responseStatus, "AI_ASSISTED_MOCK");
   assert.equal(mock.explanationSource, "MOCK_PROVIDER");
+});
+
+test("P02-T6 adaptive comparison scope reaches the governed comparison and updates all requested options", async () => {
+  const store = new MentorSessionStore();
+  const sessionId = "p02-t6-adaptive-scope";
+  const initial = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "Compare CEG ECE with MIT Mechanical." },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  assert.equal(initial.conversationState?.m9Search?.comparisonContext?.options.length, 2);
+
+  let calls = 0;
+  const interpreter: AdaptiveInterpreterProvider = {
+    name: "injected-comparison-scope",
+    model: "injected",
+    async interpret() {
+      calls += 1;
+      return {
+        rawJson: {
+          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+          secondaryIntents: [], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["EE"] },
+          publicFilters: { branchCodes: ["EE"] }, contextReference: "FOLLOW_UP_MODIFICATION",
+          comparisonContextScope: "ALL_ACTIVE_OPTIONS", topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: false }, requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+          responseComplexity: "MODERATE", recommendedResponseMode: "DIRECT_VERIFIED",
+        },
+        model: this.model, inputTokens: 80, outputTokens: 40, latencyMs: 1,
+      };
+    },
+  };
+  const changed = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "Change the compared programme to EEE." },
+    { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: interpreter },
+  );
+  const options = store.m9Snapshot(sessionId)?.m9Search?.comparisonContext?.options ?? [];
+  assert.equal(calls, 1, "ambiguous contextual changes must reach the existing adaptive interpreter before comparison execution");
+  assert.equal(changed.adaptiveTelemetry?.interpretation.contribution, "DROVE_GOVERNED_COMPARISON");
+  assert.deepEqual(options.map((option) => option.collegeCode), ["1", "4"]);
+  assert.deepEqual(options.map((option) => option.branchCode), ["EE", "EE"]);
+  assert.match(changed.reply, /Option A:/);
+  assert.match(changed.reply, /Option B:/);
+});
+
+test("P02-T6 validated single-option scope leaves the other comparison unchanged", async () => {
+  const store = new MentorSessionStore();
+  const sessionId = "p02-t6-selected-option";
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "Compare CEG ECE with MIT Mechanical." },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  const interpreter: AdaptiveInterpreterProvider = {
+    name: "injected-second-option-scope", model: "injected",
+    async interpret() {
+      return { rawJson: {
+        activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON", secondaryIntents: [],
+        requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["CS"] },
+        publicFilters: { branchCodes: ["CS"] }, contextReference: "FOLLOW_UP_MODIFICATION",
+        comparisonContextScope: "SECOND_ACTIVE_OPTION", topicTransition: "CONTINUE",
+        clarificationRequirement: { needed: false }, requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+        responseComplexity: "MODERATE", recommendedResponseMode: "DIRECT_VERIFIED",
+      }, model: this.model, inputTokens: 50, outputTokens: 25, latencyMs: 1 };
+    },
+  };
+  const response = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "Switch only the second option to CSE." },
+    { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: interpreter },
+  );
+  const options = store.m9Snapshot(sessionId)?.m9Search?.comparisonContext?.options ?? [];
+  assert.deepEqual(options.map((option) => option.collegeCode), ["1", "4"]);
+  assert.deepEqual(options.map((option) => option.branchCode), ["EC", "CS"]);
+  assert.equal(response.adaptiveTelemetry?.interpretation.invoked, false, "an explicitly scoped single-option change stays on the deterministic path");
+});
+
+test("P02-T6 historical follow-up applies a validated shared branch change to the active comparison", async () => {
+  const store = new MentorSessionStore();
+  const sessionId = "p02-t6-historical-shared-branch";
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "ta", question: "Compare CEG ECE with MIT Mechanical." },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  const beforeCodes = store.m9Snapshot(sessionId)?.m9Search?.comparisonContext?.options.map((option) => option.collegeCode);
+  assert.deepEqual(beforeCodes, ["1", "4"]);
+  const interpreter: AdaptiveInterpreterProvider = {
+    name: "injected-historical-scope",
+    model: "injected",
+    async interpret() {
+      return {
+        rawJson: {
+          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+          secondaryIntents: [], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["CS"] },
+          publicFilters: { branchCodes: ["CS"], years: [2025], rounds: ["ROUND_1"], quota: "GENERAL_ACADEMIC" },
+          contextReference: "FOLLOW_UP_MODIFICATION", comparisonContextScope: "ALL_ACTIVE_OPTIONS", topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: false }, requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+          responseComplexity: "MODERATE", recommendedResponseMode: "DIRECT_VERIFIED",
+        },
+        model: this.model, inputTokens: 90, outputTokens: 40, latencyMs: 1,
+      };
+    },
+  };
+  const response = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "ta", question: "அதே இரண்டு கல்லூரிகளிலும் CSE-ஆக மாற்றி 2025 OC Round 1 வரலாற்றுப் பதிவுகளைக் காட்டுங்கள்" },
+    { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: interpreter },
+  );
+  const snapshot = store.m9Snapshot(sessionId)?.m9Search;
+  assert.deepEqual(snapshot?.comparisonContext?.options.map((option) => option.collegeCode), ["1", "4"]);
+  assert.deepEqual(snapshot?.comparisonContext?.options.map((option) => option.branchCode), ["CS", "CS"], `${response.route} ${response.adaptiveTelemetry?.interpretation.contribution}: ${response.reply}`);
+  assert.deepEqual(snapshot?.historicalContext?.collegeCodes, ["1", "4"], `${response.route} ${JSON.stringify(response.adaptiveTelemetry)}: ${response.reply}`);
+  assert.equal(snapshot?.historicalContext?.branch, "CS");
+  assert.deepEqual(snapshot?.historicalContext?.years, [2025]);
+  assert.doesNotMatch(JSON.stringify(store.m9Snapshot(sessionId)), /\bOC\b|185(?:\.0)?/i, "the current-turn community/cutoff values are not retained in conversation state");
+  assert.equal(response.presentation?.kind, "historical_table");
+  if (response.presentation?.kind === "historical_table") {
+    const rowLabels = response.presentation.rows.map((row) => row.collegeLabel ?? "").join(" ");
+    assert.match(rowLabels, /CEG|College of Engineering Guindy/i);
+    assert.match(rowLabels, /MIT|Madras Institute of Technology/i);
+    assert.deepEqual([...new Set(response.presentation.rows.map((row) => row.year))], [2025]);
+  }
+  assert.match(response.reply, /2025/);
+  assert.doesNotMatch(response.reply, /admission guaranteed|ranked first/i);
+});
+
+test("P02-T6 new single-college facts clear unrelated active comparison context", async () => {
+  const store = new MentorSessionStore();
+  const sessionId = "p02-t6-single-college-reset";
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "Compare CEG ECE with MIT Mechanical." },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  assert.equal(store.m9Snapshot(sessionId)?.m9Search?.comparisonContext?.options.length, 2);
+  const focused = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "What are the fees at GCT Coimbatore (2005)?" },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  assert.equal(store.m9Snapshot(sessionId)?.m9Search?.comparisonContext, undefined);
+  assert.deepEqual(store.m9Snapshot(sessionId)?.m9Search?.lastCollegeCodes, ["2005"]);
+  assert.doesNotMatch(focused.reply, /Option A:|Option B:|MIT \(4\)/i);
 });

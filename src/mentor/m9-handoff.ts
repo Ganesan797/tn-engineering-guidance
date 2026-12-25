@@ -254,6 +254,40 @@ export function detectM9ExplicitCollegeCodes(question: string): string[] {
   return [...found];
 }
 
+/**
+ * Detect an institution-specific request whose institution did not resolve in
+ * the governed registry. The slot is extracted from relational language rather
+ * than a hardcoded institution name, capitalization, or institution suffix.
+ */
+export function hasUnresolvedNamedInstitutionReference(
+  question: string,
+  resolvedCollegeCodes: readonly string[] = [],
+): boolean {
+  if (resolvedCollegeCodes.length > 0) return false;
+  const q = question.trim();
+  if (!q || /\b(?:government|govt\.?|aided|autonomous|affiliated|self[- ]?financing|university)\s+(?:engineering\s+)?colleges?\b|\b(?:any|all|nearby)\s+colleges?\b|university\s+campus|தன்னாட்சி|இணைப்பு|தமிழ்\s*புதல்வன்|புதுமைப்\s*பெண்/i.test(q)) return false;
+  const institutionSpecificIntent = /\b(?:historical|cut[- ]?off|allotment|admission|offer(?:s|ed)?|programme|program|branch|syllabus|curriculum|fees?|tuition|hostel|placement|internship|laborator(?:y|ies)|labs?|facilities)\b|கட்-?ஆஃப்|ஒதுக்கீடு|சேர்க்கை|உள்ளதா|இருக்கிறதா|கட்டணம்|விடுதி|வேலைவாய்ப்பு|பயிற்சி|ஆய்வகம்|பாடத்திட்டம்/i.test(q);
+  if (!institutionSpecificIntent) return false;
+  const candidates: string[] = [];
+  const anchoredEntityPattern = /\b(?:at|for|from)\s+(?:the\s+)?([\p{L}\d][\p{L}\d&.'-]*(?:\s+[\p{L}\d&.'-]+){0,4}?)(?=\s+(?:in|for|with|offering|that|which|who|during|under|202[4-7])\b|[,?.!]|$)/giu;
+  for (const match of q.matchAll(anchoredEntityPattern)) candidates.push(match[1] ?? "");
+  const leadingEntityPattern = /\b(?:does|do|is|are|show|find|check)\s+(?:the\s+)?([\p{L}\d][\p{L}\d&.'-]*(?:\s+[\p{L}\d&.'-]+){0,4}?)(?=\s+(?:offer(?:s|ed)?|list(?:s|ed)?|have|has|provide(?:s|d)?|run(?:s)?|teach(?:es)?|admit(?:s)?|fees?|placement|internship|laborator(?:y|ies)|labs?|cut[- ]?off|allotment|historical)\b)/giu;
+  for (const match of q.matchAll(leadingEntityPattern)) candidates.push(match[1] ?? "");
+  for (const rawCandidate of candidates) {
+    const candidate = rawCandidate.trim().replace(/\s+/g, " ");
+    const normalized = candidate.toLocaleLowerCase("en-IN");
+    if (!candidate || /^(?:a|an|the|this|that|my|any|all|nearby|college|colleges|engineering|branch|programme|program|course|campus|government|govt|private|university|tnea|tuition|fees?|hostel|placements?|internships?|laboratories|labs?|cut[- ]?off|allotment|admission|normalization|calculation|choosing|students?|202[4-7])$/i.test(candidate)) continue;
+    if (/^\s*7\.?5\s*%|\b(?:round|quota|cut[- ]?off|allotment|normalization|calculation)\b/i.test(candidate)) continue;
+    if (/^(?:a|an|the|this|that|my|any|all|nearby)\s+(?:college|colleges|institute|university|campus|hostel|branch|course|programme|program|student|fees?|tuition|admission|cut[- ]?off|allotment)$/i.test(candidate)) continue;
+    if (detectM9Stage3Handoff(candidate).districts.length > 0) continue;
+    if (detectM9EducationalBranchCodes(candidate).length > 0) continue;
+    if (detectM9ExplicitProgrammeCodes(candidate).length > 0) continue;
+    if (/^(?:college|colleges|engineering|government|govt|private|aided|autonomous|university|campus|branch|programme|program|course|fee|fees|hostel|placement|internship|laboratory|labs|cutoff|allotment|admission)(?:\s+(?:college|colleges|campus))?$/i.test(normalized)) continue;
+    return true;
+  }
+  return /\b(?:this|that)\s+college\b|இந்தக்?\s*கல்லூரி|அந்தக்?\s*கல்லூரி/i.test(q) && /\b(?:historical|cut[- ]?off|allotment|admission|fees?|tuition|hostel|placement|internship|labs?)\b|கட்-?ஆஃப்|கட்டணம்|விடுதி|வேலைவாய்ப்பு|ஆய்வகம்/i.test(q);
+}
+
 /** Finds exact meaningful programme-name mentions from governed listings. */
 export function detectM9ExplicitProgrammeCodes(question: string): string[] {
   const questionTokens = new Set((toNormalizedMentorText(question).toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []));

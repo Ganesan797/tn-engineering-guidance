@@ -8,6 +8,7 @@ import { getGovernedInstitutionalProfile, getSourceGapNotes } from "../m5/instit
 import { isClaimActiveForDisplay, isClaimExpired } from "../m5/institutional-validation.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import type { AllotmentRound, CommunityCategory, QuotaStream } from "../m5/types.ts";
+import type { ComparisonContextScope } from "./adaptive-orchestration.ts";
 import {
   describeProgrammeVariant,
   extractExplicitVariantProgrammeCodes,
@@ -51,6 +52,26 @@ export interface CollegeBranchComparisonResult {
   readonly updatedContext?: MentorComparisonContext | null;
   readonly actions?: readonly MentorSiteAction[];
   readonly evidenceCategories?: readonly ("VERIFIED" | "GENERAL_GUIDANCE" | "UNKNOWN")[];
+}
+
+/** Return true when an active comparison is being modified but its target scope is not explicit. */
+export function requiresAdaptiveComparisonScope(
+  question: string,
+  priorContext?: MentorComparisonContext,
+): boolean {
+  if (!priorContext || priorContext.options.length < 2) return false;
+  const q = toNormalizedMentorText(question);
+  const priorBranches = new Set(priorContext.options.flatMap((option) => option.branchCode ? [option.branchCode.toUpperCase()] : []));
+  const requestedBranches = detectExtraBranchCodes(q);
+  const newBranches = requestedBranches.filter((code) => !priorBranches.has(code));
+  const priorColleges = new Set(priorContext.options.flatMap((option) => option.collegeCode ? [option.collegeCode] : []));
+  const requestedColleges = detectM9ExplicitCollegeCodes(q);
+  const changesEntity = requestedBranches.length > 0 || requestedColleges.some((code) => !priorColleges.has(code));
+  if (!changesEntity) return false;
+  const selectsOption = /\b(?:first|1st|option\s*a|second|2nd|option\s*b|latter|former)\b|முதல்\s*(?:விருப்பம்|கல்லூரி)|இரண்டாம்\s*(?:விருப்பம்|கல்லூரி)/i.test(q) ||
+    requestedColleges.some((code) => priorColleges.has(code));
+  const explicitlyTargetsAll = /\b(?:both|all|each|every)\b.{0,48}\b(?:options?|colleges?|branches?|choices?)\b|\b(?:options?|colleges?|branches?|choices?)\b.{0,48}\b(?:both|all|each|every)\b|\b(?:same|apply)\b.{0,24}\b(?:both|each|all)\b|இரண்டிலும்|இரண்டு\s*(?:கல்லூரி|விருப்பம்).{0,32}(?:இரண்டிலும்|மாற்று|ஒரே)|rendu\s+(?:college|option)s?\s*(?:kum|க்கும்)|both\s+of\s+them/i.test(q);
+  return newBranches.length > 0 && !selectsOption && !explicitlyTargetsAll;
 }
 
 const RELEASED_BRANCH_MAP = new Map(
@@ -589,6 +610,7 @@ export function buildCollegeBranchComparison(input: {
   /** Entity codes from a validated adaptive interpretation; validated against governed records below. */
   readonly resolvedCollegeCodes?: readonly string[];
   readonly resolvedBranchCodes?: readonly string[];
+  readonly comparisonContextScope?: ComparisonContextScope;
   /** Disable source-rich profile snapshots when the caller cannot provide their claim-level validator payload. */
   readonly includeInstitutionalSnapshots?: boolean;
 }): CollegeBranchComparisonResult {
@@ -845,7 +867,9 @@ export function buildCollegeBranchComparison(input: {
         ? [{ ...optA, collegeCode: newColleges[0] }, optB]
         : [optA, { ...optB, collegeCode: newColleges[0] }];
     } else if (optA && optB && newBranches.length > 0 && newColleges.length === 0) {
-      if (targetsAllOptions) {
+      const scope = input.comparisonContextScope;
+      const appliesToAll = scope === "ALL_ACTIVE_OPTIONS" || (scope !== "FIRST_ACTIVE_OPTION" && scope !== "SECOND_ACTIVE_OPTION" && scope !== "NAMED_ACTIVE_OPTIONS" && targetsAllOptions);
+      if (appliesToAll) {
         // A shared branch correction applies to every compared option. Keep
         // each college identity and let the governed-offering checks below
         // disclose any option that does not list the requested programme.
@@ -854,8 +878,25 @@ export function buildCollegeBranchComparison(input: {
           { ...optB, branchCode: newBranches[0] },
         ];
       } else {
-        const replaceFirst = asksFirstOption || (!asksSecondOption && mentionedExistingBranch === optA.branchCode);
-        options = replaceFirst
+        const target = scope === "FIRST_ACTIVE_OPTION" || asksFirstOption || (!asksSecondOption && mentionedExistingBranch === optA.branchCode)
+          ? 0
+          : scope === "SECOND_ACTIVE_OPTION" || asksSecondOption || mentionedExistingBranch === optB.branchCode
+            ? 1
+            : scope === "NAMED_ACTIVE_OPTIONS"
+              ? (allNamedColleges.includes(optA.collegeCode ?? "") ? 0 : allNamedColleges.includes(optB.collegeCode ?? "") ? 1 : -1)
+              : -1;
+        if (target < 0) {
+          return {
+            handled: true,
+            clarificationRequired: true,
+            reply: language === "ta"
+              ? "புதிய பாடப்பிரிவை முதல் கல்லூரிக்கா, இரண்டாவது கல்லூரிக்கா, அல்லது இரண்டிற்குமா மாற்ற வேண்டும்?"
+              : "Should I apply that programme change to the first college, the second college, or both?",
+            updatedContext: priorContext,
+            evidenceCategories: ["VERIFIED", "UNKNOWN"],
+          };
+        }
+        options = target === 0
           ? [{ ...optA, branchCode: newBranches[0] }, optB]
           : [optA, { ...optB, branchCode: newBranches[0] }];
       }

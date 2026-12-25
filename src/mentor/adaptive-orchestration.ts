@@ -43,6 +43,15 @@ export const CONTEXT_REFERENCES = ["NONE", "FOLLOW_UP_MODIFICATION", "FOLLOW_UP_
 export type ContextReference = (typeof CONTEXT_REFERENCES)[number];
 export const TOPIC_TRANSITIONS = ["CONTINUE", "RESET_NEW_TOPIC"] as const;
 export type TopicTransition = (typeof TOPIC_TRANSITIONS)[number];
+export const COMPARISON_CONTEXT_SCOPES = [
+  "UNSPECIFIED",
+  "ALL_ACTIVE_OPTIONS",
+  "FIRST_ACTIVE_OPTION",
+  "SECOND_ACTIVE_OPTION",
+  "NAMED_ACTIVE_OPTIONS",
+  "NEW_TASK",
+] as const;
+export type ComparisonContextScope = (typeof COMPARISON_CONTEXT_SCOPES)[number];
 export const INSTITUTION_TYPES = ["GOVERNMENT", "UNIVERSITY", "CONSTITUENT", "AIDED", "SFC"] as const;
 export type GovernedInstitutionType = (typeof INSTITUTION_TYPES)[number];
 export const ADMISSION_ROUNDS = ["ROUND_1", "ROUND_2", "ROUND_3"] as const;
@@ -72,6 +81,8 @@ export interface StudentRequestInterpretation {
   };
   readonly publicFilters: PublicAdmissionFilters;
   readonly contextReference: ContextReference;
+  /** Scope of a contextual comparison change; omitted by older/injected interpreters means clarify safely. */
+  readonly comparisonContextScope?: ComparisonContextScope;
   readonly topicTransition: TopicTransition;
   readonly clarificationRequirement: {
     readonly needed: boolean;
@@ -427,6 +438,7 @@ export const STUDENT_REQUEST_INTERPRETATION_JSON_SCHEMA = {
       },
     },
     contextReference: { type: "string", enum: CONTEXT_REFERENCES },
+    comparisonContextScope: { type: "string", enum: COMPARISON_CONTEXT_SCOPES },
     topicTransition: { type: "string", enum: TOPIC_TRANSITIONS },
     clarificationRequirement: {
       type: "object",
@@ -619,6 +631,11 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     obj.contextReference === "FOLLOW_UP_SENSITIVE_REENTRY"
       ? obj.contextReference
       : "NONE";
+  const comparisonContextScope: ComparisonContextScope =
+    typeof obj.comparisonContextScope === "string" &&
+    (COMPARISON_CONTEXT_SCOPES as readonly string[]).includes(obj.comparisonContextScope)
+      ? obj.comparisonContextScope as ComparisonContextScope
+      : "UNSPECIFIED";
 
   const topicTransition = obj.topicTransition === "RESET_NEW_TOPIC" ? "RESET_NEW_TOPIC" : "CONTINUE";
 
@@ -670,6 +687,7 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
       ...(rounds ? { rounds } : {}),
     },
     contextReference,
+    comparisonContextScope,
     topicTransition,
     clarificationRequirement,
     requiredEvidenceTypes,
@@ -713,6 +731,7 @@ export function createGeminiAdaptiveInterpreter(options: {
         "Never invent facts, eligibility decisions, or admission predictions. NEVER output cutoff, marks, rank, or community keys.",
         "Use empty arrays and an empty publicFilters object when the student did not state those values. Preserve only clearly expressed public search constraints; do not turn educational interests into admission filters.",
         "When the student refers to a prior college, branch, lookup, or comparison in priorPublicContext, use FOLLOW_UP_MODIFICATION. Use PRIVACY_SENSITIVE_REENTRY_REQUIRED only when a prior cutoff, mark, or community value is needed but absent from this turn.",
+        "For a change to an active comparison, set comparisonContextScope to ALL_ACTIVE_OPTIONS, FIRST_ACTIVE_OPTION, SECOND_ACTIVE_OPTION, or NAMED_ACTIVE_OPTIONS according to what the student asked. Use NEW_TASK when the student starts a separate task; use UNSPECIFIED only when the target cannot be determined. Never guess one option when the requested scope is unclear.",
         "Use DIRECT_VERIFIED for factual/procedural/historical lookups; GROUNDED_EXPLANATION only for open-ended exploration or personal trade-offs; CLARIFICATION_OR_LIMITATION for missing records, ambiguity, or sensitive re-entry.",
       ].join("\n");
       const body = JSON.stringify({

@@ -173,6 +173,7 @@ test("Pass 2 clarifies unresolved named institutions before district retrieval w
   for (const [index, question] of [
     "Show the Mechanical historical cutoff for Northstar Institute in Coimbatore",
     "Find ECE allotment history for Riverstone College in Chennai",
+    "Show the cutoff for northstar in Coimbatore",
   ].entries()) {
     const result = await explainWithMentorAsync({ m9Mode: true, sessionId: `pass2-unknown-college-${index}`, language: "en", question }, { env, sessionStore: new MentorSessionStore() });
     assert.equal(result.responseStatus, "CLARIFICATION_REQUIRED", `${question}: ${result.reply}`);
@@ -181,6 +182,11 @@ test("Pass 2 clarifies unresolved named institutions before district retrieval w
     assert.match(result.reply, /tneaonline\.org/i);
     assert.doesNotMatch(result.reply, /Government College of Technology|PSG College of Technology|2005|2006/i);
   }
+  const discovery = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "pass2-district-discovery", language: "en", question: "Show ECE colleges in Coimbatore" },
+    { env, sessionStore: new MentorSessionStore() },
+  );
+  assert.notEqual(discovery.responseStatus, "CLARIFICATION_REQUIRED", "a district discovery request remains a governed multi-college search");
 });
 
 test("Pass 2 deterministic historical follow-up changes year and round while retaining its exact college and branch", async () => {

@@ -135,6 +135,24 @@ test("P02 applies a shared explicit branch replacement to every compared option 
   assert.doesNotMatch(changed.reply, /ranked first|best college|admission guaranteed/i);
 });
 
+test("P02-T6 ambiguous comparison modifications ask scope rather than silently changing one option", async () => {
+  const sessionStore = new MentorSessionStore();
+  const sessionId = "p02-scope-clarification";
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "Compare CEG ECE with MIT Mechanical." },
+    { env: MOCK_ENV, sessionStore },
+  );
+  const before = sessionStore.m9Snapshot(sessionId)?.m9Search?.comparisonContext?.options.map((option) => option.branchCode);
+  const changed = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "Change the comparison to EEE." },
+    { env: MOCK_ENV, sessionStore },
+  );
+  const after = sessionStore.m9Snapshot(sessionId)?.m9Search?.comparisonContext?.options.map((option) => option.branchCode);
+  assert.equal(changed.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.match(changed.reply, /first college, the second college, or both/i);
+  assert.deepEqual(after, before, "no comparison option changes until the student clarifies scope");
+});
+
 test("compound comparison retains branch learning in the structured presentation and governed historical answer", async () => {
   const result = await explainWithMentorAsync(
     {
