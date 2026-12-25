@@ -1,20 +1,20 @@
 # TN Engineering Guidance — Project Status
 
-## Current state (2026-12-25 — Release A Merged on `main`)
+## Current state (2026-12-25 — Release B Merged on `main`)
 
 | Control | Verified state |
 | --- | --- |
-| Local `main` status | Release A (`T1 + T2`, merged from `feat/release-a-t1-t2-orchestration` at `bcef74b` on top of `17f50328`) integrated cleanly on `main`; **pending owner push** (`git push origin main`). |
+| Local `main` status | Release B (`T3 + T4`, merged from `feat/release-b-t3-t4-evidence-mobile` at `e6355b0` on top of `16bc8c5`) integrated cleanly on `main`; **pending owner push** (`git push origin main`). |
 | Mission & Goal Authority | **Mission V2.1** (`docs/product/product_mission.md`): splits Long-Term all-TN Class 10/12 Vision from Active Delivery Scope V2.1 (deep TNEA Engineering + bounded all-stream awareness) with mandatory track-agnostic architecture. |
-| Release A (`T1 + T2`) Verification | **PASS** — `8/8` frozen `UX-01`–`UX-08` live Gemini + `adaptiveInterpreter` traces pass, privacy boundary verified (zero PII/marks/community in `priorPublicContext` or `historicalContext`), `605/605` tests pass (`npx tsc -p tsconfig.json --noEmit`, `npm run check:docs`, `npm test -- --test-concurrency=2`). |
-| Active Next Milestone | **Release B (`T3 + T4`)** — thin evidence registry contract + compact mobile comparison/historical layouts under [the M11/M12 improvement plan](docs/planning/tn_guidance_m11_m12_review_and_experience_improvement_plan_v1.md). |
+| Release B (`T3 + T4`) Verification | **PASS** — `T3` thin evidence registry (`src/mentor/evidence-registry.ts`) + `T4` compact mobile historical/comparison/awareness layouts & collapsible sources drawer (`src/ui/m5-guidance-view.ts`, localized `ta`/`en`, zero dynamic `innerHTML`, `https://`-only links) verified across all non-adaptive and `adaptiveInterpreter` paths. |
+| Active Next Milestone | **Release C (`T5 + T6`)** — learner-stage depth calibration, local-only fee/scheme helpers + student shortlists, and supervised pilot validation under [the M11/M12 improvement plan](docs/planning/tn_guidance_m11_m12_review_and_experience_improvement_plan_v1.md). |
 | Product | Tamil-first guided learning, governed college/programme discovery, deterministic eligibility and cutoff, labelled historical comparison, manual shortlist, and owner-restricted optional Mentor. Admission predictions and automatic choice ordering are not supported. |
 | Completed milestones | M0–M6 retain their recorded acceptance. M7 Wave 2 SF-01–SF-05 have recorded owner decisions; SF-06 remains pending. M10 engineering evidence (`9.27/10`, `16/16 PASS`) is separate from student validation and owner walkthrough status. |
-| M11 and M12 | M11-T01–T03 retain recorded owner decisions; M11-T04 and later gates remain open. M12-T01 accepted; M12-T02 (`0089be07`), B01 (`fddb1614`), sanitized release (`17f50328`), and Release A (`T1 + T2`, `bcef74b`) are integrated on `main`. |
-| Publication and privacy | Real-student AI access remains `NOT_AUTHORIZED`; `ONEDRIVE_PRIVACY_STATUS = OPEN`. `scripts/mvp-server.mjs` `!isM9OpenPreview()` gating remains intentionally unchanged pending privacy/consent sign-off. |
-| Latest engineering checks | Release A merged on `main`: strict typecheck (`tsc --noEmit`), `npm run check:docs`, and `npm test -- --test-concurrency=2` (`605/605` PASS, including `tests/smoke/hosting-readiness.test.ts`). |
+| M11 and M12 | M11-T01–T03 retain recorded owner decisions; M11-T04 and later gates remain open. M12-T01 accepted; M12-T02 (`0089be07`), B01 (`fddb1614`), sanitized release (`17f50328`), Release A (`T1 + T2`, `bcef74b`), and Release B (`T3 + T4`, `e6355b0`) are integrated on `main`. |
+| Publication and privacy | Real-student AI access remains `NOT_AUTHORIZED`; `ONEDRIVE_PRIVACY_STATUS = OPEN`. `scripts/mvp-server.mjs` `!isM9OpenPreview()` exposure gating remains intentionally unchanged pending privacy/consent sign-off. |
+| Latest engineering checks | Release B merged on `main`: strict typecheck (`tsc -p tsconfig.json --noEmit`), `npm run check:docs`, and canonical serial `npm test` (including `tests/smoke/hosting-readiness.test.ts` and `tests/mentor/release-b-evidence-and-presentation.test.ts`). |
 
-**Pending owner actions:** Push `main` to `origin` (`git push origin main`) and authorize **Release B (`T3 + T4`)**. Real-student/NGO AI access and `!isM9OpenPreview()` exposure remain separately gated pending privacy/consent sign-off.
+**Pending owner actions:** Push `main` to `origin` (`git push origin main`) and authorize **Release C (`T5 + T6`)**. Real-student/NGO AI access and `!isM9OpenPreview()` exposure remain separately gated pending privacy/consent sign-off.
 <details>
 <summary>Historical decisions and dated status snapshots (preserved)</summary>
 
