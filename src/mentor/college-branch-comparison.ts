@@ -70,7 +70,7 @@ export function requiresAdaptiveComparisonScope(
   if (!changesEntity) return false;
   const selectsOption = /\b(?:first|1st|option\s*a|second|2nd|option\s*b|latter|former)\b|முதல்\s*(?:விருப்பம்|கல்லூரி)|இரண்டாம்\s*(?:விருப்பம்|கல்லூரி)/i.test(q) ||
     requestedColleges.some((code) => priorColleges.has(code));
-  const explicitlyTargetsAll = /\b(?:both|all|each|every)\b.{0,48}\b(?:options?|colleges?|branches?|choices?)\b|\b(?:options?|colleges?|branches?|choices?)\b.{0,48}\b(?:both|all|each|every)\b|\b(?:same|apply)\b.{0,24}\b(?:both|each|all)\b|இரண்டிலும்|இரண்டு\s*(?:கல்லூரி|விருப்பம்).{0,32}(?:இரண்டிலும்|மாற்று|ஒரே)|rendu\s+(?:college|option)s?\s*(?:kum|க்கும்)|both\s+of\s+them/i.test(q);
+  const explicitlyTargetsAll = /\b(?:both|all|each|every)\b.{0,48}\b(?:options?|colleges?|branches?|choices?)\b|\b(?:options?|colleges?|branches?|choices?)\b.{0,48}\b(?:both|all|each|every)\b|\b(?:same|apply)\b.{0,24}\b(?:both|each|all)\b|\bsame\s+two\s+(?:options?|colleges?|branches?|choices?)\b|இரண்டிலும்|அதே\s*இரண்டு\s*(?:கல்லூரி|விருப்பம்)|இரண்டு\s*(?:கல்லூரி|விருப்பம்).{0,32}(?:இரண்டிலும்|மாற்று|ஒரே)|rendu\s+(?:college|option)s?\s*(?:kum|க்கும்)|both\s+of\s+them/i.test(q);
   return newBranches.length > 0 && !selectsOption && !explicitlyTargetsAll;
 }
 
@@ -855,7 +855,7 @@ export function buildCollegeBranchComparison(input: {
     const asksFirstOption = /\b(?:first|1st|option\s*a)\b|முதல்/i.test(q);
     const asksSecondOption = /\b(?:second|2nd|latter|option\s*b)\b|இரண்டாம்|இரண்டாவது/i.test(q);
     const targetsAllOptions =
-      /\b(?:both|all|each|every)\b.{0,48}\b(?:options?|colleges?|branches?|choices?)\b|\b(?:options?|colleges?|branches?|choices?)\b.{0,48}\b(?:both|all|each|every)\b|\b(?:same|apply)\b.{0,24}\b(?:both|each|all)\b|இரண்டிலும்|இரண்டு\s*(?:கல்லூரி|விருப்பம்).{0,32}(?:இரண்டிலும்|மாற்று|ஒரே)|rendu\s+(?:college|option)s?\s*(?:kum|க்கும்)|both\s+of\s+them/i.test(q);
+      /\b(?:both|all|each|every)\b.{0,48}\b(?:options?|colleges?|branches?|choices?)\b|\b(?:options?|colleges?|branches?|choices?)\b.{0,48}\b(?:both|all|each|every)\b|\b(?:same|apply)\b.{0,24}\b(?:both|each|all)\b|\bsame\s+two\s+(?:options?|colleges?|branches?|choices?)\b|இரண்டிலும்|அதே\s*இரண்டு\s*(?:கல்லூரி|விருப்பம்)|இரண்டு\s*(?:கல்லூரி|விருப்பம்).{0,32}(?:இரண்டிலும்|மாற்று|ஒரே)|rendu\s+(?:college|option)s?\s*(?:kum|க்கும்)|both\s+of\s+them/i.test(q);
     const asksDimensionUpdate =
       HISTORICAL_INTENT_RE.test(q) ||
       /(?:affordable|cheaper|fee|fees|cost|குறைந்த\s*செலவு|மலிவு|கட்டணம்)/i.test(q) ||

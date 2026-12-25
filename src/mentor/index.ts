@@ -821,9 +821,19 @@ function handleNonExplanationOrLimit(
   const rawQuestionForScope = String(request.question ?? minimizedQuestion);
   const isT04StructuredCompare = isStructuredComparisonCandidate(rawQuestionForScope);
   const activeComparisonContext = temporaryConversation.m9Search?.comparisonContext;
-  const needsAdaptiveComparisonScope = Boolean(
-    request.m9Mode && options.adaptiveInterpreter &&
+  const hasComparisonContextModification = Boolean(
+    request.m9Mode && (activeComparisonContext?.options?.length ?? 0) >= 2 &&
     requiresAdaptiveComparisonScope(rawQuestionForScope, activeComparisonContext)
+  );
+  const hasActiveComparisonBranchFollowUp = Boolean(
+    request.m9Mode && (activeComparisonContext?.options?.length ?? 0) >= 2 &&
+    detectM9Stage3Handoff(rawQuestionForScope).branch &&
+    detectM9ExplicitCollegeCodes(rawQuestionForScope).length === 0 &&
+    !hasSpecificUnresolvedCollegeReference(rawQuestionForScope, [])
+  );
+  const needsAdaptiveComparisonScope = Boolean(
+    request.m9Mode && options.adaptiveInterpreter && (activeComparisonContext?.options?.length ?? 0) >= 2 &&
+    (hasComparisonContextModification || detectM9Stage3Handoff(rawQuestionForScope).isCutoffOrCommunityQuery)
   );
   const isPersonalHostelPreferenceQuestion =
     request.m9Mode &&
@@ -1114,7 +1124,7 @@ function handleNonExplanationOrLimit(
     earlyStage3Signal.explicitCollegeCodes.length === 0 && hasInstitutionScopeReference &&
     !explicitDistrictDiscovery && !hasContextualHistoricalBranchFollowUp &&
     !isContextualQuotaSwitchFollowUp && !hasHistoricalDimensionFollowUp &&
-    !needsAdaptiveComparisonScope
+    !hasComparisonContextModification && !hasActiveComparisonBranchFollowUp
   );
   const adaptiveDistrictEntityResolution = Boolean(
     unresolvedDistrictEntityReference && options.adaptiveInterpreter
@@ -1375,7 +1385,9 @@ function hasSpecificUnresolvedCollegeReference(question: string, explicitCollege
 }
 
 function isExplicitDistrictDiscoveryRequest(question: string): boolean {
-  return /\b(?:all|any|every|across\s+(?:the\s+)?district|district[- ]wide|all\s+colleges?|any\s+colleges?|which\s+colleges?|colleges|(?:list|show|find|search|browse)(?:\s+me)?\s+(?:(?:all|any|which|the)\s+)?colleges?|(?:list|show|find|search|browse).{0,40}\bcolleges\b|colleges?\s+(?:list|nearby))\b|(?:அனைத்து|எல்லா|மாவட்டம்\s*முழுவதும்|மாவட்டக்?\s*கல்லூரிகள்|எந்த.{0,18}கல்லூரி|கல்லூரி.{0,18}பட்டியல்|கல்லூரிகள்\s*(?:உள்ள|இல்|பட்டியல்|காட்ட|காண்பி|சொல்ல)|(?:காட்டுங்க|காண்பி).{0,20}கல்லூரிகள்)/i.test(question);
+  const sameComparison = /\b(?:same|those|these)\s+(?:two|2)\s+(?:options?|colleges?|branches?|choices?)\b|அதே\s*இரண்டு\s*(?:கல்லூரி|விருப்பம்)/i.test(question);
+  if (sameComparison) return false;
+  return /\b(?:all|any|every|across\s+(?:the\s+)?district|district[- ]wide|all\s+colleges?|any\s+colleges?|which\s+colleges?|(?:government|govt|public|private|aided|university)\s+colleges?|colleges?\s+(?:in|near|around|within|list|nearby)|(?:list|show|find|search|browse)(?:\s+me)?\s+(?:(?:all|any|which|the)\s+)?colleges?|(?:list|show|find|search|browse).{0,40}\bcolleges\b)\b|(?:அனைத்து|எல்லா|மாவட்டம்\s*முழுவதும்|மாவட்டக்?\s*கல்லூரிகள்|எந்த.{0,18}கல்லூரி|கல்லூரி.{0,18}பட்டியல்|அரசு\s*கல்லூரிகள்|கல்லூரிகள்\s*(?:உள்ள|இல்|பட்டியல்|காட்ட|காண்பி|சொல்ல)|(?:காட்டுங்க|காண்பி).{0,20}கல்லூரிகள்)/i.test(question);
 }
 
 /**
@@ -1598,7 +1610,9 @@ async function explainWithMentorCore(
   }
   const needsAdaptiveComparisonScope = Boolean(
     request.m9Mode && options.adaptiveInterpreter &&
-    requiresAdaptiveComparisonScope(rawQuestionForScope, activeComparisonContext)
+    (activeComparisonContext?.options?.length ?? 0) >= 2 &&
+    (requiresAdaptiveComparisonScope(rawQuestionForScope, activeComparisonContext) ||
+      detectM9Stage3Handoff(rawQuestionForScope).isCutoffOrCommunityQuery)
   );
   const isComparativeAffordabilityFollowUp =
     Boolean(request.m9Mode && activeComparisonContext?.options && activeComparisonContext.options.length >= 2) &&

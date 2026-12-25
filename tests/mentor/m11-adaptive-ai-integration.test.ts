@@ -993,7 +993,7 @@ test("P02-T6 adaptive comparison scope reaches the governed comparison and updat
   const store = new MentorSessionStore();
   const sessionId = "p02-t6-adaptive-scope";
   const initial = await explainWithMentorAsync(
-    { m9Mode: true, sessionId, language: "en", question: "Compare CEG ECE with MIT Mechanical." },
+    { m9Mode: true, sessionId, language: "en", question: "Compare CEG Mechanical with MIT Mechanical." },
     { env: MOCK_ENV, sessionStore: store },
   );
   assert.equal(initial.conversationState?.m9Search?.comparisonContext?.options.length, 2);
@@ -1006,9 +1006,9 @@ test("P02-T6 adaptive comparison scope reaches the governed comparison and updat
       calls += 1;
       return {
         rawJson: {
-          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
-          secondaryIntents: [], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["EE"] },
-          publicFilters: { branchCodes: ["EE"] }, contextReference: "FOLLOW_UP_MODIFICATION",
+          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+          secondaryIntents: ["COLLEGE_OR_BRANCH_COMPARISON"], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["EC"] },
+          publicFilters: { branchCodes: ["EC"], years: [2025], rounds: ["ROUND_1"], quota: "GENERAL_ACADEMIC" }, contextReference: "FOLLOW_UP_MODIFICATION",
           comparisonContextScope: "ALL_ACTIVE_OPTIONS", topicTransition: "CONTINUE",
           clarificationRequirement: { needed: false }, requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
           responseComplexity: "MODERATE", recommendedResponseMode: "DIRECT_VERIFIED",
@@ -1018,16 +1018,37 @@ test("P02-T6 adaptive comparison scope reaches the governed comparison and updat
     },
   };
   const changed = await explainWithMentorAsync(
-    { m9Mode: true, sessionId, language: "en", question: "Change the compared programme to EEE." },
+    { m9Mode: true, sessionId, language: "en", question: "Keep the same two colleges and switch to ECE for 2025 OC Round 1." },
     { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: interpreter },
   );
   const options = store.m9Snapshot(sessionId)?.m9Search?.comparisonContext?.options ?? [];
   assert.equal(calls, 1, "ambiguous contextual changes must reach the existing adaptive interpreter before comparison execution");
-  assert.equal(changed.adaptiveTelemetry?.interpretation.contribution, "DROVE_GOVERNED_COMPARISON");
+  assert.equal(changed.adaptiveTelemetry?.interpretation.contribution, "DROVE_GOVERNED_HISTORICAL_RETRIEVAL");
   assert.deepEqual(options.map((option) => option.collegeCode), ["1", "4"]);
-  assert.deepEqual(options.map((option) => option.branchCode), ["EE", "EE"]);
-  assert.match(changed.reply, /Option A:/);
-  assert.match(changed.reply, /Option B:/);
+  assert.deepEqual(options.map((option) => option.branchCode), ["EC", "EC"]);
+  assert.deepEqual(store.m9Snapshot(sessionId)?.m9Search?.historicalContext?.collegeCodes, ["1", "4"]);
+  assert.deepEqual(store.m9Snapshot(sessionId)?.m9Search?.historicalContext?.years, [2025]);
+  assert.match(changed.reply, /College of Engineering Guindy.*ELECTRONICS AND COMMUNICATION ENGINEERING/);
+  assert.match(changed.reply, /Madras Institute of Technology.*ELECTRONICS AND COMMUNICATION ENGINEERING/);
+});
+
+test("P02-U02 exact Tamil same-two-colleges follow-up applies the branch and historical filters to both options", async () => {
+  const store = new MentorSessionStore();
+  const sessionId = "p02-u02-exact-tamil-follow-up";
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "ta", question: "Compare 5901 EEE with 2615 EEE." },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  const response = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "ta", question: "அதே இரண்டு கல்லூரிகளில் CSE பிரிவுக்கு மாற்றி 2025 OC Round 1 தரவு காட்டுங்க" },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  const comparison = store.m9Snapshot(sessionId)?.m9Search?.comparisonContext;
+  assert.equal(response.responseStatus, "DETERMINISTIC");
+  assert.deepEqual(comparison?.options.map((option) => option.collegeCode), ["5901", "2615"]);
+  assert.deepEqual(comparison?.options.map((option) => option.branchCode), ["CS", "CS"]);
+  assert.deepEqual(comparison?.years, [2025]);
+  assert.deepEqual(comparison?.rounds, ["ROUND_1"]);
 });
 
 test("P02-T6 validated single-option scope leaves the other comparison unchanged", async () => {
