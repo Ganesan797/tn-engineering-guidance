@@ -1375,7 +1375,7 @@ function hasSpecificUnresolvedCollegeReference(question: string, explicitCollege
 }
 
 function isExplicitDistrictDiscoveryRequest(question: string): boolean {
-  return /\b(?:all|any|every|across\s+(?:the\s+)?district|district[- ]wide|all\s+colleges?|any\s+colleges?|which\s+colleges?|(?:list|show|find|search|browse)(?:\s+me)?\s+(?:(?:all|any|which|the)\s+)?colleges?|(?:list|show|find|search|browse).{0,40}\bcolleges\b|colleges?\s+(?:list|nearby))\b|(?:அனைத்து|எல்லா|மாவட்டம்\s*முழுவதும்|மாவட்டக்?\s*கல்லூரிகள்|எந்த.{0,18}கல்லூரி|கல்லூரி.{0,18}பட்டியல்|கல்லூரிகள்\s*(?:உள்ள|இல்|பட்டியல்))/i.test(question);
+  return /\b(?:all|any|every|across\s+(?:the\s+)?district|district[- ]wide|all\s+colleges?|any\s+colleges?|which\s+colleges?|colleges|(?:list|show|find|search|browse)(?:\s+me)?\s+(?:(?:all|any|which|the)\s+)?colleges?|(?:list|show|find|search|browse).{0,40}\bcolleges\b|colleges?\s+(?:list|nearby))\b|(?:அனைத்து|எல்லா|மாவட்டம்\s*முழுவதும்|மாவட்டக்?\s*கல்லூரிகள்|எந்த.{0,18}கல்லூரி|கல்லூரி.{0,18}பட்டியல்|கல்லூரிகள்\s*(?:உள்ள|இல்|பட்டியல்|காட்ட|காண்பி|சொல்ல)|(?:காட்டுங்க|காண்பி).{0,20}கல்லூரிகள்)/i.test(question);
 }
 
 /**
