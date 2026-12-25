@@ -682,6 +682,7 @@ export function buildCollegeBranchComparison(input: {
     Boolean(priorContext && priorContext.options.length >= 2) &&
     (/\b(?:instead\s+of|replace|swap|change|switch|what\s+about|compare\s+with|badhila|maathi|mathi|show\s+(?:round|r\d|202\d)|only\s+round)\b|பதிலாக|மாற்றி|பதில்|மாற்று|பார்க்க|சுற்றில்|ஆண்டில்/i.test(q) ||
       /(?:which\s+(?:one|is)\s+(?:more\s+)?(?:affordable|cheaper)|which\s+is\s+cheaper|more\s+affordable|fee\s+difference|எது\s*(?:குறைந்த\s*செலவு|மலிவு)|கட்டண\s*வேறுபாடு)/i.test(q) ||
+      /(?:(?:hostel|fee|fees|cost|expense|tuition|விடுதி|செலவு|கட்டண).{0,28}(?:difference|between|compare|வேறுபாடு|எது|எவ்வளவு)|(?:difference|வேறுபாடு).{0,28}(?:hostel|fee|fees|cost|expense|tuition|விடுதி|செலவு|கட்டண)|(?:selavu|kattana).{0,24}(?:difference|edhu|evlo|compare))/i.test(q) ||
       (HISTORICAL_INTENT_RE.test(q) && allNamedColleges.length === 0));
 
   // Ambiguous college check (e.g., bare "CIT" or bare "PSG" without city/code)

@@ -92,6 +92,7 @@ export interface PriorPublicContext {
   readonly institutionType?: string;
   readonly quota?: string;
   readonly years?: readonly number[];
+  readonly rounds?: readonly AdmissionRound[] | "ALL";
 }
 
 export interface ValidatedInterpretationResult {
@@ -335,6 +336,7 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
     institutionType?: string;
     quota?: string;
     years?: number[];
+    rounds?: AdmissionRound[] | "ALL";
   } = {};
   if (activeTrack) safeContext.activeTrack = activeTrack;
   if (typeof input.activeTask === "string" && VALID_ACTIVE_TASKS.has(input.activeTask as ActivePublicTask)) safeContext.activeTask = input.activeTask;
@@ -359,6 +361,11 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
   if (Array.isArray(input.years)) {
     const years = [...new Set(input.years.filter((year): year is number => typeof year === "number" && Number.isInteger(year) && ALLOWED_YEARS.has(year)))];
     if (years.length > 0) safeContext.years = years;
+  }
+  if (input.rounds === "ALL") safeContext.rounds = "ALL";
+  else if (Array.isArray(input.rounds)) {
+    const rounds = [...new Set(input.rounds.filter((round): round is AdmissionRound => typeof round === "string" && VALID_ROUNDS.has(round)))];
+    if (rounds.length > 0) safeContext.rounds = rounds;
   }
   return Object.keys(safeContext).length > 0 ? safeContext : null;
 }

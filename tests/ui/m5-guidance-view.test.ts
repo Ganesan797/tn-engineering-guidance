@@ -704,6 +704,13 @@ test("M5 Real Browser Layout Verification: Zero horizontal overflow at 320px, 36
           { year: 2025, category: "OC", round: "R1", value: "188.00", collegeLabel: "MIT Chromepet" },
         ] },
       };
+      const guidedResponse = {
+        status: "ok", reply: "ECE combines circuits and communication systems.\n\nCheck the exact syllabus with the college.", responseStatus: "AI_ASSISTED_MOCK", explanationSource: "MOCK_PROVIDER", provider: "mock",
+        presentation: { kind: "guided_explanation", title: "Guidance", summary: "ECE combines circuits and communication systems.", points: ["Check the exact syllabus with the college.", "<img src=x onerror=alert(1)>"] , sources: [
+          { title: "Reviewed branch profile", locator: "ECE overview", authority: "Reviewed educational source", cycle: "2026" },
+          { title: "Unsafe link", locator: "test", url: "javascript:alert(1)" },
+        ] },
+      };
       const { frameId } = await sendPageCommand("Page.navigate", { url: "about:blank" });
       const aiHtml = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "en" }), { m9OwnerAccess: true });
       await sendPageCommand("Page.setDocumentContent", { frameId, html: aiHtml });
@@ -748,6 +755,12 @@ test("M5 Real Browser Layout Verification: Zero horizontal overflow at 320px, 36
       assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-sources-drawer a')).map(function(a){return {href:a.href,rel:a.rel,target:a.target}})`), [
         { href: "https://www.tneaonline.org/", rel: "noopener noreferrer", target: "_blank" },
       ], "historical source link has the expected safe URL and rel attributes");
+
+      await submitFixture(guidedResponse, "What can I learn in ECE?", "Guidance");
+      assert.equal(await evaluate(`document.getElementById('mentor-ai-out').textContent.includes('<img src=x onerror=alert(1)>')`), true, "untrusted explanation text is rendered literally");
+      assert.equal(await evaluate(`document.querySelectorAll('#mentor-ai-out img').length`), 0, "explanation text cannot create dynamic HTML");
+      assert.equal(await evaluate(`document.querySelectorAll('#mentor-ai-out .mentor-sources-drawer a').length`), 0, "non-HTTPS model/source links are omitted");
+      assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth&&document.body.scrollWidth<=innerWidth`), true, "guided explanation fits 360px viewport");
 
       const tamilFrame = await sendPageCommand("Page.navigate", { url: "about:blank" });
       const tamilHtml = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "ta" }), { m9OwnerAccess: true });

@@ -443,11 +443,15 @@ export function routeMentorRequest(
     /\b(?:OC|BC|BCM|MBC|SC|SCA|ST)\b/i.test(question);
   const isM9ComparisonWithHistory =
     Boolean(request.m9Mode) && /\b(?:compare|versus|vs\.?)\b|ஒப்பி/i.test(question);
+  const hasUnresolvedNamedInstitution = Boolean(request.m9Mode) &&
+    /\b(?:at|in|for)\s+(?!the\b|a\b|any\b)(?:[\p{L}\w.&'-]+\s+){0,4}(?:college|institute|university|campus)\b/iu.test(question) &&
+    !resolveCollegeForBranchList(question, context).meta;
   if (
     HISTORICAL_EXPLORATION_RE.test(question) &&
     !hasSelectedContext &&
     !hasExplicitCutoffAndCommunity &&
-    !isM9ComparisonWithHistory
+    !isM9ComparisonWithHistory &&
+    !hasUnresolvedNamedInstitution
   ) {
     return {
       route: "DETERMINISTIC",

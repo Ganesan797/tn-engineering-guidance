@@ -39,9 +39,12 @@ const SCHEMES = [
   ["tamil_pudhalvan", "Tamil Pudhalvan", "Verify current scheme criteria"],
 ] as const;
 
-export function listTrackPortalCards(track: EvidenceTrack, stream: "engineering" | "bio" | "commerce" | "all" = "all"): readonly EvidenceRecord[] {
+export function listTrackPortalCards(track: EvidenceTrack, stream: "engineering" | "bio" | "bio_no_math" | "commerce" | "all" = "all"): readonly EvidenceRecord[] {
   if (track !== "tn_awareness") return [];
-  const portals = PORTALS.filter(([, , , group]) => stream === "all" || group === "all" || group === stream || (stream === "bio" && group === "engineering"));
+  const portals = PORTALS.filter(([id, , , group]) => {
+    if (stream === "bio_no_math") return group === "bio" || group === "all" || id === "tnea";
+    return stream === "all" || group === "all" || group === stream || (stream === "bio" && group === "engineering");
+  });
   return [
     ...portals.map(([entityId, label, officialUrl]) => ({ track, entityId, dimension: "official_portal", label, value: label, authority: "Official Tamil Nadu admissions / education portal", cycle: "Current cycle: verify on portal", scope: "Starting point; eligibility not decided here", status: "verified" as const, officialUrl })),
     ...SCHEMES.map(([entityId, label, limitation]) => ({ track, entityId, dimension: "guidance", label, value: label, authority: "Tamil Nadu official guidance; check current notice", cycle: "Current cycle: verify officially", scope: "General pointer", status: "verified" as const, limitation })),
