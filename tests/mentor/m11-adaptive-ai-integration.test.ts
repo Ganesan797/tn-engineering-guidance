@@ -916,6 +916,26 @@ test("unresolved named institution is clarified instead of becoming a district-w
   assert.doesNotMatch(tanglishResult.reply, /matching colleges|மதுரை.*பதிவுகள்.*கல்லூரிகள்/i);
 });
 
+test("unresolved district-scoped institution requests fail closed without an interpreter while explicit discovery remains available", async () => {
+  const unresolved = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "p02-unresolved-no-provider", language: "ta", question: "Madurai la Unlisted Technical Campus ECE 2025 historical allotment records kaatunga." },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(unresolved.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.equal(unresolved.presentation?.kind, undefined);
+  assert.match(unresolved.reply, /சரியான பெயர்|TNEA/i);
+  assert.doesNotMatch(unresolved.reply, /matching colleges|district records|கல்லூரிகள்.*பதிவுகள்/i);
+  assert.equal(unresolved.conversationState?.m9Search?.historicalContext, undefined);
+
+  const discovery = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "p02-explicit-district-discovery", language: "en", question: "List ECE colleges in Madurai district." },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(discovery.responseStatus, "DETERMINISTIC");
+  assert.equal(discovery.conversationState?.m9Search?.district, "Madurai");
+  assert.ok(discovery.reply.length > 100);
+});
+
 test("Release A all-stream orientation gives Bio-Maths and Commerce students relevant TN starting points", async () => {
   const engineering = await explainWithMentorAsync(
     { m9Mode: true, sessionId: "release-a-eng-beginner", language: "en", question: "I finished 12th Bio-Maths, where should I start for engineering?" },
