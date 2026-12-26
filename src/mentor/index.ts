@@ -2151,7 +2151,7 @@ async function explainWithMentorCore(
         suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
           includeShortlist: governedWorkspace.shortlistIdsInOrder.length > 0,
           includeReset: nextConv.turnCount >= 1,
-          extraActions: (t04Cmp.actions && t04Cmp.actions.length > 0 ? [...t04Cmp.actions] : extraM9Actions).slice(0, 4),
+          extraActions: (t04Cmp.actions && t04Cmp.actions.length > 0 ? [...t04Cmp.actions] : t04Cmp.clarificationRequired ? [] : extraM9Actions).slice(0, 4),
         }),
         suggestedFollowUps: m9Handoff
           ? buildContextualFollowUps({
@@ -2202,11 +2202,17 @@ async function explainWithMentorCore(
       retrievalStatus: "NOT_INVOKED",
     });
     let governedHistoricalContext: MentorHistoricalContext | undefined;
+    let handoffProgrammes: readonly string[] = [];
     const handoffReply = buildM9CutoffHandoffReply(
       m9Handoff,
       language,
       String(request.question ?? minimizedQuestion),
-      (scope) => { governedHistoricalContext = scope; }
+      (scope, extra) => {
+        governedHistoricalContext = scope;
+        if (extra?.programmeCodes?.length) {
+          handoffProgrammes = extra.programmeCodes;
+        }
+      }
     );
     const handoffScope = governedHistoricalContext as MentorHistoricalContext | undefined;
     const presentationCollegeCodes = handoffScope?.collegeCodes?.length
@@ -2221,13 +2227,19 @@ async function explainWithMentorCore(
               HISTORICAL_OBSERVATIONS.getGovernedOffering(code, handoffScope.branch!))
             .map(([code]) => code)
         : [];
-    const handoffPresentation = presentationCollegeCodes.length && handoffScope?.branch
+    const presentationProgrammes =
+      handoffProgrammes.length > 0
+        ? [...handoffProgrammes]
+        : handoffScope?.branch
+          ? [handoffScope.branch]
+          : [];
+    const handoffPresentation = presentationCollegeCodes.length && presentationProgrammes.length
       ? (() => {
           const query: GovernedHistoricalQuery = {
-            collegeCodes: presentationCollegeCodes, programmeCodes: [handoffScope.branch!],
-            years: handoffScope.years ?? [], unsupportedYears: [],
-            rounds: handoffScope.rounds === "ALL" || !handoffScope.rounds ? "ALL" : handoffScope.rounds.filter((round): round is "ROUND_1" | "ROUND_2" | "ROUND_3" => round === "ROUND_1" || round === "ROUND_2" || round === "ROUND_3"),
-            quota: handoffScope.quota ?? "GENERAL_ACADEMIC", communities: m9Handoff.community ? [m9Handoff.community] : [],
+            collegeCodes: presentationCollegeCodes, programmeCodes: presentationProgrammes,
+            years: handoffScope?.years ?? [], unsupportedYears: [],
+            rounds: handoffScope?.rounds === "ALL" || !handoffScope?.rounds ? "ALL" : handoffScope.rounds.filter((round): round is "ROUND_1" | "ROUND_2" | "ROUND_3" => round === "ROUND_1" || round === "ROUND_2" || round === "ROUND_3"),
+            quota: handoffScope?.quota ?? "GENERAL_ACADEMIC", communities: m9Handoff.community ? [m9Handoff.community] : [],
             communityExplicit: Boolean(m9Handoff.community), language,
           };
           return buildGovernedHistoricalPresentation(retrieveGovernedHistoricalRecords(query, HISTORICAL_OBSERVATIONS), query);
@@ -2968,8 +2980,7 @@ async function explainWithMentorCore(
                     return true;
                   })
                   .map(([code]) => code);
-          const shownCollegeCount = Math.min(matchingColleges.length, 6);
-          const effColleges = matchingColleges.slice(0, 6);
+          const effColleges = [...matchingColleges];
           const requestCommunity = m9Handoff?.community ?? null;
           const govQuery = {
             collegeCodes: effColleges,
@@ -2985,10 +2996,10 @@ async function explainWithMentorCore(
           const govResult = retrieveGovernedHistoricalRecords(govQuery, HISTORICAL_OBSERVATIONS);
           interpGroundedNumbers = [...govResult.exactGroundedNumbers];
           const resultScopeNote = [
-            matchingColleges.length > shownCollegeCount
+            matchingColleges.length > 0
               ? (language === "ta"
-                  ? "பொருந்திய கல்லூரிகள்: " + matchingColleges.length + "; இங்கு காட்டப்படும்: " + shownCollegeCount + "."
-                  : "Matching colleges: " + matchingColleges.length + "; shown here: " + shownCollegeCount + ".")
+                  ? `பொருந்திய ஆளுகைக் கல்லூரிகள்: ${matchingColleges.length}.`
+                  : `Matching governed colleges: ${matchingColleges.length}.`)
               : "",
             requestCommunity
               ? (language === "ta" ? "இந்தக் கேள்வியில் குறிப்பிடப்பட்ட community அடிப்படையிலான வடிகட்டல் இம்முறை மட்டும் பயன்படுத்தப்பட்டது; அது உரையாடல் நிலையில் சேமிக்கப்படாது." : "The community filter stated in this turn was applied only to this lookup; it is not stored in conversation state.")
@@ -3307,19 +3318,31 @@ async function explainWithMentorCore(
       disclosure,
       provenance,
       reply,
-      ...(interpPresentation
-        ? { presentation: interpPresentation }
-        : request.m9Mode && (responseStatus === "REVIEWED_EDUCATIONAL" || responseStatus === "AI_ASSISTED" || responseStatus === "AI_ASSISTED_MOCK")
-          ? { presentation: buildGuidedPresentationFromReply(reply, language, temporaryConversation.m9Search?.activeTrack ?? "tnea") }
-          : {}),
+      ...(responseStatus === "FALLBACK" ||
+        (responseStatus === "CLARIFICATION_REQUIRED" && !interpResolvedAsComparison)
+        ? {}
+        : interpPresentation
+          ? { presentation: interpPresentation }
+          : request.m9Mode && (responseStatus === "REVIEWED_EDUCATIONAL" || responseStatus === "AI_ASSISTED" || responseStatus === "AI_ASSISTED_MOCK")
+            ? { presentation: buildGuidedPresentationFromReply(reply, language, temporaryConversation.m9Search?.activeTrack ?? "tnea") }
+            : {}),
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
-        includeShortlist: governedWorkspace.shortlistIdsInOrder.length > 0,
+        includeOfficialGuidance: responseStatus === "FALLBACK",
+        includeShortlist: responseStatus !== "FALLBACK" && responseStatus !== "CLARIFICATION_REQUIRED" && governedWorkspace.shortlistIdsInOrder.length > 0,
         includeReset: temporaryConversation.turnCount >= 1,
-        extraActions: [...extraM9Actions, ...interpComparisonActions],
-      }).filter((action) => !isEducationalTradeoffQuestion || action.actionKind !== "REQUEST_FILTER_VIEW"),
-      ...(request.m9Mode && m9Handoff
+        extraActions:
+          responseStatus === "FALLBACK"
+            ? []
+            : responseStatus === "CLARIFICATION_REQUIRED"
+              ? [...interpComparisonActions]
+              : [...extraM9Actions, ...interpComparisonActions],
+      }).filter((action) =>
+        (!isEducationalTradeoffQuestion && responseStatus !== "FALLBACK" && responseStatus !== "CLARIFICATION_REQUIRED") ||
+        action.actionKind !== "REQUEST_FILTER_VIEW"
+      ),
+      ...(request.m9Mode && m9Handoff && responseStatus !== "FALLBACK"
         ? {
             suggestedFollowUps: buildContextualFollowUps({
               signal: m9Handoff,
@@ -3431,7 +3454,6 @@ async function explainWithMentorCore(
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
         includeOfficialGuidance: true,
         includeReset: temporaryConversation.turnCount >= 1,
-        extraActions: extraM9Actions,
       }),
       ...(request.m9Mode && m9Handoff
         ? {

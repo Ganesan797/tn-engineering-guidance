@@ -449,7 +449,7 @@ export function retrieveGovernedHistoricalRecords(
   };
 }
 
-function formatRoundTag(round: AllotmentRound): string {
+export function formatRoundTag(round: AllotmentRound): string {
   if (round === "ROUND_1") return "R1";
   if (round === "ROUND_2") return "R2";
   return "R3";
@@ -463,15 +463,129 @@ function formatQuotaLabel(quota: QuotaStream, lang: SupportedLanguage): string {
 }
 
 /** Display-only projection of the same governed result; the existing text reply remains authoritative. */
+function formatQuotaHumanLabel(quotaCode: string, language: SupportedLanguage): string {
+  if (quotaCode === "GOVT_SCHOOL_7_5") {
+    return language === "ta" ? "7.5% அரசுப் பள்ளி ஒதுக்கீடு" : "7.5% Govt School Quota";
+  }
+  return language === "ta" ? "General Academic" : "General Academic";
+}
+
+function formatCollegeShortDisplay(collegeCode: string): string {
+  const meta = COHORT_300_METADATA[collegeCode];
+  return meta ? `${meta.name} (${collegeCode})` : `College ${collegeCode}`;
+}
+
+/** Formats raw composite missing-record keys into student-friendly bilingual notices. */
+export function formatMissingCombinationsForStudents(
+  missingCombinations: readonly string[],
+  language: SupportedLanguage
+): string[] {
+  if (missingCombinations.length === 0) return [];
+  const ta = language === "ta";
+  const unlisted: { collegeCode: string; programmeCode: string }[] = [];
+  const absentBuckets: {
+    collegeCode: string;
+    programmeCode: string;
+    year: string;
+    quota: string;
+    community: string;
+  }[] = [];
+
+  for (const raw of missingCombinations) {
+    const unlistedMatch = raw.match(/^(\d+)~([A-Z0-9]+)\s+\(not listed in governed offerings\)$/i);
+    if (unlistedMatch) {
+      unlisted.push({ collegeCode: unlistedMatch[1]!, programmeCode: unlistedMatch[2]! });
+      continue;
+    }
+    const bucketMatch = raw.match(/^(\d+)~([A-Z0-9]+)\s+(\d{4})\s+([A-Z0-9_]+)\s+([A-Z0-9_+()]+)$/i);
+    if (bucketMatch) {
+      absentBuckets.push({
+        collegeCode: bucketMatch[1]!,
+        programmeCode: bucketMatch[2]!,
+        year: bucketMatch[3]!,
+        quota: bucketMatch[4]!,
+        community: bucketMatch[5]!,
+      });
+    }
+  }
+
+  const out: string[] = [];
+  if (unlisted.length > 0) {
+    const labels = unlisted.slice(0, 3).map((u) => `${formatCollegeShortDisplay(u.collegeCode)} — ${u.programmeCode}`);
+    const extra = unlisted.length > 3 ? (ta ? ` (+${unlisted.length - 3} மேலும்)` : ` (+${unlisted.length - 3} more)`) : "";
+    out.push(
+      ta
+        ? `ஆளுகைப் பட்டியலில் இல்லாத படிப்புகள்: ${labels.join(", ")}${extra}.`
+        : `Not listed in governed offerings for: ${labels.join(", ")}${extra}.`
+    );
+  }
+
+  if (absentBuckets.length > 0 && absentBuckets.length <= 3) {
+    for (const b of absentBuckets) {
+      const qLabel = formatQuotaHumanLabel(b.quota, language);
+      const colLabel = formatCollegeShortDisplay(b.collegeCode);
+      out.push(
+        ta
+          ? `${colLabel} — ${b.programmeCode} (${b.year} · ${qLabel} · ${b.community}) பிரிவுக்கு இந்தத் தரவில் சரிபார்க்கப்பட்ட ஒதுக்கீட்டுப் பதிவு இல்லை; இதனால் சேர்க்கை சாத்தியமில்லை என்று அர்த்தமல்ல.`
+          : `No verified allotment observation in this dataset for ${colLabel} — ${b.programmeCode} (${b.year}, ${qLabel}, ${b.community}); this does not indicate zero allotments or impossible admission.`
+      );
+    }
+  } else if (absentBuckets.length > 3) {
+    const sampleColleges = [...new Set(absentBuckets.map((b) => formatCollegeShortDisplay(b.collegeCode)))].slice(0, 2);
+    const distinctColleges = new Set(absentBuckets.map((b) => b.collegeCode)).size;
+    out.push(
+      ta
+        ? `தேர்ந்தெடுத்த ${distinctColleges} கல்லூரிகளில் உள்ள ${absentBuckets.length} பிரிவு/ஆண்டுத் தொகுப்புகளுக்கு சரிபார்க்கப்பட்ட ஒதுக்கீட்டுப் பதிவு இல்லை (எ.கா., ${sampleColleges.join(", ")}); பதிவு இல்லாததால் சேர்க்கை சாத்தியமில்லை என்று அர்த்தமல்ல.`
+        : `No verified allotment record appears in this dataset for ${absentBuckets.length} category/year buckets across ${distinctColleges} colleges (for example, ${sampleColleges.join(", ")}); missing rows do not indicate impossible admission.`
+    );
+  } else if (out.length === 0) {
+    out.push(
+      ta
+        ? "சில கோரப்பட்ட கல்லூரி/பிரிவு தொகுப்புகளுக்கு சரிபார்க்கப்பட்ட ஆளுகைப் பதிவு இல்லை."
+        : "Some requested college/category buckets do not have a verified approved observation in this dataset."
+    );
+  }
+
+  return out;
+}
+
 export function buildGovernedHistoricalPresentation(
   result: GovernedHistoricalRetrievalResult,
   query: GovernedHistoricalQuery
 ): MentorStructuredPresentation {
   const ta = query.language === "ta";
   const colleges = new Set(result.records.map((record) => record.collegeCode));
+  const programmes = new Set(result.records.map((record) => record.programmeCode));
   const first = result.records[0];
-  const subjectLabel = first ? `${first.collegeName} (${first.collegeCode}) — ${first.programmeName} (${first.programmeCode})`
-    : query.collegeCodes.length ? `${query.collegeCodes.join(", ")} — ${query.programmeCodes.join(", ")}` : query.programmeCodes.join(", ");
+  let subjectLabel: string;
+  if (first) {
+    if (colleges.size === 1 && programmes.size === 1) {
+      subjectLabel = `${first.collegeName} (${first.collegeCode}) — ${first.programmeName} (${first.programmeCode})`;
+    } else if (colleges.size > 1 && programmes.size === 1) {
+      subjectLabel = ta
+        ? `${colleges.size} ஆளுகைக் கல்லூரிகள் — ${first.programmeName} (${first.programmeCode})`
+        : `${colleges.size} governed colleges — ${first.programmeName} (${first.programmeCode})`;
+    } else if (colleges.size === 1 && programmes.size > 1) {
+      subjectLabel = ta
+        ? `${first.collegeName} (${first.collegeCode}) — ${programmes.size} பாடப்பிரிவுகள்`
+        : `${first.collegeName} (${first.collegeCode}) — ${programmes.size} governed programmes`;
+    } else {
+      subjectLabel = ta
+        ? `${colleges.size} கல்லூரிகள் · ${programmes.size} பாடப்பிரிவுகள்`
+        : `${colleges.size} governed colleges · ${programmes.size} governed programmes`;
+    }
+  } else {
+    const collegeText =
+      query.collegeCodes.length === 0
+        ? ""
+        : query.collegeCodes.length <= 2
+          ? query.collegeCodes.map((c) => formatCollegeShortDisplay(c)).join(", ")
+          : ta
+            ? `${query.collegeCodes.length} ஆளுகைக் கல்லூரிகள்`
+            : `${query.collegeCodes.length} governed colleges`;
+    const progText = query.programmeCodes.join(", ");
+    subjectLabel = collegeText && progText ? `${collegeText} — ${progText}` : collegeText || progText;
+  }
   const sources = new Map<string, { title: string; locator?: string; authority?: string; cycle?: string }>();
   for (const record of result.records) {
     const key = `${record.sourceTitle}|${record.locator}|${record.year}`;
@@ -481,6 +595,11 @@ export function buildGovernedHistoricalPresentation(
     year: record.year, category: record.community, round: formatRoundTag(record.round),
     value: record.derivedMinimumMark.toFixed(2), count: record.allotmentCount,
     ...(colleges.size > 1 ? { collegeLabel: `${record.collegeName} (${record.collegeCode})` } : {}),
+    ...(programmes.size > 1
+      ? {
+          programmeLabel: `${record.programmeName} (${record.programmeCode})${formatProgrammeVariantTag(record.variantDescriptor, query.language)}`,
+        }
+      : {}),
   }));
   return {
     kind: "historical_table", track: "tnea", title: ta ? "முந்தைய ஒதுக்கீட்டுப் பதிவுகள்" : "Historical allotment observations",
@@ -488,8 +607,12 @@ export function buildGovernedHistoricalPresentation(
     subjectLabel, quotaLabel: formatQuotaLabel(query.quota, query.language),
     yearsLabel: query.years.join(", ") || (ta ? "ஆண்டு குறிப்பிடப்படவில்லை" : "Year unspecified"),
     scopeDisclosure: query.communityExplicit ? (ta ? "இந்தக் கேள்வியில் குறிப்பிடப்பட்ட சமூகப் பிரிவு மட்டும்" : "Only the category supplied in this request") : (ta ? "சமூகப் பிரிவு வடிகட்டி இல்லை" : "No community-specific filter applied"),
+    totalRecords: rows.length,
+    totalColleges: colleges.size,
+    totalProgrammes: programmes.size,
     caveat: ta ? "பெறப்பட்ட குறைந்தபட்ச மதிப்பெண்; அதிகாரப்பூர்வ closing cutoff அல்லது சேர்க்கை உத்தரவாதம் அல்ல." : "Derived provisional allotment minimum mark; not an official closing cutoff or admission guarantee.",
-    unknowns: [...result.missingCombinations], nextStep: ta ? "அதிகாரப்பூர்வ TNEA அறிவிப்பையும் பிற சுற்றுகளையும் சரிபார்க்கவும்." : "Check official TNEA notices and other rounds.",
+    unknowns: formatMissingCombinationsForStudents(result.missingCombinations, query.language),
+    nextStep: ta ? "அதிகாரப்பூர்வ TNEA அறிவிப்பையும் பிற சுற்றுகளையும் சரிபார்க்கவும்." : "Check official TNEA notices and other rounds.",
     sources: [...sources.values()], rows,
   };
 }
@@ -583,7 +706,9 @@ export function formatGovernedHistoricalReply(
 
   const extraNotes: string[] = [];
   if (result.heldNotices.length > 0) {
-    const heldLabels = result.heldNotices.map((h) => (h.programmeCode ? `${h.collegeCode}~${h.programmeCode}` : h.collegeCode));
+    const heldLabels = result.heldNotices.map((h) =>
+      `${h.collegeName} (${h.collegeCode})${h.programmeCode ? ` — ${h.programmeCode}` : ""}`
+    );
     extraNotes.push(
       ta
         ? `குறிப்பு: நிறுத்திவைக்கப்பட்ட (Held) பதிவுகள் (${heldLabels.join(", ")}) இந்த எண் பட்டியலில் சேர்க்கப்படவில்லை.`

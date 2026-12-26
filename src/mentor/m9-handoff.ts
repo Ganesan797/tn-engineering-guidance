@@ -1068,7 +1068,7 @@ export function buildM9CutoffHandoffReply(
   signal: M9Stage3HandoffSignal,
   language: SupportedLanguage,
   question = "",
-  onGovernedLookup?: (context: MentorHistoricalContext) => void
+  onGovernedLookup?: (context: MentorHistoricalContext, extra?: { readonly programmeCodes?: readonly string[] }) => void
 ): string {
   const ta = language === "ta";
   if (signal.isCutoffOrCommunityQuery && signal.hasAmbiguousCollegeMention) {
@@ -1089,9 +1089,9 @@ export function buildM9CutoffHandoffReply(
     const namedColleges = [...new Set([...signal.explicitCollegeCodes, ...detectM9ExplicitCollegeCodes(trimmedQ)])];
     const hasHeldCollege = namedColleges.some((c) => HISTORICAL_OBSERVATIONS.isCollegeHeld(c));
     const asksDistrictHistoricalRows =
-      signal.cutoff === null && signal.community === null &&
+      signal.cutoff === null &&
       namedColleges.length === 0 && signal.districts.length === 1 && Boolean(signal.branch) && yearParse.explicit &&
-      /\b(?:historical|allotment|observation|observations|records?|cut[- ]?offs?)\b|வரலாற்று|ஒதுக்கீட்டு(?:த்?\s*(?:தரவு|பதிவு|விவரம்)|ப்?\s*பதிவ)?|கட்-?ஆஃப்|முந்தைய\s*(?:ஒதுக்கீடு|ஒதுக்கீட்டு)/i.test(trimmedQ);
+      /\b(?:historical|history|allotment|observation|observations|records?|cut[- ]?offs?)\b|வரலாற்று|ஒதுக்கீட்டு(?:த்?\s*(?:தரவு|பதிவு|விவரம்)|ப்?\s*பதிவ)?|கட்-?ஆஃப்|முந்தைய\s*(?:ஒதுக்கீடு|ஒதுக்கீட்டு|கட்)/i.test(trimmedQ);
     if (asksDistrictHistoricalRows) {
       const district = signal.districts[0]!;
       const districtCollegeCodes = Object.entries(COHORT_300_METADATA)
@@ -1122,7 +1122,7 @@ export function buildM9CutoffHandoffReply(
         quota: query.quota,
         years: yearParse.years,
         rounds: rounds === "ALL" ? "ALL" : [...rounds],
-      });
+      }, { programmeCodes: [signal.branch!] });
       const districtLabel = formatDistrictLabel(district, language);
       const branchLabelText = formatM9BranchLabel(signal.branch!, language);
       const typeText = signal.type ? formatTypeLabel(signal.type, language) : "";
@@ -1147,6 +1147,7 @@ export function buildM9CutoffHandoffReply(
     }
     const asksMultiYearOrRoundOrVariant =
       yearParse.explicit ||
+      (signal.cutoff === null && /\b(?:historical|history|allotment|observation|observations|records?|all\s+cutoffs?|cut[- ]?offs?)\b|வரலாற்று|முந்தைய|ஒதுக்கீட்டு|கட்-?ஆஃப்/i.test(trimmedQ)) ||
       /\b(?:round\s*[123]|r[123]|all\s+rounds?|trend|self[\s-]*supporting|\(ss\)|\bCM\b|\bEM\b)\b|மாற்றம்|2024|2025|2026|2027|சுற்று/i.test(trimmedQ);
 
     if (hasExplicitFutureOnly || hasHeldCollege || (namedColleges.length > 0 && asksMultiYearOrRoundOrVariant)) {
@@ -1201,7 +1202,7 @@ export function buildM9CutoffHandoffReply(
         quota,
         years: yearParse.years,
         rounds: rounds === "ALL" ? "ALL" : [...rounds],
-      });
+      }, { programmeCodes: [...progCodes] });
       return formatGovernedHistoricalReply(govResult, govQuery, { ambiguousVariantNote });
     }
   }

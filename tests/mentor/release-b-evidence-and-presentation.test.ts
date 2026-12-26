@@ -243,3 +243,114 @@ test("Pass 2 AI-assisted education carries the validated answer in a grounded pr
   assert.equal([result.presentation?.summary, ...(result.presentation?.kind === "guided_explanation" ? result.presentation.points : [])].join("\n\n"), result.reply);
   assert.equal(result.presentation?.sources.every((source) => !source.url || source.url.startsWith("https://")), true);
 });
+
+test("P02-T8 historical completeness preserves all district colleges, formats missing buckets cleanly, and labels multi-programme tables", async () => {
+  const districtRes = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t8-district-complete", language: "en", question: "Show Coimbatore CSE 2025 Round 1 historical cutoffs" },
+    { env, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(districtRes.presentation?.kind, "historical_table");
+  if (districtRes.presentation?.kind === "historical_table") {
+    assert.ok((districtRes.presentation.totalColleges ?? 0) > 6, "All governed district colleges are retained, never truncated to 6");
+    assert.equal(districtRes.presentation.totalRecords, districtRes.presentation.rows.length);
+    assert.match(districtRes.presentation.subjectLabel, /\bgoverned colleges\b/i, "Multi-college heading summarizes count cleanly rather than naming only first college");
+    assert.ok(districtRes.presentation.unknowns.every((u) => !/\d+~[A-Z0-9]+/.test(u)), "Missing bucket summaries must not leak raw composite IDs");
+  }
+
+  const adaptiveDistrict = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t8-adaptive-district-complete", language: "en", question: "Show Coimbatore CSE 2025 Round 1 OC historical cutoffs" },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: interpreterFor(() => interpretation({
+        intent: "HISTORICAL_ADMISSION_QUERY",
+        branches: ["CS"],
+        filters: { district: "Coimbatore", years: [2025], rounds: ["ROUND_1"], quota: "GENERAL_ACADEMIC" },
+      })),
+    },
+  );
+  assert.equal(adaptiveDistrict.presentation?.kind, "historical_table");
+  if (adaptiveDistrict.presentation?.kind === "historical_table") {
+    assert.ok((adaptiveDistrict.presentation.totalColleges ?? 0) > 6, "Adaptive district historical retrieval retains all matching colleges");
+  }
+
+  const multiProgSingleCollege = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t8-ceg-dual", language: "en", question: "Show CEG Guindy (1) CSE historical allotment cutoffs across 2024, 2025, and 2026" },
+    { env, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(multiProgSingleCollege.presentation?.kind, "historical_table");
+  if (multiProgSingleCollege.presentation?.kind === "historical_table") {
+    assert.ok(multiProgSingleCollege.presentation.rows.some((r) => Boolean(r.programmeLabel?.includes("CS"))));
+    assert.ok(multiProgSingleCollege.presentation.rows.some((r) => Boolean(r.programmeLabel?.includes("CM"))));
+  }
+
+  const rawMissingRes = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t8-missing-bucket", language: "en", question: "Show ACGCET Karaikudi (5901) ME 2024 Round 1 BC historical cutoffs" },
+    { env, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(rawMissingRes.presentation?.kind, "historical_table");
+  if (rawMissingRes.presentation?.kind === "historical_table") {
+    assert.ok(rawMissingRes.presentation.unknowns.every((u) => !/5901~ME|GENERAL_ACADEMIC/.test(u)), "Missing-record notices use student-friendly descriptions");
+  }
+});
+
+test("P02-T8 comparison surfaces verified historical figures in primary factors and distinguishes Regular vs SS option labels", async () => {
+  const histCmp = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t8-cmp-hist", language: "en", question: "Compare GCT Coimbatore (2005) and ACGCET Karaikudi (5901) for ME with 2024 Round 1 historical cutoffs" },
+    { env, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(histCmp.presentation?.kind, "comparison_factors");
+  if (histCmp.presentation?.kind === "comparison_factors") {
+    assert.ok(histCmp.presentation.options.every((o) => o.label.includes("ME")), "Option headings include programme code");
+    const histFactor = histCmp.presentation.factors.find((f) => f.factor === "Historical context");
+    assert.ok(histFactor);
+    assert.equal(histFactor.values[0]?.status, "verified");
+    assert.match(histFactor.values[0]?.text ?? "", /186\.00/);
+    assert.equal(histFactor.values[1]?.status, "verified");
+    assert.match(histFactor.values[1]?.text ?? "", /179\.00/);
+  }
+
+  const regVsSs = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t8-reg-ss", language: "en", question: "Compare the 2026 General Round 1 BC cutoff for CSE at MIT Chromepet (code 4) — Regular (CS) versus Self-Supporting (CM)" },
+    { env, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(regVsSs.presentation?.kind, "comparison_factors");
+  if (regVsSs.presentation?.kind === "comparison_factors") {
+    assert.notEqual(regVsSs.presentation.options[0]?.label, regVsSs.presentation.options[1]?.label, "Same-college Regular vs SS columns must have distinct labels");
+    assert.match(regVsSs.presentation.options[0]?.label ?? "", /CS/);
+    assert.match(regVsSs.presentation.options[1]?.label ?? "", /CM/);
+    const histFactor = regVsSs.presentation.factors.find((f) => f.factor === "Historical context");
+    assert.ok(histFactor?.values.every((v) => v.status === "verified"));
+  }
+});
+
+test("P02-T8 clarification and fallback responses strip incompatible actions and stale presentations", async () => {
+  const clar = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t8-unresolved-clar", language: "en", question: "What was the 2025 CSE cutoff for Silverleaf Engineering Academy in Coimbatore?" },
+    { env, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(clar.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.equal(clar.presentation, undefined);
+  assert.equal(clar.suggestedActions?.some((a) => a.actionKind === "REQUEST_FILTER_VIEW" || a.actionKind === "OPEN_COLLEGE"), false);
+
+  const fb = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t8-fallback-clean", language: "en", question: "Explain coding careers after engineering" },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: interpreterFor(() => interpretation({
+        intent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
+        branches: ["CS"],
+        filters: { district: "Chennai" },
+        mode: "GROUNDED_EXPLANATION",
+      })),
+      explanationProvider: {
+        name: "gemini",
+        async explain() { return { reply: "Guaranteed placement in Chennai CS!" }; },
+      },
+    },
+  );
+  assert.equal(fb.responseStatus, "FALLBACK");
+  assert.equal(fb.presentation, undefined, "Fallback answers must never retain incompatible cards");
+  assert.equal(fb.suggestedActions?.some((a) => a.actionKind === "REQUEST_FILTER_VIEW"), false, "Fallback omits speculative district filter buttons");
+});

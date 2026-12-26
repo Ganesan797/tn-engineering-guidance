@@ -16,6 +16,7 @@ import {
   extractRequestedYears,
   formatGovernedHistoricalReply,
   formatProgrammeVariantTag,
+  formatRoundTag,
   retrieveGovernedHistoricalRecords,
 } from "./governed-admission-retrieval.ts";
 import {
@@ -33,6 +34,7 @@ import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type {
   MentorComparisonContext,
   MentorComparisonOptionState,
+  MentorEvidenceStatus,
   MentorSiteAction,
   MentorStructuredPresentation,
 } from "./types.ts";
@@ -559,10 +561,36 @@ function buildCollegeActions(collegeCodes: readonly string[], lang: SupportedLan
  * and T03 governed historical retrieval with zero fabricated claims, zero silent defaults,
  * and zero held-data leakage.
  */
+function buildComparisonOptionHeading(
+  option: MentorComparisonOptionState,
+  language: SupportedLanguage,
+  college: (typeof COHORT_300_METADATA)[string] | undefined,
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS
+): string {
+  const ta = language === "ta";
+  if (option.collegeCode) {
+    const colPart = college ? `${college.name} (${college.code})` : `College ${option.collegeCode}`;
+    if (!option.branchCode) return colPart;
+    const off = repository.getGovernedOffering(option.collegeCode, option.branchCode);
+    const descriptor = off ? describeProgrammeVariant(off.programmeName, college?.type) : null;
+    const variantTag = descriptor ? formatProgrammeVariantTag(descriptor, language) : "";
+    return `${colPart} — ${option.branchCode}${variantTag}`;
+  }
+  if (option.institutionType && option.branchCode) {
+    return `${formatInstitutionType(option.institutionType, language)} — ${formatM9BranchLabel(option.branchCode, language)}`;
+  }
+  if (option.branchCode) {
+    return formatM9BranchLabel(option.branchCode, language);
+  }
+  return ta ? "தெரியவில்லை" : "Unknown";
+}
+
 function buildComparisonPresentation(
   options: readonly MentorComparisonOptionState[],
   language: SupportedLanguage,
   additionalTradeOffs: readonly string[] = [],
+  historicalSummaries?: readonly { readonly text: string; readonly status: MentorEvidenceStatus }[],
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS,
 ): MentorStructuredPresentation {
   const ta = language === "ta";
   const entries = options.map((option) => {
@@ -586,7 +614,7 @@ function buildComparisonPresentation(
     { factor: ta ? "தன்னாட்சி" : "Autonomy", values: values("autonomy_status") },
     { factor: ta ? "NAAC" : "NAAC", values: values("accreditation_naac") },
     { factor: ta ? "NBA" : "NBA", values: values("accreditation_nba") },
-    { factor: ta ? "முந்தைய ஒதுக்கீடு" : "Historical context", values: entries.map(() => ({ text: ta ? "ஆண்டு/சுற்று/பிரிவுடன் தனியாக ஒப்பிடவும்" : "Compare by year, round and category separately", status: "unknown" as const })) },
+    { factor: ta ? "முந்தைய ஒதுக்கீடு" : "Historical context", values: entries.map((_, index) => historicalSummaries?.[index] ?? ({ text: ta ? "ஆண்டு/சுற்று/பிரிவுடன் தனியாக ஒப்பிடவும்" : "Compare by year, round and category separately", status: "unknown" as const })) },
     { factor: ta ? "கட்டண அட்டவணை" : "Fee schedule", values: values("fee_schedule") },
   ];
   return { kind: "comparison_factors", track: "tnea", title: ta ? "கல்லூரி / பிரிவு ஒப்பீடு" : "College / branch comparison",
@@ -594,7 +622,16 @@ function buildComparisonPresentation(
     caveat: ta ? "கல்லூரி வகையை மட்டும் வைத்து கட்டணம், தரம் அல்லது சேர்க்கை வாய்ப்பை ஊகிக்க முடியாது." : "Institution type does not establish fees, quality or admission chances.",
     unknowns: [ta ? "நடப்பு கட்டணம் மற்றும் விடுதி செலவுகளை அதிகாரப்பூர்வமாகச் சரிபார்க்கவும்." : "Verify current fees and hostel costs officially."],
     nextStep: ta ? "கல்லூரித் தளங்களில் கட்டணமும் பாடத்திட்டமும் சரிபார்க்கவும்." : "Check current fee and curriculum notices on official college sites.",
-    options: entries.map(({ option, college, site }) => ({ id: option.collegeCode ?? option.branchCode ?? "unknown", label: college ? `${college.name} (${college.code})` : option.branchCode ?? "Unknown", badge: college?.type, officialUrl: site?.status === "verified" ? site.officialUrl : undefined })),
+    options: entries.map(({ option, college, site }, idx) => ({
+      id: option.collegeCode
+        ? (entries.filter((e) => e.option.collegeCode === option.collegeCode).length > 1 && option.branchCode
+            ? `${option.collegeCode}:${option.branchCode}:${idx}`
+            : option.collegeCode)
+        : option.branchCode ?? "unknown",
+      label: buildComparisonOptionHeading(option, language, college, repository),
+      badge: college?.type,
+      officialUrl: site?.status === "verified" ? site.officialUrl : undefined,
+    })),
     factors, tradeOffs: [
       ta ? "பயணம், செலவு, பாட ஆர்வம் ஆகியவற்றை நீங்களே எடைபோடுங்கள்." : "Weigh travel, cost and branch interest yourself.",
       ...additionalTradeOffs,
@@ -1219,6 +1256,7 @@ export function buildCollegeBranchComparison(input: {
   // C05 Historical Admission Comparison (reusing T03 retrieval + incompatible dimension protection)
   let persistedYears: readonly number[] | undefined = inheritedYears;
   let persistedRounds: readonly AllotmentRound[] | undefined = inheritedRounds;
+  let historicalSummaries: { readonly text: string; readonly status: MentorEvidenceStatus }[] | undefined;
   if (isHistorical && uniqueCollegeCodes.length > 0 && (opt1!.branchCode || opt2!.branchCode)) {
     const yearParse = extractRequestedYears(q, repository.getAvailableYears());
     const activeYears = yearParse.explicit
@@ -1238,6 +1276,10 @@ export function buildCollegeBranchComparison(input: {
       );
     }
 
+    const optBuckets: { parts: string[]; hasVerified: boolean; hasHeld: boolean; hasUnavailable: boolean }[] = [
+      { parts: [], hasVerified: false, hasHeld: false, hasUnavailable: false },
+      { parts: [], hasVerified: false, hasHeld: false, hasUnavailable: false },
+    ];
     for (const quota of quotas) {
       const parsedRounds: readonly AllotmentRound[] | "ALL" = extractRequestedRounds(q, quota);
       const rounds: readonly AllotmentRound[] | "ALL" =
@@ -1245,7 +1287,7 @@ export function buildCollegeBranchComparison(input: {
           ? inheritedRounds
           : parsedRounds;
       if (rounds !== "ALL") persistedRounds = rounds;
-      for (const opt of [opt1!, opt2!]) {
+      for (const [optIdx, opt] of [opt1!, opt2!].entries()) {
         if (!opt.collegeCode || !opt.branchCode) continue;
         const govQuery = {
           collegeCodes: [opt.collegeCode],
@@ -1260,7 +1302,57 @@ export function buildCollegeBranchComparison(input: {
         };
         const res = retrieveGovernedHistoricalRecords(govQuery, repository);
         factLines.push(formatGovernedHistoricalReply(res, govQuery));
+        const bucket = optBuckets[optIdx]!;
+        if (res.heldNotices.length > 0) {
+          bucket.hasHeld = true;
+        } else if (res.records.length > 0) {
+          bucket.hasVerified = true;
+          const qTag = quota === "GOVT_SCHOOL_7_5" ? "7.5%" : "";
+          const grouped = new Map<string, string[]>();
+          for (const rec of res.records) {
+            const label = `${rec.year} ${formatRoundTag(rec.round)}${qTag ? ` ${qTag}` : ""}`;
+            const list = grouped.get(label) ?? [];
+            list.push(`${rec.community} ${rec.derivedMinimumMark.toFixed(2)}`);
+            grouped.set(label, list);
+          }
+          for (const [label, vals] of grouped.entries()) {
+            const shownVals = vals.slice(0, 4).join(" · ");
+            const extra = vals.length > 4 ? ` (+${vals.length - 4})` : "";
+            bucket.parts.push(`${label}: ${shownVals}${extra}`);
+          }
+        } else {
+          bucket.hasUnavailable = true;
+        }
       }
+    }
+    if (optBuckets.some((b) => b.hasVerified || b.hasHeld || b.hasUnavailable)) {
+      historicalSummaries = optBuckets.map((b, idx) => {
+        const opt = [opt1!, opt2!][idx]!;
+        if (!opt.collegeCode || !opt.branchCode) {
+          return {
+            text: ta ? "ஆண்டு/சுற்று/பிரிவுடன் ஒப்பிடவும்" : "Compare by year, round and category separately",
+            status: "unknown" as const,
+          };
+        }
+        if (b.hasHeld) {
+          return {
+            text: ta ? "அதிகாரப்பூர்வ மறுஆய்வுக்காக நிறுத்திவைக்கப்பட்டுள்ளது" : "Held for official review",
+            status: "held" as const,
+          };
+        }
+        if (b.hasVerified && b.parts.length > 0) {
+          const shown = b.parts.slice(0, 3).join("; ");
+          const extra = b.parts.length > 3 ? (ta ? ` (+${b.parts.length - 3} மேலும்)` : ` (+${b.parts.length - 3} more)`) : "";
+          return {
+            text: `${shown}${extra}`,
+            status: "verified" as const,
+          };
+        }
+        return {
+          text: ta ? "இந்த வடிகட்டலுக்கு சரிபார்க்கப்பட்ட பதிவு இல்லை" : "No approved observation for this exact filter",
+          status: "unknown" as const,
+        };
+      });
     }
   }
 
@@ -1362,7 +1454,13 @@ export function buildCollegeBranchComparison(input: {
     handled: true,
     kind,
     reply: sections.join("\n\n"),
-    presentation: buildComparisonPresentation(options, language, educationalTradeOffs ? [educationalTradeOffs] : []),
+    presentation: buildComparisonPresentation(
+      options,
+      language,
+      educationalTradeOffs ? [educationalTradeOffs] : [],
+      historicalSummaries,
+      repository,
+    ),
     updatedContext: {
       options,
       kind,

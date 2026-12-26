@@ -643,7 +643,11 @@ test("Release A historical defaults disclose all verified years, result caps, an
   assert.match(result.reply, /2024/);
   assert.match(result.reply, /2025/);
   assert.match(result.reply, /2026/);
-  assert.match(result.reply, /Matching colleges: \d+; shown here: 6\./);
+  assert.match(result.reply, /Matching governed colleges: \d+\./);
+  assert.equal(result.presentation?.kind, "historical_table");
+  if (result.presentation?.kind === "historical_table") {
+    assert.ok((result.presentation.totalColleges ?? 0) > 6, "All governed matching colleges retained without silent 6-college slice");
+  }
   assert.match(result.reply, /No community-specific filter was applied\./);
   assert.deepEqual([...(store.m9Snapshot("release-a-scope")?.m9Search?.historicalContext?.years ?? [])].sort(), [2024, 2025, 2026]);
 });

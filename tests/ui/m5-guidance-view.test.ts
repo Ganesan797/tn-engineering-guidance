@@ -776,6 +776,37 @@ test("M5 Real Browser Layout Verification: Zero horizontal overflow at 320px, 36
       assert.equal(tamilRendered, true, "Tamil historical fixture reaches the rendered presentation");
       assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#mentor-ai-out .mentor-compact-table th')).map(function(th){return th.textContent})`), ["ஆண்டு", "பிரிவு", "சுற்று", "மதிப்பெண்"], "historical headers follow the Tamil UI language");
       assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth&&document.body.scrollWidth<=innerWidth`), true, "Tamil presentation fits 360px viewport");
+
+      // P02-T8: Paginated large historical_table (25 rows across 12 colleges, 0 extra fetches)
+      const largeRows = Array.from({ length: 25 }, (_, i) => ({
+        year: 2025,
+        category: i % 2 === 0 ? "OC" : "BC",
+        round: "R1",
+        value: (195 - i * 0.5).toFixed(2),
+        collegeLabel: `Sample College ${Math.floor(i / 2) + 1} (${2000 + Math.floor(i / 2)})`,
+        programmeLabel: "CSE (CS)",
+      }));
+      const largeHistoryResponse = {
+        status: "ok", reply: "Historical observations.", responseStatus: "DETERMINISTIC", explanationSource: "DETERMINISTIC", provider: "none",
+        presentation: {
+          kind: "historical_table", title: "Historical observations", summary: "12 governed colleges — CSE (CS)",
+          sources: [{ title: "TNEA allotment publication", locator: "Round 1", authority: "Official", cycle: "2025", url: "https://www.tneaonline.org/" }],
+          subjectLabel: "12 governed colleges — CSE (CS)", quotaLabel: "General Academic", yearsLabel: "2025", scopeDisclosure: "Not an admission guarantee",
+          totalRecords: 25, totalColleges: 12, rows: largeRows,
+        },
+      };
+      await sendPageCommand("Runtime.evaluate", { expression: `window.__explainCallCount=0;window.fetch=function(_url,opts){if(_url!=='/api/mentor/explain')return Promise.resolve({ok:true,json:function(){return Promise.resolve({})}});window.__explainCallCount++;var body={};try{body=JSON.parse(opts&&opts.body||'{}')}catch(_){};if(body.m9StateOnly||body.resetTopic)return Promise.resolve({ok:true,json:function(){return Promise.resolve({session:{turnCount:0,preferences:{}}})}});return Promise.resolve({ok:true,json:function(){return Promise.resolve(window.__releaseBFixture)}})};` });
+      await submitFixture(largeHistoryResponse, "Show paginated large history", "12 governed colleges");
+      assert.match(await evaluate(`document.querySelector('#mentor-ai-out .mentor-hist-meta').textContent`), /1–10|1-10/);
+      assert.match(await evaluate(`document.querySelector('#mentor-ai-out .mentor-hist-meta').textContent`), /25/);
+      const callsAfterSubmit = await evaluate(`window.__explainCallCount`);
+      await sendPageCommand("Runtime.evaluate", { expression: `document.querySelectorAll('#mentor-ai-out .mentor-hist-pagination button')[1].click();` });
+      assert.equal(await evaluate(`window.__explainCallCount`), callsAfterSubmit, "Pagination Next must make zero server/LLM calls");
+      assert.match(await evaluate(`document.querySelector('#mentor-ai-out .mentor-hist-meta').textContent`), /11–20|11-20/);
+      await sendPageCommand("Runtime.evaluate", { expression: `document.querySelectorAll('#mentor-ai-out .mentor-hist-pagination button')[2].click();` });
+      assert.equal(await evaluate(`window.__explainCallCount`), callsAfterSubmit, "Show-all toggle must make zero server/LLM calls");
+      assert.match(await evaluate(`document.querySelector('#mentor-ai-out .mentor-hist-meta').textContent`), /25/);
+      assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth&&document.body.scrollWidth<=innerWidth`), true, "Large Tamil paginated table fits 360px viewport");
     } finally {
       if (oldEnabled === undefined) delete process.env.MENTOR_QA_ENABLED; else process.env.MENTOR_QA_ENABLED = oldEnabled;
       if (oldProvider === undefined) delete process.env.MENTOR_QA_PROVIDER; else process.env.MENTOR_QA_PROVIDER = oldProvider;
