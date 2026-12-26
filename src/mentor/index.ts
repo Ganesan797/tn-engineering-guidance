@@ -3692,7 +3692,7 @@ async function explainWithMentorCore(
           interpResolvedDirectReply = language === "ta"
             ? "இந்த வடிகட்டலில் உள்ள கல்லூரி, மாவட்டம் அல்லது பாடப்பிரிவை ஆளுகை செய்யப்பட்ட பதிவுகளுடன் உறுதிப்படுத்த முடியவில்லை. சரியான அதிகாரப்பூர்வ கல்லூரிப் பெயர் அல்லது TNEA குறியீடு, மாவட்டம், பாடப்பிரிவு குறியீடு ஆகியவற்றைத் தெரிவிக்கவும். அடையாளம் உறுதியாகும் வரை வரலாற்றுத் தரவைத் தேடவோ வேறு கல்லூரிகளை மாற்றிக் காட்டவோ மாட்டேன்."
             : "I could not match one of the requested college, district, programme, or admission filters to a governed identity. Please provide the official college name or TNEA code and the programme code. I will not run historical retrieval or substitute other colleges until the requested identity and filters are clear.";
-          interpTelemetry = { ...interpTelemetry, contribution: "CLARIFIED_UNVALIDATED_GOVERNED_IDENTITY" };
+          interpTelemetry = { ...interpTelemetry, contribution: `CLARIFIED_UNVALIDATED_GOVERNED_IDENTITY:${validatedInterp.rejections.join(",")}` };
         }
       }
     } catch (err) {
