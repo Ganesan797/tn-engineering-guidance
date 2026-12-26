@@ -439,6 +439,19 @@ test("P02-T10 closes Biology-without-Maths eligibility, false entity/blocking hi
     assert.ok(hf?.values.every((v) => v.status === "verified" && /7\.5%/.test(v.text)));
   }
 
+  const u09Store = new MentorSessionStore();
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-u09", language: "en", question: "Compare CIT Coimbatore (2007) Regular ECE versus Self-Supporting ECE — what is the difference in fees, syllabus, and 2026 Round 1 OC cutoffs?" },
+    { env, sessionStore: u09Store },
+  );
+  const u10 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-u09", language: "en", question: "Show the same two CIT options under the 7.5% government school quota for 2025." },
+    { env, sessionStore: u09Store },
+  );
+  assert.equal(u10.presentation?.kind, "comparison_factors");
+  assert.match(u10.reply, /2007/);
+  assert.doesNotMatch(u10.reply, /1399|Chennai Institute of Technology/i);
+
   // 6. Tamil choice-list count + backup-first strategy, clean U01 Tamil branch label, and compound U11 Nativity + 7.5%
   const j6t1 = await explainWithMentorAsync(
     { m9Mode: true, sessionId: "t10-j6", language: "ta", question: "என்னுடைய choice list-ல் எத்தனை options சேர்க்கலாம்? Backup college first போடலாமா?" },

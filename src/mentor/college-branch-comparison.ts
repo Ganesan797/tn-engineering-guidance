@@ -771,10 +771,17 @@ export function buildCollegeBranchComparison(input: {
 
   // Ambiguous college check (e.g., bare "CIT" or bare "PSG" without city/code),
   // unless the active comparison context already uniquely identifies one of the candidates.
+  const hasAmbiguousMention = hasAmbiguousM9CollegeMention(q);
   const ambiguousResolvedByPrior =
+    hasAmbiguousMention &&
     priorCollegeCodes.size > 0 &&
     detectM9NamedCollegeCodes(q).filter((c) => priorCollegeCodes.has(c)).length === 1;
-  if (hasAmbiguousM9CollegeMention(q) && !ambiguousResolvedByPrior && (hasComparisonIntent(q) || isFollowUpSwap)) {
+  if (ambiguousResolvedByPrior) {
+    const filtered = allNamedColleges.filter((c) => priorCollegeCodes.has(c));
+    allNamedColleges.length = 0;
+    allNamedColleges.push(...filtered);
+  }
+  if (hasAmbiguousMention && !ambiguousResolvedByPrior && (hasComparisonIntent(q) || isFollowUpSwap)) {
     const namedCodes = detectM9NamedCollegeCodes(q);
     const clarification = buildM9CollegeClarification(q, namedCodes, language);
     if (clarification) {
