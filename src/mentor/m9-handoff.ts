@@ -1147,7 +1147,7 @@ export function buildM9CutoffHandoffReply(
     }
     const asksMultiYearOrRoundOrVariant =
       yearParse.explicit ||
-      (signal.cutoff === null && /\b(?:historical|history|allotment|observation|observations|records?|all\s+cutoffs?|cut[- ]?offs?)\b|வரலாற்று|முந்தைய|ஒதுக்கீட்டு|கட்-?ஆஃப்/i.test(trimmedQ)) ||
+      (signal.cutoff === null && /\b(?:historical|history|allotment|observation|observations|records?|all\s+cutoffs?|all\s+years?)\b|வரலாற்று|முந்தைய|ஒதுக்கீட்டு/i.test(trimmedQ)) ||
       /\b(?:round\s*[123]|r[123]|all\s+rounds?|trend|self[\s-]*supporting|\(ss\)|\bCM\b|\bEM\b)\b|மாற்றம்|2024|2025|2026|2027|சுற்று/i.test(trimmedQ);
 
     if (hasExplicitFutureOnly || hasHeldCollege || (namedColleges.length > 0 && asksMultiYearOrRoundOrVariant)) {

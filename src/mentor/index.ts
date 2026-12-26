@@ -3334,9 +3334,18 @@ async function explainWithMentorCore(
         includeReset: temporaryConversation.turnCount >= 1,
         extraActions:
           responseStatus === "FALLBACK"
-            ? []
+            ? (activeAnswerPolicy === "UNKNOWN_VERIFICATION_REQUIRED" && !interpResolvedAsClarification
+                ? extraM9Actions.filter((a) => a.actionKind === "OPEN_COLLEGE")
+                : [])
             : responseStatus === "CLARIFICATION_REQUIRED"
-              ? [...interpComparisonActions]
+              ? (
+                  interpTelemetry.contribution === "ROUTED_UNRESOLVED_INSTITUTION_CLARIFICATION" ||
+                  interpTelemetry.contribution === "ROUTED_ENTITY_CLARIFICATION" ||
+                  interpTelemetry.contribution === "CLARIFIED_UNVALIDATED_GOVERNED_IDENTITY" ||
+                  interpTelemetry.contribution === "ROUTED_PRIVACY_REENTRY_CLARIFICATION"
+                    ? [...interpComparisonActions]
+                    : [...extraM9Actions.filter((a) => a.actionKind !== "REQUEST_FILTER_VIEW"), ...interpComparisonActions]
+                )
               : [...extraM9Actions, ...interpComparisonActions],
       }).filter((action) =>
         (!isEducationalTradeoffQuestion && responseStatus !== "FALLBACK" && responseStatus !== "CLARIFICATION_REQUIRED") ||
