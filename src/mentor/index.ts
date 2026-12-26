@@ -3293,6 +3293,17 @@ async function explainWithMentorCore(
     );
     sessionStore.saveTurn(request.sessionId, nextConv);
 
+    const isTrueFallback =
+      responseStatus === "FALLBACK" &&
+      !(explanationSource === "DETERMINISTIC" &&
+        (activeAnswerPolicy === "GOVERNED_DETERMINISTIC" || activeAnswerPolicy === "UNKNOWN_VERIFICATION_REQUIRED"));
+    const isUnresolvedClarification =
+      responseStatus === "CLARIFICATION_REQUIRED" &&
+      (interpTelemetry.contribution === "ROUTED_UNRESOLVED_INSTITUTION_CLARIFICATION" ||
+        interpTelemetry.contribution === "ROUTED_ENTITY_CLARIFICATION" ||
+        interpTelemetry.contribution === "CLARIFIED_UNVALIDATED_GOVERNED_IDENTITY" ||
+        interpTelemetry.contribution === "ROUTED_PRIVACY_REENTRY_CLARIFICATION");
+
     const res: MentorResponse = {
       status: "ok",
       responseStatus,
@@ -3318,7 +3329,7 @@ async function explainWithMentorCore(
       disclosure,
       provenance,
       reply,
-      ...(responseStatus === "FALLBACK" ||
+      ...(isTrueFallback ||
         (responseStatus === "CLARIFICATION_REQUIRED" && !interpResolvedAsComparison)
         ? {}
         : interpPresentation
@@ -3329,29 +3340,24 @@ async function explainWithMentorCore(
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
-        includeOfficialGuidance: responseStatus === "FALLBACK",
-        includeShortlist: responseStatus !== "FALLBACK" && responseStatus !== "CLARIFICATION_REQUIRED" && governedWorkspace.shortlistIdsInOrder.length > 0,
+        includeOfficialGuidance: isTrueFallback,
+        includeShortlist: !isTrueFallback && responseStatus !== "CLARIFICATION_REQUIRED" && governedWorkspace.shortlistIdsInOrder.length > 0,
         includeReset: temporaryConversation.turnCount >= 1,
         extraActions:
-          responseStatus === "FALLBACK"
-            ? (activeAnswerPolicy === "UNKNOWN_VERIFICATION_REQUIRED" && !interpResolvedAsClarification
-                ? extraM9Actions.filter((a) => a.actionKind === "OPEN_COLLEGE")
-                : [])
+          isTrueFallback
+            ? []
             : responseStatus === "CLARIFICATION_REQUIRED"
               ? (
-                  interpTelemetry.contribution === "ROUTED_UNRESOLVED_INSTITUTION_CLARIFICATION" ||
-                  interpTelemetry.contribution === "ROUTED_ENTITY_CLARIFICATION" ||
-                  interpTelemetry.contribution === "CLARIFIED_UNVALIDATED_GOVERNED_IDENTITY" ||
-                  interpTelemetry.contribution === "ROUTED_PRIVACY_REENTRY_CLARIFICATION"
+                  isUnresolvedClarification
                     ? [...interpComparisonActions]
                     : [...extraM9Actions.filter((a) => a.actionKind !== "REQUEST_FILTER_VIEW"), ...interpComparisonActions]
                 )
               : [...extraM9Actions, ...interpComparisonActions],
       }).filter((action) =>
-        (!isEducationalTradeoffQuestion && responseStatus !== "FALLBACK" && responseStatus !== "CLARIFICATION_REQUIRED") ||
+        (!isEducationalTradeoffQuestion && !isTrueFallback && responseStatus !== "CLARIFICATION_REQUIRED") ||
         action.actionKind !== "REQUEST_FILTER_VIEW"
       ),
-      ...(request.m9Mode && m9Handoff && responseStatus !== "FALLBACK"
+      ...(request.m9Mode && m9Handoff && !isTrueFallback
         ? {
             suggestedFollowUps: buildContextualFollowUps({
               signal: m9Handoff,
