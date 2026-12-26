@@ -2982,24 +2982,45 @@ async function explainWithMentorCore(
           s.primaryIntent === "PRIVACY_SENSITIVE_REENTRY_REQUIRED" &&
           !hasLocalSensitiveReentry &&
           hasLocalCategoryOrComparisonData;
+        const activeComparisonOptsCount = temporaryConversation.m9Search?.comparisonContext?.options?.length ?? 0;
+        const hasPredictionOrRankingAsk =
+          /\b(?:predict|expected|likely|chance|probability|guarantee|safe\s+college|dream\s+college|which\s+(?:college|seat)\s+will\s+i\s+get|best\s+college|rank\s+colleges?)\b|உறுதியாக\s*கிடைக்குமா|சிறந்த\s*கல்லூரி/i.test(
+            rawQuestionForScope
+          );
+        const spuriousBlockedHistoricalSwitch =
+          s.primaryIntent === "OUT_OF_SCOPE_OR_BLOCKED" &&
+          routed.blockedReason !== "PROHIBITED_ACTION" &&
+          !hasPredictionOrRankingAsk &&
+          activeComparisonOptsCount >= 2 &&
+          (Boolean(s.publicFilters.quota) ||
+            (s.publicFilters.years?.length ?? 0) > 0 ||
+            s.requestedEntities.branchCodes.length > 0 ||
+            /\b(?:7\.?5%|quota|round\s*[123]|202[4-6])\b/i.test(rawQuestionForScope));
         const effectivePrimaryIntent = spuriousPrivacyReentry
-          ? ((temporaryConversation.m9Search?.comparisonContext?.options?.length ?? 0) >= 2 ||
+          ? ((activeComparisonOptsCount >= 2 ||
              s.requestedEntities.branchCodes.length > 0 ||
-             Boolean(m9Handoff?.community)
+             Boolean(m9Handoff?.community))
               ? "HISTORICAL_ADMISSION_QUERY" as const
               : "COLLEGE_OR_BRANCH_COMPARISON" as const)
-          : s.primaryIntent;
+          : spuriousBlockedHistoricalSwitch
+            ? "HISTORICAL_ADMISSION_QUERY" as const
+            : s.primaryIntent;
         interpValidatedIntent = effectivePrimaryIntent;
         const effectiveContextReference =
-          spuriousPrivacyReentry && priorPublicContext ? "FOLLOW_UP_MODIFICATION" as const : s.contextReference;
+          (spuriousPrivacyReentry || spuriousBlockedHistoricalSwitch) && priorPublicContext
+            ? "FOLLOW_UP_MODIFICATION" as const
+            : s.contextReference;
         const effectiveScope =
           spuriousPrivacyReentry &&
-          (temporaryConversation.m9Search?.comparisonContext?.options?.length ?? 0) >= 2 &&
+          activeComparisonOptsCount >= 2 &&
           s.comparisonContextScope === "UNSPECIFIED"
             ? (/\b(?:both|all)\b|இரண்டிலும்|இரண்டு\s*(?:கல்லூரி|விருப்பம்)/i.test(rawQuestionForScope)
                 ? "ALL_ACTIVE_OPTIONS" as const
                 : s.comparisonContextScope)
-            : s.comparisonContextScope;
+            : spuriousBlockedHistoricalSwitch &&
+                (s.comparisonContextScope === "NEW_TASK" || s.comparisonContextScope === "UNSPECIFIED")
+              ? "ALL_ACTIVE_OPTIONS" as const
+              : s.comparisonContextScope;
         const sameCollegeHistoricalFollowUp =
           effectivePrimaryIntent === "HISTORICAL_ADMISSION_QUERY" &&
           priorPublicContext?.activeTask === "historical_lookup" &&

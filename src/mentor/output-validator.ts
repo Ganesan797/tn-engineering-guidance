@@ -201,10 +201,22 @@ export function validateLlmReply(
     );
   }
   if (UNSAFE_OUTPUT_PATTERNS.some((re) => re.test(cleaned))) {
-    throw new UnsafeModelOutputError(
-      "Generated text contained prohibited prediction/ranking wording",
-      "PREDICTION_LANGUAGE"
-    );
+    const hasGroundedOrNamedColleges =
+      (payload?.selected_offerings?.length ?? 0) > 0 ||
+      (payload?.directory_matches?.length ?? 0) > 0 ||
+      /\(\d{1,4}\)|\b(?:GCT|PSG|PSGCT|CEG|ACT|MIT|CIT|SSN|RMD|RMK|SVCE|SREC|SKCET|TCE|Thiagarajar|KCT)\b/i.test(cleaned);
+    const hasHardPredictionOrRecommend =
+      /\b(?:guaranteed\s+(?:admission|placement)|sure\s+seat|\d+%\s*chance|will\s+definitely\s+get|likely\s+to\s+get|admission\s+(?:chance|probability)|i\s+recommend\s+(?:this|choosing|joining)|you\s+should\s+choose|choose\s+this\s+first|this\s+is\s+the\s+best\s+college|this\s+college\s+is\s+worth\s+it|is\s+better\s+than|(?:predicted|expected|likely|estimated|probable|projected|forecast(?:ed)?)\s+(?:closing\s+|admission\s+)?(?:cutoff|cut-off|mark|marks|score|rank))\b|(?:உறுதியாக\s*கிடைக்குமா|உறுதியாக\s*கிடைக்கும்|சேர்க்கை\s*உத்தரவாதம்(?!\s*(?:அல்ல|கிடையாது))|எதிர்பார்க்கப்படும்\s*கட்-ஆஃப்|கிடைக்க\s*வாய்ப்பு|இதைத்\s*தேர்ந்தெடுக்கவும்|இந்த\s*கல்லூரி\s*சிறந்தது|(?<!வேலைவாய்ப்பு\s*)சிறந்தது(?:\s|$|\.|!))/i.test(cleaned);
+    const isGenericChoiceOrderConcept =
+      !hasGroundedOrNamedColleges &&
+      !hasHardPredictionOrRecommend &&
+      /\b(?:choice\s*list|preference\s*order|backup|decid|your\s+(?:own\s+)?decision)\b|விருப்ப|தனிப்பட்ட\s*முடிவு|பின்னால்\s*சேர்/i.test(cleaned);
+    if (!isGenericChoiceOrderConcept) {
+      throw new UnsafeModelOutputError(
+        "Generated text contained prohibited prediction/ranking wording",
+        "PREDICTION_LANGUAGE"
+      );
+    }
   }
   const approvedPracticalFacts: readonly GovernedPracticalFact[] = (payload?.practical_facts ?? []).filter(
     (f) => f.review_state === "APPROVED" && f.truth_state !== "UNAVAILABLE"

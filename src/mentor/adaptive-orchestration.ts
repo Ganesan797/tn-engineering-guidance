@@ -581,8 +581,9 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     for (const c of reqEnt.collegeCodes) {
       const rawIdentity = String(c).trim();
       const canonical = rawIdentity.toUpperCase();
-      if (COHORT_300_METADATA[canonical]) {
-        collegeCodes.push(canonical);
+      const numericNormalized = /^\d{1,4}$/.test(canonical) ? String(parseInt(canonical, 10)) : canonical;
+      if (COHORT_300_METADATA[canonical] || COHORT_300_METADATA[numericNormalized]) {
+        collegeCodes.push(COHORT_300_METADATA[canonical] ? canonical : numericNormalized);
         continue;
       }
       const matches = [...new Set([
@@ -801,7 +802,7 @@ export function createGeminiAdaptiveInterpreter(options: {
       const sys = [
         "You are a bounded Tamil Nadu student-guidance request interpreter. Return ONLY one JSON object matching the complete StudentRequestInterpretation schema; include every required field and use only its declared enum values.",
         "Set activeTrack to tnea for TNEA admission, college, cutoff, historical, eligibility, or counselling work; set tn_awareness for broad post-Class-12 pathway orientation beyond TNEA. Set learnerStage to zero_knowledge for beginner/open orientation, exploring for learning alternatives, or deciding for a student actively comparing admission choices. Do not force a broad post-12th question into engineering or TNEA.",
-        "Distinguish eligibility rules from admission prediction: questions asking whether a Class 12 subject group (such as Biology without Mathematics), school type (government vs aided), or nativity/certificate condition meets TNEA rules are OFFICIAL_PROCEDURE_OR_ELIGIBILITY (or LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS if also asking for non-engineering paths), NEVER OUT_OF_SCOPE_OR_BLOCKED. Use OUT_OF_SCOPE_OR_BLOCKED only when the student asks to predict or guarantee admission/seat chances, recommend safe/dream/best colleges, or rank institutions.",
+        "Distinguish eligibility rules and historical quota lookups from admission prediction: questions asking whether a Class 12 subject group (such as Biology without Mathematics), school type (government vs aided), or nativity/certificate condition meets TNEA rules are OFFICIAL_PROCEDURE_OR_ELIGIBILITY (or LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS if also asking for non-engineering paths), and requests to view or compare options or past cutoffs under a quota or year (e.g., 7.5% government school quota, 2024-2026) are HISTORICAL_ADMISSION_QUERY — NEVER OUT_OF_SCOPE_OR_BLOCKED. Use OUT_OF_SCOPE_OR_BLOCKED only when the student asks to predict or guarantee admission/seat chances, recommend safe/dream/best colleges, or rank institutions.",
         "When a student asks a compound question (such as what subjects/careers a branch covers AND whether a specific college offers it, or asks for multiple dimensions), capture every requested dimension in secondaryIntents and requiredEvidenceTypes (e.g., BRANCH_CAREER_PROFILE + INSTITUTIONAL_PROFILE).",
         "When a student names multiple districts (e.g., Thanjavur or Tiruchirappalli), list every requested district in publicFilters.districts without dropping any. When Self-Supporting (SS) or Regular is requested alongside a discipline, include the base or exact programme code in branchCodes.",
         "Never invent facts, eligibility decisions, or admission predictions. NEVER output cutoff, marks, rank, or community keys.",
