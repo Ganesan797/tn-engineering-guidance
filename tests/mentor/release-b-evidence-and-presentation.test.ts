@@ -764,4 +764,26 @@ test("P02-T10B Phase 4 remediation: cross-branch Reg/SS, Stage-1 transient retry
     () => validateLlmReply("Government College of Engineering (Autonomous), Bargur (2603) is an autonomous college.", bargainPayload),
     (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS",
   );
+
+  // 5. Leading-zero TNEA college code ("0001") and variant modifier token ("SS") in branchCodes sanitize cleanly
+  const { scrubSensitiveInputsForLlm, validateAndSanitizeInterpretation } = await import("../../src/mentor/adaptive-orchestration.ts");
+  assert.equal(scrubSensitiveInputsForLlm("My TNEA cutoff might be around 135.").scrubbedText, "My TNEA [REDACTED_CUTOFF].");
+  const normInterp = validateAndSanitizeInterpretation({
+    activeTrack: "tnea",
+    learnerStage: "deciding",
+    primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+    secondaryIntents: [],
+    requestedEntities: { collegeCodes: ["0001"], ambiguousCollegeAliases: [], branchCodes: ["CS", "SS", "EC"] },
+    publicFilters: {},
+    contextReference: "NONE",
+    comparisonContextScope: "NAMED_ACTIVE_OPTIONS",
+    topicTransition: "NEW_TOPIC",
+    clarificationRequirement: { needed: false },
+    requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+    responseComplexity: "COMPLEX_TRADEOFF",
+    recommendedResponseMode: "DIRECT_VERIFIED",
+  }, "Compare CEG (1) Regular CSE vs Self-Supporting ECE");
+  assert.equal(normInterp.valid, true);
+  assert.deepEqual(normInterp.sanitized.requestedEntities.collegeCodes, ["1"]);
+  assert.deepEqual(normInterp.sanitized.requestedEntities.branchCodes, ["CS", "EC"]);
 });

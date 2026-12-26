@@ -484,11 +484,11 @@ export function scrubSensitiveInputsForLlm(text: string): {
   let hadSensitive = false;
   const patterns: readonly [RegExp, string][] = [
     [
-      /\b(?:cutoff|cut-off|mark|marks|கட்-?ஆஃப்|மதிப்பெண்)\s*(?:is|=|:|-)?\s*(?:1\d{2}|[789]\d)(?:\.\d{1,2})?\b/gi,
+      /\b(?:cutoff|cut-off|mark|marks|score|கட்-?ஆஃப்|மதிப்பெண்)\s*(?:(?:is|might\s+be|may\s+be|around|about|near|roughly|approx(?:imately)?|=|:|-)\s*)*(?:200(?:\.0{1,2})?|1\d{2}(?:\.\d{1,2})?|[789]\d(?:\.\d{1,2})?)\b/gi,
       "[REDACTED_CUTOFF]",
     ],
     [
-      /\b(?:1\d{2}|[789]\d)(?:\.\d{1,2})?\s*(?:cutoff|cut-off|marks?|கட்-?ஆஃப்|மதிப்பெண்)\b/gi,
+      /\b(?:200(?:\.0{1,2})?|1\d{2}(?:\.\d{1,2})?|[789]\d(?:\.\d{1,2})?)\s*(?:cutoff|cut-off|marks?|score|கட்-?ஆஃப்|மதிப்பெண்)\b/gi,
       "[REDACTED_CUTOFF]",
     ],
     [/\b(?:OC|BC|BCM|MBC|SC|SCA|ST)\b/g, "[REDACTED_COMMUNITY]"],
@@ -633,9 +633,12 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     ...(Array.isArray(reqEnt.branchCodes) ? reqEnt.branchCodes : []),
     ...(Array.isArray(pf.branchCodes) ? pf.branchCodes : []),
   ];
+  const VARIANT_MODIFIER_TOKEN_RE = /^(?:SS|SELF[\s_-]*SUPPORTING|REG|REGULAR|AIDED)$/i;
   const branchCodes: string[] = [];
   for (const rawBranch of rawBranchValues) {
     const value = String(rawBranch).trim();
+    if (!value) continue;
+    if (VARIANT_MODIFIER_TOKEN_RE.test(value)) continue;
     const canonical = value.toUpperCase();
     if (GOVERNED_PROGRAMME_CODES.has(canonical)) {
       branchCodes.push(canonical);
