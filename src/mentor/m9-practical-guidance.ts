@@ -132,11 +132,24 @@ export function buildM9PracticalGuidance(input: M9PracticalGuidanceInput): M9Pra
       ? (ta ? `பணி/மேற்படிப்பு: ${careerProfile.careerPathways.ta} · ${careerProfile.higherStudies.ta}` : `Pathways/higher study: ${careerProfile.careerPathways.en} · ${careerProfile.higherStudies.en}`)
       : cleanCompareSnippet,
   ].filter(Boolean).join(" ");
+  const multiBranchSummaries = input.branchOverviews.length >= 2 && (STUDY_QUESTION.test(q) || PLACEMENT_REPORT_QUESTION.test(q))
+    ? input.branchOverviews.slice(0, 3).map((ov) => {
+        const label = formatM9BranchLabel(ov.code, input.language);
+        const ovLines = ov.overview.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+        const currLine = ovLines.find((line) => /\bcurriculum\s+(?:lists|includes)\b|Typical subjects:|மேற்கோள்.*பாடத்திட்டத்தில்|பாடத்திட்டத்தில்.*(?:உள்ளன|உள்ளது)|பாடங்கள்:/i.test(line));
+        const firstSent = extractCleanSentence(ov.overview, 150);
+        return `• ${label}: ${currLine ?? firstSent}`;
+      }).join("\n")
+    : null;
   const studyGuidance = STUDY_QUESTION.test(q) && overview && reviewedCurriculumLine
     ? ta
       ? `பொதுப் பாடப்பிரிவு கற்றல் (இந்தக் கல்லூரியின் சரிபார்க்கப்பட்ட பாடத்திட்டம் அல்ல): ${reviewedCurriculumLine}${extraStudyAngles ? ` ${extraStudyAngles}` : ""}\nசரியான செமஸ்டர் பாடங்கள் மற்றும் ஆய்வக அணுகலைக் கல்லூரியின் நடப்பு அதிகாரப்பூர்வப் பாடத்திட்டத்தில் சரிபார்க்கவும்.`
       : `General branch learning (reviewed curriculum summary, not verified as this college’s syllabus): ${reviewedCurriculumLine}${extraStudyAngles ? ` ${extraStudyAngles}` : ""}\nCheck the college’s current official syllabus for exact semester subjects and lab access.`
-    : null;
+    : multiBranchSummaries
+      ? ta
+        ? `பொதுப் பாடப்பிரிவு கற்றல் (பொது வழிகாட்டல்; கல்லூரி பாடத்திட்டம் அல்ல):\n${multiBranchSummaries}`
+        : `General branch learning (reviewed summaries, not college-specific syllabi):\n${multiBranchSummaries}`
+      : null;
 
   let replyParts = [verified];
   if (studyGuidance) replyParts.push(studyGuidance);

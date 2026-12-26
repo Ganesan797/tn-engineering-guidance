@@ -73,6 +73,7 @@ export interface MentorComparisonContext {
 export interface MentorHistoricalContext {
   readonly collegeCodes?: readonly string[];
   readonly district?: string;
+  readonly districts?: readonly string[];
   readonly institutionType?: string;
   readonly branch?: string;
   readonly quota?: "GENERAL_ACADEMIC" | "GOVT_SCHOOL_7_5";

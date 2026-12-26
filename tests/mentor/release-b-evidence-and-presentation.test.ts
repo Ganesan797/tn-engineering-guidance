@@ -492,3 +492,121 @@ test("P02-T10 closes Biology-without-Maths eligibility, false entity/blocking hi
   assert.doesNotMatch(fb429.reply, /Civil Engineering studies buildings|bridge or water system/i);
   assert.match(fb429.reply, /temporarily unavailable|try again/i);
 });
+
+test("P02-T10B generalizes multi-district historical scope, dataset-driven SS variants, compound branch+college synthesis, and LLM-first audit telemetry", async () => {
+  // 1. Dataset-driven Regular vs Self-Supporting cross-branch comparison & 7.5% continuity
+  const ssStore = new MentorSessionStore();
+  const mitCmp = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "t10b-mit-au-im",
+      language: "en",
+      question: "Compare MIT Chromepet (4) Regular Automobile Engineering vs Self-Supporting IT — what is the difference in what we learn and 2025 Round 1 OC cutoffs?",
+    },
+    { env, sessionStore: ssStore },
+  );
+  assert.equal(mitCmp.presentation?.kind, "comparison_factors");
+  assert.match(mitCmp.reply, /AUTOMOBILE ENGINEERING \(AU\)/);
+  assert.match(mitCmp.reply, /INFORMATION TECHNOLOGY \(SS\) \(IM\)/);
+  assert.doesNotMatch(mitCmp.reply, /IT \(not listed in governed offerings\)/i);
+  assert.deepEqual(ssStore.m9Snapshot("t10b-mit-au-im")?.m9Search?.comparisonContext?.options.map((o) => o.branchCode), ["AU", "IM"]);
+
+  const mitFollowUp = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "t10b-mit-au-im",
+      language: "en",
+      question: "Show the same two MIT options under the 7.5% government school quota for 2025.",
+    },
+    { env, sessionStore: ssStore },
+  );
+  assert.equal(mitFollowUp.presentation?.kind, "comparison_factors");
+  assert.match(mitFollowUp.reply, /\(AU\)/);
+  assert.match(mitFollowUp.reply, /\(IM\)/);
+  assert.match(mitFollowUp.reply, /7\.5%/);
+
+  // 2. Multi-district historical scope preserves ALL requested districts via Stage 1 adaptive plan
+  const multiDistRes = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "t10b-multi-district",
+      language: "ta",
+      question: "தஞ்சாவூர் அல்லது திருச்சி மாவட்ட அரசு பொறியியல் கல்லூரிகளில் 2025 CSE முந்தைய ஒதுக்கீட்டுப் பதிவுகளைக் காட்டுங்கள்",
+    },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: interpreterFor(() => ({
+        activeTrack: "tnea",
+        learnerStage: "deciding",
+        primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+        secondaryIntents: [],
+        requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["CS"] },
+        publicFilters: {
+          districts: ["Thanjavur", "Tiruchirappalli"],
+          institutionType: "GOVERNMENT",
+          branchCodes: ["CS"],
+          years: [2025],
+          quota: "GENERAL_ACADEMIC",
+        },
+        contextReference: "NONE",
+        topicTransition: "CONTINUE",
+        clarificationRequirement: { needed: false },
+        requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+        responseComplexity: "MODERATE",
+        recommendedResponseMode: "DIRECT_VERIFIED",
+      })),
+    },
+  );
+  assert.equal(multiDistRes.adaptiveTelemetry?.interpretation.invoked, true);
+  assert.equal(multiDistRes.adaptiveTelemetry?.validatedIntent, "HISTORICAL_ADMISSION_QUERY");
+  assert.deepEqual(multiDistRes.adaptiveTelemetry?.selectedTools, ["governed_historical_retrieval"]);
+  assert.equal(multiDistRes.adaptiveTelemetry?.legacyOverrideDetected, false);
+  assert.equal(multiDistRes.presentation?.kind, "historical_table");
+  assert.match(multiDistRes.reply, /Thanjavur, Tiruchirappalli/);
+  assert.match(multiDistRes.reply, /3464|3465|3011/);
+
+  // 3. Compound branch + college availability passes BOTH discipline equivalence (FD -> FS) AND multi-branch overviews to grounded synthesis
+  let capturedCompoundPayload: Record<string, unknown> | null = null;
+  const compoundRes = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "t10b-compound-act",
+      language: "ta",
+      question: "Food Technology அல்லது Agricultural Engineering எடுத்தால் என்ன படிப்போம், வேலைவாய்ப்புகள் எப்படி இருக்கும், இது AC Tech (2)-யில் உள்ளதா?",
+    },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: interpreterFor(() => ({
+        activeTrack: "tnea",
+        learnerStage: "exploring",
+        primaryIntent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
+        secondaryIntents: ["COLLEGE_OR_BRANCH_COMPARISON"],
+        requestedEntities: { collegeCodes: ["2"], ambiguousCollegeAliases: [], branchCodes: ["FD", "AG"] },
+        publicFilters: {},
+        contextReference: "NONE",
+        topicTransition: "CONTINUE",
+        clarificationRequirement: { needed: false },
+        requiredEvidenceTypes: ["BRANCH_CAREER_PROFILE", "INSTITUTIONAL_PROFILE"],
+        responseComplexity: "COMPLEX_TRADEOFF",
+        recommendedResponseMode: "GROUNDED_EXPLANATION",
+      })),
+      explanationProvider: {
+        name: "mock",
+        async explain({ payload }) {
+          capturedCompoundPayload = payload as unknown as Record<string, unknown>;
+          return {
+            reply: "Food Technology (FD) உணவு பதப்படுத்துதல் மற்றும் தரக் கட்டுப்பாடு பற்றியது; Agricultural Engineering (AG) வேளாண் இயந்திரங்கள் மற்றும் நீர்ப்பாசனம் சார்ந்தது. AC Tech (2)-யில் FS (FOOD TECHNOLOGY SS) உள்ளது; AG பட்டியலில் இல்லை.",
+          };
+        },
+      },
+    },
+  );
+  assert.equal(compoundRes.adaptiveTelemetry?.interpretation.invoked, true);
+  assert.equal(compoundRes.adaptiveTelemetry?.generation.invoked, true);
+  const dirs = (capturedCompoundPayload?.directory_matches ?? []) as Array<{ college_code: string; matching_branches: string[] }>;
+  const branches = (capturedCompoundPayload?.branch_overviews ?? []) as Array<{ code: string }>;
+  assert.equal(dirs.some((d) => d.college_code === "2" && d.matching_branches.includes("FS")), true);
+  assert.equal(branches.some((b) => b.code === "FD") && branches.some((b) => b.code === "AG"), true);
+});

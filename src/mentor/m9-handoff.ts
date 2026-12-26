@@ -11,7 +11,9 @@ import {
   extractExplicitVariantProgrammeCodes,
   extractRequestedRounds,
   extractRequestedYears,
+  findOfferingsForDiscipline,
   formatGovernedHistoricalReply,
+  normalizeBaseProgrammeName,
   retrieveGovernedHistoricalRecords,
 } from "./governed-admission-retrieval.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
@@ -1646,15 +1648,25 @@ export function buildM9DirectoryGrounding(input: {
       if (nonHeldOffered.length === 0) continue;
       // Keep every explicitly requested governed institution visible in a
       // comparison, even when its catalogue does not list the requested branch.
-      if (signal.branch && !nonHeldOffered.includes(signal.branch) && !explicitlyNamedColleges.includes(collegeCode)) continue;
+      const requestedBranches = [...new Set([
+        ...(signal.branch ? [signal.branch] : []),
+        ...detectM9EducationalBranchCodes(question),
+      ])];
+      const matchedForCollege = requestedBranches.flatMap((reqBranch) =>
+        findOfferingsForDiscipline(collegeCode, reqBranch, repository)
+          .offerings.map((o) => o.programmeCode.toUpperCase())
+          .filter((b) => !repository.isOfferingHeld(collegeCode, b))
+      );
+      const uniqueMatched = [...new Set(matchedForCollege)];
+      if (signal.branch && uniqueMatched.length === 0 && !explicitlyNamedColleges.includes(collegeCode)) continue;
 
       candidates.push({
         college_code: meta.code,
         college_name: meta.name,
         district: meta.district,
         institution_type: metaType,
-        matching_branches: signal.branch
-          ? nonHeldOffered.includes(signal.branch) ? [signal.branch] : []
+        matching_branches: requestedBranches.length > 0
+          ? uniqueMatched
           : nonHeldOffered.slice(0, 5),
       });
     }
@@ -1708,9 +1720,22 @@ export function buildM9DirectoryGrounding(input: {
   }
 
   const branchOverviews: M9ApprovedBranchOverview[] = [];
+  const seenProfileIds = new Set<string>();
   for (const code of [...branchCodesToInclude].slice(0, 3)) {
-    const profile = RELEASED_BRANCH_MAP.get(code.toUpperCase());
-    if (!profile) continue;
+    const upper = code.toUpperCase();
+    let profile = RELEASED_BRANCH_MAP.get(upper);
+    if (!profile) {
+      const off = repository.getAllGovernedOfferings().find((o) => o.programmeCode.toUpperCase() === upper);
+      if (off) {
+        const baseName = normalizeBaseProgrammeName(off.programmeName);
+        const equiv = repository
+          .getAllGovernedOfferings()
+          .find((o) => normalizeBaseProgrammeName(o.programmeName) === baseName && RELEASED_BRANCH_MAP.has(o.programmeCode.toUpperCase()));
+        if (equiv) profile = RELEASED_BRANCH_MAP.get(equiv.programmeCode.toUpperCase());
+      }
+    }
+    if (!profile || seenProfileIds.has(profile.id)) continue;
+    seenProfileIds.add(profile.id);
     const rawCopy = language === "ta" ? profile.copy.ta : profile.copy.en;
     const lines = rawCopy.split("\n").map((l) => l.trim()).filter(Boolean);
     branchOverviews.push({

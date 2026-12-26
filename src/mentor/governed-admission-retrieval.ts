@@ -178,6 +178,74 @@ export function formatProgrammeVariantTag(
   return ` [${parts.join(" · ")}]`;
 }
 
+/** Normalize programme display names to base discipline names without funding/medium/format suffixes. */
+export function normalizeBaseProgrammeName(programmeName: string): string {
+  return programmeName
+    .replace(/\s*\((?:SS|SELF[\s-]*SUPPORTING|TAMIL(?:\s+MEDIUM)?|INTEGRATED\s+5\s+YEARS?|SANDWICH)\)\s*/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
+}
+
+/**
+ * Data-driven resolver: returns all governed offerings at `collegeCode` matching
+ * either the exact TNEA code OR the same base discipline with a governed variant
+ * (e.g., querying "IT" at CEG/MIT discovers `IM` = INFORMATION TECHNOLOGY (SS),
+ * querying "FD" at AC Tech discovers `FS` = FOOD TECHNOLOGY (SS)).
+ */
+export function findOfferingsForDiscipline(
+  collegeCode: string,
+  requestedCode: string,
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS
+) {
+  const codeUpper = requestedCode.toUpperCase();
+  const allOfferings = repository.getAllGovernedOfferings();
+  const collegeOfferings = allOfferings.filter((o) => o.collegeCode === collegeCode);
+  const exact = collegeOfferings.filter((o) => o.programmeCode.toUpperCase() === codeUpper);
+  const baseNames = new Set(
+    allOfferings
+      .filter((o) => o.programmeCode.toUpperCase() === codeUpper)
+      .map((o) => normalizeBaseProgrammeName(o.programmeName))
+  );
+  const matched =
+    baseNames.size > 0
+      ? collegeOfferings.filter(
+          (o) =>
+            o.programmeCode.toUpperCase() === codeUpper ||
+            baseNames.has(normalizeBaseProgrammeName(o.programmeName))
+        )
+      : exact;
+  return {
+    hasExactRegular: exact.some((o) => !/\((?:SS|SELF[\s-]*SUPPORTING)\)/i.test(o.programmeName)),
+    offerings: matched.sort((a, b) => a.programmeCode.localeCompare(b.programmeCode)),
+  };
+}
+
+/**
+ * Resolves a requested discipline code + variant qualifier (Regular/Aided vs Self-Supporting)
+ * against a college's governed offerings from the repository (dataset-driven across all 300 colleges).
+ */
+export function resolveProgrammeVariantForCollege(
+  contextText: string,
+  collegeCode: string,
+  branchCode: string,
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS
+): string {
+  const upper = branchCode.toUpperCase();
+  const explicitSS = /(?:self[\s-]*supporting|\(ss\)|செல்ஃப்\s*சப்போர்ட்டிங்)/i.test(contextText);
+  const explicitRegular = /\b(?:regular|aided)\b|ரெகுலர்|உதவி\s*பெறும்/i.test(contextText);
+  const { offerings } = findOfferingsForDiscipline(collegeCode, upper, repository);
+  if (explicitSS && !explicitRegular) {
+    const ssOff = offerings.find((o) => /\((?:SS|SELF[\s-]*SUPPORTING)\)/i.test(o.programmeName));
+    if (ssOff) return ssOff.programmeCode.toUpperCase();
+  }
+  if (explicitRegular && !explicitSS) {
+    const regOff = offerings.find((o) => !/\((?:SS|SELF[\s-]*SUPPORTING)\)/i.test(o.programmeName));
+    if (regOff) return regOff.programmeCode.toUpperCase();
+  }
+  return upper;
+}
+
 export function extractRequestedYears(
   question: string,
   availableYears: readonly number[] = HISTORICAL_OBSERVATIONS.getAvailableYears()

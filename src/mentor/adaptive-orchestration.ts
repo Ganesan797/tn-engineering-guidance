@@ -67,6 +67,7 @@ export type AdmissionQuota = (typeof ADMISSION_QUOTAS)[number];
 
 export interface PublicAdmissionFilters {
   readonly district?: string;
+  readonly districts?: readonly string[];
   readonly institutionType?: GovernedInstitutionType;
   readonly branchCodes?: readonly string[];
   readonly quota?: AdmissionQuota;
@@ -105,6 +106,7 @@ export interface PriorPublicContext {
   readonly activeEntities?: readonly string[];
   readonly comparisonEntities?: readonly string[];
   readonly district?: string;
+  readonly districts?: readonly string[];
   readonly branch?: string;
   readonly institutionType?: string;
   readonly quota?: string;
@@ -352,6 +354,7 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
     activeEntities?: string[];
     comparisonEntities?: string[];
     district?: string;
+    districts?: string[];
     branch?: string;
     institutionType?: string;
     quota?: string;
@@ -374,6 +377,10 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
   if (typeof input.district === "string") {
     const canonical = GOVERNED_DISTRICTS.get(input.district.trim().toLowerCase());
     if (canonical) safeContext.district = canonical;
+  }
+  if (Array.isArray(input.districts)) {
+    const districts = [...new Set(input.districts.filter((d): d is string => typeof d === "string").map((d) => GOVERNED_DISTRICTS.get(d.trim().toLowerCase())).filter((d): d is string => Boolean(d)))];
+    if (districts.length > 0) safeContext.districts = districts;
   }
   if (typeof input.branch === "string" && /^[A-Z]{2,3}$/i.test(input.branch.trim()) && !SENSITIVE_PUBLIC_ENTITY_TOKENS.has(input.branch.trim().toUpperCase())) safeContext.branch = input.branch.trim().toUpperCase();
   if (typeof input.institutionType === "string" && VALID_INST_TYPES.has(input.institutionType.trim().toUpperCase())) safeContext.institutionType = input.institutionType.trim().toUpperCase();
@@ -433,6 +440,7 @@ export const STUDENT_REQUEST_INTERPRETATION_JSON_SCHEMA = {
       additionalProperties: false,
       properties: {
         district: { type: "string", enum: [...new Set(GOVERNED_DISTRICTS.values())] },
+        districts: { type: "array", items: { type: "string", enum: [...new Set(GOVERNED_DISTRICTS.values())] } },
         institutionType: { type: "string", enum: INSTITUTION_TYPES },
         branchCodes: { type: "array", items: { type: "string" } },
         quota: { type: "string", enum: ADMISSION_QUOTAS },
@@ -602,6 +610,23 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     if (resolved.length === 1) district = resolved[0];
     else rejections.push(`${resolved.length > 1 ? "AMBIGUOUS_DISTRICT" : "UNKNOWN_DISTRICT"}:${rawDistrict}`);
   }
+  const districtsList: string[] = [];
+  if (Array.isArray(pf.districts)) {
+    for (const rawD of pf.districts) {
+      const val = String(rawD).trim();
+      if (!val) continue;
+      const canon = GOVERNED_DISTRICTS.get(val.toLowerCase());
+      const aliasMatches = detectM9Stage3Handoff(val).districts;
+      const resolved = canon ? [canon] : [...new Set(aliasMatches)];
+      if (resolved.length >= 1) {
+        for (const item of resolved) if (!districtsList.includes(item)) districtsList.push(item);
+      } else {
+        rejections.push(`UNKNOWN_DISTRICT:${val}`);
+      }
+    }
+  }
+  if (district && !districtsList.includes(district)) districtsList.unshift(district);
+  if (!district && districtsList.length === 1) district = districtsList[0];
 
   const rawBranchValues = [
     ...(Array.isArray(reqEnt.branchCodes) ? reqEnt.branchCodes : []),
@@ -725,6 +750,7 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     requestedEntities: { collegeCodes: [...new Set(collegeCodes)], ambiguousCollegeAliases, branchCodes: canonicalBranchCodes },
     publicFilters: {
       ...(district ? { district } : {}),
+      ...(districtsList.length > 0 ? { districts: districtsList } : {}),
       ...(institutionType ? { institutionType } : {}),
       ...(canonicalBranchCodes.length > 0 ? { branchCodes: canonicalBranchCodes } : {}),
       ...(quota ? { quota } : {}),
@@ -777,6 +803,7 @@ export function createGeminiAdaptiveInterpreter(options: {
         "Set activeTrack to tnea for TNEA admission, college, cutoff, historical, eligibility, or counselling work; set tn_awareness for broad post-Class-12 pathway orientation beyond TNEA. Set learnerStage to zero_knowledge for beginner/open orientation, exploring for learning alternatives, or deciding for a student actively comparing admission choices. Do not force a broad post-12th question into engineering or TNEA.",
         "Distinguish eligibility rules from admission prediction: questions asking whether a Class 12 subject group (such as Biology without Mathematics), school type (government vs aided), or nativity/certificate condition meets TNEA rules are OFFICIAL_PROCEDURE_OR_ELIGIBILITY (or LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS if also asking for non-engineering paths), NEVER OUT_OF_SCOPE_OR_BLOCKED. Use OUT_OF_SCOPE_OR_BLOCKED only when the student asks to predict or guarantee admission/seat chances, recommend safe/dream/best colleges, or rank institutions.",
         "When a student asks a compound question (such as what subjects/careers a branch covers AND whether a specific college offers it, or asks for multiple dimensions), capture every requested dimension in secondaryIntents and requiredEvidenceTypes (e.g., BRANCH_CAREER_PROFILE + INSTITUTIONAL_PROFILE).",
+        "When a student names multiple districts (e.g., Thanjavur or Tiruchirappalli), list every requested district in publicFilters.districts without dropping any. When Self-Supporting (SS) or Regular is requested alongside a discipline, include the base or exact programme code in branchCodes.",
         "Never invent facts, eligibility decisions, or admission predictions. NEVER output cutoff, marks, rank, or community keys.",
         "Use empty arrays and an empty publicFilters object when the student did not state those values. Preserve only clearly expressed public search constraints; do not turn educational interests into admission filters.",
         "When the student refers to a prior college, branch, lookup, or comparison in priorPublicContext, use FOLLOW_UP_MODIFICATION. In scrubbedQuestion, [REDACTED_COMMUNITY] or [REDACTED_CUTOFF] means the student ALREADY supplied that value in this turn (do NOT treat it as missing). Use PRIVACY_SENSITIVE_REENTRY_REQUIRED only when an unprovided prior cutoff or mark (such as 'same cutoff') is needed and absent from this turn.",

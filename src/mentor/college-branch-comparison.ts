@@ -14,9 +14,12 @@ import {
   extractExplicitVariantProgrammeCodes,
   extractRequestedRounds,
   extractRequestedYears,
+  findOfferingsForDiscipline,
   formatGovernedHistoricalReply,
   formatProgrammeVariantTag,
   formatRoundTag,
+  normalizeBaseProgrammeName,
+  resolveProgrammeVariantForCollege,
   retrieveGovernedHistoricalRecords,
 } from "./governed-admission-retrieval.ts";
 import {
@@ -99,37 +102,21 @@ function isCrossDegreeLevelComparison(text: string): boolean {
   return NON_ENGINEERING_DEGREE_RE.test(text) && ENGINEERING_DEGREE_RE.test(text);
 }
 
-/**
- * Data-driven resolver: returns all governed offerings at `collegeCode` matching
- * either the exact TNEA code OR the same base discipline with a governed variant
- * (e.g., querying "IT" at CEG/MIT discovers `IM` = INFORMATION TECHNOLOGY (SS),
- * and querying "CS" discovers both `CS` and `CM` = CSE (SS)).
- */
-function findOfferingsForDiscipline(
-  collegeCode: string,
-  requestedCode: string,
-  repository: HistoricalRepository
-) {
-  const codeUpper = requestedCode.toUpperCase();
-  const offerings = repository.getAllGovernedOfferings().filter((o) => o.collegeCode === collegeCode);
-  const exact = offerings.filter((o) => o.programmeCode.toUpperCase() === codeUpper);
-  const baseNameByCode: Record<string, RegExp> = {
-    CS: /^COMPUTER SCIENCE AND ENGINEERING\b/i,
-    IT: /^INFORMATION TECHNOLOGY\b/i,
-    EC: /^ELECTRONICS AND COMMUNICATION ENGINEERING\b/i,
-    EE: /^ELECTRICAL AND ELECTRONICS ENGINEERING\b/i,
-    ME: /^MECHANICAL ENGINEERING\b/i,
-    CE: /^CIVIL ENGINEERING\b/i,
-    AD: /^ARTIFICIAL INTELLIGENCE AND DATA SCIENCE\b/i,
-  };
-  const nameRe = baseNameByCode[codeUpper];
-  const matched = nameRe
-    ? offerings.filter((o) => o.programmeCode.toUpperCase() === codeUpper || nameRe.test(o.programmeName))
-    : exact;
-  return {
-    hasExactRegular: exact.length > 0,
-    offerings: matched.sort((a, b) => a.programmeCode.localeCompare(b.programmeCode)),
-  };
+function findReleasedBranchProfile(code: string, repository: HistoricalRepository = HISTORICAL_OBSERVATIONS) {
+  const upper = code.toUpperCase();
+  const direct = RELEASED_BRANCH_MAP.get(upper);
+  if (direct) return direct;
+  const off = repository.getAllGovernedOfferings().find((o) => o.programmeCode.toUpperCase() === upper);
+  if (!off) return undefined;
+  const targetBase = normalizeBaseProgrammeName(off.programmeName);
+  const equiv = repository
+    .getAllGovernedOfferings()
+    .find(
+      (o) =>
+        normalizeBaseProgrammeName(o.programmeName) === targetBase &&
+        RELEASED_BRANCH_MAP.has(o.programmeCode.toUpperCase())
+    );
+  return equiv ? RELEASED_BRANCH_MAP.get(equiv.programmeCode.toUpperCase()) : undefined;
 }
 
 function buildCrossDegreeComparisonReply(q: string, lang: SupportedLanguage): string {
@@ -259,9 +246,14 @@ function detectExtraBranchCodes(
   return [...found];
 }
 
-function extractBranchSummary(code: string, lang: SupportedLanguage, collegeCode?: string): string {
+function extractBranchSummary(
+  code: string,
+  lang: SupportedLanguage,
+  collegeCode?: string,
+  repository: HistoricalRepository = HISTORICAL_OBSERVATIONS
+): string {
   const upper = code.toUpperCase();
-  const profile = RELEASED_BRANCH_MAP.get(upper);
+  const profile = findReleasedBranchProfile(upper, repository);
   if (profile) {
     const raw = lang === "ta" ? profile.copy.ta : profile.copy.en;
     const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -1042,18 +1034,27 @@ export function buildCollegeBranchComparison(input: {
         }
       }
       if (parsedClauses.length === 2) {
-        // Inherit shared branch in C01 ("GCT vs PSG for CSE" or "GCT CSE vs PSG")
-        const [a, b] = parsedClauses;
-        if (a!.branchCode && !b!.branchCode && (b!.collegeCode || b!.institutionType)) {
-          options = [a!, { ...b!, branchCode: a!.branchCode }];
-        } else if (!a!.branchCode && b!.branchCode && (a!.collegeCode || a!.institutionType)) {
-          options = [{ ...a!, branchCode: b!.branchCode }, b!];
-        } else if (a!.collegeCode && !b!.collegeCode && !b!.institutionType && a!.branchCode && b!.branchCode) {
-          // Same-college two branches ("GCT ECE vs EEE")
-          options = [a!, { collegeCode: a!.collegeCode, branchCode: b!.branchCode }];
-        } else {
-          options = parsedClauses;
+        // Inherit shared branch or shared college across paired clauses, then resolve Regular vs SS variants per clause.
+        const [rawA, rawB] = parsedClauses;
+        let a = rawA!;
+        let b = rawB!;
+        if (a.branchCode && !b.branchCode && (b.collegeCode || b.institutionType)) {
+          b = { ...b, branchCode: a.branchCode };
+        } else if (!a.branchCode && b.branchCode && (a.collegeCode || a.institutionType)) {
+          a = { ...a, branchCode: b.branchCode };
+        } else if (a.collegeCode && !b.collegeCode && !b.institutionType && a.branchCode && b.branchCode) {
+          b = { ...b, collegeCode: a.collegeCode };
+        } else if (b.collegeCode && !a.collegeCode && !a.institutionType && a.branchCode && b.branchCode) {
+          a = { ...a, collegeCode: b.collegeCode };
         }
+        options = [a, b].map((opt, idx) =>
+          opt.collegeCode && opt.branchCode
+            ? {
+                ...opt,
+                branchCode: resolveProgrammeVariantForCollege(clauses[idx] ?? q, opt.collegeCode, opt.branchCode, repository),
+              }
+            : opt
+        );
       }
     }
 
@@ -1188,12 +1189,25 @@ export function buildCollegeBranchComparison(input: {
         : "Syllabus & schedule check: Even where Regular and (SS) streams share the same base discipline name, do not assume identical syllabi, lab access, class schedules, or fee structures — verify directly with the college's current official circular."
     );
   }
-  if (differentBranches && !isRegularVsSS && opt1!.branchCode && opt2!.branchCode) {
+  const sameBaseDiscipline = Boolean(
+    opt1!.branchCode &&
+      opt2!.branchCode &&
+      (() => {
+        const o1 = opt1!.collegeCode
+          ? repository.getGovernedOffering(opt1!.collegeCode, opt1!.branchCode!)
+          : repository.getAllGovernedOfferings().find((o) => o.programmeCode === opt1!.branchCode);
+        const o2 = opt2!.collegeCode
+          ? repository.getGovernedOffering(opt2!.collegeCode, opt2!.branchCode!)
+          : repository.getAllGovernedOfferings().find((o) => o.programmeCode === opt2!.branchCode);
+        return Boolean(o1 && o2 && normalizeBaseProgrammeName(o1.programmeName) === normalizeBaseProgrammeName(o2.programmeName));
+      })()
+  );
+  if (differentBranches && (!isRegularVsSS || !sameBaseDiscipline) && opt1!.branchCode && opt2!.branchCode) {
     diffParts.push(
-      `• ${formatM9BranchLabel(opt1!.branchCode, language)}: ${extractBranchSummary(opt1!.branchCode, language, opt1!.collegeCode)}`
+      `• ${formatM9BranchLabel(opt1!.branchCode, language)}: ${extractBranchSummary(opt1!.branchCode, language, opt1!.collegeCode, repository)}`
     );
     diffParts.push(
-      `• ${formatM9BranchLabel(opt2!.branchCode, language)}: ${extractBranchSummary(opt2!.branchCode, language, opt2!.collegeCode)}`
+      `• ${formatM9BranchLabel(opt2!.branchCode, language)}: ${extractBranchSummary(opt2!.branchCode, language, opt2!.collegeCode, repository)}`
     );
     diffParts.push(
       ta
