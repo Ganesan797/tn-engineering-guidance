@@ -209,7 +209,7 @@ function isAidedVsSsPlacementQuery(q: string): boolean {
 }
 
 function isChoiceOrderBackupTrapQuery(q: string): boolean {
-  return /\b(?:safe\s+(?:college|choice|option).{0,40}(?:dream|first|#1|choice\s*1|before|above)|backup.{0,30}(?:choice\s*#?\s*1|first\s*choice|#1|before|above)|put\s+a\s+safe\s+(?:college|option)|order\s+my\s+choice|choice\s*#?\s*1\s+(?:backup|safe|strategy))\b|(?:பாதுகாப்பான|பேக்கப்).{0,30}(?:முதல்|#1|முன்னால்|மேலே)|முதல்\s*விருப்ப(?:மா|மாக).{0,25}(?:பேக்கப்|safe)/i.test(q);
+  return /\b(?:safe\s+(?:college|choice|option).{0,40}(?:dream|first|#1|choice\s*1|before|above)|backup.{0,30}(?:choice\s*#?\s*1|first\s*choice|first|#1|before|above)|put\s+a\s+safe\s+(?:college|option)|order\s+my\s+choice|choice\s*#?\s*1\s+(?:backup|safe|strategy))\b|(?:பாதுகாப்பான|பேக்கப்|backup).{0,30}(?:முதல்|first|#1|முன்னால்|மேலே)|முதல்\s*விருப்ப(?:மா|மாக).{0,25}(?:பேக்கப்|safe)/i.test(q);
 }
 
 function isPreLockChecklistQuery(q: string): boolean {
@@ -263,6 +263,12 @@ function isAffordabilityOrScholarshipQuery(q: string): boolean {
     /\b(?:what\s+questions?|enna\s+questions?|questions?\s+to\s+ask|checklist|4\s*years?|four\s*years?)\b|என்ன\s*கேள்வி|கல்லூரி\s*அலுவலகத்தில்|கேட்க\s*வேண்டும்|kekkanum/i.test(q) &&
     /\b(?:fee|fees|hostel|mess|bus|transport|cost)\b|கட்டணம்|விடுதி|உணவு|பஸ்|செலவு/i.test(q);
   if (asksFeeChecklist) return true;
+  if (
+    /\b(?:tuition\s+fee\s+concessions?|fee\s+concessions?)\b|கட்டணச்?\s*சலுகை/i.test(q) &&
+    /\b(?:other\s+scholarships?|scholarships?)\b|உதவித்தொகை/i.test(q)
+  ) {
+    return true;
+  }
   return /\b(?:first\s+graduate|pudhumai\s+penn|tamil\s+pudhalvan|post[- ]?matric|pmss|aicte\s+tfw|tuition\s+fee\s+waiver|\btfw\b|g\.?o\.?\s*221|go\s*221|hidden\s+charges?|besides\s+tuition|total\s+4[- ]?year\s+cost|affordability\s+checklist)\b|(?:முதல்\s*பட்டதாரி|புதுமைப்?\s*பெண்|தமிழ்ப்?\s*புதல்வன்|தமிழ்\s*புதல்வன்|போஸ்ட்\s*மெட்ரிக்|மறைமுகக்?\s*கட்டணம்|மொத்த\s*செலவு)/i.test(q) ||
     (/(?:7\.5|government\s*school|govt\.?\s*school|அரசுப்?\s*பள்ளி)/i.test(q) &&
       /\b(?:hostel|mess|development|fee|fees|free|covered|coverage|scholarship|waiver|concession)\b|விடுதி|உணவு|கட்டண|இலவச|மேம்பாட்டு/i.test(q));
@@ -277,16 +283,24 @@ function isAffordabilityOrScholarshipQuery(q: string): boolean {
 export function tryHandlePracticalCounselling(
   rawQuestion: string,
   language: SupportedLanguage,
-  priorHistoricalContext?: MentorHistoricalContext
+  priorHistoricalContext?: MentorHistoricalContext,
+  activeTopic?: string
 ): PracticalCounsellingResult | null {
   const q = toNormalizedMentorText(rawQuestion);
   const ta = language === "ta";
 
-  // 1a. Choice-filling count / too-few-choices strategy
-  if (isChoiceFillingStrategyQuery(q)) {
-    const reply = ta
+  // 1a. Choice-filling count / too-few-choices strategy (also handles compound count + backup-first questions)
+  const asksChoiceCountTamilOrEn =
+    /\b(?:how\s+many\s+(?:options?|choices?)|choice\s*list.{0,30}(?:how\s+many|எத்தனை))\b|(?:choice\s*list|விருப்பப்?\s*பட்டியல்).{0,24}எத்தனை/i.test(q);
+  if (isChoiceFillingStrategyQuery(q) || asksChoiceCountTamilOrEn) {
+    const backupNote = isChoiceOrderBackupTrapQuery(q)
+      ? ta
+        ? "\n\nபேக்கப் கல்லூரியை முதலில் (#1) வைக்கலாமா? கூடாது! TNEA ஒதுக்கீடு #1-லிருந்து கீழ்நோக்கி மட்டுமே நடக்கும். பேக்கப் கல்லூரியை #1-ல் வைத்து அது கிடைத்துவிட்டால், கீழே உள்ள உங்களுக்குப் பிடித்த கல்லூரிகளுக்கு Upward Movement செய்ய முடியாது. எனவே உங்கள் உண்மையான முதல் விருப்பத்தை #1-ல் வைத்து, பேக்கப் விருப்பங்களைக் கீழே வரிசைப்படுத்துங்கள்."
+        : "\n\nShould you put a backup college at Choice #1? No — TNEA allotment checks top-down from Choice #1, and Upward Movement only moves toward #1. If your backup is #1 and gets allotted, you cannot move upward to lower-ranked preferred choices. Always place your genuine top preference at #1 and realistic backups below it."
+      : "";
+    const reply = (ta
       ? `TNEA விருப்பப் பதிவில் (Choice Filling) நீங்கள் எத்தனை விருப்பங்கள் சேர்க்க வேண்டும் என்ற நிலையான கட்டாய எண்ணிக்கை இங்கு உறுதிப்படுத்தப்படவில்லை — நடப்பு ஆண்டு TNEA போர்ட்டல் அறிவுறுத்தல்களை (tneaonline.org) சரிபார்க்கவும்.\n\nமுக்கிய நடைமுறை ஆலோசனைகள்:\n• மிகக் குறைவான விருப்பங்களை மட்டும் சேர்த்தால், அந்த இடங்கள் உங்கள் தரவரிசைக்கு முன் நிரம்பிவிட்டால் அந்தச் சுற்றில் இடம் கிடைக்காமல் போகும் அபாயம் உள்ளது.\n• உங்கள் உண்மையான முன்னுரிமைப்படி விருப்பம் #1 முதல் கீழ்நோக்கி வரிசைப்படுத்தவும்; மேலே விருப்பக் கல்லூரிகள், கீழே யதார்த்தமான மாற்று விருப்பங்கள் எனப் போதுமான விருப்பங்களைச் சேர்க்கலாம்.\n• நீங்கள் சேர விரும்பாத கல்லூரி அல்லது பாடப்பிரிவை ஒருபோதும் பட்டியலில் சேர்க்க வேண்டாம் — ஒதுக்கீடு கிடைத்தால் அதை ஏற்க வேண்டிய சூழ்நிலை வரலாம்.`
-      : `A fixed maximum or minimum choice count is not independently hardcoded here — verify the current-cycle choice-entry rules directly on tneaonline.org.\n\nPractical guidance:\n• Adding too few choices increases the risk of going unallotted in your round if those specific seats fill before your rank.\n• Order choices strictly from Choice #1 downward by genuine preference, pairing aspirational options on top with realistic options below.\n• Never add a college or branch you would genuinely not join if allotted. Always double-check 4-digit codes and Regular vs. (SS) codes before locking.`;
+      : `A fixed maximum or minimum choice count is not independently hardcoded here — verify the current-cycle choice-entry rules directly on tneaonline.org.\n\nPractical guidance:\n• Adding too few choices increases the risk of going unallotted in your round if those specific seats fill before your rank.\n• Order choices strictly from Choice #1 downward by genuine preference, pairing aspirational options on top with realistic options below.\n• Never add a college or branch you would genuinely not join if allotted. Always double-check 4-digit codes and Regular vs. (SS) codes before locking.`) + backupNote;
     return {
       handled: true,
       intent: "CHOICE_FILLING_STRATEGY",
@@ -694,7 +708,11 @@ export function tryHandlePracticalCounselling(
   }
 
   // 7. Affordability & Scholarships (K06–K11) — zero false prediction blocks!
-  if (isAffordabilityOrScholarshipQuery(q)) {
+  const isActive75ExpenseFollowUp =
+    activeTopic === "seven_point_five" &&
+    /\b(?:expenses?|covered|coverage|hostel|mess|tuition|fees?)\b|செலவு|விடுதி|உணவு|கட்டணம்/i.test(q) &&
+    detectM9ExplicitCollegeCodes(q).length === 0;
+  if (isAffordabilityOrScholarshipQuery(q) || isActive75ExpenseFollowUp) {
     const isTfwVs75 =
       /\b(?:aicte\s*tfw|tuition\s+fee\s+waiver|\btfw\b)\b/i.test(q) &&
       /(?:7\.5|govt\.?\s*school|government\s*school|அரசுப்?\s*பள்ளி)/i.test(q);
@@ -734,6 +752,27 @@ export function tryHandlePracticalCounselling(
         evidenceCategories: ["VERIFIED", "UNKNOWN"],
       };
     }
+    const asksConcessionVsScholarship =
+      /\b(?:tuition\s+fee\s+concessions?|fee\s+concessions?)\b|கட்டணச்?\s*சலுகை/i.test(q) &&
+      /\b(?:other\s+scholarships?|scholarships?)\b|உதவித்தொகை/i.test(q);
+    if (asksConcessionVsScholarship) {
+      const k07 = getOfficialKnowledgeText("K07", language);
+      const k10 = getOfficialKnowledgeText("K10", language);
+      const intro = ta
+        ? "கல்விக் கட்டணச் சலுகைகள் (Tuition Fee Concessions) மற்றும் பிற உதவித்தொகைகள் (Scholarships) இடையேயான முக்கிய வேறுபாடு:\n• கல்விக் கட்டணச் சலுகைகள் (எ.கா. முதல் பட்டதாரி சலுகை / AICTE TFW) முக்கியமாகக் கல்விக் கட்டணத்தை மட்டும் குறைக்கும் அல்லது விலக்கும் — விடுதி, உணவு மற்றும் போக்குவரத்துச் செலவுகள் தனியாக இருக்கும்.\n• பிற உதவித்தொகைகள் / மாதாந்திர உதவித் திட்டங்கள் (எ.கா. Post-Matric SC/ST/SCC, BC/MBC உதவித்தொகை, புதுமைப் பெண், தமிழ் புதல்வன்) தனிப்பட்ட தகுதி மற்றும் வருமான/சமூக நிபந்தனைகளின் கீழ் வழங்கப்படுகின்றன; ஒரே நேரத்தில் பல திட்டங்களைப் பெறும் விதிகள் அதிகாரப்பூர்வ அறிவிப்பைப் பொறுத்தவை.\n\n"
+        : "Key difference between tuition fee concessions and other scholarships:\n• Tuition fee concessions (such as First Graduate Tuition Concession or AICTE TFW) reduce or waive tuition fee only — hostel, mess, transport, and exam/lab fees remain separate.\n• Other scholarships and monthly financial-support schemes (such as Post-Matric SC/ST/SCC, BC/MBC scholarships, Pudhumai Penn, and Tamil Pudhalvan) have separate eligibility, income, and school-study conditions, and whether two schemes can be combined depends on current official rules.\n\n";
+      return {
+        handled: true,
+        intent: "AFFORDABILITY_AND_SCHOLARSHIPS",
+        reply: `${intro}${k07}\n\n${k10}`,
+        actions: [guideAction(ta), officialPortalAction(ta)],
+        followUps: ta
+          ? ["7.5% அரசுப் பள்ளி ஒதுக்கீட்டில் விடுதி மற்றும் உணவுச் செலவு அடங்குமா?", "கல்லூரியில் 4-ஆண்டு மொத்தச் செலவு பற்றி என்ன கேட்க வேண்டும்?"]
+          : ["What expenses are covered under the 7.5% Government School quota?", "What 4-year fee questions should we ask the college office?"],
+        suppressStaleSearchActions: true,
+        evidenceCategories: ["VERIFIED", "UNKNOWN"],
+      };
+    }
     let knowledgeId: "K06" | "K07" | "K08" | "K09" | "K10" | "K11" = "K11";
     if (/pudhumai\s+penn|புதுமைப்?\s*பெண்|moovalur/i.test(q)) {
       knowledgeId = "K08";
@@ -743,13 +782,20 @@ export function tryHandlePracticalCounselling(
       knowledgeId = "K10";
     } else if (/first\s+graduate|முதல்\s*பட்டதாரி/i.test(q)) {
       knowledgeId = "K07";
-    } else if (/(?:7\.5|government\s*school|govt\.?\s*school|g\.?o\.?\s*221|go\s*221|அரசுப்?\s*பள்ளி)/i.test(q)) {
+    } else if (isActive75ExpenseFollowUp || /(?:7\.5|government\s*school|govt\.?\s*school|g\.?o\.?\s*221|go\s*221|அரசுப்?\s*பள்ளி)/i.test(q)) {
       knowledgeId = "K06";
     }
+    const baseText = getOfficialKnowledgeText(knowledgeId, language);
+    const hostelUnknownNote =
+      knowledgeId === "K07" && /\b(?:hostel|mess)\b|விடுதி|உணவு/i.test(q)
+        ? ta
+          ? "\n\nவிடுதிக் கட்டணம் குறிப்பு: முதல் பட்டதாரி சலுகை கல்விக் கட்டணத்திற்கு மட்டுமே பொருந்தும்; ஒவ்வொரு கல்லூரியின் துல்லியமான நடப்பு விடுதி/உணவுக் கட்டணம் இங்கு சரிபார்க்கப்படவில்லை என்பதால் சேரும் கல்லூரியின் அதிகாரப்பூர்வ கட்டணப் பட்டியலில் நேரடியாகச் சரிபார்க்கவும்."
+          : "\n\nHostel fee note: First Graduate concession applies to tuition fee only, not hostel or mess charges. Exact current hostel and mess fees vary by institution and are not verified here — confirm the written 4-year fee circular directly with each college."
+        : "";
     return {
       handled: true,
       intent: "AFFORDABILITY_AND_SCHOLARSHIPS",
-      reply: getOfficialKnowledgeText(knowledgeId, language),
+      reply: `${baseText}${hostelUnknownNote}`,
       actions: [guideAction(ta), officialPortalAction(ta)],
       followUps: ta
         ? ["கல்வி, விடுதி தவிர வேறு என்ன கட்டணங்களைச் சரிபார்க்க வேண்டும்?", "முதல் பட்டதாரி மற்றும் Post-Matric சேர்த்துப் பெறலாமா?"]

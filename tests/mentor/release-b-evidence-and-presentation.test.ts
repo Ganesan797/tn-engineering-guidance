@@ -354,3 +354,128 @@ test("P02-T8 clarification and fallback responses strip incompatible actions and
   assert.equal(fb.presentation, undefined, "Fallback answers must never retain incompatible cards");
   assert.equal(fb.suggestedActions?.some((a) => a.actionKind === "REQUEST_FILTER_VIEW"), false, "Fallback omits speculative district filter buttons");
 });
+
+test("P02-T10 closes Biology-without-Maths eligibility, false entity/blocking hijacks, K06-K10 follow-ups, 7.5% comparison switches, and neutral 429 fallback", async () => {
+  // 1. Biology without Maths triggers deterministic bio_no_math awareness even without literal "12th"
+  for (const [lang, question] of [
+    ["en", "I studied Biology without Mathematics. What courses can I explore in Tamil Nadu?"],
+    ["ta", "நான் கணிதம் இல்லாமல் உயிரியல் படித்தேன்; தமிழ்நாட்டில் என்ன படிப்புகள் பார்க்கலாம்?"],
+  ] as const) {
+    const bio = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `t10-bio-${lang}`, language: lang, question },
+      { env, sessionStore: new MentorSessionStore() },
+    );
+    assert.equal(bio.presentation?.kind, "awareness_cards");
+    assert.match(bio.reply, /Mathematics|கணிதம்/i);
+  }
+
+  // 2. Explicit city + TNEA code disambiguates CIT (2007), selective swap works, and "aided school" is not an unresolved college
+  const seqA = new MentorSessionStore();
+  const u02 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-seq-a", language: "en", question: "Coimbatore la CIT (2007) EEE-um Kumaraguru (2712) EEE-um 2025 Round 1 BC cutoff-oda compare pannunga" },
+    { env, sessionStore: seqA },
+  );
+  assert.equal(u02.presentation?.kind, "comparison_factors");
+  assert.match(u02.reply, /Coimbatore Institute of Technology.*2007/i);
+  assert.doesNotMatch(u02.reply, /Chennai Institute of Technology.*1399/i);
+
+  const u03 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-seq-a", language: "en", question: "Second college-ku mattum ECE-ku mathi 2024 Round 1 kaattunga" },
+    { env, sessionStore: seqA },
+  );
+  assert.equal(u03.presentation?.kind, "comparison_factors");
+  assert.match(u03.reply, /2007.*EE/i);
+  assert.match(u03.reply, /2712.*EC/i);
+
+  const u04 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-seq-a", language: "en", question: "Forget that comparison — if I am a First Graduate from an aided school, what fee concession applies in TNEA and how much exact hostel fee will I pay?" },
+    { env, sessionStore: seqA },
+  );
+  assert.notEqual(u04.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.match(u04.reply, /First Graduate/i);
+  assert.match(u04.reply, /hostel/i);
+
+  // 3. Low-cutoff anxiety mentioning "top colleges" is NOT blocked by BLOCKED_REQUEST
+  const u06 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-u06", language: "en", question: "My TNEA cutoff might be around 135 and I am worried I won't get CSE in top colleges. Should I drop a year, join any private college for CSE, or consider other branches or polytechnic/arts degrees?" },
+    { env, sessionStore: new MentorSessionStore() },
+  );
+  assert.notEqual(u06.route, "BLOCKED_REQUEST");
+  assert.match(u06.reply, /lower cutoff|TNEA|polytechnic|diploma/i);
+
+  // 4. Scoped activeTopic preserves 7.5% expense coverage (K06) and tuition concessions vs scholarships (K07+K10)
+  const j5Store = new MentorSessionStore();
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-j5", language: "ta", question: "நான் 6 முதல் 12 வரை அரசு பள்ளியில் படித்தேன். 7.5% ஒதுக்கீடு பற்றி விளக்குங்கள்." },
+    { env, sessionStore: j5Store },
+  );
+  const j5t2 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-j5", language: "en", question: "What expenses are covered? Are hostel and mess both fully covered?" },
+    { env, sessionStore: j5Store },
+  );
+  assert.notEqual(j5t2.route, "INSUFFICIENT_EVIDENCE");
+  assert.match(j5t2.reply, /221|Section 7\.1|tuition|hostel/i);
+
+  const j5t3 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-j5", language: "en", question: "What is the difference between tuition fee concessions and other scholarships?" },
+    { env, sessionStore: j5Store },
+  );
+  assert.notEqual(j5t3.route, "INSUFFICIENT_EVIDENCE");
+  assert.match(j5t3.reply, /First Graduate|Post-Matric|Pudhumai Penn/i);
+
+  // 5. Active comparison 7.5% quota switch (both multi-college and same-college Regular vs SS)
+  const j3Store = new MentorSessionStore();
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-j3", language: "en", question: "Compare GCT and ACGCET EEE historical cutoffs for 2025 OC Round 1." },
+    { env, sessionStore: j3Store },
+  );
+  const j3t5 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-j3", language: "en", question: "Now show the same options under 7.5% government-school quota." },
+    { env, sessionStore: j3Store },
+  );
+  assert.equal(j3t5.presentation?.kind, "comparison_factors");
+  if (j3t5.presentation?.kind === "comparison_factors") {
+    const hf = j3t5.presentation.factors.find((f) => /Historical/i.test(f.factor));
+    assert.ok(hf?.values.every((v) => v.status === "verified" && /7\.5%/.test(v.text)));
+  }
+
+  // 6. Tamil choice-list count + backup-first strategy, clean U01 Tamil branch label, and compound U11 Nativity + 7.5%
+  const j6t1 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-j6", language: "ta", question: "என்னுடைய choice list-ல் எத்தனை options சேர்க்கலாம்? Backup college first போடலாமா?" },
+    { env, sessionStore: new MentorSessionStore() },
+  );
+  assert.notEqual(j6t1.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.match(j6t1.reply, /#1|Upward Movement|பேக்கப்/i);
+
+  const u01 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-u01", language: "ta", question: "நான் கிராமப்புற அரசுப் பள்ளியில் படித்தேன்; Biomedical Engineering எடுத்தால் என்ன பாடங்கள் படிப்போம், மருத்துவமனை உபகரண நிறுவனங்களில் வேலை வாய்ப்பு எப்படி இருக்கும், இது TCE மதுரையில் உள்ளதா?" },
+    { env, sessionStore: new MentorSessionStore() },
+  );
+  assert.doesNotMatch(u01.reply, /இந்தக் கல்லூரி–இதயத் துடிப்பைக் கண்காணிக்கும்/);
+
+  const u11 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-u11", language: "ta", question: "நான் 8-ஆம் வகுப்பு முதல் 12-ஆம் வகுப்பு வரை தமிழ்நாட்டில் படித்தேன், ஆனால் 6 மற்றும் 7-ஆம் வகுப்பு வேறு மாநிலத்தில் படித்தேன்; எனக்கு TNEA Nativity Certificate தேவையா, 7.5% ஒதுக்கீடு கிடைக்குமா?" },
+    { env, sessionStore: new MentorSessionStore() },
+  );
+  assert.match(u11.reply, /Nativity|இருப்பிடச் சான்றிதழ்/i);
+  assert.match(u11.reply, /7\.5%/);
+
+  // 7. Provider HTTP 429 fallback returns honest neutral recovery (never stale unrelated Civil/CSE copy)
+  const fbStore = new MentorSessionStore();
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-fb", language: "en", question: "My family wants me to study Civil Engineering, but I am interested in Electronics." },
+    { env, sessionStore: fbStore },
+  );
+  const fb429 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t10-fb", language: "en", question: "Should I prioritize my preferred branch or a college closer to home?" },
+    {
+      env,
+      sessionStore: fbStore,
+      explanationProvider: { name: "gemini", async explain() { throw new Error("Gemini staging HTTP 429: rate_limit"); } },
+    },
+  );
+  assert.equal(fb429.responseStatus, "FALLBACK");
+  assert.equal(fb429.presentation, undefined);
+  assert.doesNotMatch(fb429.reply, /Civil Engineering studies buildings|bridge or water system/i);
+  assert.match(fb429.reply, /temporarily unavailable|try again/i);
+});

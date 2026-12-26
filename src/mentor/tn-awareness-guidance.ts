@@ -34,17 +34,23 @@ export function buildTamilNaduPathwayOrientation(input: {
   readonly learnerStage: LearnerStage;
 }): TamilNaduPathwayOrientation | null {
   const q = input.question.toLowerCase();
-  const broadPost12 =
-    /\b(?:12th|class\s*12|hsc|after\s+school|bio[- ]?maths?|biology|commerce|arts|engineering\s+illama|without\s+engineering|other\s+options|enna\s+padikkalam|enna\s+options)\b|12(?:ம்|ஆம்)?\s*வகுப்பு|உயிரியல்|வணிகவியல்|என்ன\s*படிக்கலாம்/i.test(q);
-  const excludesEngineering = /\b(?:without\s+engineering|engineering\s+illama|non[- ]engineering)\b|பொறியியல்\s*வேண்டாம்/i.test(q);
-  const explicitEngineering = !excludesEngineering &&
-    /\b(?:for\s+engineering|engineering\s+(?:start|admission|path)|b\.?\s*e\.?|b\.?\s*tech\.?|tnea)\b|பொறியியல்\s*(?:படிக்க|சேர|தொடங்க)|இன்ஜினியரிங்\s*(?:படிக்க|சேர)/i.test(q);
-  if (input.activeTrack !== "tn_awareness" && !(input.learnerStage === "zero_knowledge" && broadPost12)) return null;
-
   const commerce = /\b(?:commerce|account(?:s|ing)?|business|வணிகவியல்)\b/i.test(q);
   const biology = /\b(?:bio(?:logy)?|bio[- ]?science)\b|உயிரியல்/i.test(q);
   const bioMaths = /\b(?:bio[- ]?maths?|biology\s+(?:with\s+)?maths?)\b|உயிரியல்.{0,12}கணிதம்/i.test(q);
   const biologyWithoutMaths = biology && /\b(?:without\s+(?:maths?|mathematics)|no\s+(?:maths?|mathematics)|did(?:n.t| not)\s+(?:study|take)\s+(?:maths?|mathematics)|maths?\s+illa|maths?\s+padikkala)\b|கணிதம்\s*(?:இல்லாமல்|இல்லை|படிக்கவில்லை|எடுக்கவில்லை)|கணிதம்\s*இல்லாம/i.test(q);
+  const broadPost12 =
+    /\b(?:12th|class\s*12|hsc|after\s+school|bio[- ]?maths?|biology|commerce|arts|engineering\s+illama|without\s+engineering|other\s+options|enna\s+padikkalam|enna\s+options)\b|12(?:ம்|ஆம்)?\s*வகுப்பு|உயிரியல்|வணிகவியல்/i.test(q);
+  const excludesEngineering = /\b(?:without\s+engineering|engineering\s+illama|non[- ]engineering)\b|பொறியியல்\s*வேண்டாம்/i.test(q);
+  const explicitEngineering = !excludesEngineering &&
+    /\b(?:for\s+engineering|engineering\s+(?:start|admission|path)|b\.?\s*e\.?|b\.?\s*tech\.?|tnea)\b|பொறியியல்\s*(?:படிக்க|சேர|தொடங்க)|இன்ஜினியரிங்\s*(?:படிக்க|சேர)/i.test(q);
+  const specificBranchOrWorkStyleAsk =
+    /\b(?:which\s+branch|branch\s+suits|suits?\s+me|before\s+selecting\s+colleges|coding|computer|desk\s+job|hardware|machines|circuits|field\s+work)\b|கணினி\s*முன்னாடி|computer\s*முன்னாடி|எந்தப்?\s*பிரிவு|பிரிவு\s*பொருந்தும்/i.test(q);
+  if (!biologyWithoutMaths && specificBranchOrWorkStyleAsk && !broadPost12 && !commerce && !excludesEngineering) {
+    return null;
+  }
+  if (!biologyWithoutMaths && !(input.learnerStage === "zero_knowledge" && broadPost12) && !(input.activeTrack === "tn_awareness" && (broadPost12 || commerce || excludesEngineering))) {
+    return null;
+  }
   const ta = input.language === "ta";
   if (explicitEngineering && input.learnerStage === "zero_knowledge") {
     if (biologyWithoutMaths) {

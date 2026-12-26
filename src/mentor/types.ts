@@ -94,6 +94,8 @@ export interface M9SearchState {
   readonly comparisonContext?: MentorComparisonContext;
   /** Non-sensitive governed historical-query context retained across follow-ups (never stores marks/community). */
   readonly historicalContext?: MentorHistoricalContext;
+  /** Non-sensitive active guidance topic for scoped public session continuity (never stores marks/community). */
+  readonly activeTopic?: "seven_point_five" | "scholarships" | "counselling" | "nativity" | "general";
 }
 /** Only non-sensitive intent and governed search slots are retained for the bounded session. */
 export interface M9PendingTask {

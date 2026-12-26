@@ -211,9 +211,44 @@ function removeGovernedCollegeMentions(question: string): string {
   return result;
 }
 
-/** Resolve governed aliases and official names; same-span collisions stay ambiguous. */
+/** Resolve governed aliases and official names; disambiguate same-span collisions when explicit code or unique district is stated. */
 export function detectM9NamedCollegeCodes(question: string): string[] {
-  return [...new Set(findM9NamedCollegeMatches(question).map((candidate) => candidate.code))];
+  const matches = findM9NamedCollegeMatches(question);
+  const codesBySpan = new Map<string, string[]>();
+  for (const match of matches) {
+    const key = `${match.start}:${match.end}`;
+    const list = codesBySpan.get(key) ?? [];
+    if (!list.includes(match.code)) list.push(match.code);
+    codesBySpan.set(key, list);
+  }
+  const explicitNumericCodes = new Set(
+    [...question.matchAll(/\b(\d{1,4})\b/g)]
+      .map((m) => String(parseInt(m[1]!, 10)))
+      .filter((code) => Boolean(COHORT_300_METADATA[code]))
+  );
+  const qLower = question.toLowerCase();
+  const resolved = new Set<string>();
+  for (const codeList of codesBySpan.values()) {
+    if (codeList.length <= 1) {
+      if (codeList[0]) resolved.add(codeList[0]);
+      continue;
+    }
+    const matchedByCode = codeList.filter((c) => explicitNumericCodes.has(c));
+    if (matchedByCode.length === 1) {
+      resolved.add(matchedByCode[0]!);
+      continue;
+    }
+    const matchedByDistrict = codeList.filter((c) => {
+      const dist = COHORT_300_METADATA[c]?.district?.toLowerCase();
+      return Boolean(dist && qLower.includes(dist));
+    });
+    if (matchedByDistrict.length === 1) {
+      resolved.add(matchedByDistrict[0]!);
+      continue;
+    }
+    for (const c of codeList) resolved.add(c);
+  }
+  return [...resolved];
 }
 
 /**
@@ -281,7 +316,8 @@ export function hasUnresolvedNamedInstitutionReference(
     const normalized = candidate.toLocaleLowerCase("en-IN");
     if (!candidate || /^(?:a|an|the|this|that|my|any|all|nearby|college|colleges|engineering|branch|programme|program|course|campus|government|govt|private|university|tnea|tuition|fees?|hostel|placements?|internships?|laboratories|labs?|cut[- ]?off|allotment|admission|normalization|calculation|choosing|students?|202[4-7])$/i.test(candidate)) continue;
     if (/^\s*7\.?5\s*%|\b(?:round|quota|cut[- ]?off|allotment|normalization|calculation)\b/i.test(candidate)) continue;
-    if (/^(?:a|an|the|this|that|my|any|all|nearby)\s+(?:college|colleges|institute|university|campus|hostel|branch|course|programme|program|student|fees?|tuition|admission|cut[- ]?off|allotment)$/i.test(candidate)) continue;
+    if (/^(?:a|an|the|this|that|my|any|all|nearby)\s+(?:college|colleges|institute|university|campus|hostel|branch|course|programme|program|student|fees?|tuition|admission|cut[- ]?off|allotment|school|schools|govt\.?\s*school|government\s*school|aided\s*school|private\s*school|high\s*school|higher\s*secondary)$/i.test(candidate)) continue;
+    if (/\b(?:school|schools|matriculation|cbse|icse|state\s+board|higher\s+secondary)\b/i.test(normalized)) continue;
     if (detectM9Stage3Handoff(candidate).districts.length > 0) continue;
     if (detectM9EducationalBranchCodes(candidate).length > 0) continue;
     if (detectM9ExplicitProgrammeCodes(candidate).length > 0) continue;
@@ -308,7 +344,7 @@ export function detectM9ExplicitProgrammeCodes(question: string): string[] {
   return [...codes];
 }
 
-export function hasAmbiguousM9CollegeMention(question: string): boolean {
+function unresolvedAmbiguousSpanCodes(question: string): string[] {
   const matches = findM9NamedCollegeMatches(question);
   const codesBySpan = new Map<string, Set<string>>();
   for (const match of matches) {
@@ -317,7 +353,32 @@ export function hasAmbiguousM9CollegeMention(question: string): boolean {
     codes.add(match.code);
     codesBySpan.set(key, codes);
   }
-  return [...codesBySpan.values()].some((codes) => codes.size > 1);
+  const explicitNumericCodes = new Set(
+    [...question.matchAll(/\b(\d{1,4})\b/g)]
+      .map((m) => String(parseInt(m[1]!, 10)))
+      .filter((code) => Boolean(COHORT_300_METADATA[code]))
+  );
+  const qLower = question.toLowerCase();
+  const ambiguous = new Set<string>();
+  for (const codes of codesBySpan.values()) {
+    if (codes.size <= 1) continue;
+    const codeList = [...codes];
+    // If an explicit governed TNEA code for one of the candidates is already stated, the alias is disambiguated.
+    const matchedByCode = codeList.filter((c) => explicitNumericCodes.has(c));
+    if (matchedByCode.length === 1) continue;
+    // If the question uniquely names one candidate's district/city, the alias is disambiguated.
+    const matchedByDistrict = codeList.filter((c) => {
+      const dist = COHORT_300_METADATA[c]?.district?.toLowerCase();
+      return Boolean(dist && qLower.includes(dist));
+    });
+    if (matchedByDistrict.length === 1) continue;
+    for (const c of codeList) ambiguous.add(c);
+  }
+  return [...ambiguous];
+}
+
+export function hasAmbiguousM9CollegeMention(question: string): boolean {
+  return unresolvedAmbiguousSpanCodes(question).length > 1;
 }
 
 export function buildM9CollegeClarification(
@@ -325,10 +386,7 @@ export function buildM9CollegeClarification(
   collegeCodes: readonly string[],
   language: SupportedLanguage,
 ): string | null {
-  const matches = findM9NamedCollegeMatches(question);
-  const ambiguousCodes = [...new Set(matches
-    .filter((candidate) => matches.some((other) => other.start === candidate.start && other.end === candidate.end && other.code !== candidate.code))
-    .map((candidate) => candidate.code))];
+  const ambiguousCodes = unresolvedAmbiguousSpanCodes(question);
   if (ambiguousCodes.length > 1) {
     const candidateNames = ambiguousCodes.map((code) => {
       const meta = COHORT_300_METADATA[code];

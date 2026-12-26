@@ -157,7 +157,7 @@ export function buildVettedFallbackReply(input: {
     const programmeName = exactPairs[0]
       ? HISTORICAL_OBSERVATIONS.getGovernedOffering(exactPairs[0].college_code, branchCode)?.programmeName
       : undefined;
-    const branchLabel = programmeName ?? BRANCH_STUDY_SUMMARIES[branchCode]?.label ?? branchOverview?.title ?? branchCode;
+    const branchLabel = programmeName ?? BRANCH_STUDY_SUMMARIES[branchCode]?.label ?? formatM9BranchLabel(branchCode, language);
     const collegeList = exactPairs.map((entry) => `${entry.college_name} (${entry.college_code})`).join(", ");
     const generalOverview = BRANCH_STUDY_SUMMARIES[branchCode]?.[ta ? "ta" : "en"]
       ?? branchOverview?.overview.split(/\n\n/).slice(0, 1).join(" ")

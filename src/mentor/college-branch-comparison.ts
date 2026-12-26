@@ -748,7 +748,7 @@ export function buildCollegeBranchComparison(input: {
 
   // Handle follow-up swap/replacement, variant toggle, or admission-dimension update on an active comparison
   const hasExplicitComparisonSelectorOrVerb =
-    /\b(?:instead\s+of|replace|swap|change|switch|what\s+about|compare\s+with|badhila|maathi|mathi|show\s+(?:round|r\d|202\d)|only\s+round|only|just|make|set|first|1st|option\s*a|second|2nd|latter|option\s*b|both)\b|பதிலாக|மாற்றி|பதில்|மாற்று|பார்க்க|சுற்றில்|ஆண்டில்|மட்டும்|முதல்|இரண்டாம்|இரண்டாவது|இரண்டிலும்/i.test(q);
+    /\b(?:instead\s+of|replace|swap|change|switch|what\s+about|compare\s+with|badhila|maathi|mathi|show\s+(?:round|r\d|202\d|the\s+same)|same\s+(?:two\s+)?(?:options?|colleges?)|only\s+round|only|just|make|set|first|1st|option\s*a|second|2nd|latter|option\s*b|both)\b|(?:7\.5\s*%?|government[- ]school\s+quota|govt\.?\s*school\s+quota)|பதிலாக|மாற்றி|பதில்|மாற்று|பார்க்க|சுற்றில்|ஆண்டில்|மட்டும்|முதல்|இரண்டாம்|இரண்டாவது|இரண்டிலும்|அரசுப்?\s*பள்ளி\s*ஒதுக்கீடு/i.test(q);
   const isNewDistrictDirectoryList =
     detectM9Stage3Handoff(q).districts.length > 0 &&
     /\b(?:colleges|campuses)\b|கல்லூரிகள்/i.test(q);
@@ -766,10 +766,15 @@ export function buildCollegeBranchComparison(input: {
       (hasNewOptionEntity || asksVariantToggle || allBranches.length > 0 || allNamedColleges.length > 0)) ||
       /(?:which\s+(?:one|is)\s+(?:more\s+)?(?:affordable|cheaper)|which\s+is\s+cheaper|more\s+affordable|fee\s+difference|எது\s*(?:குறைந்த\s*செலவு|மலிவு)|கட்டண\s*வேறுபாடு)/i.test(q) ||
       /(?:(?:hostel|fee|fees|cost|expense|tuition|விடுதி|செலவு|கட்டண).{0,28}(?:difference|between|compare|வேறுபாடு|எது|எவ்வளவு)|(?:difference|வேறுபாடு).{0,28}(?:hostel|fee|fees|cost|expense|tuition|விடுதி|செலவு|கட்டண)|(?:selavu|kattana).{0,24}(?:difference|edhu|evlo|compare))/i.test(q) ||
-      (HISTORICAL_INTENT_RE.test(q) && allNamedColleges.length === 0));
+      ((HISTORICAL_INTENT_RE.test(q) || /(?:7\.5\s*%?|government[- ]school\s+quota|govt\.?\s*school\s+quota|general\s+academic|அரசுப்?\s*பள்ளி\s*ஒதுக்கீடு)/i.test(q)) &&
+        (allNamedColleges.length === 0 || allNamedColleges.some((c) => priorCollegeCodes.has(c)))));
 
-  // Ambiguous college check (e.g., bare "CIT" or bare "PSG" without city/code)
-  if (hasAmbiguousM9CollegeMention(q) && (hasComparisonIntent(q) || isFollowUpSwap)) {
+  // Ambiguous college check (e.g., bare "CIT" or bare "PSG" without city/code),
+  // unless the active comparison context already uniquely identifies one of the candidates.
+  const ambiguousResolvedByPrior =
+    priorCollegeCodes.size > 0 &&
+    detectM9NamedCollegeCodes(q).filter((c) => priorCollegeCodes.has(c)).length === 1;
+  if (hasAmbiguousM9CollegeMention(q) && !ambiguousResolvedByPrior && (hasComparisonIntent(q) || isFollowUpSwap)) {
     const namedCodes = detectM9NamedCollegeCodes(q);
     const clarification = buildM9CollegeClarification(q, namedCodes, language);
     if (clarification) {
@@ -909,6 +914,7 @@ export function buildCollegeBranchComparison(input: {
       /\b(?:both|all|each|every)\b.{0,48}\b(?:options?|colleges?|branches?|choices?)\b|\b(?:options?|colleges?|branches?|choices?)\b.{0,48}\b(?:both|all|each|every)\b|\b(?:same|apply)\b.{0,24}\b(?:both|each|all)\b|\bsame\s+two\s+(?:options?|colleges?|branches?|choices?)\b|இரண்டிலும்|அதே\s*இரண்டு\s*(?:கல்லூரி|விருப்பம்)|இரண்டு\s*(?:கல்லூரி|விருப்பம்).{0,32}(?:இரண்டிலும்|மாற்று|ஒரே)|rendu\s+(?:college|option)s?\s*(?:kum|க்கும்)|both\s+of\s+them/i.test(q);
     const asksDimensionUpdate =
       HISTORICAL_INTENT_RE.test(q) ||
+      /(?:7\.5\s*%?|government[- ]school\s+quota|govt\.?\s*school\s+quota|அரசுப்?\s*பள்ளி\s*ஒதுக்கீடு)/i.test(q) ||
       /(?:affordable|cheaper|fee|fees|cost|குறைந்த\s*செலவு|மலிவு|கட்டணம்)/i.test(q) ||
       extractRequestedYears(q, repository.getAvailableYears()).explicit;
 
@@ -1075,7 +1081,9 @@ export function buildCollegeBranchComparison(input: {
     Boolean(opt1!.institutionType && opt2!.institutionType && opt1!.institutionType !== opt2!.institutionType);
   const sameBranch = Boolean(opt1!.branchCode && opt1!.branchCode === opt2!.branchCode);
   const differentBranches = Boolean(opt1!.branchCode && opt2!.branchCode && opt1!.branchCode !== opt2!.branchCode);
-  const isHistorical = HISTORICAL_INTENT_RE.test(q);
+  const isHistorical =
+    HISTORICAL_INTENT_RE.test(q) ||
+    /(?:7\.5\s*%?|government[- ]school\s+quota|govt\.?\s*school\s+quota|அரசுப்?\s*பள்ளி\s*ஒதுக்கீடு)/i.test(q);
   const isRegularVsSS =
     sameCollege &&
     differentBranches &&
