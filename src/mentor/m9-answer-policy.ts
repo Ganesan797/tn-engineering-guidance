@@ -1,4 +1,5 @@
 import type { M9Intent } from "./types.ts";
+import { asksForBranchLearningOrCurriculum } from "./m9-practical-guidance.ts";
 
 export type M9AnswerPolicy =
   | "GOVERNED_DETERMINISTIC"
@@ -31,7 +32,7 @@ const EDUCATIONAL_QUESTION = /\b(?:what (?:is|do|will|can)|learn|study|subject|c
 const OPEN_EXPLORATION = /\b(?:i (?:do not|don't) know what to ask|i (?:do not|don't) know where to begin|where (?:do|should) i start|not sure where to begin)\b|என்ன கேட்கணும்.*தெரியல|எங்கிருந்து தொடங்க|எனக்கு எது பிடிக்கும்.*தெரிய/i;
 const EXPLICIT_OFFERING_LOOKUP = /\b(?:does|do)\b.{0,60}\b(?:offer|list|have)\b|\b(?:list|show|which|what)\s+(?:the\s+)?(?:programmes?|programs?|courses?|branches?)\b|(?:பாடம்|படிப்பு|பாடப்பிரிவு).{0,32}(?:உள்ளதா|இருக்கிறதா|கிடைக்கிறதா)|(?:உள்ளதா|இருக்கிறதா|கிடைக்கிறதா).{0,32}(?:பாடம்|படிப்பு|பாடப்பிரிவு)|\b(?:irukka|irukkaa|ullatha)\b/i;
 const COLLEGE_COMPARISON = /\b(?:compare|comparison|difference|versus|vs\.?|which is better)\b|ஒப்பிட|வித்தியாச/i;
-const GENERAL_BRANCH_LEARNING = /\b(?:what\s+(?:(?:do|would|will)\s+(?:i|students?)\s+(?:learn|study)|(?:i|students?)\s+(?:would|will)\s+(?:learn|study)|is\s+(?:taught|covered))|subjects?|coursework|curriculum|syllabus)\b|\benna\s+(?:padippanga|padipanga|padikkanga|kathukuvanga)\b|என்ன\s*(?:கற்ப|படிப்ப)|எந்தப்?\s*பாடங்கள்|பாடத்திட்ட/i;
+const GENERAL_BRANCH_LEARNING = { test: (q: string) => asksForBranchLearningOrCurriculum(q) };
 // Reviewed branch profiles introduce subjects but do not establish complete
 // employment or postgraduate pathways. Keep these follow-ups in the grounded
 // explanation path instead of replaying the introductory profile.

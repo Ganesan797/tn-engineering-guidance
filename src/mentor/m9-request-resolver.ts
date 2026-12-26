@@ -14,7 +14,7 @@ function operation(value: string | undefined, previous: string | undefined, clea
 }
 
 function explicitSearchPhrase(question: string): boolean {
-  return /\b(?:browse|search|find|list|show(?:\s+me)?|directory|cut[\s-]?off|marks|rank|allotment|round|compare|filter|colleges?\s+(?:in|near|around|for|offering|with))\b|கல்லூரிகளை|கல்லூரி(?:கள்|களை)?\s*(?:காட்டு|தேடு|பார்|பட்டிய|வேணும்|வேண்டும்)|தேடு|ஒப்பீடு|கட்\s*ஆஃப்|கட்-?ஆஃப்|தரவரிசை|பார்க்கலாமா|பார்க்கணும்/i.test(question);
+  return /\b(?:browse|search|find|list|show(?:\s+me)?|directory|cut[\s-]?off|marks|rank|allotment|round|compare|filter|colleges?\s+(?:in|near|around|for|offering|with))\b|கல்லூரிகளை|கல்லூரி(?:கள்|களை)?\s*(?:காட்டு|தேடு|பார்|பட்டிய|வேணும்|வேண்டும்)|தேடு|ஒப்பீடு|கட்\s*ஆஃப்|கட்-?ஆஃப்|தரவரிசை|ஒதுக்கீட்(?:டு|டை|டில்)?|ஒதுக்கீடு|பார்க்கலாமா|பார்க்கணும்/i.test(question);
 }
 
 function explicitDirectoryActionPhrase(question: string): boolean {
@@ -56,7 +56,7 @@ function compareQuestion(question: string): boolean {
   ) {
     return false;
   }
-  return /\b(?:cut[\s-]?off|marks?|rank|round|allotment|historical|past\s+admission|previous[- ]year)\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை|சுற்று|ஒதுக்கீடு|வரலாற்று/i.test(question) ||
+  return /\b(?:cut[\s-]?off|marks?|rank|round|allotment|historical|past\s+admission|previous[- ]year)\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை|சுற்று|ஒதுக்கீட்(?:டு|டை|டில்)?|ஒதுக்கீடு|வரலாற்று/i.test(question) ||
     (/\b(?:compare|comparison)\b/i.test(question) && /\b(?:cutoff|cut-off|marks?|rank|round|allotment|historical|previous[- ]year)\b/i.test(question)) ||
     (/(?:\b\d{2,3}(?:\.\d{1,2})?\b[\s\S]*\b(?:OC|BCM?|MBC|SCA?|ST)\b|\b(?:OC|BCM?|MBC|SCA?|ST)\b[\s\S]*\b\d{2,3}(?:\.\d{1,2})?\b)/i.test(question)) ||
     (/\b(?:OC|BCM?|MBC|SCA?|ST)\b/i.test(question) && /\b(?:cutoff|cut-off|marks?|rank|round|allotment|colleges?)\b|கட்-?ஆஃப்|மதிப்பெண்|கல்லூரி/i.test(question));
@@ -116,7 +116,7 @@ export function resolveM9EffectiveRequest(input: {
   const searchQualified = !conceptualScope && !isGeneralVerificationHowTo && (isExplicitDirectoryAction || explicitSearchPhrase(q) || collegeEvidence || compare || isShortFollowUpFilter ||
     (detected.districts.length > 0 && Boolean(detected.branch) && !isEducationalPhrase) ||
     Boolean(input.explicitPreferences?.location?.trim()));
-  const type = detected.type === "CONSTITUENT" ? "UNIVERSITY" : detected.type;
+  const type = detected.type;
   // The shared extractor already excludes negated occurrences and returns only a positive replacement.
   const positiveType = type ?? undefined;
   const positiveBranch = detected.branch ?? undefined;

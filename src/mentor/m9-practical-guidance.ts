@@ -1,4 +1,5 @@
 import { matchCanonicalFaq } from "./faq-registry.ts";
+import { getBranchCareerProfile } from "../m4/branch-career-enrichment.ts";
 import { formatM9BranchLabel } from "./m9-handoff.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import type { M9DirectoryCollegeSummary } from "./types.ts";
@@ -21,10 +22,14 @@ export interface M9PracticalGuidanceInput {
   readonly asksForOutcomes?: boolean;
 }
 
+export function asksForBranchLearningOrCurriculum(question: string): boolean {
+  return /\b(?:what\s+(?:(?:do|would|will|can)\s+(?:i|students?|you)\s+(?:learn|study)|(?:i|students?)\s+(?:would|will)\s+(?:learn|study)|is\s+(?:taught|covered))|subjects?|coursework|curriculum|syllabus|modules?|topics?)\b|\benna\s+(?:padipp[ao]m|padippanga|padipanga|padikkanga|kathukuvanga|kathuppom|learn\s+pannuvom)\b|\b(?:subjects?|coursework|curriculum|syllabus)\s+enna\b|என்ன\s*(?:கற்ப|கற்று|கத்து|படிப்ப|படிக்க)|எந்தப்?\s*பாட|என்னென்ன\s*பாட|பாடத்திட்ட|கற்றுக்கொள்/i.test(question);
+}
+
 const PRACTICAL_QUESTION = /\b(?:fee|fees|tuition|scholarship|concession|waiver|hostel|mess|transport|bus|cost|placement|placed|salary|package|recruiters?|internships?|labs?|laborator(?:y|ies)|projects?|compare|comparison|difference|versus|\bvs\b|career|jobs?|tell\s+me\s+(?:a\s+few\s+things\s+)?about)\b|கட்டணம்|உதவித்தொகை|சலுகை|விடுதி|உணவு|போக்குவரத்து|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|இன்டர்ன்|ஆய்வகம்|திட்டப்பணி|ஒப்பிட|வித்தியாசம்|பற்றி/i;
 const FEE_QUESTION = /\b(?:fee|fees|tuition|scholarship|concession|waiver|hostel|mess|transport|bus|cost)\b|கட்டணம்|உதவித்தொகை|சலுகை|விடுதி|உணவு|போக்குவரத்து/i;
 const OUTCOME_QUESTION = /\b(?:placements?|placed|salary|package|recruiters?|internships?|labs?|laborator(?:y|ies)|projects?|career|jobs?)\b|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|இன்டர்ன்|ஆய்வகம்|திட்டப்பணி/i;
-const STUDY_QUESTION = /\b(?:what\s+(?:(?:do|would|will)\s+(?:i|students?)\s+(?:learn|study)|(?:i|students?)\s+(?:would|will)\s+(?:learn|study))|subjects?|coursework|curriculum|syllabus)\b|\benna\s+(?:padippanga|padipanga|padikkanga|kathukuvanga)\b|என்ன\s*(?:கற்ப|படிப்ப)|எந்தப்?\s*பாடங்கள்|பாடத்திட்ட/i;
+const STUDY_QUESTION = { test: (q: string) => asksForBranchLearningOrCurriculum(q) };
 const PLACEMENT_REPORT_QUESTION = /\b(?:placements?|placed|salary|package|recruiters?|career|jobs?)\b|வேலைவாய்ப்பு|சம்பளம்|தொழில்/i;
 
 function typeLabel(value: string, language: SupportedLanguage): string {
@@ -45,12 +50,11 @@ function directoryDisplayName(name: string): string {
   return name.replace(/\s*\(autonomous\)/ig, "").replace(/\s{2,}/g, " ").trim();
 }
 
-function extractCleanFirstSentence(text: string, maxLen = 160): string {
+function extractCleanSentence(text: string, maxLen = 140): string {
   const first = text.split(/[.!?\n]/)[0]?.trim() ?? "";
-  if (first.length <= maxLen) return first;
-  const cut = first.slice(0, maxLen);
-  const lastSpace = cut.lastIndexOf(" ");
-  return (lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim();
+  if (!first) return "";
+  if (first.length <= maxLen) return `${first}.`;
+  return "";
 }
 
 /**
@@ -90,11 +94,15 @@ export function buildM9PracticalGuidance(input: M9PracticalGuidanceInput): M9Pra
     : "Don’t infer fees from college type; Government, University, Aided and Self-Financing schedules can differ. Check tuition, hostel/food, transport and exam/lab/deposit separately. Verify the current DOTE/TNEA fee notice, official fee schedule and concession eligibility.";
 
   const overview = input.branchOverviews.length === 1 ? input.branchOverviews[0] : null;
-  const overviewSentence = overview ? extractCleanFirstSentence(overview.overview, 160) : undefined;
-  const reviewedCurriculumLine = overview?.overview
-    .split(/\n+/)
-    .map((line) => line.trim())
-    .find((line) => /\bcurriculum\s+(?:lists|includes)\b|மேற்கோள்.*பாடத்திட்டத்தில்|பாடத்திட்டத்தில்.*(?:உள்ளன|உள்ளது)/i.test(line));
+  const overviewSentence = overview ? extractCleanSentence(overview.overview, 165).replace(/\.$/, "") : undefined;
+  const overviewLines = overview?.overview.split(/\n+/).map((line) => line.trim()).filter(Boolean) ?? [];
+  const reviewedCurriculumLine = overviewLines
+    .find((line) => /\bcurriculum\s+(?:lists|includes)\b|Typical subjects:|மேற்கோள்.*பாடத்திட்டத்தில்|பாடத்திட்டத்தில்.*(?:உள்ளன|உள்ளது)|பாடங்கள்:/i.test(line));
+  const reviewedActivityLine = overviewLines.find((line, idx) => idx >= 2 && line !== reviewedCurriculumLine &&
+    /\b(?:explore|consider|ask|try|inspect|labs?)\b|ஆராயலாம்|யோசிக்கலாம்|கேளுங்கள்|ஆய்வகம்|செய்முறை/i.test(line));
+  const reviewedCompareLine = overviewLines.find((line, idx) => idx >= 3 && line !== reviewedCurriculumLine && line !== reviewedActivityLine &&
+    /\bcompare\b|ஒப்பி/i.test(line));
+  const careerProfile = overview ? getBranchCareerProfile(overview.code, input.colleges[0]?.college_code) : null;
   const intro = overview
     ? ta
       ? `பொது ${formatM9BranchLabel(overview.code, "ta")} வழிகாட்டல் (கல்லூரி வேலைவாய்ப்பு முடிவு அல்ல): ${overviewSentence}.`
@@ -105,10 +113,29 @@ export function buildM9PracticalGuidance(input: M9PracticalGuidanceInput): M9Pra
   const careerGuide = ta
     ? `${intro} திட்டப்பணி/இன்டர்ன்ஷிப்பைக் கேளுங்கள். அதிகாரப்பூர்வ வேலைவாய்ப்பு அறிக்கையில் ஒரே ஆண்டு/பாடப்பிரிவின் தகுதியானோர், வேலை பெற்றோர், சராசரி/நடுத்தர சம்பளத்தைப் பாருங்கள்; கல்லூரி மற்றும் பாடப்பிரிவு எண்ணிக்கைகள் ஒன்றல்ல.`
     : `${intro} In the official college placement report compare same-year, same-branch eligible/placed counts and median/average pay; college-wide and branch figures are not interchangeable. Ask about projects/internships.`;
+  const cleanCompareSnippet = reviewedCompareLine
+    ? extractCleanSentence(
+        reviewedCompareLine
+          .replace(/,\s*(?:then\s+open|பிறகு\s+(?:விரும்பும்|நீங்கள்\s+விரும்பும்|கல்லூரியின்)).*$/i, "")
+          .trim(),
+        145
+      )
+    : "";
+  const cleanActivitySnippet = reviewedActivityLine
+    ? extractCleanSentence(reviewedActivityLine, 125)
+    : careerProfile
+      ? (ta ? `பயிற்சி/ஆய்வகம்: ${careerProfile.labsAndProjects.ta}` : `Labs/projects: ${careerProfile.labsAndProjects.en}`)
+      : "";
+  const extraStudyAngles = [
+    cleanActivitySnippet,
+    careerProfile
+      ? (ta ? `பணி/மேற்படிப்பு: ${careerProfile.careerPathways.ta} · ${careerProfile.higherStudies.ta}` : `Pathways/higher study: ${careerProfile.careerPathways.en} · ${careerProfile.higherStudies.en}`)
+      : cleanCompareSnippet,
+  ].filter(Boolean).join(" ");
   const studyGuidance = STUDY_QUESTION.test(q) && overview && reviewedCurriculumLine
     ? ta
-      ? `பொதுப் பாடப்பிரிவு கற்றல் (மேற்கோள் பாடத்திட்டச் சுருக்கம்; இந்தக் கல்லூரியின் பாடத்திட்டம் என்று உறுதி செய்யாது): ${reviewedCurriculumLine}\nசரியான செமஸ்டர் பாடங்கள் மற்றும் ஆய்வக அணுகலைக் கல்லூரியின் நடப்பு அதிகாரப்பூர்வப் பாடத்திட்டத்தில் சரிபார்க்கவும்.`
-      : `General branch learning (reviewed curriculum summary, not verified as this college’s syllabus): ${reviewedCurriculumLine}\nCheck the college’s current official syllabus for exact semester subjects and lab access.`
+      ? `பொதுப் பாடப்பிரிவு கற்றல் (இந்தக் கல்லூரியின் சரிபார்க்கப்பட்ட பாடத்திட்டம் அல்ல): ${reviewedCurriculumLine}${extraStudyAngles ? ` ${extraStudyAngles}` : ""}\nசரியான செமஸ்டர் பாடங்கள் மற்றும் ஆய்வக அணுகலைக் கல்லூரியின் நடப்பு அதிகாரப்பூர்வப் பாடத்திட்டத்தில் சரிபார்க்கவும்.`
+      : `General branch learning (reviewed curriculum summary, not verified as this college’s syllabus): ${reviewedCurriculumLine}${extraStudyAngles ? ` ${extraStudyAngles}` : ""}\nCheck the college’s current official syllabus for exact semester subjects and lab access.`
     : null;
 
   let replyParts = [verified];
@@ -182,10 +209,14 @@ export function buildM9PracticalGuidance(input: M9PracticalGuidanceInput): M9Pra
           : isFee ? [ta
               ? "கட்டணம் இங்கு சரிபார்க்கப்படவில்லை. கல்வி, விடுதி/உணவு, போக்குவரத்து மற்றும் பிற செலவுகளை நடப்பு DOTE/TNEA, கல்லூரி அதிகாரப்பூர்வ அட்டவணையில் சரிபார்க்கவும்."
               : "College-specific fees are unverified. Check tuition, hostel/food, transport and other charges in current official DOTE/TNEA and college schedules."] : []),
+        ...(studyGuidance
+          ? [(studyGuidance.length <= 420 ? studyGuidance : (ta
+              ? `பொதுப் பாடப்பிரிவு கற்றல் (இந்தக் கல்லூரியின் சரிபார்க்கப்பட்ட பாடத்திட்டம் அல்ல): ${reviewedCurriculumLine} நடப்பு அதிகாரப்பூர்வப் பாடத்திட்டத்தில் சரிபார்க்கவும்.`
+              : `General branch learning (not verified as this college’s syllabus): ${reviewedCurriculumLine} Check the college’s current official syllabus.`))]
+          : []),
         ...(isOutcome ? [ta
-          ? "கல்லூரி ஆய்வகம்/வேலைவாய்ப்பு விவரங்கள் சரிபார்க்கப்படவில்லை. அதிகாரப்பூர்வ அறிக்கையில் ஒரே ஆண்டு/பாடப்பிரிவின் தகுதியானோர், வேலை பெற்றோர், சராசரி/நடுத்தர சம்பளத்தை ஒப்பிடுங்கள்; கல்லூரி முழு எண்ணிக்கை பாடப்பிரிவு முடிவல்ல."
-          : "College-specific labs and outcomes are unverified. Compare the official report by year and branch: eligible/placed counts and median/average pay. Institution totals are not branch results."] : []),
-        ...(studyGuidance ? [studyGuidance] : []),
+          ? "கல்லூரி ஆய்வகம்/வேலைவாய்ப்பு/இன்டர்ன்ஷிப் விவரங்கள் சரிபார்க்கப்படவில்லை. அதிகாரப்பூர்வ அறிக்கையில் ஒரே ஆண்டு/பாடப்பிரிவின் தகுதியானோர், வேலை பெற்றோர், சராசரி/நடுத்தர சம்பளத்தை ஒப்பிடுங்கள்; கல்லூரி முழு எண்ணிக்கை பாடப்பிரிவு முடிவல்ல."
+          : "College-specific labs, internships and outcomes are unverified. Compare the official report by year and branch: eligible/placed counts and median/average pay. Institution totals are not branch results."] : []),
         ...(isCompare ? [ta
           ? "பாடத்திட்டம், செலவு, பயணம், நடைமுறை அனுபவத்தை இரண்டிலும் ஒப்பிடுங்கள்; இது தரவரிசை அல்ல."
           : "Compare syllabus, total cost, travel and practical access at both; this is not a ranking."] : []),

@@ -243,8 +243,9 @@ function isOfficialRuleProceduralQuery(q: string): boolean {
     return true;
   }
   if (
-    /(?:govt\.?\s*aided|government[- ]aided|aided\s*school|private\s*school|அரசு\s*உதவி|தனியார்\s*பள்ளி)/i.test(q) &&
-    /(?:7\.5|quota|ஒதுக்கீ|eligible|eligibility|kidaikkuma|kedaikuma|தகுதி|கிடைக்குமா)/i.test(q)
+    /(?:aided\s*school|private\s*school|உதவி\s*பெறும்\s*பள்ளி|தனியார்\s*பள்ளி|(?:govt\.?\s*aided|government[- ]aided|அரசு\s*உதவி(?:\s*பெறும்)?)(?!\s*(?:கல்லூரி|colleges?)))/i.test(q) &&
+    /(?:7\.5|பள்ளி|school|eligible|eligibility|kidaikkuma|kedaikuma|தகுதி|கிடைக்குமா)/i.test(q) &&
+    !/\b(?:202[4-7]|cut[- ]?off|allotment\s+(?:data|records?|history))\b|கட்-?ஆஃப்|ஒதுக்கீட்டுத்?\s*(?:தரவு|பதிவு)/i.test(q)
   ) {
     return true;
   }

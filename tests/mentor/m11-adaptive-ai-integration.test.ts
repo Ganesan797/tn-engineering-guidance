@@ -1291,3 +1291,63 @@ test("Boundary Invariant 3 & 4: local community avoids false privacy re-entry an
   assert.equal(mvInst.responseStatus, "CLARIFICATION_REQUIRED", mvInst.reply);
   assert.equal(mvInst.adaptiveTelemetry?.interpretation.contribution, "ROUTED_UNRESOLVED_INSTITUTION_CLARIFICATION");
 });
+
+test("P02-T7: Tamil/Tanglish compound branch learning keeps reviewed guidance alongside unknown lab/internship notice", async () => {
+  const store = new MentorSessionStore();
+  const t3Ta = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t7-t3-ta", language: "ta", question: "GCT Coimbatore-ல ECE படிச்சா என்ன கற்றுக்கொள்வோம்? அங்கே lab & internship எப்படி இருக்கும்?" },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  assert.equal(t3Ta.answerPolicy, "UNKNOWN_VERIFICATION_REQUIRED", t3Ta.reply);
+  assert.ok(t3Ta.reply.length <= 900);
+  assert.match(t3Ta.reply, /2005/);
+  assert.match(t3Ta.reply, /மின்சுற்றுகள்|டிஜிட்டல் அமைப்புகள்|மைக்ரோகன்ட்ரோலர்கள்/);
+  assert.match(t3Ta.reply, /சரிபார்க்கப்படவில்லை/);
+
+  const t3Tanglish = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t7-t3-tg", language: "ta", question: "PSG Tech (2006) la Mechanical edutha enna padippom? Labs and placements epdi irukkum?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(t3Tanglish.answerPolicy, "UNKNOWN_VERIFICATION_REQUIRED", t3Tanglish.reply);
+  assert.ok(t3Tanglish.reply.length <= 900);
+  assert.match(t3Tanglish.reply, /2006/);
+  assert.match(t3Tanglish.reply, /இயந்திரவியல்|வெப்பப் பரிமாற்றம்|இயந்திர வடிவமைப்பு/);
+  assert.match(t3Tanglish.reply, /சரிபார்க்கப்படவில்லை/);
+});
+
+test("P02-T7: Tamil/English historical allotment honours district, type (Govt/Constituent/Aided/Empty), programme and year without substitution", async () => {
+  const store = new MentorSessionStore();
+  const un03 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t7-un03", language: "ta", question: "சரி, TNEA பொறியியல் பக்கமே பார்க்கலாம் — மதுரை அரசுக் கல்லூரிகளில் 2025 ECE முந்தைய ஒதுக்கீட்டுத் தரவு காட்டுங்க" },
+    { env: MOCK_ENV, sessionStore: store },
+  );
+  assert.equal(un03.presentation?.kind, "historical_table", un03.reply);
+  assert.match(un03.reply, /5010/);
+  assert.match(un03.reply, /2025/);
+  assert.match(un03.reply, /பல்கலைக்கழக உறுப்புக் கல்லூரிகள்/);
+  assert.doesNotMatch(un03.reply, /சுயநிதிக் கல்லூரிகள் \(உறுப்புக் கல்லூரி\)/);
+
+  const aidedTa = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t7-aided-ta", language: "ta", question: "கோவை அரசு உதவி பெறும் கல்லூரிகளில் 2025 EEE முந்தைய ஒதுக்கீட்டுத் தரவு காட்டுங்க" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(aidedTa.presentation?.kind, "historical_table", aidedTa.reply);
+  assert.match(aidedTa.reply, /2006|2007/);
+  assert.doesNotMatch(aidedTa.reply, /தமிழ்நாடு சட்டம் 14\/2021/);
+
+  const constStore = new MentorSessionStore();
+  const constituentEn = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t7-const-en", language: "en", question: "Show 2025 ECE historical allotment records for Madurai constituent colleges" },
+    { env: MOCK_ENV, sessionStore: constStore },
+  );
+  assert.equal(constituentEn.presentation?.kind, "historical_table", constituentEn.reply);
+  assert.equal(constStore.m9Snapshot("t7-const-en")?.m9Search?.historicalContext?.institutionType, "CONSTITUENT");
+  assert.match(constituentEn.reply, /5010/);
+
+  const emptyUniv = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "t7-empty-univ", language: "en", question: "Show 2025 ECE historical allotment records for Madurai university colleges" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.match(emptyUniv.reply, /have not substituted other institution types/i);
+  assert.doesNotMatch(emptyUniv.reply, /5010|5008|5986/);
+});

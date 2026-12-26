@@ -24,7 +24,7 @@ import {
 import { findMatchingStudentQaIds, selectContextualQaSuggestions } from "./student-qa-knowledge.ts";
 import { buildVettedFallbackReply } from "./fallback-replies.ts";
 import { selectM9AnswerPolicy } from "./m9-answer-policy.ts";
-import { buildM9PracticalGuidance } from "./m9-practical-guidance.ts";
+import { asksForBranchLearningOrCurriculum, buildM9PracticalGuidance } from "./m9-practical-guidance.ts";
 import {
   buildCollegeBranchComparison,
   isStructuredComparisonCandidate,
@@ -1011,7 +1011,7 @@ function handleNonExplanationOrLimit(
 
   const namedCollegeBranchLearningRequest = Boolean(
     request.m9Mode && earlyStage3Signal?.explicitCollegeCodes.length && earlyStage3Signal.branch &&
-    /\b(?:what\s+(?:do|would|will)\s+(?:i|students?)\s+(?:learn|study)|(?:i|students?)\s+(?:would|will)\s+(?:learn|study)|subjects?|coursework|curriculum|syllabus)\b|\benna\s+(?:padippanga|padipanga|padikkanga|kathukuvanga)\b|என்ன\s*(?:கற்ப|படிப்ப)|எந்தப்?\s*பாடங்கள்|பாடத்திட்ட/i.test(rawQuestionForScope)
+    asksForBranchLearningOrCurriculum(rawQuestionForScope)
   );
   const isOfficialScheduleEscalation =
     routed.route === "INSUFFICIENT_EVIDENCE" &&
@@ -2214,7 +2214,10 @@ async function explainWithMentorCore(
       : handoffScope?.district && handoffScope.branch
         ? Object.entries(COHORT_300_METADATA)
             .filter(([code, meta]) => meta.district === handoffScope.district &&
-              (!handoffScope.institutionType || meta.type === handoffScope.institutionType) &&
+              (!handoffScope.institutionType ||
+                (handoffScope.institutionType === "GOVERNMENT"
+                  ? meta.type === "GOVERNMENT" || meta.type === "UNIVERSITY" || meta.type === "CONSTITUENT"
+                  : meta.type === handoffScope.institutionType)) &&
               HISTORICAL_OBSERVATIONS.getGovernedOffering(code, handoffScope.branch!))
             .map(([code]) => code)
         : [];
