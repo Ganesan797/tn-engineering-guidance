@@ -3651,35 +3651,120 @@ async function explainWithMentorCore(
     interpTelemetry.succeeded === 0 &&
     !interpResolvedDirectReply
   ) {
-    const legacyFallback = labelEarlyM9AnswerPolicy(
-      request,
-      handleNonExplanationOrLimit(request, resolved, providerMode, started, options, false)
-    );
-    if (legacyFallback) {
-      return {
-        ...legacyFallback,
-        adaptiveTelemetry: {
-          responseClassification: legacyFallback.responseStatus === "FALLBACK" ? "FALLBACK" : legacyFallback.responseStatus === "REVIEWED_EDUCATIONAL" ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC",
-          interpretation: interpTelemetry,
-          generation: {
-            invoked: false,
-            model: null,
-            attempts: 0,
-            succeeded: 0,
-            failed: 0,
-            inputTokens: 0,
-            outputTokens: 0,
-            latencyMs: 0,
-            estimatedCostInr: 0,
-            contribution: "NOT_INVOKED_DIRECT_OR_REVIEWED",
+    const bioFallback =
+      isBiologyWithoutMathsQuestion(rawQuestionForScope) && routed.blockedReason !== "PROHIBITED_ACTION"
+        ? buildTamilNaduPathwayOrientation({
+            question: minimizedQuestion,
+            language,
+            activeTrack: "tn_awareness",
+            learnerStage: "zero_knowledge",
+          })
+        : null;
+    if (bioFallback) {
+      interpSelectedTools.push("bio_no_math_eligibility_orientation", "deterministic_interpreter_fallback");
+      interpResolvedDirectReply = bioFallback.reply;
+      interpPresentation = bioFallback.presentation;
+      interpStatusOverride = "REVIEWED_EDUCATIONAL";
+      activeAnswerPolicy = "REVIEWED_EDUCATIONAL";
+      interpExplanationSourceOverride = "REVIEWED_EDUCATIONAL";
+      interpEvidenceCategoriesOverride = ["GENERAL_GUIDANCE", "UNKNOWN"];
+    }
+    if (!interpResolvedDirectReply) {
+      const legacyFallback = labelEarlyM9AnswerPolicy(
+        request,
+        handleNonExplanationOrLimit(request, resolved, providerMode, started, options, false)
+      );
+      if (legacyFallback) {
+        return {
+          ...legacyFallback,
+          adaptiveTelemetry: {
+            responseClassification: legacyFallback.responseStatus === "FALLBACK" ? "FALLBACK" : legacyFallback.responseStatus === "REVIEWED_EDUCATIONAL" ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC",
+            interpretation: interpTelemetry,
+            generation: {
+              invoked: false,
+              model: null,
+              attempts: 0,
+              succeeded: 0,
+              failed: 0,
+              inputTokens: 0,
+              outputTokens: 0,
+              latencyMs: 0,
+              estimatedCostInr: 0,
+              contribution: "NOT_INVOKED_DIRECT_OR_REVIEWED",
+            },
+            fallbackUsed: legacyFallback.responseStatus === "FALLBACK",
+            fallbackReason: legacyFallback.fallbackSource ?? null,
+            validatedIntent: null,
+            selectedTools: ["deterministic_interpreter_fallback"],
+            legacyOverrideDetected: false,
           },
-          fallbackUsed: legacyFallback.responseStatus === "FALLBACK",
-          fallbackReason: legacyFallback.fallbackSource ?? null,
-          validatedIntent: null,
-          selectedTools: ["deterministic_interpreter_fallback"],
-          legacyOverrideDetected: false,
-        },
-      };
+        };
+      }
+    }
+    if (!interpResolvedDirectReply && m9Handoff?.isCutoffOrCommunityQuery) {
+      const effDistricts = m9Handoff.districts;
+      if (effDistricts.length >= 2 && m9Handoff.branch) {
+        const matchingColleges = Object.entries(COHORT_300_METADATA)
+          .filter(([, m]) => {
+            if (!effDistricts.some((d) => m.district.toLowerCase() === d.toLowerCase())) return false;
+            if (m9Handoff.type === "GOVERNMENT") {
+              return m.type === "GOVERNMENT" || m.type === "UNIVERSITY" || m.type === "CONSTITUENT";
+            }
+            if (m9Handoff.type && m.type !== m9Handoff.type) return false;
+            return true;
+          })
+          .map(([code]) => code);
+        const yearSel = extractRequestedYears(rawQuestionForScope, HISTORICAL_OBSERVATIONS.getAvailableYears());
+        const govQuery: GovernedHistoricalQuery = {
+          collegeCodes: matchingColleges,
+          programmeCodes: [m9Handoff.branch],
+          years: yearSel.years,
+          unsupportedYears: yearSel.unsupportedYears,
+          rounds: extractRequestedRounds(rawQuestionForScope, m9Handoff.quota ?? "GENERAL_ACADEMIC"),
+          quota: m9Handoff.quota ?? "GENERAL_ACADEMIC",
+          communities: m9Handoff.community ? [m9Handoff.community] : [],
+          communityExplicit: Boolean(m9Handoff.community),
+          language,
+        };
+        const govResult = retrieveGovernedHistoricalRecords(govQuery, HISTORICAL_OBSERVATIONS);
+        interpSelectedTools.push("governed_historical_retrieval", "deterministic_interpreter_fallback");
+        interpResolvedDirectReply = formatGovernedHistoricalReply(govResult, govQuery);
+        interpPresentation = buildGovernedHistoricalPresentation(govResult, govQuery);
+        interpResolvedAsHistorical = true;
+        interpUpdatedHistoricalContext = {
+          ...(matchingColleges.length > 0 ? { collegeCodes: matchingColleges } : {}),
+          districts: effDistricts,
+          ...(m9Handoff.type ? { institutionType: m9Handoff.type } : {}),
+          branch: m9Handoff.branch,
+          quota: govQuery.quota,
+          years: govQuery.years,
+          rounds: govQuery.rounds === "ALL" ? "ALL" : [...govQuery.rounds],
+        };
+      } else {
+        const handoffCmp = buildM9CutoffHandoffReply(m9Handoff, language, rawQuestionForScope);
+        interpSelectedTools.push("governed_cutoff_handoff", "deterministic_interpreter_fallback");
+        interpResolvedDirectReply = handoffCmp;
+      }
+      interpStatusOverride = "DETERMINISTIC";
+      activeAnswerPolicy = "GOVERNED_DETERMINISTIC";
+    }
+    if (!interpResolvedDirectReply) {
+      const cmpFb = buildCollegeBranchComparison({
+        question: rawQuestionForScope,
+        language,
+        priorContext: temporaryConversation.m9Search?.comparisonContext,
+        includeInstitutionalSnapshots: false,
+      });
+      if (cmpFb.handled) {
+        interpSelectedTools.push("college_branch_comparison", "deterministic_interpreter_fallback");
+        interpResolvedDirectReply = cmpFb.reply;
+        interpPresentation = cmpFb.presentation;
+        interpResolvedAsComparison = true;
+        interpResolvedAsClarification = Boolean(cmpFb.clarificationRequired);
+        interpUpdatedComparisonContext = cmpFb.updatedContext ?? undefined;
+        interpComparisonActions = cmpFb.actions ?? [];
+        interpStatusOverride = cmpFb.clarificationRequired ? "CLARIFICATION_REQUIRED" : "DETERMINISTIC";
+      }
     }
   }
 
@@ -3851,9 +3936,9 @@ async function explainWithMentorCore(
         }
         if (
           request.m9Mode &&
-          /\b(?:biology|bio)\b.{0,30}\b(?:without\s+(?:maths?|mathematics)|no\s+(?:maths?|mathematics))\b|உயிரியல்.{0,24}கணிதம்\s*(?:இல்லாம|இல்லை)/i.test(minimizedQuestion) &&
-          /\b(?:through\s+tnea|tnea\s+counselling|join\s+biomedical|apply\s+for\s+tnea)\b/i.test(reply) &&
-          !/\b(?:may\s+not\s+apply|requires?\s+mathematics|not\s+eligible|do\s+not\s+assume)\b|கணிதம்\s*அவசியம்|பொருந்தாமல்/i.test(reply)
+          isBiologyWithoutMathsQuestion(minimizedQuestion) &&
+          /\b(?:through\s+tnea|tnea\s+counselling|join\s+(?:b\.?\s*e|biomedical)|apply\s+for\s+tnea|can\s+join\s+b\.?\s*e)\b|(?:TNEA\s*வழியாக|TNEA\s*மூலம்).*(?:சேரலாம்|சேர\s*முடியும்)/i.test(reply) &&
+          !/\b(?:may\s+not\s+apply|requires?\s+mathematics|not\s+eligible|do\s+not\s+assume|not\s+directly\s+eligible)\b|கணிதம்\s*அவசியம்|பொருந்தாமல்|சேர\s*முடியாது/i.test(reply)
         ) {
           throw new UnsafeModelOutputError("Unsupported TNEA eligibility claim for non-Maths Biology student", "OTHER_VALIDATOR_ERROR");
         }

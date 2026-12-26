@@ -609,4 +609,45 @@ test("P02-T10B generalizes multi-district historical scope, dataset-driven SS va
   const branches = (capturedCompoundPayload?.branch_overviews ?? []) as Array<{ code: string }>;
   assert.equal(dirs.some((d) => d.college_code === "2" && d.matching_branches.includes("FS")), true);
   assert.equal(branches.some((b) => b.code === "FD") && branches.some((b) => b.code === "AG"), true);
+
+  // 4. Phase 3: Stage-1 interpreter timeout/failure degrades cleanly to governed deterministic tools without fabricating answers
+  const failingInterp = {
+    name: "failing-interp",
+    model: "gemini-3.5-flash-lite",
+    async interpret() {
+      throw new Error("AbortError: timeout");
+    },
+  };
+  let genCalledOnDegradedHist = false;
+  const spyExpl = {
+    name: "gemini",
+    async explain() {
+      genCalledOnDegradedHist = true;
+      return { reply: "Speculative prose" };
+    },
+  };
+  const degradedHist = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "t10b-degraded-multi-dist",
+      language: "ta",
+      question: "தஞ்சாவூர் அல்லது திருச்சி மாவட்ட அரசு பொறியியல் கல்லூரிகளில் 2025 CSE முந்தைய ஒதுக்கீட்டுப் பதிவுகளைக் காட்டுங்கள்",
+    },
+    { env, sessionStore: new MentorSessionStore(), adaptiveInterpreter: failingInterp, explanationProvider: spyExpl },
+  );
+  assert.equal(genCalledOnDegradedHist, false, "Multi-district historical query must not degrade to speculative LLM prose");
+  assert.equal(degradedHist.presentation?.kind, "historical_table");
+  assert.match(degradedHist.reply, /3011|3464|3465/);
+
+  const degradedBio = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "t10b-degraded-bio",
+      language: "ta",
+      question: "நான் +2-ல் கணிதம் இல்லாமல் உயிரியல் படித்தேன்; என்னால் TNEA மூலம் B.E. சேர முடியுமா?",
+    },
+    { env, sessionStore: new MentorSessionStore(), adaptiveInterpreter: failingInterp, explanationProvider: spyExpl },
+  );
+  assert.equal(degradedBio.responseStatus, "REVIEWED_EDUCATIONAL");
+  assert.equal(degradedBio.presentation?.kind, "awareness_cards");
 });

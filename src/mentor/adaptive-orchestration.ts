@@ -789,7 +789,7 @@ export function createGeminiAdaptiveInterpreter(options: {
   readonly fetchImpl?: typeof fetch;
 }): AdaptiveInterpreterProvider {
   const model = options.model ?? "gemini-3.5-flash-lite";
-  const timeoutMs = options.timeoutMs ?? 10_000;
+  const timeoutMs = options.timeoutMs ?? 15_000;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
 
   return {
@@ -815,7 +815,7 @@ export function createGeminiAdaptiveInterpreter(options: {
         contents: [{ role: "user", parts: [{ text: JSON.stringify(input) }] }],
         generationConfig: {
           temperature: 0.0,
-          maxOutputTokens: 512,
+          maxOutputTokens: 768,
           responseMimeType: "application/json",
           responseJsonSchema: STUDENT_REQUEST_INTERPRETATION_JSON_SCHEMA,
           ...(!model.startsWith("gemini-3.5-") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
