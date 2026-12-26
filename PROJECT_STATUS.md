@@ -1,6 +1,25 @@
 # TN Engineering Guidance — Project Status
 
-## Current state (2026-12-25 — Release B Merged on `main`)
+## Current state (2026-12-26 — P02-T10B Acceptance Hold & Documentation Reconciliation on `fix/ab-consolidation-generalization`)
+
+| Control | Verified state |
+| --- | --- |
+| Candidate branch & SHA | `fix/ab-consolidation-generalization` at `4dba4ef42b3593412bb61563f276fad412fcd8ce` (unmerged; clean working tree; temporary evaluation clones removed). Local/origin `main` remain separate; **no merge, push, deployment, or student access change authorized**. |
+| Mission & Goal Authority | **Mission V2.1** (`docs/product/product_mission.md`): Long-Term all-TN Class 10/12 Vision separate from Active Delivery Scope V2.1 (deep TNEA Engineering decision support + bounded all-stream awareness). Governed TNEA rules and data remain deterministic; missing facts remain unknown; students retain final choice control. |
+| Authoritative AI Architecture | Unified LLM-first request pipeline on candidate `fix/ab-consolidation-generalization`: Stage 0 safety/budget/privacy scrub → narrow unambiguous follow-up bypass → Stage 1 `createGeminiAdaptiveInterpreter` (15 s timeout, 768 output tokens, 1 bounded retry) + deterministic schema validation → Stage 2 governed multi-tool execution (comparison, multi-district historical retrieval, official knowledge/FAQ, reviewed branch education) with fail-closed unresolved-institution fallback → Stage 3 grounded LLM explanation → Stage 4 `validateLlmReply` (stripping verbatim `(Autonomous)` governed `college_name` tokens while preserving numerical/fee/status/prediction boundaries) + neutral `429` fallback. Audit telemetry records `bypassReason`, `validatedIntent`, `selectedTools`, and `legacyOverrideDetected`. |
+| M11 / M12 / Release A-B / P02 Progression | M11-T01–T04B (300 colleges, 2,628 offerings, institutional & career enrichment), M11-T05–T07, M12 (`0089be07`, `fddb1614`, `17f50328`), Release A (`bcef74b`), Release B (`e6355b0`), and P02-T6–T10 (`d58ddafb`) feed into **P02-T10B (`fb7a50f`..`4dba4ef4`)**. P02-T10B adds multi-district historical scope (`districts[]`), dataset-driven Reg/SS variant & cross-branch pairing (`CEG CS vs. EM`), specialized CS sub-branch isolation (`GQ-04`), compound multi-tool synthesis, `(Autonomous)` name masking, qualifier-aware cutoff scrubbing, and compound Round-transition + brochure p. 14 fee-reporting FAQ composition. |
+| Engineering & Offline Regression (`4dba4ef4`) | **PASS (reusable baseline)** — `644 / 644 PASS` across all 71 canonical serial test files (`0` failed, `0` skipped, clean clone), strict `typecheck` PASS, `npm run check:docs` PASS, diff secret scan (`b98dc6d2..4dba4ef4`) `0` matches, Real Chrome Mobile (`360x800`) & Desktop (`1280x800`, mock) `5 / 5 PASS` (`401` unauth API, `0px` overflow, `0` unsafe links, `0` raw composite IDs, multi-district `historical_table` verified). Application and test code are unchanged after `4dba4ef4`. |
+| Live Gemini Acceptance Status | **HOLD (Quota Exhausted / Partial Live Evidence):** Before free-tier daily quota (`RPD`) exhausted on prior commit `5106d816` (`2` files before `4dba4ef4`), 52-turn live batch (`gemini-3.5-flash-lite`) ran `52/52` Stage-1 invocations (`0` failures, `0` legacy overrides, `69` HTTP calls, `0` PII leaks, `79,818` in / `15,354` out tokens, `₹5.3604`), scoring `11/12` on T10 replay (`T10_U06` hit `OUTPUT_VALIDATOR`) and `11/12` on T10B frozen unseen (`T10B_U10` gap on `UNSPECIFIED` scope subsequently fixed in `4dba4ef4`), with `R_U06` also hitting `OUTPUT_VALIDATOR` and `P5_PRIVACY_SCRUB` hitting daily `429`. Direct live re-execution on `4dba4ef4` succeeded for 4 initial calls before `48/52` Stage-1 and `9/9` generation calls hit Gemini `HTTP 429` quota exhaustion (`110` HTTP attempts, `0` legacy overrides, `0` PII leaks; deterministic fallback safely handled comparisons, unresolved institutions, and `T10B_U09→U10` `CS`/`EM` continuity). |
+| Resource Control Reconciliation | **OWNER APPROVAL REQUIRED:** `DEFAULT_ADAPTIVE_RESOURCE_CONFIG.maxAttemptsPerTurn` increased from `2` to **`3`** (`1` Stage-1 call + `1` transient/malformed-JSON retry + `1` Stage-3 generation call) so a single Stage-1 retry does not starve grounded generation (`maxTotalAttempts: 100`, `maxTotalTokens: 250,000`, `maxBudgetInr: 100` unchanged). Harness `4dba4ef4` run observed `101` interpreter attempts + `9` generation attempts = `110` tracked dispatches under `maxTotalAttempts: 120` / `maxAttemptsPerTurn: 3` (`estimatedCostInr: 1.1393`). |
+| Remaining Blockers & Risks | 1. **Gemini free-tier RPD quota exhaustion (`HTTP 429`)** blocked completing the `>=11/12` full-credit live unseen gate directly on `4dba4ef4`. 2. **`R_U06` and `T10_U06` `OUTPUT_VALIDATOR` variance** seen under `5106d816` remains unverified live on `4dba4ef4` under quota exhaustion. 3. **`maxAttemptsPerTurn = 3`** awaits explicit owner approval. 4. Pre-existing release gates stay open: live Render flag verification (`PENDING_VERIFICATION`), real-student AI authorization (`NOT_AUTHORIZED`), `ONEDRIVE_PRIVACY_STATUS = OPEN`, and `SF-06 = NOT_AUTHORIZED`. |
+| Publication & Pilot Safety | Real-student AI access remains **`NOT_AUTHORIZED`**; `PUBLICATION = NOT_AUTHORIZED`; `ONEDRIVE_PRIVACY_STATUS = OPEN`; `!isM9OpenPreview()` owner-gating on `scripts/mvp-server.mjs` remains unchanged. |
+
+**Pending owner actions:** (1) Review and explicitly approve or reject raising `maxAttemptsPerTurn` from `2` to **`3`**. (2) Re-run final 52-turn live acceptance on exact candidate `4dba4ef4` (without modifying code unless a genuine defect surfaces) once Gemini daily quota resets to verify `>=11/12` live unseen full credit and `R_U06`/`T10_U06` output validation before authorizing any merge or pilot deployment.
+
+<details>
+<summary>Historical decisions and dated status snapshots (preserved)</summary>
+
+## Snapshot — Release B Merged on `main` (2026-12-25)
 
 | Control | Verified state |
 | --- | --- |
@@ -15,8 +34,6 @@
 | Latest engineering checks | Release B merged on `main`: strict typecheck (`tsc -p tsconfig.json --noEmit`), `npm run check:docs`, and canonical serial `npm test` (including `tests/smoke/hosting-readiness.test.ts` and `tests/mentor/release-b-evidence-and-presentation.test.ts`). |
 
 **Pending owner actions:** Push `main` to `origin` (`git push origin main`) and authorize **Release C (`T5 + T6`)**. Real-student/NGO AI access and `!isM9OpenPreview()` exposure remain separately gated pending privacy/consent sign-off.
-<details>
-<summary>Historical decisions and dated status snapshots (preserved)</summary>
 
 
 ## Current planning — M7 Wave 2 feedback follow-up (2026-12-18)

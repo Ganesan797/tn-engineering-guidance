@@ -1,5 +1,16 @@
 # Current execution plan
 
+## Active candidate gate — P02-T10B Authoritative Adaptive Execution Completion (2026-12-26)
+
+- **Candidate & Branch:** `fix/ab-consolidation-generalization` at `4dba4ef42b3593412bb61563f276fad412fcd8ce` (built atop M11, M12, Release A `bcef74b`, Release B `e6355b0`, and P02-T10 `d58ddafb`). **Unmerged, unpushed, undeployed; student access remains restricted.**
+- **Mission Alignment:** Preserves [Mission V2.1](../product/product_mission.md) boundaries (deterministic TNEA rules/eligibility, student-controlled choice order, zero fabricated placement/fee claims, zero sensitive admission state sent to external models).
+- **Verified Engineering Gates (`4dba4ef4`):** `644 / 644 PASS` across all 71 canonical serial test files (`0` skipped/failed in clean clone; application code unmodified since `4dba4ef4` so regression evidence is reused cleanly), `tsc` typecheck PASS, `npm run check:docs` PASS, diff secret scan (`0` matches), Real Chrome mobile (`360x800`) & desktop (`1280x800`, mock) `5 / 5 PASS` (multi-district `historical_table`, `401` unauth guard, `0px` overflow, `0` unsafe links).
+- **Live Gemini Acceptance & Quota Hold (`4dba4ef4` vs. prior `5106d816`):**
+  - Prior `5106d816` run (before final 2-file `faq-registry.ts` + `index.ts` adjustment): `52/52` Stage-1 invocations (`0` failures, `0` legacy overrides, `69` HTTP calls, `0` PII leaks, `79,818` in / `15,354` out tokens, `₹5.3604`), `11/12` T10 replay (`T10_U06` hit `OUTPUT_VALIDATOR`), `11/12` T10B frozen unseen (`T10B_U10` scope fixed subsequently in `4dba4ef4`), `R_U06` hit `OUTPUT_VALIDATOR`, `P5_PRIVACY_SCRUB` hit free-tier daily `429`.
+  - Direct `4dba4ef4` re-run hit Gemini free-tier daily quota exhaustion (`HTTP 429`) after `4` live calls (`48/52` Stage-1 and `9/9` generation calls rate-limited; `101` interpreter attempts + `9` generation attempts = `110` logged attempts; `0` legacy overrides; `0` PII leaks; deterministic recovery handled `T10B_U07..U10`).
+- **Owner Approval Gate — Per-Turn Attempt Ceiling:** Code defaults `DEFAULT_ADAPTIVE_RESOURCE_CONFIG.maxAttemptsPerTurn` to **`3`** (changed from `2` so Stage 1 + 1 transient retry + Stage 3 grounded generation can complete on the same turn). **Requires explicit owner sign-off** before merge/release.
+- **Next Single Action:** Obtain owner approval for `maxAttemptsPerTurn = 3`, wait for Gemini free-tier quota reset to complete the final 52-turn live acceptance run directly on `4dba4ef4` (verifying `>=11/12` full-credit unseen turns and resolving/confirming `R_U06` / `T10_U06` `OUTPUT_VALIDATOR` behavior), and only then proceed to merge/deployment authorization.
+
 ## Planned future milestone — M11 TNEA Domain Intelligence & Practical Decision Support (2026-12-22)
 
 - **Status:** `MILESTONE_PLAN_STATUS = OWNER_ACCEPTED` (`2026-12-22`) | **`M11-T01 = OWNER_ACCEPTED`** (`ACCEPT_WITH_DOCUMENTED_CLARIFICATIONS`, `2026-12-22`, zero product code changes) | **`M11-T02`–`M11-T07 = PLANNED / NOT_AUTHORIZED`** | `IMPLEMENTATION_STATUS = NOT_STARTED` | **Plan:** [M11 Implementation Plan V1](m11_tnea_domain_intelligence_implementation_plan_v1.md) | **Baseline Report:** [M11-T01 Baseline Assessment Report](m11_t01_baseline_assessment_report_v1.md).

@@ -5,8 +5,8 @@ Tamil-first higher-education and TNEA guidance starting with accessible engineer
 ## Current product and status
 
 - Guided Tamil/English entry, branch learning, college exploration, a cutoff calculator, factual historical comparison and a manually ordered shortlist. The governed 2026 directory covers **300 colleges and 2,628 offerings**; historical figures are labelled derived provisional-allotment observations, not official closing cutoffs or admission predictions.
-- The optional Mentor uses reviewed knowledge and governed TNEA facts, with bounded Gemini explanation when enabled. Optional speech-to-text uses Azure Speech and a separate Upstash-backed voice quota when configured. These paths have access, privacy and provider-compliance gates; real-student Gemini use and publication are not authorized by the repository documentation.
-- The M7 Wave 2 SF-01–SF-05 changes are owner accepted with documented limitations. SF-06 integrated validation is planned and requires separate authorization. Current decisions, acceptance evidence and the distinction between source and deployed SHAs are in [Project Status](PROJECT_STATUS.md).
+- The optional Mentor uses reviewed knowledge, governed TNEA facts, and (on candidate branch `fix/ab-consolidation-generalization`) an authoritative LLM-first Stage-1 interpreter driving governed comparison, multi-district historical retrieval, compound branch+college synthesis, and post-generation safety validation, with bounded Gemini explanation when enabled. Optional speech-to-text uses Azure Speech and a separate Upstash-backed voice quota when configured. These paths have access, privacy, per-turn attempt/cost, and provider-compliance gates; real-student Gemini use and publication remain unauthorized.
+- Current integration, verified candidate SHA (`4dba4ef4`), live quota holds, owner approval items (including `maxAttemptsPerTurn = 3`), and the distinction between source and deployed SHAs are tracked in [Project Status](PROJECT_STATUS.md).
 
 ## Technology and local checks
 
