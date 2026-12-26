@@ -115,8 +115,9 @@ const FAQ_RULES: readonly FaqRule[] = [
       /\b(?:tfc|accept\s*(?:and|&)?\s*upward|accept\s*(?:and|&)?\s*join)\b.*(?:fee|fees|pay|payment|exempt)/i,
       /\b(?:fee|fees|pay|payment|exempt)\b.*\b(?:tfc|accept\s*(?:and|&)?\s*upward|accept\s*(?:and|&)?\s*join)\b/i,
       /(?:tfc|டிஎஃப்சி).*(?:கட்டணம்|பணம்|செலுத்த)|(?:கட்டணம்|பணம்|செலுத்த).*(?:tfc|டிஎஃப்சி)/i,
-      /(?:first[\s-]*year|tuition|admission|college)\s+fees?.*(?:where|how|when|allot|join|freeze|confirm|tfc)/i,
-      /(?:முதல்\s*(?:வருட|ஆண்டு)|கல்லூரி|சேர்க்கை)க்?\s*கட்டண.*(?:எங்கே|எப்படி|செலுத்த|கட்ட)/i,
+      /(?:first[\s-]*year|tuition|admission|allotment|college)\s+fees?.*(?:where|how)\s+(?:to|should|do\s+i|can\s+i)?\s*(?:pay|remit|deposit|submit)/i,
+      /(?:where|how)\s+(?:to|should|do\s+i|can\s+i)?\s*(?:pay|remit|deposit)\s+(?:the\s+)?(?:first[\s-]*year|tuition|admission|allotment|college)\s+fees?/i,
+      /(?:முதல்\s*(?:வருட|ஆண்டு)|கல்லூரி|சேர்க்கை)க்?\s*கட்டணத்?(?:தை)?.*(?:எங்கே|எப்படி).*(?:செலுத்த|கட்ட)/i,
     ],
     getAnswer: (lang) =>
       lang === "ta"

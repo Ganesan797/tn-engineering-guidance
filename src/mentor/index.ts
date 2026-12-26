@@ -3006,17 +3006,22 @@ async function explainWithMentorCore(
             ? "HISTORICAL_ADMISSION_QUERY" as const
             : s.primaryIntent;
         interpValidatedIntent = effectivePrimaryIntent;
+        const sameTwoComparisonOptionsFollowUp =
+          activeComparisonOptsCount >= 2 &&
+          s.topicTransition !== "RESET_NEW_TOPIC" &&
+          (s.comparisonContextScope === "UNSPECIFIED" || effectivePrimaryIntent === "HISTORICAL_ADMISSION_QUERY") &&
+          /\b(?:same(?:\s+(?:two|2|pair|options?|colleges?|programmes?))?|both(?:\s+(?:options?|colleges?|branches?))?|those\s+two)\b|இரண்டிலும்|இரண்டு\s*(?:கல்லூரி|விருப்பம்)/i.test(
+            rawQuestionForScope
+          );
         const effectiveContextReference =
-          (spuriousPrivacyReentry || spuriousBlockedHistoricalSwitch) && priorPublicContext
+          (spuriousPrivacyReentry || spuriousBlockedHistoricalSwitch || sameTwoComparisonOptionsFollowUp) && priorPublicContext
             ? "FOLLOW_UP_MODIFICATION" as const
             : s.contextReference;
         const effectiveScope =
-          spuriousPrivacyReentry &&
+          (spuriousPrivacyReentry || sameTwoComparisonOptionsFollowUp) &&
           activeComparisonOptsCount >= 2 &&
           s.comparisonContextScope === "UNSPECIFIED"
-            ? (/\b(?:both|all)\b|இரண்டிலும்|இரண்டு\s*(?:கல்லூரி|விருப்பம்)/i.test(rawQuestionForScope)
-                ? "ALL_ACTIVE_OPTIONS" as const
-                : s.comparisonContextScope)
+            ? "ALL_ACTIVE_OPTIONS" as const
             : spuriousBlockedHistoricalSwitch &&
                 (s.comparisonContextScope === "NEW_TASK" || s.comparisonContextScope === "UNSPECIFIED")
               ? "ALL_ACTIVE_OPTIONS" as const

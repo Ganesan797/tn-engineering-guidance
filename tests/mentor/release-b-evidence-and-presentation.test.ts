@@ -678,6 +678,75 @@ test("P02-T10B Phase 4 remediation: cross-branch Reg/SS, Stage-1 transient retry
     assert.match(ceRegVsSs.presentation.options[1]?.label ?? "", /\bEM\s+\[Self-Supporting/i);
   }
 
+  // Follow-up saying "same two CEG options under 7.5%" retains CS + EM even if Stage-1 returns UNSPECIFIED scope
+  const sameTwoStore = new MentorSessionStore();
+  const mockInterp = (json: unknown) => ({
+    name: "mock-interp",
+    model: "gemini-3.5-flash-lite",
+    async interpret() {
+      return { rawJson: json, model: "gemini-3.5-flash-lite", inputTokens: 100, outputTokens: 40, latencyMs: 10 };
+    },
+  });
+  await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "p4-ceg-followup",
+      language: "en",
+      question: "Compare CEG Guindy (1) Regular CSE vs Self-Supporting ECE — what is the difference in what we learn and 2025 Round 1 OC cutoffs?",
+    },
+    {
+      env,
+      sessionStore: sameTwoStore,
+      adaptiveInterpreter: mockInterp({
+        activeTrack: "tnea",
+        learnerStage: "deciding",
+        primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+        secondaryIntents: [],
+        requestedEntities: { collegeCodes: ["1"], ambiguousCollegeAliases: [], branchCodes: ["CS", "EC"] },
+        publicFilters: { years: [2025], rounds: ["ROUND_1"] },
+        contextReference: "NONE",
+        comparisonContextScope: "NAMED_ACTIVE_OPTIONS",
+        topicTransition: "CONTINUE",
+        clarificationRequirement: { needed: false },
+        requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+        responseComplexity: "COMPLEX_TRADEOFF",
+        recommendedResponseMode: "DIRECT_VERIFIED",
+      }),
+    },
+  );
+  const ceg75Follow = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "p4-ceg-followup",
+      language: "en",
+      question: "Show the same two CEG options under the 7.5% government school quota for 2025.",
+    },
+    {
+      env,
+      sessionStore: sameTwoStore,
+      adaptiveInterpreter: mockInterp({
+        activeTrack: "tnea",
+        learnerStage: "deciding",
+        primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+        secondaryIntents: [],
+        requestedEntities: { collegeCodes: ["1"], ambiguousCollegeAliases: [], branchCodes: [] },
+        publicFilters: { quota: "GOVT_SCHOOL_7_5", years: [2025] },
+        contextReference: "FOLLOW_UP_MODIFICATION",
+        comparisonContextScope: "UNSPECIFIED",
+        topicTransition: "CONTINUE",
+        clarificationRequirement: { needed: false },
+        requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+        responseComplexity: "DIRECT",
+        recommendedResponseMode: "DIRECT_VERIFIED",
+      }),
+    },
+  );
+  assert.equal(ceg75Follow.presentation?.kind, "comparison_factors");
+  if (ceg75Follow.presentation?.kind === "comparison_factors") {
+    assert.match(ceg75Follow.presentation.options[0]?.label ?? "", /\bCS\s+\[Regular\]/i);
+    assert.match(ceg75Follow.presentation.options[1]?.label ?? "", /\bEM\s+\[Self-Supporting/i);
+  }
+
   // 2. Unresolved institution during Stage-1 failure must clarify instead of broadening into district cutoff rows
   const unresolvedFb = await explainWithMentorAsync(
     {
