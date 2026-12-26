@@ -773,7 +773,7 @@ test("P02-T10B Phase 4 remediation: cross-branch Reg/SS, Stage-1 transient retry
     learnerStage: "deciding",
     primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
     secondaryIntents: [],
-    requestedEntities: { collegeCodes: ["0001"], ambiguousCollegeAliases: [], branchCodes: ["CS", "SS", "EC"] },
+    requestedEntities: { collegeCodes: ["0001"], ambiguousCollegeAliases: [], branchCodes: ["CS_SS", "EC_SS", "MH"] },
     publicFilters: {},
     contextReference: "NONE",
     comparisonContextScope: "NAMED_ACTIVE_OPTIONS",
@@ -782,8 +782,8 @@ test("P02-T10B Phase 4 remediation: cross-branch Reg/SS, Stage-1 transient retry
     requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
     responseComplexity: "COMPLEX_TRADEOFF",
     recommendedResponseMode: "DIRECT_VERIFIED",
-  }, "Compare CEG (1) Regular CSE vs Self-Supporting ECE");
+  }, "Compare CEG (1) Regular CSE vs Self-Supporting ECE and Mechatronics");
   assert.equal(normInterp.valid, true);
   assert.deepEqual(normInterp.sanitized.requestedEntities.collegeCodes, ["1"]);
-  assert.deepEqual(normInterp.sanitized.requestedEntities.branchCodes, ["CS", "EC"]);
+  assert.deepEqual(normInterp.sanitized.requestedEntities.branchCodes, ["CS", "EC", "MZ"]);
 });
