@@ -3,7 +3,12 @@ import {
   isBranchStudyQuery,
   isCodingReadinessQuery,
 } from "./context-resolver.ts";
-import { detectM9NamedCollegeCodes, formatM9BranchLabel, hasNegatedM9SearchFilter } from "./m9-handoff.ts";
+import {
+  detectM9NamedCollegeCodes,
+  detectM9Stage3Handoff,
+  formatM9BranchLabel,
+  hasNegatedM9SearchFilter,
+} from "./m9-handoff.ts";
 import { MockMentorProvider } from "./mock-provider.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type {
@@ -137,8 +142,9 @@ export function buildVettedFallbackReply(input: {
   const { question, language, context, llmPayload, untrustedContinuity, concise = false } = input;
   const ta = language === "ta";
   const namedBranches = detectRequestedBranchCodes(question);
-  const requestedBranches = namedBranches.length > 0
-    ? namedBranches
+  const handoffBranch = detectM9Stage3Handoff(question).branch;
+  const requestedBranches = namedBranches.length > 0 || handoffBranch
+    ? [...new Set([...(handoffBranch ? [handoffBranch] : []), ...namedBranches])]
     : (llmPayload.student_preferences?.branchInterest ?? "").split(",").filter((code) => /^[A-Z]{2}$/.test(code));
 
   // Resolve exact institution/programme identity before giving general branch

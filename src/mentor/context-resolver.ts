@@ -261,8 +261,14 @@ export function resolveBoundedContext(request: MentorRequest): BoundedExplanatio
 export function detectRequestedBranchCodes(question: string): string[] {
   const q = toNormalizedMentorText(question).trim();
   if (!q) return [];
-  const rules: readonly { code: string; pattern: RegExp }[] = [
-    { code: "CS", pattern: /\b(?:cse|computer\s+science)\b/i },
+  // Do not let bare "Computer Science" -> CS shadow distinct specialized degrees such as
+  // Computer Science and Business Systems or Computer Science and Design.
+  const qForCsRule = q.replace(
+    /\bcomputer\s+science\s+(?:and|&)\s+(?:engineering\s+(?:and|&)\s+)?(?:business|bussiness)\s+systems\b|\bcomputer\s+science\s+(?:and|&)\s+(?:design|cyber\s*security|data\s*science|artificial\s+intelligence|financial\s+technology|medical|biosciences)\b/gi,
+    " "
+  );
+  const rules: readonly { code: string; pattern: RegExp; text?: string }[] = [
+    { code: "CS", pattern: /\b(?:cse|computer\s+science)\b/i, text: qForCsRule },
     { code: "CS", pattern: /\bCS\b/ },
     { code: "EC", pattern: /\b(?:ece|electronics\s+and\s+communication)\b/i },
     { code: "EC", pattern: /\bEC\b/ },
@@ -280,7 +286,7 @@ export function detectRequestedBranchCodes(question: string): string[] {
   ];
   const matched: string[] = [];
   for (const r of rules) {
-    if (r.pattern.test(q)) matched.push(r.code);
+    if (r.pattern.test(r.text ?? q)) matched.push(r.code);
   }
   return matched;
 }

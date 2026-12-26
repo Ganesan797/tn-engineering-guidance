@@ -115,6 +115,8 @@ const FAQ_RULES: readonly FaqRule[] = [
       /\b(?:tfc|accept\s*(?:and|&)?\s*upward|accept\s*(?:and|&)?\s*join)\b.*(?:fee|fees|pay|payment|exempt)/i,
       /\b(?:fee|fees|pay|payment|exempt)\b.*\b(?:tfc|accept\s*(?:and|&)?\s*upward|accept\s*(?:and|&)?\s*join)\b/i,
       /(?:tfc|டிஎஃப்சி).*(?:கட்டணம்|பணம்|செலுத்த)|(?:கட்டணம்|பணம்|செலுத்த).*(?:tfc|டிஎஃப்சி)/i,
+      /(?:first[\s-]*year|tuition|admission|college)\s+fees?.*(?:where|how|when|allot|join|freeze|confirm|tfc)/i,
+      /(?:முதல்\s*(?:வருட|ஆண்டு)|கல்லூரி|சேர்க்கை)க்?\s*கட்டண.*(?:எங்கே|எப்படி|செலுத்த|கட்ட)/i,
     ],
     getAnswer: (lang) =>
       lang === "ta"
@@ -334,6 +336,14 @@ export function matchCanonicalFaq(question: string, lang: SupportedLanguage): Ca
     return {
       id: concessionMatches[0].id,
       answer: concessionMatches.map((r) => r.getAnswer(lang)).join("\n\n"),
+    };
+  }
+  const hasRoundRule = matched.find((r) => r.id === "ROUND_TRANSITION");
+  const hasFeeReporting = matched.find((r) => r.id === "TFC_FEE_REPORTING");
+  if (hasRoundRule && hasFeeReporting) {
+    return {
+      id: hasRoundRule.id,
+      answer: `${hasRoundRule.getAnswer(lang)}\n\n${hasFeeReporting.getAnswer(lang)}`,
     };
   }
   return { id: matched[0].id, answer: matched[0].getAnswer(lang) };

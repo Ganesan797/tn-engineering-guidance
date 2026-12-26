@@ -651,3 +651,117 @@ test("P02-T10B generalizes multi-district historical scope, dataset-driven SS va
   assert.equal(degradedBio.responseStatus, "REVIEWED_EDUCATIONAL");
   assert.equal(degradedBio.presentation?.kind, "awareness_cards");
 });
+
+test("P02-T10B Phase 4 remediation: cross-branch Reg/SS, Stage-1 transient retry, validator (Autonomous) masking, and compound procedural FAQ", async () => {
+  const env = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
+
+  // 1. Cross-branch Regular vs Self-Supporting on same college (CEG Regular CSE vs SS ECE) must resolve CS + EM, not CS + CM
+  const failingInterp = {
+    name: "failing-interp",
+    model: "gemini-3.5-flash-lite",
+    async interpret() {
+      throw new Error("Gemini interpreter HTTP 503");
+    },
+  };
+  const ceRegVsSs = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "p4-ceg-reg-ss",
+      language: "en",
+      question: "Compare CEG Guindy (1) Regular CSE vs Self-Supporting ECE — what is the difference in what we learn and 2025 Round 1 OC cutoffs?",
+    },
+    { env, sessionStore: new MentorSessionStore(), adaptiveInterpreter: failingInterp },
+  );
+  assert.equal(ceRegVsSs.presentation?.kind, "comparison_factors");
+  if (ceRegVsSs.presentation?.kind === "comparison_factors") {
+    assert.match(ceRegVsSs.presentation.options[0]?.label ?? "", /\bCS\s+\[Regular\]/i);
+    assert.match(ceRegVsSs.presentation.options[1]?.label ?? "", /\bEM\s+\[Self-Supporting/i);
+  }
+
+  // 2. Unresolved institution during Stage-1 failure must clarify instead of broadening into district cutoff rows
+  const unresolvedFb = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "p4-unresolved-fb",
+      language: "en",
+      question: "Vellore la Cauvery Modern College of Technology ku 2025 Round 2 CSE cutoff enna?",
+    },
+    { env, sessionStore: new MentorSessionStore(), adaptiveInterpreter: failingInterp },
+  );
+  assert.equal(unresolvedFb.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.doesNotMatch(unresolvedFb.reply, /Kingston Engineering College|1520/);
+
+  // 3. Stage-1 bounded transient retry recovers on attempt 2 cleanly within AdaptiveResourceGuard
+  let interpCalls = 0;
+  const retryInterp = {
+    name: "flaky-interp",
+    model: "gemini-3.5-flash-lite",
+    async interpret() {
+      interpCalls += 1;
+      if (interpCalls === 1) throw new Error("Gemini interpreter HTTP 503");
+      return {
+        rawJson: {
+          activeTrack: "tnea",
+          learnerStage: "deciding",
+          primaryIntent: "OFFICIAL_PROCEDURE_OR_ELIGIBILITY",
+          secondaryIntents: [],
+          requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: [] },
+          publicFilters: {},
+          comparisonContextScope: "NEW_TASK",
+          contextReference: "NEW_QUESTION",
+          requiredEvidenceTypes: ["OFFICIAL_KNOWLEDGE"],
+          recommendedAction: "DIRECT_VERIFIED",
+        },
+        model: "gemini-3.5-flash-lite",
+        inputTokens: 200,
+        outputTokens: 60,
+        latencyMs: 50,
+      };
+    },
+  };
+  const retriedRes = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "p4-retry",
+      language: "ta",
+      question: "TNEA Round 1-ல் கிடைத்த சீட்டை Freeze (Confirm) செய்தபிறகு, Round 2-க்கு மாற முடியுமா? முதல் வருடக் கட்டணத்தை எங்கே செலுத்த வேண்டும்?",
+    },
+    { env, sessionStore: new MentorSessionStore(), adaptiveInterpreter: retryInterp },
+  );
+  assert.equal(interpCalls, 2);
+  assert.equal(retriedRes.adaptiveTelemetry?.interpretation.attempts, 2);
+  assert.equal(retriedRes.adaptiveTelemetry?.interpretation.succeeded, 1);
+  assert.match(retriedRes.reply, /Accept & Join.*Accept & Upward/i);
+  assert.match(retriedRes.reply, /TFC|கல்லூரியில் சேர்ந்து.*கட்டணம்/i);
+
+  // 4. Validator strips verbatim "(Autonomous)" inside official governed college_name before AUTONOMY check,
+  // while continuing to block ungrounded standalone autonomy claims.
+  const { validateLlmReply, UnsafeModelOutputError } = await import("../../src/mentor/output-validator.ts");
+  const bargainPayload = {
+    language: "ta" as const,
+    student_question: "Mechatronics or EIE in Bargur?",
+    selected_offerings: [],
+    directory_matches: [
+      {
+        college_code: "2603",
+        college_name: "Government College of Engineering (Autonomous), Bargur",
+        district: "Krishnagiri",
+        institution_type: "GOVERNMENT",
+        matching_branches: ["ME"],
+      },
+    ],
+    branch_overviews: [],
+    practical_facts: [],
+    candidate_records: [],
+    citations: [],
+  };
+  const safeAuto = validateLlmReply(
+    "Government College of Engineering (Autonomous), Bargur - 2603 பட்டியலில் ME உள்ளது.",
+    bargainPayload,
+  );
+  assert.ok(safeAuto.includes("2603"));
+  assert.throws(
+    () => validateLlmReply("Government College of Engineering (Autonomous), Bargur (2603) is an autonomous college.", bargainPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS",
+  );
+});

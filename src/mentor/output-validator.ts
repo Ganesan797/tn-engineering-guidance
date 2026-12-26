@@ -250,6 +250,21 @@ export function validateLlmReply(
     .join(" ");
 
   const groundedLower = groundedEvidenceSnippets.map((s) => s.toLowerCase());
+  const statusGroundedRecords = [
+    ...(payload?.selected_offerings ?? []),
+    ...(payload?.directory_matches ?? []),
+  ];
+  const maskVerbatimCollegeNames = (text: string): string => {
+    let masked = text;
+    for (const off of statusGroundedRecords) {
+      const norm = String(parseInt(off.college_code, 10));
+      const normName = off.college_name.replace(/\s+/g, " ").trim();
+      const cleanName = normName.replace(/\.+$/, "");
+      if (normName) masked = masked.split(normName).join(` (${norm}) `);
+      if (cleanName) masked = masked.split(cleanName).join(` (${norm}) `);
+    }
+    return masked;
+  };
   const sentences = cleaned.split(/(?<!\d)[.!?]+(?!\d)/).map((s) => s.trim()).filter(Boolean);
   for (const sentence of sentences) {
     const clauses = sentence.split(CLAUSE_SPLIT_RE).map((c) => c.trim()).filter(Boolean);
@@ -328,16 +343,15 @@ export function validateLlmReply(
           sentence.replace(/\b(?:Anna|Madras|Bharathiar|Bharathidasan|Madurai\s+Kamaraj|Periyar|Annamalai)\s+University\b/g, " ")
         ) ||
         /\b(?:GCT|PSG|PSGCT|CEG|ACT|MIT|CIT|SSN|RMD|RMK|SVCE|SREC|SKCET|TCE|Thiagarajar|KCT|Loyola|Easwari|LICET)\b/i.test(sentence);
+      const hasZeroSpecificCollegesAnywhere =
+        !clauseHasSpecificCollege &&
+        (payload?.selected_offerings?.length ?? 0) === 0 &&
+        (payload?.directory_matches?.length ?? 0) === 0;
       const isGeneralNonNumericFeeAdvice =
         !clauseHasSpecificCollege &&
-        !QUALITATIVE_FEE_RE.test(clause) &&
+        (hasZeroSpecificCollegesAnywhere || !QUALITATIVE_FEE_RE.test(clause)) &&
         !/(?:₹|rs\.?|\d)/i.test(clause) &&
-        !/\b(?:is|are|was|costs?|charges?)\b/i.test(clause);
-      const isGeneralConceptGovernanceNote =
-        !clauseHasSpecificCollege &&
-        !/\b(?:naac|nba|aicte|nirf)\b/i.test(clause) &&
-        !/\b(?:rank|grade|accredit(?:ed|ation)|score|top\s+\d+)\b/i.test(clause) &&
-        !/\b(?:is|are|was|has|holds?)\s+(?:an?\s+)?autonomous\b/i.test(clause);
+        (hasZeroSpecificCollegesAnywhere || !/\b(?:is|are|was|costs?|charges?)\b/i.test(clause));
 
       if (FEE_FACT_FAMILY_RE.test(clause) && !isGeneralNonNumericFeeAdvice) {
         const verifiedFees = entityVerifiedFacts.filter(
@@ -376,8 +390,53 @@ export function validateLlmReply(
           throw new UnsafeModelOutputError("Generated text contained ungrounded fee amount", "FEE_FACT");
         }
       }
+    }
 
-      if (ALWAYS_UNGROUNDED_STATUS_RE.test(clause) && !isGeneralConceptGovernanceNote) {
+    // Run institutional-status and type fidelity on sentence-level name-masked clauses so commas inside
+    // official governed college_name strings like "Government College of Engineering (Autonomous), Bargur"
+    // never split before masking and trigger false AUTONOMY / status errors.
+    const statusSentence = maskVerbatimCollegeNames(sentence);
+    const statusClauses = statusSentence.split(CLAUSE_SPLIT_RE).map((c) => c.trim()).filter(Boolean);
+    const clauseHasSpecificCollegeForStatus =
+      /\(\d{1,4}\)/.test(sentence) ||
+      (payload?.selected_offerings ?? []).length > 0 ||
+      /\b(?:[A-Z][a-z]+|[A-Z]{2,})\s+(?:College|Institute|University|Campus)\b/.test(
+        sentence.replace(/\b(?:Anna|Madras|Bharathiar|Bharathidasan|Madurai\s+Kamaraj|Periyar|Annamalai)\s+University\b/g, " ")
+      ) ||
+      /\b(?:GCT|PSG|PSGCT|CEG|ACT|MIT|CIT|SSN|RMD|RMK|SVCE|SREC|SKCET|TCE|Thiagarajar|KCT|Loyola|Easwari|LICET)\b/i.test(sentence);
+    const isGeneralConceptGovernanceNote =
+      !clauseHasSpecificCollegeForStatus &&
+      !/\b(?:naac|nba|aicte|nirf)\b/i.test(sentence) &&
+      !/\b(?:rank|grade|accredit(?:ed|ation)|score|top\s+\d+)\b/i.test(sentence) &&
+      !/\b(?:is|are|was|has|holds?)\s+(?:an?\s+)?autonomous\b/i.test(sentence);
+
+    for (const statusCheckClause of statusClauses) {
+      if (DISCLAIMER_OR_NEGATION_RE.test(statusCheckClause)) continue;
+      if (groundedLower.some((g) => g.includes(statusCheckClause.toLowerCase()))) continue;
+
+      const entityVerifiedFacts = (() => {
+        const offerings = payload?.selected_offerings ?? [];
+        if (offerings.length === 0) return verifiedPracticalFacts;
+        const mentionedCodes = offerings
+          .filter((off) => {
+            const norm = String(parseInt(off.college_code, 10));
+            const meta = COHORT_300_METADATA[norm] ?? COHORT_300_METADATA[off.college_code];
+            const aliases = (meta?.aliases ?? []).filter((a) => a.length >= 3);
+            const shortName = off.college_name.split(",")[0].split("(")[0].trim().toLowerCase();
+            return (
+              new RegExp(`\\(${norm}\\)`).test(statusCheckClause) ||
+              (shortName.length >= 6 && statusCheckClause.toLowerCase().includes(shortName)) ||
+              aliases.some((a) =>
+                new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(statusCheckClause)
+              )
+            );
+          })
+          .map((o) => String(parseInt(o.college_code, 10)));
+        if (mentionedCodes.length === 0) return verifiedPracticalFacts;
+        return verifiedPracticalFacts.filter((f) => mentionedCodes.includes(String(parseInt(f.entity_id, 10))));
+      })();
+
+      if (ALWAYS_UNGROUNDED_STATUS_RE.test(statusCheckClause) && !isGeneralConceptGovernanceNote) {
         throw new UnsafeModelOutputError(
           "Generated text contained unintroduced institutional-status claim",
           "INSTITUTIONAL_STATUS"
@@ -385,7 +444,7 @@ export function validateLlmReply(
       }
 
       for (const sub of INSTITUTIONAL_STATUS_SUBFAMILIES) {
-        if (!sub.pattern.test(clause)) continue;
+        if (!sub.pattern.test(statusCheckClause)) continue;
         if (isGeneralConceptGovernanceNote && (sub.factType === "AFFILIATION" || sub.factType === "AUTONOMY")) {
           continue;
         }
@@ -405,7 +464,7 @@ export function validateLlmReply(
           );
         }
         if (sub.factType === "NIRF") {
-          const rankMatch = clause.match(/\bnirf\s*(?:rank|#)?\s*(\d{1,3})\b/i);
+          const rankMatch = statusCheckClause.match(/\bnirf\s*(?:rank|#)?\s*(\d{1,3})\b/i);
           if (rankMatch) {
             const rankNum = Number(rankMatch[1]);
             const groundedNums = extractFactNumbers(verifiedSub);
@@ -415,13 +474,13 @@ export function validateLlmReply(
           }
         }
         if (sub.factType === "NAAC") {
-          const gradeMatch = clause.match(/\bnaac\s*(?:grade\s*)?(A\+\+|A\+|A|B\+\+|B\+|B|C)\b/i);
+          const gradeMatch = statusCheckClause.match(/\bnaac\s*(?:grade\s*)?(A\+\+|A\+|A|B\+\+|B\+|B|C)\b/i);
           if (gradeMatch && !valsLower.some((v) => v.includes(gradeMatch[1].toLowerCase()))) {
             throw new UnsafeModelOutputError("Contradictory NAAC grade claim against grounded record", "INSTITUTIONAL_STATUS");
           }
         }
         if (sub.factType === "AFFILIATION") {
-          const detectedUnivs = UNIVERSITY_ALIAS_MAP.filter((u) => u.patterns.some((p) => p.test(clause)));
+          const detectedUnivs = UNIVERSITY_ALIAS_MAP.filter((u) => u.patterns.some((p) => p.test(statusCheckClause)));
           if (detectedUnivs.length > 0) {
             const matchesGrounded = detectedUnivs.every((u) =>
               valsLower.some((v) => u.patterns.some((p) => p.test(v)) || v.includes(u.canonical))
@@ -430,7 +489,7 @@ export function validateLlmReply(
               throw new UnsafeModelOutputError("Contradictory affiliation claim against grounded record", "INSTITUTIONAL_STATUS");
             }
           } else {
-            const affMatch = clause.match(/\baffiliated\s+(?:to|with)\s+([A-Za-z][A-Za-z\s]{2,40})/i);
+            const affMatch = statusCheckClause.match(/\baffiliated\s+(?:to|with)\s+([A-Za-z][A-Za-z\s]{2,40})/i);
             if (affMatch) {
               const targetUniv = affMatch[1].trim().toLowerCase();
               if (!valsLower.some((v) => v.includes(targetUniv) || targetUniv.includes(v))) {
@@ -442,34 +501,25 @@ export function validateLlmReply(
       }
 
       // Governed institution-type fidelity (GOVERNMENT, UNIVERSITY, CONSTITUENT, AIDED, SFC)
-      const typeGroundedRecords = [
-        ...(payload?.selected_offerings ?? []),
-        ...(payload?.directory_matches ?? []),
-      ];
-      let typeCheckClause = clause;
-      for (const off of typeGroundedRecords) {
-        const normName = off.college_name.replace(/\s+/g, " ").trim();
-        typeCheckClause = typeCheckClause.split(normName).join(" ");
-      }
-      const claimsGovt = INSTITUTION_TYPE_GOVT_RE.test(typeCheckClause);
-      const claimsUniv = INSTITUTION_TYPE_UNIV_RE.test(typeCheckClause);
-      const claimsConstituent = INSTITUTION_TYPE_CONSTITUENT_RE.test(typeCheckClause);
-      const claimsAided = INSTITUTION_TYPE_AIDED_RE.test(typeCheckClause);
-      const claimsPrivate = INSTITUTION_TYPE_PRIVATE_RE.test(typeCheckClause);
+      const claimsGovt = INSTITUTION_TYPE_GOVT_RE.test(statusCheckClause);
+      const claimsUniv = INSTITUTION_TYPE_UNIV_RE.test(statusCheckClause);
+      const claimsConstituent = INSTITUTION_TYPE_CONSTITUENT_RE.test(statusCheckClause);
+      const claimsAided = INSTITUTION_TYPE_AIDED_RE.test(statusCheckClause);
+      const claimsPrivate = INSTITUTION_TYPE_PRIVATE_RE.test(statusCheckClause);
 
       if (claimsGovt || claimsUniv || claimsConstituent || claimsAided || claimsPrivate) {
-        const offerings = typeGroundedRecords;
+        const offerings = statusGroundedRecords;
         const matched = offerings.filter((off) => {
           const norm = String(parseInt(off.college_code, 10));
           const shortName = off.college_name.split(",")[0].split("(")[0].trim().toLowerCase();
           const meta = COHORT_300_METADATA[norm] ?? COHORT_300_METADATA[off.college_code];
           const aliasHit = (meta?.aliases ?? []).some(
-            (a) => a.length >= 3 && new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(clause)
+            (a) => a.length >= 3 && new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(statusCheckClause)
           );
           return (
-            new RegExp(`\\(${norm}\\)`).test(clause) ||
+            new RegExp(`\\(${norm}\\)`).test(statusCheckClause) ||
             aliasHit ||
-            (shortName.length >= 6 && clause.toLowerCase().includes(shortName))
+            (shortName.length >= 6 && statusCheckClause.toLowerCase().includes(shortName))
           );
         });
         const targetOfferings = matched.length > 0 ? matched : offerings;
@@ -482,7 +532,7 @@ export function validateLlmReply(
             meta.aliases.some((alias) => {
               if (alias.length < 3) return false;
               const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-              return new RegExp(`\\b${escaped}\\b`, "i").test(clause);
+              return new RegExp(`\\b${escaped}\\b`, "i").test(statusCheckClause);
             })
           );
           if (!(payload?.student_preferences && offerings.length === 0 && !namesSpecificCollegeAlias)) {

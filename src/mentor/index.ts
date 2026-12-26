@@ -2403,11 +2403,16 @@ async function explainWithMentorCore(
       }
     );
     const handoffScope = governedHistoricalContext as MentorHistoricalContext | undefined;
+    const scopeDistricts = handoffScope?.districts?.length
+      ? handoffScope.districts
+      : handoffScope?.district
+        ? [handoffScope.district]
+        : [];
     const presentationCollegeCodes = handoffScope?.collegeCodes?.length
       ? handoffScope.collegeCodes
-      : handoffScope?.district && handoffScope.branch
+      : scopeDistricts.length > 0 && handoffScope?.branch
         ? Object.entries(COHORT_300_METADATA)
-            .filter(([code, meta]) => meta.district === handoffScope.district &&
+            .filter(([code, meta]) => scopeDistricts.some((d) => meta.district === d) &&
               (!handoffScope.institutionType ||
                 (handoffScope.institutionType === "GOVERNMENT"
                   ? meta.type === "GOVERNMENT" || meta.type === "UNIVERSITY" || meta.type === "CONSTITUENT"
@@ -2902,34 +2907,70 @@ async function explainWithMentorCore(
     );
     const interpModel = options.adaptiveInterpreter.model;
     const priorPublicContext = buildAdaptivePriorPublicContext(temporaryConversation.m9Search);
-    interpTelemetry = { ...interpTelemetry, invoked: true, model: interpModel, attempts: 1, bypassReason: null };
+    interpTelemetry = { ...interpTelemetry, invoked: true, model: interpModel, attempts: 0, bypassReason: null };
     try {
-      options.resourceGuard?.reserveBeforeDispatch({
-        turnKey: turnBudgetKey,
-        model: interpModel,
-        projectedInputTokens: Math.max(250, Math.ceil(scrubbedText.length * 1.4) + 220),
-        projectedOutputTokens: 256,
-      });
-      const interpRes = await options.adaptiveInterpreter.interpret({
-        scrubbedQuestion: scrubbedText,
-        language,
-        priorPublicContext,
-        hadSensitiveInput: hadSensitiveMarksOrCommunity,
-      });
-      const interpCost = options.resourceGuard
-        ? options.resourceGuard.recordSuccess(interpRes.model, interpRes.inputTokens, interpRes.outputTokens)
-        : estimateAdaptiveCostInr(interpRes.model, interpRes.inputTokens, interpRes.outputTokens);
+      let interpRes: Awaited<ReturnType<NonNullable<typeof options.adaptiveInterpreter>["interpret"]>> | null = null;
+      let validatedInterp: ReturnType<typeof validateAndSanitizeInterpretation> | null = null;
+      let lastInterpErr: unknown = null;
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        interpTelemetry = { ...interpTelemetry, attempts: attempt };
+        try {
+          options.resourceGuard?.reserveBeforeDispatch({
+            turnKey: turnBudgetKey,
+            model: interpModel,
+            projectedInputTokens: Math.max(250, Math.ceil(scrubbedText.length * 1.4) + 220),
+            projectedOutputTokens: 256,
+          });
+          const resAttempt = await options.adaptiveInterpreter.interpret({
+            scrubbedQuestion: scrubbedText,
+            language,
+            priorPublicContext,
+            hadSensitiveInput: hadSensitiveMarksOrCommunity,
+          });
+          const attemptCost = options.resourceGuard
+            ? options.resourceGuard.recordSuccess(resAttempt.model, resAttempt.inputTokens, resAttempt.outputTokens)
+            : estimateAdaptiveCostInr(resAttempt.model, resAttempt.inputTokens, resAttempt.outputTokens);
+          const candidateValidation = validateAndSanitizeInterpretation(resAttempt.rawJson, scrubbedText);
+          const isMalformedNonObject = typeof resAttempt.rawJson !== "object" || resAttempt.rawJson === null;
+          interpRes = resAttempt;
+          validatedInterp = candidateValidation;
+          interpTelemetry = {
+            ...interpTelemetry,
+            model: resAttempt.model,
+            inputTokens: interpTelemetry.inputTokens + resAttempt.inputTokens,
+            outputTokens: interpTelemetry.outputTokens + resAttempt.outputTokens,
+            latencyMs: interpTelemetry.latencyMs + resAttempt.latencyMs,
+            estimatedCostInr: interpTelemetry.estimatedCostInr + attemptCost,
+          };
+          if (attempt === 1 && isMalformedNonObject) {
+            await new Promise((r) => setTimeout(r, 600));
+            continue;
+          }
+          break;
+        } catch (attemptErr) {
+          lastInterpErr = attemptErr;
+          if (attemptErr instanceof AdaptiveResourceLimitError) {
+            throw attemptErr;
+          }
+          options.resourceGuard?.recordFailure(interpModel, Math.ceil(scrubbedText.length * 1.2) + 180);
+          const errMsg = attemptErr instanceof Error ? attemptErr.message : String(attemptErr);
+          const isTransient = /\b(?:429|500|502|503|504|Timeout|Abort|network|fetch|ECONNRESET|ETIMEDOUT)\b/i.test(errMsg) ||
+            (attemptErr instanceof Error && (attemptErr.name === "TimeoutError" || attemptErr.name === "AbortError"));
+          if (attempt === 1 && isTransient) {
+            await new Promise((r) => setTimeout(r, 900));
+            continue;
+          }
+          throw attemptErr;
+        }
+      }
+      if (!interpRes || !validatedInterp) {
+        throw lastInterpErr ?? new Error("Interpreter unavailable");
+      }
       interpTelemetry = {
         ...interpTelemetry,
-        model: interpRes.model,
         succeeded: 1,
-        inputTokens: interpRes.inputTokens,
-        outputTokens: interpRes.outputTokens,
-        latencyMs: interpRes.latencyMs,
-        estimatedCostInr: interpCost,
         contribution: "INTERPRETED_AND_VALIDATED",
       };
-      const validatedInterp = validateAndSanitizeInterpretation(interpRes.rawJson, scrubbedText);
       if (validatedInterp.valid) {
         const s = validatedInterp.sanitized;
         const hasLocalSensitiveReentry = detectSensitiveReentryReference(rawQuestionForScope);
@@ -3634,14 +3675,12 @@ async function explainWithMentorCore(
         }
       }
     } catch (err) {
+      const errDetail = err instanceof Error ? `${err.name}:${err.message.slice(0, 60)}` : "error";
       interpTelemetry = {
         ...interpTelemetry,
         failed: 1,
-        contribution: `FAILED_SAFE_FALLBACK:${err instanceof Error ? err.name : "error"}`,
+        contribution: `FAILED_SAFE_FALLBACK:${errDetail}`,
       };
-      if (!(err instanceof AdaptiveResourceLimitError)) {
-        options.resourceGuard?.recordFailure(interpModel, Math.ceil(scrubbedText.length * 1.2) + 180);
-      }
       // Fail closed to existing safe governed fallback without mutating student intent.
     }
   }
@@ -3668,6 +3707,24 @@ async function explainWithMentorCore(
       activeAnswerPolicy = "REVIEWED_EDUCATIONAL";
       interpExplanationSourceOverride = "REVIEWED_EDUCATIONAL";
       interpEvidenceCategoriesOverride = ["GENERAL_GUIDANCE", "UNKNOWN"];
+    }
+    // Entity Scope Invariant FIRST in Stage-1 fallback: unresolved institution never broadens into district cutoff lookup
+    if (
+      !interpResolvedDirectReply &&
+      resolved.routed.route !== "BLOCKED_REQUEST" &&
+      (m9Handoff?.explicitCollegeCodes.length ?? 0) === 0 &&
+      (hasUnresolvedNamedInstitutionReference ||
+        (adaptiveDistrictEntityResolution && !explicitDistrictDiscoveryForAdaptive))
+    ) {
+      interpResolvedAsClarification = true;
+      interpSelectedTools.push("unresolved_institution_clarification", "deterministic_interpreter_fallback");
+      interpResolvedDirectReply = language === "ta"
+        ? "இந்தக் கல்லூரியை ஆளுகை செய்யப்பட்ட TNEA குறியீட்டுடன் உறுதிப்படுத்த முடியவில்லை; அதனால் வேறு மாவட்டக் கல்லூரிகளின் வரலாற்றுப் பதிவுகளை இதற்குப் பதிலாகக் காட்டவில்லை. முழுப் பெயர் அல்லது நான்கு இலக்க TNEA குறியீட்டைச் சொல்லுங்கள். தற்போதைய பட்டியல் மற்றும் தகவலுக்கு tneaonline.org-ஐப் பார்க்கவும்; விரும்பினால் பிற ஆளுகை செய்யப்பட்ட கல்லூரிகளை தனியாகத் தேடலாம்."
+        : "I could not resolve this institution to a governed TNEA code, so I have not substituted historical rows from other colleges in its district. Please provide its full official name or four-digit TNEA code. Check the current official directory at tneaonline.org; if you want, we can separately explore other governed colleges. ";
+      interpStatusOverride = "CLARIFICATION_REQUIRED";
+      activeAnswerPolicy = "CLARIFICATION";
+      interpExplanationSourceOverride = "DETERMINISTIC";
+      interpRouteOverride = "DETERMINISTIC";
     }
     if (!interpResolvedDirectReply) {
       const legacyFallback = labelEarlyM9AnswerPolicy(
@@ -3699,6 +3756,28 @@ async function explainWithMentorCore(
             legacyOverrideDetected: false,
           },
         };
+      }
+    }
+    // Try governed comparison BEFORE cutoff handoff when explicit colleges or non-multi-district comparison cues exist
+    if (
+      !interpResolvedDirectReply &&
+      ((m9Handoff?.explicitCollegeCodes.length ?? 0) > 0 || (m9Handoff?.districts.length ?? 0) < 2)
+    ) {
+      const cmpFb = buildCollegeBranchComparison({
+        question: rawQuestionForScope,
+        language,
+        priorContext: temporaryConversation.m9Search?.comparisonContext,
+        includeInstitutionalSnapshots: false,
+      });
+      if (cmpFb.handled) {
+        interpSelectedTools.push("college_branch_comparison", "deterministic_interpreter_fallback");
+        interpResolvedDirectReply = cmpFb.reply;
+        interpPresentation = cmpFb.presentation;
+        interpResolvedAsComparison = true;
+        interpResolvedAsClarification = Boolean(cmpFb.clarificationRequired);
+        interpUpdatedComparisonContext = cmpFb.updatedContext ?? undefined;
+        interpComparisonActions = cmpFb.actions ?? [];
+        interpStatusOverride = cmpFb.clarificationRequired ? "CLARIFICATION_REQUIRED" : "DETERMINISTIC";
       }
     }
     if (!interpResolvedDirectReply && m9Handoff?.isCutoffOrCommunityQuery) {

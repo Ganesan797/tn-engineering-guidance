@@ -536,12 +536,22 @@ export function detectM9EducationalBranchCodes(rawQuestion: string): string[] {
   const question = toNormalizedMentorText(rawQuestion);
   const qLower = question.toLocaleLowerCase();
   const found = new Set<string>();
-  for (const rule of BRANCH_RULES) {
-    if (VALID_BRANCHES.has(rule.code) && firstPositiveMatch(question, rule.pattern)) found.add(rule.code);
-  }
+  // Match longer specific governed programme stems first and mask matched spans before
+  // running broad base rules so e.g. "Computer Science and Business Systems" does not also emit "CS".
+  let strippedForBaseRules = question;
   for (const { stem, code, regex } of UNIQUE_GOVERNED_EDUCATIONAL_NAMES) {
     if (qLower.includes(stem) && firstPositiveMatch(question, regex)) {
       found.add(code);
+      strippedForBaseRules = strippedForBaseRules.replace(regex, " ");
+    }
+  }
+  strippedForBaseRules = strippedForBaseRules.replace(
+    /\bcomputer\s+science\s+(?:and|&)\s+(?:engineering\s+(?:and|&)\s+)?(?:business|bussiness)\s+systems\b/gi,
+    " "
+  );
+  for (const rule of BRANCH_RULES) {
+    if (VALID_BRANCHES.has(rule.code) && firstPositiveMatch(strippedForBaseRules, rule.pattern)) {
+      found.add(rule.code);
     }
   }
   return [...found];
@@ -1150,14 +1160,18 @@ export function buildM9CutoffHandoffReply(
     const hasHeldCollege = namedColleges.some((c) => HISTORICAL_OBSERVATIONS.isCollegeHeld(c));
     const asksDistrictHistoricalRows =
       signal.cutoff === null &&
-      namedColleges.length === 0 && signal.districts.length === 1 && Boolean(signal.branch) && yearParse.explicit &&
+      namedColleges.length === 0 && signal.districts.length >= 1 && Boolean(signal.branch) && yearParse.explicit &&
       /\b(?:historical|history|allotment|observation|observations|records?|cut[- ]?offs?)\b|வரலாற்று|ஒதுக்கீட்டு(?:த்?\s*(?:தரவு|பதிவு|விவரம்)|ப்?\s*பதிவ)?|கட்-?ஆஃப்|முந்தைய\s*(?:ஒதுக்கீடு|ஒதுக்கீட்டு|கட்)/i.test(trimmedQ);
     if (asksDistrictHistoricalRows) {
-      const district = signal.districts[0]!;
+      const districts = signal.districts;
+      const district = districts[0]!;
       const districtCollegeCodes = Object.entries(COHORT_300_METADATA)
         .filter(([code, meta]) =>
-          matchesCollegeDistrictFilter(meta, district) &&
-          (!signal.type || matchesCollegeTypeFilter({ code, type: meta.type }, meta.type, signal.type, district)) &&
+          districts.some(
+            (d) =>
+              matchesCollegeDistrictFilter(meta, d) &&
+              (!signal.type || matchesCollegeTypeFilter({ code, type: meta.type }, meta.type, signal.type, d))
+          ) &&
           OFFERINGS_BY_COLLEGE.get(code)?.has(signal.branch!)
         )
         .map(([code]) => code)
@@ -1176,23 +1190,24 @@ export function buildM9CutoffHandoffReply(
       };
       onGovernedLookup?.({
         ...(districtCollegeCodes.length ? { collegeCodes: districtCollegeCodes } : {}),
-        district,
+        ...(districts.length === 1 ? { district } : { districts }),
         ...(signal.type ? { institutionType: signal.type } : {}),
         branch: signal.branch!,
         quota: query.quota,
         years: yearParse.years,
         rounds: rounds === "ALL" ? "ALL" : [...rounds],
       }, { programmeCodes: [signal.branch!] });
-      const districtLabel = formatDistrictLabel(district, language);
+      const districtLabel = districts.map((d) => formatDistrictLabel(d, language)).join(language === "ta" ? ", " : ", ");
       const branchLabelText = formatM9BranchLabel(signal.branch!, language);
       const typeText = signal.type ? formatTypeLabel(signal.type, language) : "";
       if (districtCollegeCodes.length === 0) {
         return ta
-          ? `${districtLabel} மாவட்டத்தில் நீங்கள் கேட்ட ${typeText ? `${typeText} வகை ` : ""}${branchLabelText} படிப்புக்கான ஆளுகை செய்யப்பட்ட வரலாற்றுப் பதிவுகள் இந்தத் தரவில் இல்லை. வேறு கல்லூரி வகைகளையோ அருகிலுள்ள மாவட்டங்களையோ மாற்றிக் காட்டவில்லை — முழுப் பட்டியலை tneaonline.org-இல் சரிபார்க்கவும்.`
+          ? `${districtLabel} மாவட்ட${districts.length > 1 ? "ங்களில்" : "த்தில்"} நீங்கள் கேட்ட ${typeText ? `${typeText} வகை ` : ""}${branchLabelText} படிப்புக்கான ஆளுகை செய்யப்பட்ட வரலாற்றுப் பதிவுகள் இந்தத் தரவில் இல்லை. வேறு கல்லூரி வகைகளையோ அருகிலுள்ள மாவட்டங்களையோ மாற்றிக் காட்டவில்லை — முழுப் பட்டியலை tneaonline.org-இல் சரிபார்க்கவும்.`
           : `No governed colleges in ${districtLabel} match that exact ${typeText ? `${typeText} ` : ""}${branchLabelText} filter in this dataset, so I have not substituted other institution types or districts. Check the current official directory at tneaonline.org or widen your filter explicitly.`;
       }
       const result = retrieveGovernedHistoricalRecords(query);
       const altTypeNote = (() => {
+        if (districts.length !== 1) return "";
         const alt = findPublicAlternativeType(district, signal.type, signal.branch);
         if (!alt) return "";
         const altLabel = formatTypeLabel(alt, language);
@@ -1200,9 +1215,12 @@ export function buildM9CutoffHandoffReply(
           ? `\n\nகல்லூரி வகை விளக்கம்: ${districtLabel} மாவட்டத்தில் தனி அரசுப் பொறியியல் கல்லூரிகளில் ${branchLabelText} பட்டியலில் இல்லை; கீழே காட்டப்படும் ${altLabel} (உறுப்புக் கல்லூரி) TNEA வகைப்பாட்டில் அரசு பல்கலைக்கழக வளாகமாகப் பிரிக்கப்படுகிறது (அரசு உதவிபெறும் / சுயநிதி கல்லூரிகள் இதில் சேர்க்கப்படவில்லை).`
           : `\n\nOwnership category note: No standalone Government-type college in ${districtLabel} lists ${branchLabelText}; the ${altLabel} campus shown above is classified as an Anna University Constituent campus (Aided and Self-Financing colleges are excluded).`;
       })();
+      const districtScopeWord = language === "ta"
+        ? (districts.length > 1 ? "மாவட்டங்கள்" : "மாவட்டம்")
+        : (districts.length > 1 ? "districts" : "district");
       const districtLead = language === "ta"
-        ? `${districtLabel} மாவட்டம் · ${yearParse.years.join(", ")} · ${branchLabelText} — கேட்ட வரலாற்று வரம்பு:`
-        : `Requested historical scope — ${districtLabel} district · ${yearParse.years.join(", ")} · ${branchLabelText}:`;
+        ? `${districtLabel} ${districtScopeWord} · ${yearParse.years.join(", ")} · ${branchLabelText} — கேட்ட வரலாற்று வரம்பு:`
+        : `Requested historical scope — ${districtLabel} ${districtScopeWord} · ${yearParse.years.join(", ")} · ${branchLabelText}:`;
       return `${districtLead}\n${formatGovernedHistoricalReply(result, query)}${altTypeNote}`;
     }
     const asksMultiYearOrRoundOrVariant =

@@ -831,7 +831,9 @@ export function createGeminiAdaptiveInterpreter(options: {
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
-        throw new Error(`Gemini interpreter HTTP ${res.status} (${model})`);
+        const errBody = await res.text().catch(() => "");
+        const snippet = errBody.replace(/\s+/g, " ").trim().slice(0, 140);
+        throw new Error(`Gemini interpreter HTTP ${res.status} (${model})${snippet ? `: ${snippet}` : ""}`);
       }
       const data = (await res.json()) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;

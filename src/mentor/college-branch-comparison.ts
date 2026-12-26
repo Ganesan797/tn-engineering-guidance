@@ -997,22 +997,31 @@ export function buildCollegeBranchComparison(input: {
   }
 
   if (options.length === 0) {
-    // Check C04: Same-college Regular vs Self-Supporting (SS) comparison (e.g., "CEG CS regular vs CS (SS)", "MIT CS vs CM")
+    // Check C04: Same-college Regular vs Self-Supporting (SS) comparison ONLY for a single discipline
+    // (e.g., "CEG CS regular vs CS (SS)", "MIT CS vs CM"). Cross-branch Regular-vs-SS queries
+    // (e.g., "CEG Regular CSE vs Self-Supporting ECE") must proceed to paired-clause resolution below.
     if (allNamedColleges.length === 1 && SS_VARIANT_RE.test(q) && (hasComparisonIntent(q) || HISTORICAL_INTENT_RE.test(q))) {
       const collegeCode = allNamedColleges[0]!;
-      const variantCheck = extractExplicitVariantProgrammeCodes(q, collegeCode, allBranches[0] ?? null, repository);
-      const dualPairs = repository.getDualVariantOfferings(collegeCode);
-      const matchedPair = dualPairs.find(
-        (p) =>
-          variantCheck.codes.includes(p.regular.programmeCode) ||
-          variantCheck.codes.includes(p.selfSupporting.programmeCode) ||
-          allBranches.includes(p.regular.programmeCode)
+      const distinctBaseDisciplines = new Set(
+        allBranches.map((b) =>
+          normalizeBaseProgrammeName(repository.getGovernedOffering(collegeCode, b)?.programmeName ?? b)
+        )
       );
-      if (matchedPair) {
-        options = [
-          { collegeCode, branchCode: matchedPair.regular.programmeCode },
-          { collegeCode, branchCode: matchedPair.selfSupporting.programmeCode },
-        ];
+      if (distinctBaseDisciplines.size <= 1) {
+        const variantCheck = extractExplicitVariantProgrammeCodes(q, collegeCode, allBranches[0] ?? null, repository);
+        const dualPairs = repository.getDualVariantOfferings(collegeCode);
+        const matchedPair = dualPairs.find(
+          (p) =>
+            variantCheck.codes.includes(p.regular.programmeCode) ||
+            variantCheck.codes.includes(p.selfSupporting.programmeCode) ||
+            allBranches.includes(p.regular.programmeCode)
+        );
+        if (matchedPair) {
+          options = [
+            { collegeCode, branchCode: matchedPair.regular.programmeCode },
+            { collegeCode, branchCode: matchedPair.selfSupporting.programmeCode },
+          ];
+        }
       }
     }
   }
