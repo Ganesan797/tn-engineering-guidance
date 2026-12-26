@@ -772,12 +772,28 @@ export function detectM9Stage3Handoff(
     ? clarificationOnly ? null : educationalOnly ? extractBranch(question, preferences, isRawSubjectMarksQuery, explicitCollegeCodes) : effectiveFilters?.branch ?? null
     : extractBranch(question, preferences, isRawSubjectMarksQuery, explicitCollegeCodes);
 
+  const hasHistoricalRetrievalTerm =
+    /\b(?:cut[\s-]?off|historical|allotment|round\s*[123]|r[123]|202[4-7]|marks?)\b|கட்[\s-]?ஆஃப்|கட்\s*ஆப்|வரலாற்று|முந்தைய\s*(?:ஆண்டு\s*)?(?:ஒதுக்கீட்|தரவு|சேர்க்கை)|ஒதுக்கீட்டுத்?\s*(?:தரவு|பதிவு|மதிப்பெண்)|சுற்று/i.test(
+      question
+    );
+  const isPolicyOrSchemeExplanationOnly =
+    cutoff === null &&
+    community === null &&
+    !isRawSubjectMarksQuery &&
+    !hasHistoricalRetrievalTerm &&
+    districts.length === 0 &&
+    explicitCollegeCodes.length === 0 &&
+    (!branch || quota === "GOVT_SCHOOL_7_5") &&
+    (/\b(?:explain(?:\s+about)?|what\s+is|tell\s+me\s+about|how\s+does|eligibility|rules?|scheme)\b|(?:பற்றி\s*(?:விளக்|சொல்|தெரி|கூறு)|என்றால்\s*என்ன|விதிமுறை|தகுதி)/i.test(
+      question
+    ));
   const isCutoffConceptOrWorryOnly =
     cutoff === null &&
     community === null &&
     !isRawSubjectMarksQuery &&
     effectiveRequest?.intent !== "DIRECTORY_SEARCH" &&
-    (/\b(?:worried|scared|afraid|anxious|low|nervous|how\s+(?:do|can|should)\s+i\s+compare|what\s+does|why\s+is|meaning|explain)\b|பயம்|பயமாக|கவலை|குறைவாக|எப்படி\s*ஒப்பி|என்ன\s*அர்த்தம்/i.test(question));
+    (/\b(?:worried|scared|afraid|anxious|low|nervous|how\s+(?:do|can|should)\s+i\s+compare|what\s+does|why\s+is|meaning|explain)\b|பயம்|பயமாக|கவலை|குறைவாக|எப்படி\s*ஒப்பி|என்ன\s*அர்த்தம்/i.test(question) ||
+      isPolicyOrSchemeExplanationOnly);
   const isCutoffOrCommunityQuery =
     !isCutoffConceptOrWorryOnly &&
     (effectiveRequest?.intent === "HISTORICAL_COMPARISON" ||

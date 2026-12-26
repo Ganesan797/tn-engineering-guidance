@@ -1,6 +1,8 @@
+import { getApprovedCollegeFields } from "../m4/approved-college-fields.ts";
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import { detectRequestedBranchCodes } from "./context-resolver.ts";
+import { GOVERNED_PORTAL_HOSTS } from "./evidence-registry.ts";
 import {
   MAX_RESPONSE_LENGTH,
   type GovernedPracticalFact,
@@ -932,6 +934,50 @@ export function validateLlmReply(
         allowedPracticalNumbers.some((pn) => Math.abs(pn - val) < 0.005);
       if (!matchesSupplied) {
         throw new UnsafeModelOutputError(`Numeric fidelity mismatch: ungrounded mark ${numStr}`, "NUMERICAL_FIDELITY");
+      }
+    }
+
+    // Check 3 (Official Portal / URL Host Integrity):
+    // Prevent fabricated or mistyped official domains (e.g. "tnpoly.oxm.in") from appearing in LLM output.
+    const allowedHosts = new Set<string>(GOVERNED_PORTAL_HOSTS);
+    for (const dir of payload.directory_matches ?? []) {
+      const site = getApprovedCollegeFields(dir.college_code)?.officialWebsite?.href;
+      if (site) {
+        try {
+          allowedHosts.add(new URL(site).hostname.replace(/^www\./, "").toLowerCase());
+        } catch {
+          // ignore malformed static config
+        }
+      }
+    }
+    for (const k of payload.retrieved_knowledge ?? []) {
+      const urls = `${k.content} ${k.provenance.sourceReference}`.match(/https?:\/\/[^\s)\]}]+/gi) ?? [];
+      for (const u of urls) {
+        try {
+          allowedHosts.add(new URL(u.replace(/[.,;]+$/, "")).hostname.replace(/^www\./, "").toLowerCase());
+        } catch {
+          // ignore non-URL citation string
+        }
+      }
+    }
+    const textWithoutEmails = cleaned.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, " ");
+    const domainCandidates =
+      textWithoutEmails.match(
+        /(?:https?:\/\/)?\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9-]{2,62})+\.(?:in|org|gov|edu|net|com|ac|nic)\b(?:\/[^\s)\]}.,;]*)?/gi
+      ) ?? [];
+    for (const cand of domainCandidates) {
+      let host = "";
+      try {
+        host = new URL(cand.startsWith("http") ? cand : `https://${cand}`).hostname.replace(/^www\./, "").toLowerCase();
+      } catch {
+        continue;
+      }
+      if (!host || /^\d+\.\d+/.test(host)) continue;
+      const matchesAllowed =
+        allowedHosts.has(host) ||
+        [...allowedHosts].some((allowed) => host.endsWith(`.${allowed}`));
+      if (!matchesAllowed) {
+        throw new UnsafeModelOutputError(`Ungrounded official URL or domain: ${host}`, "EVIDENCE_FIDELITY");
       }
     }
   }

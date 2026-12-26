@@ -32,6 +32,128 @@ const PORTALS = [
   ["skills", "Skill training", "https://skilltraining.tn.gov.in/", "all"],
   ["naanmudhalvan", "Naan Mudhalvan", "https://naanmudhalvan.tn.gov.in/", "all"],
 ] as const;
+
+/** Canonical allowlisted Tamil Nadu education & counselling hostnames derived from governed records. */
+export const GOVERNED_PORTAL_HOSTS: readonly string[] = [
+  ...PORTALS.map(([, , url]) => new URL(url).hostname.replace(/^www\./, "")),
+  "tngasa.in",
+  "tndte.gov.in",
+  "tnsocialwelfare.tn.gov.in",
+  "tn.gov.in",
+  "nbaind.org",
+  "naac.gov.in",
+  "nirfindia.org",
+  "aicte-india.org",
+  "ugc.gov.in",
+];
+
+/** Select Track-B verified portal cards tailored to a cross-stream Tamil Nadu career question. */
+export function selectTrackBStreamFromQuestion(question: string): "engineering" | "bio" | "bio_no_math" | "commerce" | "all" {
+  const q = question.toLowerCase();
+  const hasBio = /\b(?:bio(?:logy)?|medical|neet|paramedical|allied|nursing|agri(?:culture)?|horticulture|vet)\b|உயிரியல்|மருத்துவ|வேளாண்|தோட்டக்கலை/i.test(q);
+  const hasNoMath = /\b(?:without\s+(?:maths?|mathematics)|no\s+(?:maths?|mathematics)|maths?\s+illa|maths?\s+padikkala)\b|கணிதம்\s*(?:இல்லாமல்|இல்லை|படிக்கவில்லை|எடுக்கவில்லை)/i.test(q);
+  if (hasBio && hasNoMath) return "bio_no_math";
+  if (hasBio) return "bio";
+  if (/\b(?:commerce|arts|law|llb|b\.?com|b\.?a\.?|b\.?c\.?a|b\.?b\.?a|tndalu|tngasa)\b|வணிகவியல்|கலை|சட்டம்/i.test(q)) return "commerce";
+  return "all";
+}
+
+/**
+ * Build governed Track-B grounding entries and awareness cards for any direct or
+ * beginner Tamil Nadu cross-stream query (Arts/Science, Commerce/Law, Polytechnic,
+ * ITI/Skills, Agriculture, Medical/Allied Health).
+ */
+export function buildTrackBGroundedContext(
+  question: string,
+  language: "ta" | "en"
+): {
+  readonly portalItems: readonly {
+    readonly knowledgeId: string;
+    readonly factFamily: string;
+    readonly content: string;
+    readonly sourceType: string;
+    readonly sourceId: string;
+    readonly effectiveYear: number | null;
+    readonly yearClassification: "TIMELESS_STATUTORY";
+    readonly entityScope: "GLOBAL";
+    readonly entityId: string;
+    readonly governanceState: "APPROVED";
+    readonly officialOrExplanatory: "OFFICIAL";
+    readonly provenance: {
+      readonly sourceName: string;
+      readonly sourceReference: string;
+      readonly publisher: string;
+      readonly publicationDate: string;
+      readonly pageOrSection: string | null;
+    };
+    readonly retrievalReason: string;
+  }[];
+  readonly presentation: import("./types.ts").MentorStructuredPresentation;
+} {
+  const stream = selectTrackBStreamFromQuestion(question);
+  const records = listTrackPortalCards("tn_awareness", stream);
+  const portalItems = records
+    .filter((r) => Boolean(r.officialUrl))
+    .map((r) => ({
+      knowledgeId: `tn-awareness-portal-${r.entityId}`,
+      factFamily: "TN_AWARENESS_OFFICIAL_PORTALS",
+      content: `${r.label}: exact official URL ${r.officialUrl} (${r.scope})`,
+      sourceType: "OFFICIAL_BROCHURE",
+      sourceId: "src/mentor/evidence-registry.ts",
+      effectiveYear: null,
+      yearClassification: "TIMELESS_STATUTORY" as const,
+      entityScope: "GLOBAL" as const,
+      entityId: r.entityId,
+      governanceState: "APPROVED" as const,
+      officialOrExplanatory: "OFFICIAL" as const,
+      provenance: {
+        sourceName: r.label,
+        sourceReference: r.officialUrl ?? "official portal",
+        publisher: r.authority,
+        publicationDate: "2026-05-01",
+        pageOrSection: null,
+      },
+      retrievalReason: "TRACK_B_OFFICIAL_PORTAL_GROUNDING",
+    }));
+  const presentation: import("./types.ts").MentorStructuredPresentation = {
+    kind: "awareness_cards",
+    track: "tn_awareness",
+    title: language === "ta" ? "அதிகாரப்பூர்வ தமிழ்நாடு வழிகாட்டல் தளங்கள்" : "Official Tamil Nadu Guidance Portals",
+    summary:
+      language === "ta"
+        ? "பிற கல்விப் பாதைகளின் தற்போதைய தகுதி மற்றும் சேர்க்கை அறிவிப்புகளைக் கீழே உள்ள அதிகாரப்பூர்வ தளங்களில் சரிபார்க்கவும்."
+        : "Verify current eligibility and admission notifications for other pathways directly on these official Tamil Nadu portals.",
+    caveat:
+      language === "ta"
+        ? "ஆழமான சரிபார்க்கப்பட்ட கல்லூரி/கட்-ஆஃப் தேடல் TNEA பொறியியலுக்கு மட்டுமே; பிற பாதைகளின் விதிகளை அதிகாரப்பூர்வ தளங்களில் சரிபார்க்கவும்."
+        : "Deep verified college/cutoff lookup applies to TNEA Engineering only; verify eligibility rules for other pathways on their official portals.",
+    nextStep:
+      language === "ta"
+        ? "உங்களுக்கு விருப்பமான பாடம் அல்லது துறையைச் சொல்லுங்கள்."
+        : "Tell me which subject or field interests you most.",
+    sources: records
+      .filter((record) => record.officialUrl)
+      .map((record) => ({
+        title: record.label,
+        authority: record.authority,
+        cycle: record.cycle,
+        url: record.officialUrl,
+      })),
+    cards: records.map((record) => ({
+      id: record.entityId,
+      title: record.label,
+      subtitle: record.limitation ?? record.scope,
+      officialUrl: record.officialUrl,
+      accessBadge:
+        record.entityId === "tnea" && stream !== "bio_no_math"
+          ? ("Deep lookup live" as const)
+          : record.dimension === "official_portal"
+            ? ("Official portal" as const)
+            : ("Helpline / Scheme" as const),
+    })),
+  };
+  return { portalItems, presentation };
+}
 const SCHEMES = [
   ["14417", "14417 guidance helpline", "Helpline; verify current availability"],
   ["seven_point_five", "7.5% Government School quota", "Eligibility requires official verification"],

@@ -7,6 +7,8 @@ import {
   detectM9NamedCollegeCodes,
   detectM9Stage3Handoff,
 } from "./m9-handoff.ts";
+import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
+import type { MentorComparisonContext } from "./types.ts";
 
 export const PRIMARY_INTERPRETATION_INTENTS = [
   "HISTORICAL_ADMISSION_QUERY",
@@ -791,6 +793,178 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
   );
 
   return { valid: !hasHardRejection, sanitized, rejections };
+}
+
+export interface AdaptivePlanReconciliationResult {
+  readonly reconciled: StudentRequestInterpretation;
+  readonly preserveComparison: boolean;
+  readonly correctionsApplied: readonly string[];
+}
+
+const RECONCILE_HIST_MARKER_RE =
+  /\b(?:cut[\s-]?off|historical|allotment|round\s*[123]|r[123]|202[4-7]|marks?)\b|கட்[\s-]?ஆஃப்|கட்\s*ஆப்|வரலாற்று|முந்தைய\s*(?:ஆண்டு\s*)?(?:ஒதுக்கீட்|தரவு|சேர்க்கை)|ஒதுக்கீட்டுத்?\s*(?:தரவு|பதிவு|மதிப்பெண்)|சுற்று/i;
+const RECONCILE_POLICY_EXPLAIN_RE =
+  /\b(?:explain(?:\s+about)?|what\s+is|tell\s+me\s+about|how\s+does|eligibility|rules?|scheme|quota|certificate|scholarship|concession)\b|(?:பற்றி\s*(?:விளக்|சொல்|தெரி|கூறு)|என்றால்\s*என்ன|விதிமுறை|தகுதி|சான்றிதழ்|ஒதுக்கீடு\s*பற்றி|உதவித்தொகை)/i;
+const RECONCILE_COMMON_2LETTER_WORDS = new Set([
+  "AM", "AN", "AS", "AT", "BE", "BY", "DO", "GO", "HE", "IF", "IN", "IS", "IT",
+  "ME", "MY", "NO", "OF", "ON", "OR", "SO", "TO", "UP", "US", "WE", "VS",
+]);
+
+function extractTurnMentionedBranches(
+  normQuestion: string,
+  turnCollegeCodes: readonly string[]
+): Set<string> {
+  const found = new Set([
+    ...detectM9EducationalBranchCodes(normQuestion).map((c) => c.toUpperCase()),
+    ...detectM9ExplicitProgrammeCodes(normQuestion).map((c) => c.toUpperCase()),
+  ]);
+  const scopedSet = new Set(turnCollegeCodes);
+  const offered = new Set<string>();
+  for (const off of HISTORICAL_OBSERVATIONS.getAllGovernedOfferings()) {
+    if (scopedSet.size === 0 || scopedSet.has(off.collegeCode)) {
+      offered.add(off.programmeCode.toUpperCase());
+    }
+  }
+  const tokenRe = /(?:^|[^\p{L}\p{N}])([A-Z]{2})(?=$|[^\p{L}\p{N}]|[\u0B80-\u0BFF])/gu;
+  let m: RegExpExecArray | null;
+  while ((m = tokenRe.exec(normQuestion)) !== null) {
+    const code = m[1]!;
+    if (offered.has(code) && (!RECONCILE_COMMON_2LETTER_WORDS.has(code) || m[0].includes(code))) {
+      found.add(code);
+    }
+  }
+  return found;
+}
+
+/**
+ * Shared deterministic execution-plan reconciliation invariant (P02-T11).
+ * Reconciles LLM interpretations against explicit turn entities and active
+ * comparison state before tool execution or session modification:
+ * 1) Quota/year/round/fee follow-ups preserve prior comparison college & branch
+ *    identities and prune ungrounded entity mutations.
+ * 2) Multi-option comparisons keep comparison presentation even when labeled
+ *    as HISTORICAL_ADMISSION_QUERY.
+ * 3) Scheme/quota explanations without cutoff/historical retrieval cues never
+ *    hijack into cutoff handoffs.
+ */
+export function reconcileAdaptivePlanWithTurn(params: {
+  readonly plan: StudentRequestInterpretation;
+  readonly question: string;
+  readonly priorComparisonContext?: MentorComparisonContext;
+  readonly hasExplicitCutoff?: boolean;
+  readonly hasExplicitCommunity?: boolean;
+  readonly hasStructuredComparisonInTurn?: boolean;
+}): AdaptivePlanReconciliationResult {
+  const { plan, question, priorComparisonContext } = params;
+  const normQ = toNormalizedMentorText(question);
+  const corrections: string[] = [];
+
+  const hasActiveComparison =
+    Boolean(priorComparisonContext && priorComparisonContext.options.length >= 2) &&
+    plan.topicTransition !== "RESET_NEW_TOPIC";
+
+  const turnExplicitColleges = detectM9ExplicitCollegeCodes(normQ);
+  const turnNamedColleges = detectM9NamedCollegeCodes(normQ);
+  const turnCollegeSet = new Set([...turnExplicitColleges, ...turnNamedColleges]);
+  const priorColleges = new Set(
+    priorComparisonContext?.options.flatMap((o) => (o.collegeCode ? [o.collegeCode] : [])) ?? []
+  );
+  const turnBranchSet = extractTurnMentionedBranches(normQ, [
+    ...turnCollegeSet,
+    ...(hasActiveComparison ? [...priorColleges] : []),
+  ]);
+
+  let reconciledColleges = [...plan.requestedEntities.collegeCodes];
+  let reconciledBranches = [...plan.requestedEntities.branchCodes];
+  let reconciledFilterBranches = plan.publicFilters.branchCodes ? [...plan.publicFilters.branchCodes] : undefined;
+  let reconciledPrimaryIntent = plan.primaryIntent;
+  let reconciledMode = plan.recommendedResponseMode;
+
+  if (hasActiveComparison) {
+    const isComparisonModificationOrHistory =
+      plan.contextReference === "FOLLOW_UP_MODIFICATION" ||
+      plan.primaryIntent === "HISTORICAL_ADMISSION_QUERY" ||
+      plan.primaryIntent === "COLLEGE_OR_BRANCH_COMPARISON";
+    if (isComparisonModificationOrHistory) {
+      // Prune any LLM-hallucinated college code not grounded in the turn or active comparison.
+      const filteredColleges = reconciledColleges.filter(
+        (c) => turnCollegeSet.has(c) || (turnCollegeSet.size === 0 && priorColleges.has(c))
+      );
+      if (filteredColleges.length !== reconciledColleges.length) {
+        corrections.push("PRUNED_UNGROUNDED_COMPARISON_COLLEGE");
+        reconciledColleges =
+          filteredColleges.length > 0
+            ? filteredColleges
+            : turnCollegeSet.size > 0
+              ? [...turnCollegeSet].filter((c) => COHORT_300_METADATA[c] !== undefined)
+              : [...priorColleges];
+      }
+
+      // Prune any LLM-hallucinated branch code (e.g. confusing "CEG" for "CE") when no matching
+      // branch token appears in the student's turn.
+      const isPureOptionSelectionFollowUp =
+        reconciledBranches.length > 0 && turnBranchSet.size === 0;
+      const filteredBranches = reconciledBranches.filter((b) => turnBranchSet.has(b.toUpperCase()));
+      if (isPureOptionSelectionFollowUp || filteredBranches.length !== reconciledBranches.length) {
+        corrections.push("PRESERVED_COMPARISON_BRANCH_IDENTITY");
+        reconciledBranches = filteredBranches;
+        reconciledFilterBranches = filteredBranches.length > 0 ? filteredBranches : undefined;
+      }
+    }
+  }
+
+  // Shared Intent Reconciler: procedural/quota explanation without historical cutoff filters
+  const noEntityFilters =
+    reconciledColleges.length === 0 &&
+    reconciledBranches.length === 0 &&
+    (plan.publicFilters.districts?.length ?? 0) === 0 &&
+    !plan.publicFilters.district &&
+    (plan.publicFilters.years?.length ?? 0) === 0 &&
+    !plan.publicFilters.rounds &&
+    !params.hasExplicitCutoff &&
+    !params.hasExplicitCommunity &&
+    !hasActiveComparison;
+  if (
+    reconciledPrimaryIntent === "HISTORICAL_ADMISSION_QUERY" &&
+    noEntityFilters &&
+    !RECONCILE_HIST_MARKER_RE.test(normQ) &&
+    RECONCILE_POLICY_EXPLAIN_RE.test(normQ)
+  ) {
+    reconciledPrimaryIntent =
+      /\b(?:scholarship|fee|concession|stipend|hostel|mess)\b|உதவித்தொகை|கட்டண/i.test(normQ)
+        ? "SCHOLARSHIP_OR_AFFORDABILITY"
+        : "OFFICIAL_PROCEDURE_OR_ELIGIBILITY";
+    reconciledMode = "DIRECT_VERIFIED";
+    corrections.push("RECONCILED_PROCEDURAL_OVER_HISTORICAL");
+  }
+
+  const preserveComparison =
+    Boolean(params.hasStructuredComparisonInTurn && (reconciledPrimaryIntent === "HISTORICAL_ADMISSION_QUERY" || reconciledPrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON")) ||
+    Boolean(
+      hasActiveComparison &&
+      (reconciledPrimaryIntent === "HISTORICAL_ADMISSION_QUERY" ||
+        reconciledPrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON" ||
+        reconciledPrimaryIntent === "SCHOLARSHIP_OR_AFFORDABILITY")
+    );
+
+  return {
+    reconciled: {
+      ...plan,
+      primaryIntent: reconciledPrimaryIntent,
+      recommendedResponseMode: reconciledMode,
+      requestedEntities: {
+        ...plan.requestedEntities,
+        collegeCodes: reconciledColleges,
+        branchCodes: reconciledBranches,
+      },
+      publicFilters: {
+        ...plan.publicFilters,
+        ...(reconciledFilterBranches ? { branchCodes: reconciledFilterBranches } : { branchCodes: undefined }),
+      },
+    },
+    preserveComparison,
+    correctionsApplied: corrections,
+  };
 }
 
 /**

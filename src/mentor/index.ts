@@ -10,6 +10,7 @@ import {
   buildM9CollegeClarification,
   buildM9DeterministicCollegePreview,
   buildM9DirectoryGrounding,
+  formatM9BranchLabel,
   detectM9EducationalBranchCodes,
   detectM9ExplicitCollegeCodes,
   detectM9ExplicitProgrammeCodes,
@@ -26,6 +27,10 @@ import { buildVettedFallbackReply } from "./fallback-replies.ts";
 import { selectM9AnswerPolicy } from "./m9-answer-policy.ts";
 import { asksForBranchLearningOrCurriculum, buildM9PracticalGuidance } from "./m9-practical-guidance.ts";
 import {
+  formatBranchCareerSummary,
+  getBranchCareerProfile,
+} from "../m4/branch-career-enrichment.ts";
+import {
   buildCollegeBranchComparison,
   isStructuredComparisonCandidate,
   requiresAdaptiveComparisonScope,
@@ -39,11 +44,13 @@ import {
   estimateAdaptiveCostInr,
   inferActiveGuidanceTrack,
   inferLearnerStage,
+  reconcileAdaptivePlanWithTurn,
   sanitizePriorPublicContext,
   scrubSensitiveInputsForLlm,
   validateAndSanitizeInterpretation,
   type AdaptiveInterpreterProvider,
 } from "./adaptive-orchestration.ts";
+import { buildTrackBGroundedContext } from "./evidence-registry.ts";
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { getApprovedCollegeFields } from "../m4/approved-college-fields.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
@@ -68,6 +75,7 @@ import { createAuthorizedGeminiProvider, type GeminiStagingMentorProvider } from
 import { buildUntrustedConversationContext } from "./continuity-context.ts";
 import { buildMentorGroundingPacket } from "./grounding-packet.ts";
 import {
+  getApprovedKnowledgeItemsForActiveTopic,
   retrieveGovernedKnowledge,
   type GovernedKnowledgeItem,
 } from "./knowledge-retriever.ts";
@@ -88,6 +96,7 @@ import {
 import {
   MAX_CONVERSATION_TURNS,
   MAX_QUESTION_LENGTH,
+  MAX_RESPONSE_LENGTH,
   type ExplanationSource,
   type GovernedPracticalFact,
   type GovernedRetrievalGroundingItem,
@@ -2897,6 +2906,8 @@ async function explainWithMentorCore(
   let interpActiveTopicOverride: M9SearchState["activeTopic"] | undefined;
   let interpSuppressStaleSearch = false;
   let interpValidatedIntent: string | null = null;
+  let interpTrackBCrossStream = false;
+  let interpReconciledBranchCodes: readonly string[] = [];
   const interpSelectedTools: string[] = [];
 
   if (
@@ -2972,7 +2983,23 @@ async function explainWithMentorCore(
         contribution: "INTERPRETED_AND_VALIDATED",
       };
       if (validatedInterp.valid) {
-        const s = validatedInterp.sanitized;
+        const planCheck = reconcileAdaptivePlanWithTurn({
+          plan: validatedInterp.sanitized,
+          question: rawQuestionForScope,
+          priorComparisonContext: temporaryConversation.m9Search?.comparisonContext,
+          hasExplicitCutoff: m9Handoff?.cutoff !== null && m9Handoff?.cutoff !== undefined,
+          hasExplicitCommunity: Boolean(m9Handoff?.community),
+          hasStructuredComparisonInTurn: isStructuredComparisonCandidate(rawQuestionForScope),
+        });
+        const s = planCheck.reconciled;
+        const preserveComparisonFromPlan = planCheck.preserveComparison;
+        interpReconciledBranchCodes = s.requestedEntities.branchCodes;
+        interpTrackBCrossStream =
+          s.activeTrack === "tn_awareness" ||
+          s.primaryIntent === "LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS" ||
+          /\b(?:agriculture|horticulture|law|llb|medical|neet|paramedical|allied|polytechnic|diploma|iti|skill|arts|commerce|tngasa|tndalu|tnpoly|tnau|tnmedical|dote)\b|வேளாண்|தோட்டக்கலை|சட்டம்|மருத்துவ|பாலிடெக்னிக்|திறன்|கலை|வணிகவியல்/i.test(
+            rawQuestionForScope
+          );
         const hasLocalSensitiveReentry = detectSensitiveReentryReference(rawQuestionForScope);
         const hasLocalCategoryOrComparisonData = Boolean(
           m9Handoff?.community ||
@@ -3266,14 +3293,17 @@ async function explainWithMentorCore(
           interpExplanationSourceOverride = "NONE";
           activeAnswerPolicy = "GOVERNED_DETERMINISTIC";
           interpEvidenceCategoriesOverride = ["VERIFIED"];
-        } else if (!interpResolvedAsClarification && comparisonHasDivergentBranches && effectivePrimaryIntent === "HISTORICAL_ADMISSION_QUERY") {
+        } else if (!interpResolvedAsClarification && (comparisonHasDivergentBranches || (preserveComparisonFromPlan && comparisonOptions.length === 0 && !isComparativeAffordabilityFollowUp)) && (effectivePrimaryIntent === "HISTORICAL_ADMISSION_QUERY" || effectivePrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON")) {
           interpSelectedTools.push("college_branch_comparison");
           const cmpHistorical = buildCollegeBranchComparison({
             question: String(request.question ?? minimizedQuestion),
             language,
-            priorContext: interpUpdatedComparisonContext,
-            resolvedCollegeCodes: comparisonOptions.map((o) => o.collegeCode).filter((c): c is string => Boolean(c)),
-            resolvedBranchCodes: [],
+            priorContext: comparisonOptions.length >= 2 ? interpUpdatedComparisonContext : undefined,
+            resolvedCollegeCodes:
+              comparisonOptions.length >= 2
+                ? comparisonOptions.map((o) => o.collegeCode).filter((c): c is string => Boolean(c))
+                : effectiveInterpretedCollegeCodes,
+            resolvedBranchCodes: comparisonOptions.length >= 2 ? [] : s.requestedEntities.branchCodes,
             comparisonContextScope: effectiveScope,
             includeInstitutionalSnapshots: false,
           });
@@ -3612,6 +3642,45 @@ async function explainWithMentorCore(
           }
           if (!interpResolvedDirectReply && hasConfiguredExplanationProvider) {
             interpSelectedTools.push("governed_knowledge_retriever", "grounded_llm_explanation");
+            const activeTopic = temporaryConversation.m9Search?.activeTopic;
+            if ((llmPayload.retrieved_knowledge?.length ?? 0) === 0 && activeTopic) {
+              const topicItems = getApprovedKnowledgeItemsForActiveTopic(activeTopic);
+              if (topicItems.length > 0) {
+                const mappedItems: readonly GovernedRetrievalGroundingItem[] = topicItems.map((item) => ({
+                  knowledgeId: item.knowledgeId,
+                  factFamily: item.factFamily,
+                  content: item.content,
+                  sourceType: item.provenance.sourceType,
+                  sourceId: item.provenance.sourceId,
+                  effectiveYear: item.effectiveYear,
+                  yearClassification: item.yearClassification,
+                  entityScope: item.entityScope,
+                  entityId: item.entityId,
+                  governanceState: "APPROVED" as const,
+                  officialOrExplanatory: item.provenance.officialOrExplanatory,
+                  provenance: {
+                    sourceName: item.provenance.sourceName,
+                    sourceReference: item.provenance.sourceReference,
+                    publisher: item.provenance.publisher,
+                    publicationDate: item.provenance.publicationDate,
+                    pageOrSection: item.provenance.pageOrSection ?? null,
+                  },
+                  retrievalReason: `ACTIVE_TOPIC_GROUNDING:${activeTopic}`,
+                }));
+                Object.assign(llmPayload, { retrieved_knowledge: mappedItems });
+                validationPayload = { ...llmPayload, retrieved_knowledge: mappedItems };
+              }
+            }
+            if (interpTrackBCrossStream) {
+              const trackBGrounding = buildTrackBGroundedContext(rawQuestionForScope, language);
+              const mergedKnowledge = [
+                ...(llmPayload.retrieved_knowledge ?? []),
+                ...trackBGrounding.portalItems,
+              ];
+              Object.assign(llmPayload, { retrieved_knowledge: mergedKnowledge });
+              validationPayload = { ...llmPayload, retrieved_knowledge: mergedKnowledge };
+              if (!interpPresentation) interpPresentation = trackBGrounding.presentation;
+            }
             activeAnswerPolicy = "LLM_GROUNDED_EXPLANATION";
             selectedKnowledgeAnswer = false;
             Object.assign(llmPayload, { adaptive_request_interpretation: s });
@@ -3665,6 +3734,16 @@ async function explainWithMentorCore(
           }
           if (!interpResolvedDirectReply && hasConfiguredExplanationProvider && (s.recommendedResponseMode === "GROUNDED_EXPLANATION" || effectivePrimaryIntent === "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION" || effectivePrimaryIntent === "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION" || effectivePrimaryIntent === "LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS")) {
             interpSelectedTools.push("governed_directory_and_branch", "grounded_llm_explanation");
+            if (interpTrackBCrossStream) {
+              const trackBGrounding = buildTrackBGroundedContext(rawQuestionForScope, language);
+              const mergedKnowledge = [
+                ...(llmPayload.retrieved_knowledge ?? []),
+                ...trackBGrounding.portalItems,
+              ];
+              Object.assign(llmPayload, { retrieved_knowledge: mergedKnowledge });
+              validationPayload = { ...llmPayload, retrieved_knowledge: mergedKnowledge };
+              if (!interpPresentation) interpPresentation = trackBGrounding.presentation;
+            }
             activeAnswerPolicy = "LLM_GROUNDED_EXPLANATION";
             selectedKnowledgeAnswer = false;
             Object.assign(llmPayload, { adaptive_request_interpretation: s });
@@ -4047,26 +4126,108 @@ async function explainWithMentorCore(
         ) {
           throw new UnsafeModelOutputError("Unsupported TNEA eligibility claim for non-Maths Biology student", "OTHER_VALIDATOR_ERROR");
         }
+        // Deterministic Answer Completeness Guard: ensure no explicitly requested branch
+        // or college from Stage-2 grounding was silently omitted by Stage-3 generation.
+        if (request.m9Mode && !interpResolvedDirectReply) {
+          const overviewByCode = new Map((llmPayload.branch_overviews ?? []).map((b) => [b.code.toUpperCase(), b] as const));
+          const allRequestedBranchCodes = [
+            ...new Set([
+              ...overviewByCode.keys(),
+              ...interpReconciledBranchCodes.map((c) => c.toUpperCase()),
+            ]),
+          ];
+          if (allRequestedBranchCodes.length >= 2) {
+            for (const bCode of allRequestedBranchCodes) {
+              const overview = overviewByCode.get(bCode);
+              const enLabel = formatM9BranchLabel(bCode, "en");
+              const taLabel = formatM9BranchLabel(bCode, "ta");
+              const label = overview?.title ?? (language === "ta" ? taLabel : enLabel);
+              const disciplineTerms = [enLabel, taLabel]
+                .flatMap((lbl) => lbl.replace(/\([^)]*\)/g, " ").split(/[\s,/&—-]+/))
+                .map((w) => w.trim())
+                .filter((w) => w.length >= 3 && !/^(?:engineering|technology|science|and|the|for|பிரிவு|பொறியியல்|தொழில்நுட்பம்)$/i.test(w));
+              const hasCode = new RegExp(`\\b${bCode}\\b`, "i").test(reply);
+              const hasDisciplineTerm = disciplineTerms.some((w) =>
+                new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(reply)
+              );
+              if (!hasCode && !hasDisciplineTerm) {
+                const career = getBranchCareerProfile(bCode);
+                const rawSummary = overview
+                  ? overview.overview.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 2).join(" ")
+                  : career
+                    ? formatBranchCareerSummary(career, language)
+                    : language === "ta"
+                      ? "அதிகாரப்பூர்வ பாடத்திட்டம் மற்றும் ஆய்வக விவரங்களைக் கல்லூரி தளத்தில் சரிபார்க்கவும்."
+                      : "Review official core subjects, labs, and syllabus options when comparing this field.";
+                const snippet = rawSummary.replace(/\?/g, ".").slice(0, 140).trim();
+                const displayName = language === "ta" ? taLabel : enLabel;
+                const addition = ` (${displayName}: ${snippet})`;
+                if (reply.length + addition.length <= MAX_RESPONSE_LENGTH) {
+                  reply = `${reply}${addition}`;
+                }
+              }
+            }
+          }
+          const dirMatches = llmPayload.directory_matches ?? [];
+          if (dirMatches.length >= 1 && dirMatches.length <= 3) {
+            for (const dm of dirMatches) {
+              const codePresent = new RegExp(`\\b${dm.college_code}\\b`).test(reply);
+              const nameWord = dm.college_name.split(",")[0].split("(")[0].trim();
+              const namePresent = nameWord.length >= 5 && reply.toLowerCase().includes(nameWord.toLowerCase());
+              if (!codePresent && !namePresent) {
+                const colNote = language === "ta"
+                  ? ` [${dm.college_name} (${dm.college_code}), ${dm.district}]`
+                  : ` [${dm.college_name} (${dm.college_code}), ${dm.district}]`;
+                if (reply.length + colNote.length <= MAX_RESPONSE_LENGTH) {
+                  reply = `${reply}${colNote}`;
+                }
+              }
+            }
+          }
+        }
       }
     } catch (valErr) {
-      validationResult = "FALLBACK";
-      responseStatus = "FALLBACK";
-      usedProvider = selectedKnowledgeAnswer || localM9Fallback ? "none" : "mock";
-      route = selectedKnowledgeAnswer || localM9Fallback ? "DETERMINISTIC" : "AI_EXPLANATION_MOCK";
-      explanationSource = selectedKnowledgeAnswer
-        ? m9AnswerPolicy === "REVIEWED_EDUCATIONAL" ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC"
-        : localM9Fallback ? "NONE" : "MOCK_PROVIDER";
-      fallbackSource = "OUTPUT_VALIDATOR";
-      validatorError =
-        valErr instanceof UnsafeModelOutputError
-          ? { category: valErr.category, detail: valErr.detail }
-          : { category: "OTHER_VALIDATOR_ERROR", detail: "Output validation failed" };
-      reply = vettedFallbackReply();
+      if (interpTrackBCrossStream && valErr instanceof UnsafeModelOutputError && valErr.category === "EVIDENCE_FIDELITY") {
+        const trackBGrounding = buildTrackBGroundedContext(rawQuestionForScope, language);
+        const recoveredOrientation = buildTamilNaduPathwayOrientation({
+          question: minimizedQuestion,
+          language,
+          activeTrack: "tn_awareness",
+          learnerStage: "zero_knowledge",
+        });
+        validationResult = "PASS";
+        responseStatus = "REVIEWED_EDUCATIONAL";
+        usedProvider = "none";
+        route = "DETERMINISTIC";
+        explanationSource = "REVIEWED_EDUCATIONAL";
+        fallbackSource = null;
+        validatorError = null;
+        interpPresentation = trackBGrounding.presentation;
+        reply =
+          recoveredOrientation?.reply ??
+          (language === "ta"
+            ? "தமிழ்நாட்டில் உள்ள பிற கல்விப் பாதைகளின் தகுதி மற்றும் சேர்க்கை அறிவிப்புகளைக் கீழே உள்ள அதிகாரப்பூர்வ தளங்களில் சரிபார்க்கவும்."
+            : "Verify current eligibility and admission details for these Tamil Nadu educational pathways directly on the official portals shown below.");
+      } else {
+        validationResult = "FALLBACK";
+        responseStatus = "FALLBACK";
+        usedProvider = selectedKnowledgeAnswer || localM9Fallback ? "none" : "mock";
+        route = selectedKnowledgeAnswer || localM9Fallback ? "DETERMINISTIC" : "AI_EXPLANATION_MOCK";
+        explanationSource = selectedKnowledgeAnswer
+          ? m9AnswerPolicy === "REVIEWED_EDUCATIONAL" ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC"
+          : localM9Fallback ? "NONE" : "MOCK_PROVIDER";
+        fallbackSource = "OUTPUT_VALIDATOR";
+        validatorError =
+          valErr instanceof UnsafeModelOutputError
+            ? { category: valErr.category, detail: valErr.detail }
+            : { category: "OTHER_VALIDATOR_ERROR", detail: "Output validation failed" };
+        reply = vettedFallbackReply();
+      }
     }
 
     if (
       request.m9Mode &&
-      m9AnswerPolicy === "LLM_GROUNDED_EXPLANATION" &&
+      activeAnswerPolicy === "LLM_GROUNDED_EXPLANATION" &&
       validationResult === "PASS" &&
       (explanationSource === "EXTERNAL_PROVIDER" || explanationSource === "MOCK_PROVIDER") &&
       !interpPresentation

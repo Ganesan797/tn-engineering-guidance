@@ -388,6 +388,26 @@ function buildTinyT07ACorpus(): readonly GovernedKnowledgeItem[] {
 
 export const T07A_TINY_GOVERNED_CORPUS: readonly GovernedKnowledgeItem[] = buildTinyT07ACorpus();
 
+const TOPIC_TO_FACT_FAMILIES: Readonly<Record<string, readonly string[]>> = {
+  seven_point_five: ["M11_T02_K06", "M11_T02_K07"],
+  scholarships: ["M11_T02_K06", "M11_T02_K07", "M11_T02_K08", "M11_T02_K09", "M11_T02_K10"],
+  nativity: ["M11_T02_K01", "M11_T02_K02", "M11_T02_K03"],
+  counselling: ["M11_T02_K04", "M11_T02_K12"],
+  general: ["M11_T02_K04"],
+};
+
+/** Return APPROVED governed corpus items matching a non-sensitive active session topic. */
+export function getApprovedKnowledgeItemsForActiveTopic(
+  activeTopic: string
+): readonly GovernedKnowledgeItem[] {
+  const families = TOPIC_TO_FACT_FAMILIES[activeTopic];
+  if (!families || families.length === 0) return [];
+  const familySet = new Set(families);
+  return T07A_TINY_GOVERNED_CORPUS.filter(
+    (item) => item.governanceState === "APPROVED" && familySet.has(item.factFamily)
+  );
+}
+
 /**
  * Validate the built-in T07A corpus once at module initialization through the exact
  * same provenance trust model used for caller-supplied corpora.

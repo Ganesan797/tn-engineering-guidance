@@ -99,7 +99,9 @@ export class SlidingWindowRateLimiter {
 
 function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayload): string {
   const { intent } = payload;
-  const hasSevenPointFive = payload.selected_offerings.some((o) => o.quota === "GOVT_SCHOOL_7_5");
+  const hasSevenPointFive =
+    payload.selected_offerings.some((o) => o.quota === "GOVT_SCHOOL_7_5") ||
+    (payload.retrieved_knowledge ?? []).some((k) => k.factFamily === "M11_T02_K06" || /7\.5%/.test(k.content));
   const hasHistoricalMarks = payload.selected_offerings.some((o) => Object.keys(o.observed_marks).length > 0);
   const langRule =
     language === "ta"
@@ -114,7 +116,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
       : "Answer the student's exact question directly using only the selected governed record.";
 
   const sevenPointFiveRule = hasSevenPointFive
-    ? "Since 7.5% Govt School Quota is selected, briefly note that 7.5% benefits apply only after official TNEA verification of Class 6–12 TN Government School study details per current official TNEA instructions."
+    ? "When 7.5% Govt School Quota applies or appears in retrieved_knowledge, rely strictly on the verified coverage facts in retrieved_knowledge (without inventing unstated figures) and note that benefits depend on official TNEA verification of Class 6–12 TN Government School study details."
     : "Do NOT claim 7.5% free education, stipends, or fee waivers unless explicitly present in GOVERNED_CONTEXT.";
 
   return [
@@ -156,6 +158,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     "7. Never choose or reorder the student's shortlist; final choice order belongs strictly to the student.",
     `8. Keep your reply concise (well under ${MAX_RESPONSE_LENGTH} characters).`,
     "9. Use the exact governed 'district' field for each college; never infer district from a postal pin-code address inside college_name.",
+    "10. STRICT URL & COMPLETENESS RULE: NEVER invent, alter, or guess website URLs or domains — cite ONLY exact official URLs present in GOVERNED_CONTEXT (`retrieved_knowledge` or `directory_matches`). When the student asks about 2 or more branches, options, or colleges (e.g., comparing Chemical vs. Civil, or 3+ colleges), briefly address EVERY explicitly requested option or mark unavailable details explicitly.",
   ].join("\n");
 }
 
