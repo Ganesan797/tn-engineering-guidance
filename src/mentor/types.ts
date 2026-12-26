@@ -416,6 +416,7 @@ export interface MentorStageTelemetry {
   readonly latencyMs: number;
   readonly estimatedCostInr: number;
   readonly contribution: string;
+  readonly bypassReason?: string | null;
 }
 
 export interface MentorAdaptiveTelemetry {
@@ -424,6 +425,9 @@ export interface MentorAdaptiveTelemetry {
   readonly generation: MentorStageTelemetry;
   readonly fallbackUsed: boolean;
   readonly fallbackReason: string | null;
+  readonly validatedIntent?: string | null;
+  readonly selectedTools?: readonly string[];
+  readonly legacyOverrideDetected?: boolean;
 }
 
 export type MentorEvidenceStatus = "verified" | "reported" | "unknown" | "held" | "expired";

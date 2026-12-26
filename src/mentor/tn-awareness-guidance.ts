@@ -22,6 +22,13 @@ function awarenessPresentation(track: ActiveGuidanceTrack, stream: "engineering"
   };
 }
 
+/** Detects Biology-without-Mathematics (Pure Science) queries across English, Tamil, and Tanglish. */
+export function isBiologyWithoutMathsQuestion(question: string): boolean {
+  const q = question.toLowerCase();
+  const biology = /\b(?:bio(?:logy)?|bio[- ]?science|pure\s+science)\b|உயிரியல்/i.test(q);
+  return biology && /\b(?:without\s+(?:maths?|mathematics)|no\s+(?:maths?|mathematics)|did(?:n.t| not)\s+(?:study|take)\s+(?:maths?|mathematics)|maths?\s+illa|maths?\s+padikkala)\b|கணிதம்\s*(?:இல்லாமல்|இல்லை|படிக்கவில்லை|எடுக்கவில்லை)|கணிதம்\s*இல்லாம/i.test(q);
+}
+
 /**
  * A short reviewed orientation for broad post-Class-12 questions. It names
  * official starting points only; it does not make individual eligibility,
@@ -35,9 +42,8 @@ export function buildTamilNaduPathwayOrientation(input: {
 }): TamilNaduPathwayOrientation | null {
   const q = input.question.toLowerCase();
   const commerce = /\b(?:commerce|account(?:s|ing)?|business|வணிகவியல்)\b/i.test(q);
-  const biology = /\b(?:bio(?:logy)?|bio[- ]?science)\b|உயிரியல்/i.test(q);
   const bioMaths = /\b(?:bio[- ]?maths?|biology\s+(?:with\s+)?maths?)\b|உயிரியல்.{0,12}கணிதம்/i.test(q);
-  const biologyWithoutMaths = biology && /\b(?:without\s+(?:maths?|mathematics)|no\s+(?:maths?|mathematics)|did(?:n.t| not)\s+(?:study|take)\s+(?:maths?|mathematics)|maths?\s+illa|maths?\s+padikkala)\b|கணிதம்\s*(?:இல்லாமல்|இல்லை|படிக்கவில்லை|எடுக்கவில்லை)|கணிதம்\s*இல்லாம/i.test(q);
+  const biologyWithoutMaths = isBiologyWithoutMathsQuestion(q);
   const broadPost12 =
     /\b(?:12th|class\s*12|hsc|after\s+school|bio[- ]?maths?|biology|commerce|arts|engineering\s+illama|without\s+engineering|other\s+options|enna\s+padikkalam|enna\s+options)\b|12(?:ம்|ஆம்)?\s*வகுப்பு|உயிரியல்|வணிகவியல்/i.test(q);
   const excludesEngineering = /\b(?:without\s+engineering|engineering\s+illama|non[- ]engineering)\b|பொறியியல்\s*வேண்டாம்/i.test(q);
