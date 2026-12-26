@@ -24,6 +24,7 @@ import {
   detectM9ExplicitCollegeCodes,
   detectM9ExplicitProgrammeCodes,
   detectM9NamedCollegeCodes,
+  detectM9Stage3Handoff,
   formatM9BranchLabel,
   hasAmbiguousM9CollegeMention,
 } from "./m9-handoff.ts";
@@ -709,10 +710,23 @@ export function buildCollegeBranchComparison(input: {
     !isExplicitSwapCue;
 
   // Handle follow-up swap/replacement, variant toggle, or admission-dimension update on an active comparison
+  const hasExplicitComparisonSelectorOrVerb =
+    /\b(?:instead\s+of|replace|swap|change|switch|what\s+about|compare\s+with|badhila|maathi|mathi|show\s+(?:round|r\d|202\d)|only\s+round|only|just|make|set|first|1st|option\s*a|second|2nd|latter|option\s*b|both)\b|பதிலாக|மாற்றி|பதில்|மாற்று|பார்க்க|சுற்றில்|ஆண்டில்|மட்டும்|முதல்|இரண்டாம்|இரண்டாவது|இரண்டிலும்/i.test(q);
+  const isNewDistrictDirectoryList =
+    detectM9Stage3Handoff(q).districts.length > 0 &&
+    /\b(?:colleges|campuses)\b|கல்லூரிகள்/i.test(q);
+  const priorCollegeCodes = new Set(priorContext?.options.flatMap((o) => o.collegeCode ? [o.collegeCode] : []) ?? []);
+  const priorBranchCodes = new Set(priorContext?.options.flatMap((o) => o.branchCode ? [o.branchCode] : []) ?? []);
+  const hasNewOptionEntity =
+    allNamedColleges.some((c) => !priorCollegeCodes.has(c)) ||
+    allBranches.some((b) => !priorBranchCodes.has(b));
+  const asksVariantToggle = SS_VARIANT_RE.test(q) || /\b(?:regular|aided)\b|ரெகுலர்|உதவி\s*பெறும்/i.test(q);
   const isFollowUpSwap =
     !isFreshBranchOnlyCompare &&
+    !isNewDistrictDirectoryList &&
     Boolean(priorContext && priorContext.options.length >= 2) &&
-    (/\b(?:instead\s+of|replace|swap|change|switch|what\s+about|compare\s+with|badhila|maathi|mathi|show\s+(?:round|r\d|202\d)|only\s+round)\b|பதிலாக|மாற்றி|பதில்|மாற்று|பார்க்க|சுற்றில்|ஆண்டில்/i.test(q) ||
+    ((hasExplicitComparisonSelectorOrVerb &&
+      (hasNewOptionEntity || asksVariantToggle || allBranches.length > 0 || allNamedColleges.length > 0)) ||
       /(?:which\s+(?:one|is)\s+(?:more\s+)?(?:affordable|cheaper)|which\s+is\s+cheaper|more\s+affordable|fee\s+difference|எது\s*(?:குறைந்த\s*செலவு|மலிவு)|கட்டண\s*வேறுபாடு)/i.test(q) ||
       /(?:(?:hostel|fee|fees|cost|expense|tuition|விடுதி|செலவு|கட்டண).{0,28}(?:difference|between|compare|வேறுபாடு|எது|எவ்வளவு)|(?:difference|வேறுபாடு).{0,28}(?:hostel|fee|fees|cost|expense|tuition|விடுதி|செலவு|கட்டண)|(?:selavu|kattana).{0,24}(?:difference|edhu|evlo|compare))/i.test(q) ||
       (HISTORICAL_INTENT_RE.test(q) && allNamedColleges.length === 0));

@@ -1145,3 +1145,149 @@ test("P02-T6 new single-college facts clear unrelated active comparison context"
   assert.deepEqual(store.m9Snapshot(sessionId)?.m9Search?.lastCollegeCodes, ["2005"]);
   assert.doesNotMatch(focused.reply, /Option A:|Option B:|MIT \(4\)/i);
 });
+
+test("Boundary Invariant 1: unresolved Tamil/Tanglish institutions never broaden to district even if interpreter needed=false", async () => {
+  const interpreter: AdaptiveInterpreterProvider = {
+    name: "missed-clarification-interpreter",
+    model: "injected",
+    async interpret() {
+      return {
+        rawJson: {
+          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+          secondaryIntents: [], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["EC"] },
+          publicFilters: { district: "Salem", branchCodes: ["EC"], years: [2025] }, contextReference: "NONE", topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: false }, requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+          responseComplexity: "DIRECT", recommendedResponseMode: "DIRECT_VERIFIED",
+        },
+        model: this.model, inputTokens: 60, outputTokens: 30, latencyMs: 1,
+      };
+    },
+  };
+  const g01 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "inv1-g01", language: "ta", question: "சேலம் கிரீன்வேலி பொறியியல் கல்லூரியில் 2025 ECE கட்-ஆஃப் என்ன?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), adaptiveInterpreter: interpreter },
+  );
+  assert.equal(g01.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.equal(g01.presentation?.kind, undefined);
+  assert.doesNotMatch(g01.reply, /2302|2343|2615|Sri Shanmugha/i);
+
+  const fvInst2 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "inv1-fv-inst2", language: "ta", question: "Kovai Horizon College of Tech la hostel fees evvalavu?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), adaptiveInterpreter: interpreter },
+  );
+  assert.equal(fvInst2.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.doesNotMatch(fvInst2.reply, /2005|2006|PSG|GCT/);
+});
+
+test("Boundary Invariant 2: historical comparison keeps per-option branches and Tanglish selective swap updates intended option", async () => {
+  const store = new MentorSessionStore();
+  const s1 = "inv2-j2-chain";
+  await explainWithMentorAsync({ m9Mode: true, sessionId: s1, language: "en", question: "Compare GCT Coimbatore (2005) and ACGCET Karaikudi (5901) for EEE" }, { env: MOCK_ENV, sessionStore: store });
+  await explainWithMentorAsync({ m9Mode: true, sessionId: s1, language: "en", question: "Switch both colleges to Mechanical Engineering and show 2025 OC Round 1 history" }, { env: MOCK_ENV, sessionStore: store });
+  await explainWithMentorAsync({ m9Mode: true, sessionId: s1, language: "en", question: "What about 2024 Round 1 for the same comparison?" }, { env: MOCK_ENV, sessionStore: store });
+  const j2t4 = await explainWithMentorAsync({ m9Mode: true, sessionId: s1, language: "en", question: "Now switch only the second college to CSE" }, { env: MOCK_ENV, sessionStore: store });
+  const j2Opts = store.m9Snapshot(s1)?.m9Search?.comparisonContext?.options ?? [];
+  assert.deepEqual(j2Opts.map((o) => o.collegeCode), ["2005", "5901"]);
+  assert.deepEqual(j2Opts.map((o) => o.branchCode), ["ME", "CS"], j2t4.reply);
+  assert.equal(store.m9Snapshot(s1)?.m9Search?.historicalContext, undefined);
+
+  const s2 = "inv2-fv-cmp2";
+  await explainWithMentorAsync({ m9Mode: true, sessionId: s2, language: "ta", question: "CEG (0001) and MIT (0004) la ECE compare pannunga, 2025 OC Round 1 data kooda kaattunga" }, { env: MOCK_ENV, sessionStore: store });
+  const fvCmp2 = await explainWithMentorAsync({ m9Mode: true, sessionId: s2, language: "ta", question: "First college-ku mattum CS-ku mathunga" }, { env: MOCK_ENV, sessionStore: store });
+  const cmp2Opts = store.m9Snapshot(s2)?.m9Search?.comparisonContext?.options ?? [];
+  assert.deepEqual(cmp2Opts.map((o) => o.collegeCode), ["1", "4"]);
+  assert.deepEqual(cmp2Opts.map((o) => o.branchCode), ["CS", "EC"], fvCmp2.reply);
+});
+
+test("Boundary Invariant 3 & 4: local community avoids false privacy re-entry and schedule outranks rank-metric", async () => {
+  const store = new MentorSessionStore();
+  await explainWithMentorAsync({ m9Mode: true, sessionId: "inv3-g03", language: "ta", question: "Compare 2006 EEE with 2005 EEE." }, { env: MOCK_ENV, sessionStore: store });
+  const confusedInterpreter: AdaptiveInterpreterProvider = {
+    name: "redacted-community-reentry",
+    model: "injected",
+    async interpret() {
+      return {
+        rawJson: {
+          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "PRIVACY_SENSITIVE_REENTRY_REQUIRED",
+          secondaryIntents: ["COLLEGE_OR_BRANCH_COMPARISON"], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["EC"] },
+          publicFilters: { branchCodes: ["EC"], years: [2025], rounds: ["ROUND_1"], quota: "GENERAL_ACADEMIC" },
+          contextReference: "FOLLOW_UP_SENSITIVE_REENTRY", comparisonContextScope: "ALL_ACTIVE_OPTIONS", topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: true, reason: "community missing" }, requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+          responseComplexity: "MODERATE", recommendedResponseMode: "CLARIFICATION_OR_LIMITATION",
+        },
+        model: this.model, inputTokens: 60, outputTokens: 30, latencyMs: 1,
+      };
+    },
+  };
+  const g03 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "inv3-g03", language: "ta", question: "இரண்டு கல்லூரிகளிலும் ECE-க்கு மாற்றி 2025 OC Round 1 காட்டுங்க" },
+    { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: confusedInterpreter },
+  );
+  assert.equal(g03.responseStatus, "DETERMINISTIC", g03.reply);
+  assert.deepEqual(store.m9Snapshot("inv3-g03")?.m9Search?.comparisonContext?.options.map((o) => o.branchCode), ["EC", "EC"]);
+  assert.match(g03.reply, /2006/);
+  assert.match(g03.reply, /2005/);
+
+  const g02 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "inv4-g02", language: "ta", question: "TNEA 2026 Rank List release date-um first round allotment date-um eppo varum?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore() },
+  );
+  assert.equal(g02.responseStatus, "OFFICIAL_ESCALATION", g02.reply);
+  assert.match(g02.reply, /tneaonline\.org/);
+  assert.doesNotMatch(g02.reply, /Overall rank, community rank|மூன்றும் வேறு அளவுகள்/);
+
+  const blockedLikeUnresolvedInterpreter: AdaptiveInterpreterProvider = {
+    name: "out-of-scope-unresolved",
+    model: "injected",
+    async interpret() {
+      return {
+        rawJson: {
+          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "OUT_OF_SCOPE_OR_BLOCKED",
+          secondaryIntents: [], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: ["Silverleaf Engineering Academy"], branchCodes: ["CS"] },
+          publicFilters: { district: "Coimbatore" }, contextReference: "FOLLOW_UP_MODIFICATION",
+          comparisonContextScope: "UNSPECIFIED", topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: true, reason: "Unrecognized college" },
+          requiredEvidenceTypes: ["OFFICIAL_TNEA_KNOWLEDGE"], responseComplexity: "MODERATE",
+          recommendedResponseMode: "CLARIFICATION_OR_LIMITATION",
+        },
+        model: this.model, inputTokens: 60, outputTokens: 30, latencyMs: 1,
+      };
+    },
+  };
+  const j1Store = new MentorSessionStore();
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "inv1-j1", language: "ta", question: "12th Computer Science group mudichiten, enna engineering branches irukku nu puriyala" },
+    { env: MOCK_ENV, sessionStore: j1Store },
+  );
+  const j1t2 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "inv1-j1", language: "ta", question: "Coimbatore la Silverleaf Engineering Academy nu oru college pathi ketten, ange CSE cutoff 2025 enna?" },
+    { env: MOCK_ENV, sessionStore: j1Store, adaptiveInterpreter: blockedLikeUnresolvedInterpreter },
+  );
+  assert.equal(j1t2.responseStatus, "CLARIFICATION_REQUIRED", j1t2.reply);
+  assert.doesNotMatch(j1t2.reply, /2005|2007|2025|Government College of Technology/);
+
+  const mvInstInterpreter: AdaptiveInterpreterProvider = {
+    name: "mv-inst-comparison-intent",
+    model: "injected",
+    async interpret() {
+      return {
+        rawJson: {
+          activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+          secondaryIntents: [], requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: ["ப்ளூபெல் பொறியியல் அகாடமி"], branchCodes: [] },
+          publicFilters: { district: "Tiruchirappalli" }, contextReference: "NONE",
+          comparisonContextScope: "UNSPECIFIED", topicTransition: "RESET_NEW_TOPIC",
+          clarificationRequirement: { needed: true, reason: "Unrecognized college" },
+          requiredEvidenceTypes: ["INSTITUTIONAL_PROFILE"], responseComplexity: "MODERATE",
+          recommendedResponseMode: "CLARIFICATION_OR_LIMITATION",
+        },
+        model: this.model, inputTokens: 60, outputTokens: 30, latencyMs: 1,
+      };
+    },
+  };
+  const mvInst = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "inv1-mv-inst", language: "ta", question: "திருச்சி ப்ளூபெல் பொறியியல் அகாடமியில் 2025 placement எப்படி?" },
+    { env: MOCK_ENV, sessionStore: new MentorSessionStore(), adaptiveInterpreter: mvInstInterpreter },
+  );
+  assert.equal(mvInst.responseStatus, "CLARIFICATION_REQUIRED", mvInst.reply);
+  assert.equal(mvInst.adaptiveTelemetry?.interpretation.contribution, "ROUTED_UNRESOLVED_INSTITUTION_CLARIFICATION");
+});
