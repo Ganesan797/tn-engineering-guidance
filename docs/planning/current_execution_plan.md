@@ -1,6 +1,19 @@
 # Current execution plan
 
-## Active candidate gate — Release C Learner-Centered Guidance & Decision Support (2026-12-27)
+## Active candidate gate — Release C Student Experience & Execution Consolidation `T1–T4` (2026-12-27)
+
+- **Candidate & Branch:** `fix/student-experience-consolidation` runtime `ce5d7b45dff133f23c14740f1f17407bbff4b216` (branched from `1084d5dc98881154f3ec852e372b4dadc44aea1a`; unmerged, unpushed, undeployed; existing Render pilot unchanged).
+- **Delivered Shared Contracts (`T1–T4`):**
+  - **T1 (Intent & Context Integrity):** Compound `institutionTypes[]` (`GOVERNMENT+AIDED`), task-change non-hijacking (`historical_lookup` → shortlist), turn-script language resolution (`resolveEffectiveTurnLanguage`), and persistent `subjectEligibilityContext` (`BIO_NO_MATH` / `COMMERCE_ARTS`) preventing `tneaonline.org` leakage across Track-B turns.
+  - **T2 (Evidence Completeness & Approved Admission Boundary):** Bare prediction asks stay `BLOCKED`, while natural admission-chance questions naming a governed college return a mandatory non-guarantee caveat + governed multi-branch historical observations + local private cutoff arithmetic (never saved or sent to Gemini); privacy-safe re-entry surfaces public governed college branches + `OPEN_COLLEGE`; college comparisons surface governed NAAC/NBA, NIRF placement, hostel, and historical snapshots.
+  - **T3 (Educational Depth & Applicability):** Branch-only comparisons render `Core subjects & learning` + `Labs, career & higher-study directions` without `Unknown` college rows; field-matched offline examples replace hardcoded hospital-queue text; Tamil `MZ` alias recognition in `output-validator.ts`; Track-B scholarship & official-portal plans.
+  - **T4 (UI Presentation & Provenance):** 4-state provenance badges (`AI-assisted grounded explanation`, `AI-understood, governed-data answer`, `Clarification or limitation`, `Verified directory guidance`) and dynamic `https://` `OPEN_OFFICIAL_SOURCE` URL opening in `src/ui/m5-guidance-view.ts`.
+- **Verified Engineering & Single-Pass Live Results (`ce5d7b45`):**
+  - Strict `tsc -p tsconfig.json` PASS; `node scripts/check-docs.mjs` PASS; `tests/mentor/student-experience-consolidation.test.ts` **`8 / 8 PASS`**; clean-clone 74-file canonical serial regression **`665 / 665 PASS`** (`0` fail, `0` skipped, `282.5s`); Real Chrome `360x800` QA **PASS** (`0px` overflow, `0` errors across 10 turns).
+  - Single-pass live paid Gemini (`gemini-3.5-flash-lite`, zero retries): **`14 / 20` full credit** on original 20-turn replay (up from `3 / 20`, +11) and **`9 / 12` full credit** on independently frozen 12-turn unseen set (`30/32` Stage-1 `interp=Y`, `9/32` Stage-3 `gen=Y`, `39` attempts, `78,246` tokens, `₹3.8069` base, `p50=1,631ms`, `p95=3,220ms`, **0 critical factual/privacy/eligibility violations**).
+- **Status & Next Single Action:** **`HOLD` (below `18/20` replay and `11/12` unseen thresholds).** All 4 `0/2` failures (`Q03`, `Q06`, `Q07`, `U02`) are caused by two shared `src/mentor/output-validator.ts` invariants (`Multiple follow-up questions` applied to deterministic Tamil branch comparisons, and `INSTITUTIONAL_STATUS` ignoring `GOVERNED_COMPARISON_SNAPSHOT` in `retrieved_knowledge`). Authorize one bounded closure fix for those two `output-validator.ts` invariants (plus minor `U07`/`U11`/`Q13` polish) before re-verifying for merge/deploy.
+
+## Previous integrated baseline — Release C Learner-Centered Guidance & Decision Support (2026-12-27)
 
 - **Candidate & Branch:** `fix/ab-consolidation-generalization` runtime `bf4896a943f9f86f650a2d346edf4d44da19c925` (extending P02-T11 Closure `7baaf5b` / `ffa1524`; `main` & `origin/main` at `cb5196be116ab4fdb5e9af0f6f2ad30db8cb3dd3`; unmerged, unpushed, undeployed).
 - **Mission Alignment:** Completes Release C across [Mission V2.1](../product/product_mission.md) Track A (deep TNEA guidance & decision support) and Track B (bounded all-stream TN pathway awareness pointing only to governed official portals), without adding non-TNEA admission engines, cutoff databases, or recommendation/ranking logic.
