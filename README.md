@@ -6,7 +6,7 @@ Tamil-first higher-education and TNEA guidance starting with accessible engineer
 
 - Guided Tamil/English entry, branch learning, college exploration, a cutoff calculator, factual historical comparison and a manually ordered shortlist. The governed 2026 directory covers **300 colleges and 2,628 offerings**; historical figures are labelled derived provisional-allotment observations, not official closing cutoffs or admission predictions.
 - The optional Mentor uses reviewed knowledge, governed TNEA facts, and (on candidate branch `fix/ab-consolidation-generalization`) an authoritative LLM-first Stage-1 interpreter driving governed comparison, multi-district historical retrieval, compound branch+college synthesis, and post-generation safety validation, with bounded Gemini explanation when enabled. Optional speech-to-text uses Azure Speech and a separate Upstash-backed voice quota when configured. These paths have access, privacy, per-turn attempt/cost, and provider-compliance gates; real-student Gemini use and publication remain unauthorized.
-- Current integration, candidate SHA (`90d88af`), P02-T11 invariant acceptance outcomes, demonstration capacity, owner approval items, and the distinction between source and deployed SHAs are tracked in [Project Status](PROJECT_STATUS.md).
+- Current integration, candidate SHA (`7baaf5b`), P02-T11 closure acceptance outcomes, demonstration capacity, owner approval items, and the distinction between source and deployed SHAs are tracked in [Project Status](PROJECT_STATUS.md).
 
 ## Technology and local checks
 
