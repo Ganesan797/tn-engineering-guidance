@@ -1070,6 +1070,15 @@ export function reconcileAdaptivePlanWithTurn(params: {
     plan.topicTransition !== "RESET_NEW_TOPIC" && priorPublicContext?.branch
       ? priorPublicContext.branch.toUpperCase()
       : undefined;
+  const everyTurnBranchCoveredByLlm =
+    turnBranchSet.size > 0 &&
+    [...turnBranchSet].every((tb) =>
+      reconciledBranches.some((rb) => sharesGovernedProgrammeFamily(rb, tb))
+    );
+  const allowOpenExplorationRelatedBranches =
+    reconciledPrimaryIntent === "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION" &&
+    everyTurnBranchCoveredByLlm &&
+    !hasActiveComparison;
   const isAuthorizedBranchForTurn = (code: string): boolean => {
     const upper = code.toUpperCase();
     if (!GOVERNED_PROGRAMME_CODES.has(upper)) return false;
@@ -1077,8 +1086,7 @@ export function reconcileAdaptivePlanWithTurn(params: {
       for (const tb of turnBranchSet) {
         if (sharesGovernedProgrammeFamily(upper, tb)) return true;
       }
-      // On comparison swaps, retain only turn-explicit branches unless also active in comparison
-      return false;
+      return allowOpenExplorationRelatedBranches;
     }
     if (hasActiveComparison && priorComparisonBranchSet.has(upper)) return true;
     if (priorLookupBranch && sharesGovernedProgrammeFamily(upper, priorLookupBranch) && plan.contextReference === "FOLLOW_UP_MODIFICATION") {
