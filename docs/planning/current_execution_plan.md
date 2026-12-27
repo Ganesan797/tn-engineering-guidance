@@ -1,6 +1,18 @@
 # Current execution plan
 
-## Active candidate gate — Final Validation, Relevance & Acceptance Closure (2026-12-27)
+## Active candidate gate — Authoritative Boundary Integrity Closure (2026-12-27)
+
+- **Candidate & Branch:** `fix/student-experience-consolidation` runtime `9fc78d0f7c8ff2d44506a5744c5308c9010bf861` (extending `d38ab970`; `main` & `origin/main` unchanged at `1084d5dc`; unmerged, unpushed, undeployed).
+- **Closed Mechanisms (`9fc78d0f`):**
+  1. **Authoritative Entity Resolution (`adaptive-orchestration.ts`, `m9-handoff.ts`, `college-branch-comparison.ts`):** Stage-1 college reconciliation against turn-resolved governed institutions (`Q05` `"2003"` -> `2005` vs `2007`, while keeping `"Silverleaf Engineering Academy"` + plural `cutoffs` clarified), dual-variant base-name grouping (`22` disciplines including `PH`), purging wrong-subject LLM codes (`FT`/`PT`), and 3+ pure-branch comparisons (`F02`, `N07`, `N08`).
+  2. **Validation & Outer-Catch Governed Recovery (`output-validator.ts`, `gemini-staging-provider.ts`, `index.ts`):** `unverified`/Tamil advisory patterns + `STRICT FEE-GROUNDING RULE`; hoisted `recoverGovernedFallbackReply` across both inner and outer catch blocks on `UnsafeModelOutputError` (`OUTPUT_VALIDATOR`, keeping HTTP 429 neutral) and seeded active comparison `branch_overviews` on follow-ups (`Q06–Q08`, `Q15`).
+  3. **Final Pathway Applicability (`index.ts`):** Hoisted `enforceFinalPathwayApplicabilityBoundary` stripping `tnea` cards, `tneaonline.org` URLs, actions, and escalations on `BIO_NO_MATH`, `COMMERCE_ARTS`, and explicit non-engineering opt-outs (`Q17`, `Q18`, `U09`, `H10`).
+- **Verified Results (`9fc78d0f`):**
+  - Strict `tsc -p tsconfig.json --noEmit` PASS (`0` errors); `node scripts/check-docs.mjs` PASS (5 living files, 272 local links, 0 credential patterns); 7-suite focused mentor contracts **`93 / 93 PASS`**; clean-clone 74-file canonical serial regression **`677 / 677 PASS`** (`272.5s`); Real Chrome `360x800` QA **`17 / 17 PASS`** (`0px` overflow, `0` errors). *(All 11 excluded legacy test files audited on `334ca91`: 7/11 pass, 4/11 fail on superseded M7–M9 fixtures.)*
+  - Single bounded live acceptance (`gemini-3.5-flash-lite`, `44` turns, `54` attempts, `102,359` tokens, `₹5.141` base, `p50=1,302ms`, `p95=3,025ms`, `0` critical violations): **`19 / 20` full credit** on replay (`Q05–Q08`, `Q15`, `Q17`, `Q18` closed; `Q11` partial on unfiltered `SFC` rows), **`12 / 12` full credit** on prior defects (`U07`, `U09`, `F02`, `F05`, `N07`, `N08`), and **`7 / 12` full credit (`5 / 12` partial, `0` fail)** on fresh untouched `H01–H12`.
+- **Status & Remaining Gaps for Owner Review (`HOLD`):** Stopped per Section E stopping rule below the `>= 11/12` unseen gate (`Q11` compound `institutionTypes[]` refinement filter persistence, `H10–H12` Track-B entity-driven cards & comparison-before-checklist ordering on `MATHS_SCIENCE` opt-out, and `H08`/`H06` compound scholarship & shortlist fallback prioritization).
+
+## Previous candidate gate — Final Validation, Relevance & Acceptance Closure (`d38ab970`, 2026-12-27)
 
 - **Candidate & Branch:** `fix/student-experience-consolidation` runtime `d38ab970fd6ceddf06c63d08464b2f33ead61588` (extending `b4cad3b8`; `main` & `origin/main` unchanged at `1084d5dc`; unmerged, unpushed, undeployed).
 - **Closed Mechanisms (`d38ab970`):**
