@@ -1,6 +1,18 @@
 # Current execution plan
 
-## Active candidate gate — Release C Student Experience & Execution Consolidation `T1–T4` (2026-12-27)
+## Active candidate gate — Final Shared Contract Closure `T1–T4` (2026-12-27)
+
+- **Candidate & Branch:** `fix/student-experience-consolidation` runtime `b4cad3b8a5a29c9606ff5b4d91e26c3fc4eacb9b` (extending `ce5d7b45` / docs `598b294b`; `main` & `origin/main` unchanged at `1084d5dc`; unmerged, unpushed, undeployed).
+- **Closed Shared Contracts (`b4cad3b8`):**
+  1. **Output validation (`index.ts`, `output-validator.ts`):** `isDeterministicOrReviewed` cleanly separates deterministic/reviewed replies from conversational-LLM checks (resolving false `"Multiple follow-up questions"` on `Q03` and `U02` while preserving `validateSafetyAndPrivacyInvariants` and external-LLM safeguards), adds bilingual negated-cutoff recognition (`NEGATED_MISLABEL_RE`), and cleans unsupported `"bonafide"` copy in `decision-support.ts`.
+  2. **Governed evidence validation (`output-validator.ts`, `index.ts`):** Recognizes `APPROVED` `retrieved_knowledge` sources including `GOVERNED_COMPARISON_SNAPSHOT` with exact college identity, attribute, status, and `Unverified here:` applicability checks while preserving adversarial rejections.
+  3. **Completeness, relevance & track hygiene (`output-validator.ts`, `adaptive-orchestration.ts`, `decision-support.ts`, `index.ts`):** Separates `requestedBranchCodes` from background `branchOverviews`; preserves `HISTORICAL_ADMISSION_QUERY` on filter refinements (`Q11`); drops spurious `awareness_cards` on pure TNEA turns (`Q13`); persists Tamil+English `COMMERCE_ARTS` (`U11`) and `DIPLOMA_ITI` (`F10–F11`).
+- **Verified Results (`b4cad3b8`):**
+  - Strict `tsc -p tsconfig.json` PASS (`0` errors); `node scripts/check-docs.mjs` PASS; `tests/mentor/student-experience-consolidation.test.ts` **`11 / 11 PASS`**; clean-clone 74-file canonical serial regression **`668 / 668 PASS`** (`271.8s`); Real Chrome `360x800` QA **`12 / 12 PASS`** (`0px` overflow, `0` errors).
+  - Single bounded live evaluation (`gemini-3.5-flash-lite`, zero retries, `41` turns total, `₹4.0166` base, `p50=1,402ms`, `p95=2,872ms`): **`16 / 20` full credit** on original 20-turn replay (closed `Q03`, `Q11`, `Q13`; `Q17` partial; `Q06`, `Q07`, `Q08` fail); **`U02` & `U11` FULL**, `U07` partial; **`10 / 12` full credit (`83.3%`)** on freshly frozen `F01–F12` (`0` fail; `F02`, `F05` partial); **`0` critical privacy/eligibility/factual violations**.
+- **Status & Remaining Blockers:** **`HOLD` (below `18/20` replay and `11/12` unseen gates).** `Q06–Q07` failed on `INSTITUTIONAL_STATUS: unintroduced NIRF claim` because `CLAUSE_SPLIT_RE` splits comma-separated unverified disclaimers before negation words; `Q08` failed on `FEE_FACT` because `VERIFICATION_OR_ADVISORY_CHECK_RE` lacks Tamil advisory verification phrases (`சரிபார்க்கவும்`/`ஒப்பிடுங்கள்`); `F02` missed bare `"Electrical"`, `F05` triggered branch-required historical comparison on `"historical context"`, `Q17`/`U07` retained minor track/overview polish.
+
+## Previous consolidation gate — Release C `T1–T4` Mid-Pass (`ce5d7b45`, 2026-12-27)
 
 - **Candidate & Branch:** `fix/student-experience-consolidation` runtime `ce5d7b45dff133f23c14740f1f17407bbff4b216` (branched from `1084d5dc98881154f3ec852e372b4dadc44aea1a`; unmerged, unpushed, undeployed; existing Render pilot unchanged).
 - **Delivered Shared Contracts (`T1–T4`):**
