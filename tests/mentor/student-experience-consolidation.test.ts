@@ -8,8 +8,14 @@ import {
   detectSubjectEligibilityContext,
   type AdaptiveInterpreterProvider,
 } from "../../src/mentor/adaptive-orchestration.ts";
-import { enforceAnswerCompleteness } from "../../src/mentor/output-validator.ts";
+import {
+  enforceAnswerCompleteness,
+  validateLlmReply,
+  validateSafetyAndPrivacyInvariants,
+  UnsafeModelOutputError,
+} from "../../src/mentor/output-validator.ts";
 import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
+import type { LlmContextPayload } from "../../src/mentor/types.ts";
 
 const env = {
   MENTOR_QA_ENABLED: "1",
@@ -329,4 +335,183 @@ test("T4 Contract — UI renders 4-state provenance badges and opens payload.url
     if (oldEnabled === undefined) delete process.env.MENTOR_QA_ENABLED; else process.env.MENTOR_QA_ENABLED = oldEnabled;
     if (oldProvider === undefined) delete process.env.MENTOR_QA_PROVIDER; else process.env.MENTOR_QA_PROVIDER = oldProvider;
   }
+});
+
+test("Closure Contract 1 — Deterministic Tamil 3-branch comparisons with multiple study '?' never fall back while safety invariants hold", async () => {
+  const store = new MentorSessionStore();
+  const interpreter = makeInterpreter([
+    makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      learnerStage: "exploring",
+      requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["CE", "ME", "EE"] },
+      requiredEvidenceTypes: ["BRANCH_CAREER_PROFILE"],
+    }),
+  ]);
+  const res = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "closure-1-ta-branch-q", language: "ta", question: "இதில் Civil, Mechanical, EEE பிரிவுகளை என்ன கற்போம் என்று ஒப்பிட்டுச் சொல்லுங்கள்." },
+    { env, sessionStore: store, adaptiveInterpreter: interpreter }
+  );
+  assert.equal(res.responseStatus, "REVIEWED_EDUCATIONAL");
+  assert.equal(res.fallbackSource, null);
+  assert.equal(res.presentation?.kind, "comparison_factors");
+  assert.match(res.reply, /சிவில்|கட்டுமான|Civil/);
+  assert.match(res.reply, /மெக்கானிக்கல்|இயந்திரப் பொறியியல்|Mechanical/);
+  assert.match(res.reply, /EEE/);
+  assert.throws(
+    () => validateSafetyAndPrivacyInvariants("CEG (1) has official closing cutoff 199 in 2026.", "en"),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "EVIDENCE_FIDELITY"
+  );
+});
+
+test("Closure Contract 2 — Governed snapshot evidence validates exact college identity & status while rejecting ungrounded or wrong-college claims", () => {
+  const snapshotPayload: LlmContextPayload = {
+    student_question: "Compare GCT (2005) and CIT (2007) for Mechanical and hostels.",
+    language: "en",
+    selected_offerings: [],
+    directory_matches: [
+      { college_code: "2005", college_name: "Government College of Technology, Coimbatore", district: "Coimbatore", institution_type: "GOVERNMENT", matching_branches: ["ME", "CS"] },
+      { college_code: "2007", college_name: "Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore", district: "Coimbatore", institution_type: "AIDED", matching_branches: ["ME", "CS"] },
+    ],
+    retrieved_knowledge: [
+      {
+        knowledgeId: "GOVERNED_COMPARISON_SNAPSHOT",
+        factFamily: "INSTITUTIONAL_COMPARISON",
+        content: [
+          "3. Verified comparison facts:",
+          "• Government College of Technology, Coimbatore (2005) — Coimbatore, Government | Official website: https://www.gct.ac.in/",
+          "  ↳ Institutional snapshot: Autonomous (govt-verified TNEA 2026) | Unverified here: primary NIRF placement cohorts, verified fee circular",
+          "• Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007) — Coimbatore, Government-Aided | Official website: https://www.cit.edu.in/",
+          "  ↳ Institutional snapshot: Autonomous (govt-verified TNEA 2026) · NBA (active): ME/EC/CS · Hostels: Boys & Girls (institution-reported) | Unverified here: primary NIRF placement cohorts, verified fee circular",
+        ].join("\n"),
+        sourceType: "OFFICIAL_TNEA_BROCHURE",
+        sourceId: "GOVERNED_COMPARISON",
+        effectiveYear: 2026,
+        yearClassification: "YEAR_SCOPED",
+        entityScope: "GLOBAL",
+        entityId: "comparison_snapshot",
+        governanceState: "APPROVED",
+        officialOrExplanatory: "OFFICIAL",
+        provenance: { sourceName: "Governed TNEA 2026", sourceReference: "snapshot", publisher: "DoTE", publicationDate: "2026", pageOrSection: null },
+        retrievalReason: "TOPICAL_COMPARISON_FOLLOWUP_SYNTHESIS",
+      },
+    ],
+  };
+
+  // Valid grounded claims pass
+  const ok = validateLlmReply(
+    "Both Government College of Technology (2005) and Coimbatore Institute of Technology (2007) hold Autonomous status. CIT (2007) lists NBA accreditation and Boys & Girls hostel facilities; verify exact fees and placements on their official websites.",
+    snapshotPayload
+  );
+  assert.match(ok, /Autonomous status/);
+
+  // Wrong-college claim for hostel (GCT 2005 has NO grounded hostels!) MUST reject
+  assert.throws(
+    () => validateLlmReply("Government College of Technology (2005) has boys hostel facilities available.", snapshotPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
+  );
+  // Ungrounded college (5008) not in snapshot MUST reject
+  assert.throws(
+    () => validateLlmReply("Thiagarajar College (5008) is an autonomous college.", snapshotPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
+  );
+  // Unverified fee / placement claim MUST reject even when snapshot is present
+  assert.throws(
+    () => validateLlmReply("CIT (2007) has 94% placements and ₹50,000 fee.", snapshotPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && (err.category === "PLACEMENT_FACT" || err.category === "FEE_FACT")
+  );
+  // Unapproved snapshot MUST NOT authorize claims
+  const unapprovedPayload: LlmContextPayload = {
+    ...snapshotPayload,
+    retrieved_knowledge: snapshotPayload.retrieved_knowledge?.map((k) => ({ ...k, governanceState: "UNAPPROVED" as never })),
+  };
+  assert.throws(
+    () => validateLlmReply("Coimbatore Institute of Technology (2007) is autonomous.", unapprovedPayload),
+    (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "INSTITUTIONAL_STATUS"
+  );
+});
+
+test("Closure Contract 3 — Background overviews do not pollute single-interest answers; Q11 filter refinement, Q13 TNEA cards, and Commerce Tamil persist cleanly", async () => {
+  // 1. Background overviews (6 branches) must not force CSE/ECE/ME stubs when only 1 target is requested
+  const baseReply = "உயிரியலும் மருத்துவக் கருவிகளும் பிடிப்பவர்களுக்கு Biomedical Engineering (BM) பொருத்தமானது.";
+  const preservedSingle = enforceAnswerCompleteness({
+    reply: baseReply,
+    language: "ta",
+    requestedBranchCodes: ["BM"],
+    branchOverviews: [
+      { code: "CS", name_en: "CSE", name_ta: "கணினி அறிவியல்", focus: "CS", career_themes: [] },
+      { code: "EC", name_en: "ECE", name_ta: "மின்னணுவியல்", focus: "EC", career_themes: [] },
+      { code: "ME", name_en: "MECH", name_ta: "இயந்திரவியல்", focus: "ME", career_themes: [] },
+      { code: "BM", name_en: "Biomedical", name_ta: "உயிர்மருத்துவம்", focus: "BM", career_themes: [] },
+    ],
+    directoryMatches: [],
+    maxLength: 900,
+  });
+  assert.equal(preservedSingle, baseReply);
+
+  // 2. Q11 historical filter refinement survives adversarial LLM intent drift back to OFFICIAL_PROCEDURE_OR_ELIGIBILITY
+  const q11Store = new MentorSessionStore();
+  const q11Interp = makeInterpreter([
+    makePlan({
+      primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+      learnerStage: "deciding",
+      requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["EC"] },
+      publicFilters: { districts: ["Coimbatore", "Erode"], years: [2025], rounds: ["ROUND_2"], quota: "GENERAL_ACADEMIC" },
+      requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+    }),
+    // Adversarial Turn 2: LLM wrongly returns OFFICIAL_PROCEDURE_OR_ELIGIBILITY on Govt+Aided filter follow-up
+    makePlan({
+      primaryIntent: "OFFICIAL_PROCEDURE_OR_ELIGIBILITY",
+      learnerStage: "deciding",
+      contextReference: "FOLLOW_UP_MODIFICATION",
+      topicTransition: "CONTINUE",
+      requiredEvidenceTypes: ["OFFICIAL_TNEA_KNOWLEDGE"],
+    }),
+  ]);
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "closure-q11", language: "ta", question: "Coimbatore and Erode ECE 2025 Round 2" },
+    { env, sessionStore: q11Store, adaptiveInterpreter: q11Interp }
+  );
+  const q11Follow = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "closure-q11", language: "ta", question: "அரசு மற்றும் அரசு உதவி பெறும் கல்லூரிகள் மட்டும் காட்டுங்க." },
+    { env, sessionStore: q11Store, adaptiveInterpreter: q11Interp }
+  );
+  assert.equal(q11Follow.presentation?.kind, "historical_table", "Active historical filter follow-up must return filtered historical_table");
+  assert.match(q11Follow.reply, /GOVERNMENT \+ AIDED/);
+
+  // 3. Q13 pure TNEA Physics turn must NOT attach awareness_cards even if Stage-1 returns tn_awareness
+  const q13Res = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "closure-q13", language: "ta", question: "எனக்கு Computer முன்னாடி உட்கார்ந்து வேலை செய்ய விருப்பமில்லை. Physics பிடிக்கும். என்ன படிக்கலாம்?" },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: makeInterpreter([makePlan({ activeTrack: "tn_awareness", recommendedResponseMode: "GROUNDED_EXPLANATION" })]),
+      explanationProvider: {
+        name: "mock",
+        async explain() {
+          return { reply: "இயற்பியல் மீது ஆர்வம் இருந்தால் EEE, Mechanical மற்றும் Mechatronics போன்ற பிரிவுகளைப் பார்க்கலாம்." };
+        },
+      },
+    }
+  );
+  assert.notEqual(q13Res.presentation?.kind, "awareness_cards");
+  assert.equal(q13Res.conversationState?.m9Search?.activeTrack ?? "tnea", "tnea");
+
+  // 4. Commerce Tamil subjectEligibilityContext persists and excludes tneaonline.org on scholarship follow-up
+  assert.equal(detectSubjectEligibilityContext("நான் 12-ஆம் வகுப்பில் Commerce (Maths இல்லை) படித்தேன்."), "COMMERCE_ARTS");
+  assert.equal(detectSubjectEligibilityContext("10-ஆம் வகுப்பு முடித்துவிட்டு பாலிடெக்னிக் டிப்ளமோ அல்லது ஐடிஐ சேர நினைக்கிறேன்."), "DIPLOMA_ITI");
+  const commStore = new MentorSessionStore();
+  const commInterp = makeInterpreter([
+    makePlan({ activeTrack: "tn_awareness", learnerStage: "zero_knowledge", primaryIntent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION", recommendedResponseMode: "GROUNDED_EXPLANATION" }),
+    makePlan({ activeTrack: "tnea", learnerStage: "deciding", primaryIntent: "SCHOLARSHIP_OR_AFFORDABILITY", contextReference: "FOLLOW_UP_MODIFICATION" }),
+  ]);
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "closure-comm", language: "ta", question: "நான் 12-ஆம் வகுப்பில் Commerce (Maths இல்லை) படித்தேன். என்ன உயர்கல்விப் பாதைகள் உள்ளன?" },
+    { env, sessionStore: commStore, adaptiveInterpreter: commInterp }
+  );
+  const commT2 = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "closure-comm", language: "ta", question: "Family income kammi; government colleges la padikka enna scholarship check pannanum?" },
+    { env, sessionStore: commStore, adaptiveInterpreter: commInterp }
+  );
+  assert.doesNotMatch(commT2.reply, /tneaonline\.org/i);
+  assert.match(commT2.reply, /admissionportal\.tngasa\.in|tndalu\.ac\.in/i);
 });

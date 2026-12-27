@@ -143,7 +143,7 @@ const MISLABELED_CUTOFF_RE =
   /\b(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|அதிகாரப்பூர்வ(?:மான)?\s+(?:இறுதி\s+)?கட்-?ஆஃப்/i;
 const NEGATED_PUBLISHED_CUTOFF_RE = /\bnot\s+(?:an?\s+)?(?:official\s+)?published\s+(?:closing\s+)?(?:cutoff|cut-off)\b/i;
 const NEGATED_MISLABEL_RE =
-  /\bnot\s+(?:an?\s+)?(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\s*[\)\]]\s*(?:மதிப்பெண்கள்?\s*)?(?:அல்ல|கிடையாது)|அதிகாரப்பூர்வ(?:மான)?\s+(?:இறுதி\s+)?கட்-?ஆஃப்(?:\s*[\(\[][^\)\]]+[\)\]])?(?:\s+மதிப்பெண்கள்?)?\s*(?:அல்ல|கிடையாது)/i;
+  /\bnot\s+(?:an?\s+)?(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)\b|(?:official|closing|predicted|expected|guaranteed|final)\s+(?:closing\s+)?(?:cutoff|cut-off)(?:\s*[\)\]])?(?:\s*மதிப்பெண்கள்?)?\s*(?:அல்ல|கிடையாது)|அதிகாரப்பூர்வ(?:மான)?\s+(?:இறுதி\s+)?கட்-?ஆஃப்(?:\s*[\(\[][^\)\]]+[\)\]])?(?:\s+மதிப்பெண்கள்?)?\s*(?:அல்ல|கிடையாது)/i;
 
 const KNOWN_BRANCH_NAMES: readonly { code: string; pattern: RegExp }[] = [
   { code: "CS", pattern: /\bcomputer\s+science\b/i },
@@ -189,6 +189,228 @@ const STRAY_NON_TAMIL_LATIN_SCRIPT_RE =
 const MIXED_TAMIL_LATIN_CORRUPTION_RE =
   /[\u0B80-\u0BFF][a-z]|[\u0B80-\u0BFF]{2,}\s+(?:cent|tion|ment|ance|ence)(?=[\s.,!?]|$)/u;
 
+function getApprovedSnapshotFactsAndColleges(
+  payload?: LlmContextPayload
+): {
+  readonly snapshotFacts: GovernedPracticalFact[];
+  readonly snapshotColleges: M9DirectoryCollegeSummary[];
+  readonly groundedHostelCodes: Set<string>;
+  readonly groundedLabCodes: Set<string>;
+  readonly groundedFeeNotesByCode: Map<string, string>;
+} {
+  const snapshotFacts: GovernedPracticalFact[] = [];
+  const snapshotCollegesMap = new Map<string, M9DirectoryCollegeSummary>();
+  const groundedHostelCodes = new Set<string>();
+  const groundedLabCodes = new Set<string>();
+  const groundedFeeNotesByCode = new Map<string, string>();
+  const seenFactKeys = new Set<string>();
+
+  const pushFact = (fact: GovernedPracticalFact) => {
+    const key = `${fact.entity_id}~${fact.fact_type}~${String(fact.value)}`;
+    if (seenFactKeys.has(key)) return;
+    seenFactKeys.add(key);
+    snapshotFacts.push(fact);
+  };
+
+  for (const rk of payload?.retrieved_knowledge ?? []) {
+    if (rk.governanceState !== "APPROVED") continue;
+    const isComparisonSnapshot =
+      rk.knowledgeId === "GOVERNED_COMPARISON_SNAPSHOT" ||
+      rk.factFamily === "INSTITUTIONAL_COMPARISON" ||
+      rk.factFamily === "INSTITUTIONAL_PROFILE" ||
+      rk.entityScope === "COLLEGE";
+    if (!isComparisonSnapshot) continue;
+
+    let currentCode: string | null =
+      rk.entityScope === "COLLEGE" && rk.entityId && /^\d{1,4}$/.test(rk.entityId.trim())
+        ? String(parseInt(rk.entityId.trim(), 10))
+        : null;
+
+    const lines = rk.content.split(/\n+/);
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      if (/^(?:4\.\s*Balanced|5\.\s*Unknown|6\.\s*Practical)/i.test(line)) {
+        currentCode = null;
+        continue;
+      }
+      const headerCodeMatch = line.match(/^(?:•\s*)?.*?\((\d{1,4})\)(?:\s*—|\s*:|\s*\|)/);
+      if (headerCodeMatch && COHORT_300_METADATA[String(parseInt(headerCodeMatch[1], 10))]) {
+        currentCode = String(parseInt(headerCodeMatch[1], 10));
+        const meta = COHORT_300_METADATA[currentCode]!;
+        if (!snapshotCollegesMap.has(currentCode)) {
+          snapshotCollegesMap.set(currentCode, {
+            college_code: meta.code,
+            college_name: meta.name,
+            district: meta.district,
+            institution_type: meta.type,
+            matching_branches: [],
+          });
+        }
+      }
+      if (!currentCode) continue;
+
+      const verifiedPart = line.split(/(?:\|\s*(?:Unverified here|Unavailable here|அறியப்படாதவை):|\bUnverified here:|தரவில்\s*உறுதிப்படுத்தப்படாதவை:)/i)[0] ?? "";
+      if (!verifiedPart.trim() || /\b(?:Held|Expired|EXPIRED_NEEDS_REFRESH|CONFLICT_HELD)\b/i.test(verifiedPart)) {
+        continue;
+      }
+
+      if (/\bAutonomous\b|தன்னாட்சி/i.test(verifiedPart) && !/\b(?:Not\s+autonomous|Non[- ]autonomous|தன்னாட்சி\s*இல்லை|தன்னாட்சி\s*அல்ல)\b/i.test(verifiedPart)) {
+        pushFact({
+          fact_type: "AUTONOMY",
+          value: "AUTONOMOUS",
+          entity_id: currentCode,
+          source_type: "OFFICIAL_TNEA_CIRCULAR",
+          source_reference: rk.provenance.sourceName,
+          source_year: rk.effectiveYear ?? 2026,
+          review_state: "APPROVED",
+          truth_state: "VERIFIED",
+          locator: rk.provenance.sourceReference,
+        });
+      }
+      const naacMatch = verifiedPart.match(/\bNAAC(?:\s*\([^)]*\))?:\s*([^·|\n]+)/i);
+      if (naacMatch && !/not\s*verified|unavailable|expired|not_accredited/i.test(naacMatch[1])) {
+        pushFact({
+          fact_type: "NAAC",
+          value: naacMatch[1].trim(),
+          entity_id: currentCode,
+          source_type: "INSTITUTION_APPROVAL_RECORD",
+          source_reference: rk.provenance.sourceName,
+          source_year: rk.effectiveYear ?? 2026,
+          review_state: "APPROVED",
+          truth_state: "VERIFIED",
+        });
+      }
+      const nbaMatch = verifiedPart.match(/\bNBA(?:\s*\([^)]*\))?:\s*([^·|\n]+)/i);
+      if (nbaMatch && !/not\s*verified|unavailable|expired|not_accredited/i.test(nbaMatch[1])) {
+        pushFact({
+          fact_type: "NBA",
+          value: nbaMatch[1].trim(),
+          entity_id: currentCode,
+          source_type: "INSTITUTION_APPROVAL_RECORD",
+          source_reference: rk.provenance.sourceName,
+          source_year: rk.effectiveYear ?? 2026,
+          review_state: "APPROVED",
+          truth_state: "VERIFIED",
+        });
+      }
+      const nirfPlaceMatch = verifiedPart.match(/\bNIRF\s+Placements[^:]*:\s*([^·|\n]+)/i);
+      const nirfRankMatch = verifiedPart.match(/\bNIRF\s*(?:Rank|#)?:\s*(\d+)/i);
+      if (nirfPlaceMatch && !/not\s*verified|unavailable/i.test(nirfPlaceMatch[1])) {
+        pushFact({
+          fact_type: "NIRF",
+          value: nirfPlaceMatch[1].trim(),
+          entity_id: currentCode,
+          source_type: "NIRF_OR_INSTITUTION_REPORT",
+          source_reference: rk.provenance.sourceName,
+          source_year: rk.effectiveYear ?? 2026,
+          review_state: "APPROVED",
+          truth_state: "VERIFIED",
+        });
+        pushFact({
+          fact_type: "NUMBER_PLACED",
+          value: nirfPlaceMatch[1].trim(),
+          entity_id: currentCode,
+          source_type: "NIRF_OR_INSTITUTION_REPORT",
+          source_reference: rk.provenance.sourceName,
+          source_year: rk.effectiveYear ?? 2026,
+          review_state: "APPROVED",
+          truth_state: "VERIFIED",
+        });
+        if (/median|₹|lpa|salary/i.test(nirfPlaceMatch[1])) {
+          pushFact({
+            fact_type: "MEDIAN_OR_AVERAGE_PACKAGE",
+            value: nirfPlaceMatch[1].trim(),
+            entity_id: currentCode,
+            source_type: "NIRF_OR_INSTITUTION_REPORT",
+            source_reference: rk.provenance.sourceName,
+            source_year: rk.effectiveYear ?? 2026,
+            review_state: "APPROVED",
+            truth_state: "VERIFIED",
+          });
+        }
+      } else if (nirfRankMatch) {
+        pushFact({
+          fact_type: "NIRF",
+          value: nirfRankMatch[1]!,
+          entity_id: currentCode,
+          source_type: "NIRF_OR_INSTITUTION_REPORT",
+          source_reference: rk.provenance.sourceName,
+          source_year: rk.effectiveYear ?? 2026,
+          review_state: "APPROVED",
+          truth_state: "VERIFIED",
+        });
+      }
+      if (/\bHostels?:\s*(?:Boys|Girls|Available|மாணவர்|மாணவியர்)/i.test(verifiedPart) && !/not\s*verified|unavailable/i.test(verifiedPart)) {
+        groundedHostelCodes.add(currentCode);
+      }
+      if (/\bLabs\/CoEs?:/i.test(verifiedPart)) {
+        groundedLabCodes.add(currentCode);
+      }
+      const feeMatch = verifiedPart.match(/\bFees?(?:\s+schedule)?:\s*([^·|\n]+)/i);
+      if (feeMatch && /(?:₹|rs\.?)\s*[\d,]+/i.test(feeMatch[1]) && !/not\s*verified|unavailable/i.test(feeMatch[1])) {
+        pushFact({
+          fact_type: "TUITION_FEE",
+          value: feeMatch[1].trim(),
+          entity_id: currentCode,
+          source_type: "OFFICIAL_TNEA_CIRCULAR",
+          source_reference: rk.provenance.sourceName,
+          source_year: rk.effectiveYear ?? 2026,
+          review_state: "APPROVED",
+          truth_state: "VERIFIED",
+        });
+        groundedFeeNotesByCode.set(currentCode, feeMatch[1].trim());
+      }
+    }
+  }
+
+  return {
+    snapshotFacts,
+    snapshotColleges: [...snapshotCollegesMap.values()],
+    groundedHostelCodes,
+    groundedLabCodes,
+    groundedFeeNotesByCode,
+  };
+}
+
+/**
+ * Shared safety, privacy, and script-purity check usable for BOTH deterministic/reviewed
+ * responses (preserving multiline formatting) and LLM-generated conversational replies.
+ */
+export function validateSafetyAndPrivacyInvariants(rawText: string, language?: SupportedLanguage): void {
+  const cleaned = rawText
+    .replace(new RegExp(STRAY_NON_TAMIL_LATIN_SCRIPT_RE.source, "gu"), "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) {
+    throw new UnsafeModelOutputError("Empty model reply", "OTHER_VALIDATOR_ERROR");
+  }
+  if (MIXED_TAMIL_LATIN_CORRUPTION_RE.test(cleaned)) {
+    throw new UnsafeModelOutputError(
+      "Generated text contained mixed Tamil-Latin subword corruption",
+      "OTHER_VALIDATOR_ERROR"
+    );
+  }
+  if (MISLABELED_CUTOFF_RE.test(cleaned) && !NEGATED_MISLABEL_RE.test(cleaned) && !NEGATED_PUBLISHED_CUTOFF_RE.test(cleaned)) {
+    throw new UnsafeModelOutputError(
+      "Generated text relabeled historical minimum mark as official/closing/predicted cutoff",
+      "EVIDENCE_FIDELITY"
+    );
+  }
+  if ((language === "ta" || /[\u0B80-\u0BFF]/.test(cleaned)) && NON_TAMIL_INDIC_SCRIPT_RE.test(cleaned)) {
+    throw new UnsafeModelOutputError(
+      "Tamil script corruption: non-Tamil Indic character detected in Tamil output",
+      "SCRIPT_CORRUPTION"
+    );
+  }
+  if (UNSUPPORTED_PROCEDURAL_OR_SPECULATIVE_RE.test(cleaned)) {
+    throw new UnsafeModelOutputError(
+      "Generated text contains unsupported procedural wording or speculative missing-record cause",
+      "EVIDENCE_FIDELITY"
+    );
+  }
+}
+
 export function validateLlmReply(
   rawText: string,
   payload?: LlmContextPayload,
@@ -226,9 +448,13 @@ export function validateLlmReply(
       );
     }
   }
-  const approvedPracticalFacts: readonly GovernedPracticalFact[] = (payload?.practical_facts ?? []).filter(
-    (f) => f.review_state === "APPROVED" && f.truth_state !== "UNAVAILABLE"
-  );
+  const approvedSnapshot = getApprovedSnapshotFactsAndColleges(payload);
+  const approvedPracticalFacts: readonly GovernedPracticalFact[] = [
+    ...(payload?.practical_facts ?? []).filter(
+      (f) => f.review_state === "APPROVED" && f.truth_state !== "UNAVAILABLE"
+    ),
+    ...approvedSnapshot.snapshotFacts,
+  ];
   const verifiedPracticalFacts = approvedPracticalFacts.filter((f) => f.truth_state === "VERIFIED");
   const extractFactNumbers = (facts: readonly GovernedPracticalFact[]): number[] => {
     const nums: number[] = [];
@@ -270,10 +496,51 @@ export function validateLlmReply(
     .join(" ");
 
   const groundedLower = groundedEvidenceSnippets.map((s) => s.toLowerCase());
-  const statusGroundedRecords = [
+  const statusGroundedRecordsMap = new Map<
+    string,
+    { readonly college_code: string; readonly college_name: string; readonly district?: string; readonly institution_type?: string }
+  >();
+  for (const r of [
     ...(payload?.selected_offerings ?? []),
     ...(payload?.directory_matches ?? []),
-  ];
+    ...approvedSnapshot.snapshotColleges,
+  ]) {
+    const norm = String(parseInt(r.college_code, 10));
+    if (!statusGroundedRecordsMap.has(norm)) {
+      statusGroundedRecordsMap.set(norm, r);
+    }
+  }
+  const statusGroundedRecords = [...statusGroundedRecordsMap.values()];
+  const findMentionedGroundedCodes = (segment: string): string[] => {
+    const segLower = segment.toLowerCase();
+    return statusGroundedRecords
+      .filter((off) => {
+        const norm = String(parseInt(off.college_code, 10));
+        const meta = COHORT_300_METADATA[norm] ?? COHORT_300_METADATA[off.college_code];
+        const aliases = (meta?.aliases ?? []).filter((a) => a.length >= 3);
+        const shortName = off.college_name.split(",")[0].split("(")[0].trim().toLowerCase();
+        return (
+          new RegExp(`\\(${norm}\\)`).test(segment) ||
+          (shortName.length >= 6 && segLower.includes(shortName)) ||
+          aliases.some((a) => new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(segment))
+        );
+      })
+      .map((o) => String(parseInt(o.college_code, 10)));
+  };
+  const filterFactsForSegment = (
+    facts: readonly GovernedPracticalFact[],
+    segment: string
+  ): readonly GovernedPracticalFact[] => {
+    if (statusGroundedRecords.length === 0) return facts;
+    const mentionedCodes = findMentionedGroundedCodes(segment);
+    if (mentionedCodes.length === 0) {
+      // If segment names a college code/alias from the directory outside grounded records, fail closed!
+      const rawCodeMention = segment.match(/\(\d{1,4}\)/);
+      if (rawCodeMention) return [];
+      return facts;
+    }
+    return facts.filter((f) => mentionedCodes.includes(String(parseInt(f.entity_id, 10))));
+  };
   const maskVerbatimCollegeNames = (text: string): string => {
     let masked = text;
     for (const off of statusGroundedRecords) {
@@ -285,6 +552,15 @@ export function validateLlmReply(
     }
     return masked;
   };
+  const VERIFICATION_OR_ADVISORY_CHECK_RE =
+    /\b(?:check|verify|confirm|review|ask|enquire|compare)\s+(?:their|the|each|official|exact|current|branch[- ]?wise)?\s*(?:annual\s+|4[- ]?year\s+|college[- ]?specific\s+|written\s+)?(?:tuition|hostel|mess|fee|fees|placement|facilities|labs?|curriculum|website|circular|accreditation)/i;
+  const hasApprovedStatutorySchemeContext = retrievedItems.some(
+    (rk) =>
+      rk.governanceState === "APPROVED" &&
+      /SCHOLARSHIP|CONCESSION|FINANCIAL|AFFORDABILITY|SEVEN_POINT_FIVE|GOVERNED_COMPARISON_SNAPSHOT/i.test(
+        `${rk.knowledgeId} ${rk.factFamily}`
+      )
+  );
   const sentences = cleaned.split(/(?<!\d)[.!?]+(?!\d)/).map((s) => s.trim()).filter(Boolean);
   for (const sentence of sentences) {
     const clauses = sentence.split(CLAUSE_SPLIT_RE).map((c) => c.trim()).filter(Boolean);
@@ -292,31 +568,9 @@ export function validateLlmReply(
       if (DISCLAIMER_OR_NEGATION_RE.test(clause)) continue;
       if (groundedLower.some((g) => g.includes(clause.toLowerCase()))) continue;
 
-      const factsForClauseEntity = (facts: readonly GovernedPracticalFact[]): readonly GovernedPracticalFact[] => {
-        const offerings = payload?.selected_offerings ?? [];
-        if (offerings.length === 0) return facts;
-        const mentionedCodes = offerings
-          .filter((off) => {
-            const norm = String(parseInt(off.college_code, 10));
-            const meta = COHORT_300_METADATA[norm] ?? COHORT_300_METADATA[off.college_code];
-            const aliases = (meta?.aliases ?? []).filter((a) => a.length >= 3);
-            const shortName = off.college_name.split(",")[0].split("(")[0].trim().toLowerCase();
-            return (
-              new RegExp(`\\(${norm}\\)`).test(clause) ||
-              (shortName.length >= 6 && clause.toLowerCase().includes(shortName)) ||
-              aliases.some((a) =>
-                new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(clause)
-              )
-            );
-          })
-          .map((o) => String(parseInt(o.college_code, 10)));
-        if (mentionedCodes.length === 0) return facts;
-        return facts.filter((f) => mentionedCodes.includes(String(parseInt(f.entity_id, 10))));
-      };
+      const entityVerifiedFacts = filterFactsForSegment(verifiedPracticalFacts, clause);
 
-      const entityVerifiedFacts = factsForClauseEntity(verifiedPracticalFacts);
-
-      if (PLACEMENT_FACT_FAMILY_RE.test(clause)) {
+      if (PLACEMENT_FACT_FAMILY_RE.test(clause) && !VERIFICATION_OR_ADVISORY_CHECK_RE.test(clause)) {
         if (SUBJECTIVE_PLACEMENT_RE.test(clause)) {
           throw new UnsafeModelOutputError("Generated text contained subjective placement claim", "PLACEMENT_FACT");
         }
@@ -373,7 +627,10 @@ export function validateLlmReply(
         !/(?:₹|rs\.?|\d)/i.test(clause) &&
         (hasZeroSpecificCollegesAnywhere || !/\b(?:is|are|was|costs?|charges?)\b/i.test(clause));
 
-      if (FEE_FACT_FAMILY_RE.test(clause) && !isGeneralNonNumericFeeAdvice) {
+      const isStatutorySchemeMention =
+        hasApprovedStatutorySchemeContext &&
+        /\b(?:7\.5%|first\s+graduate|pudhumai\s*penn|tamil\s*pudhalvan|post[- ]?matric|aicte\s+tfw|pmss)\b|புதுமைப்\s*பெண்|தமிழ்\s*புதல்வன்|முதல்\s*பட்டதாரி|7\.5/i.test(sentence);
+      if (FEE_FACT_FAMILY_RE.test(clause) && !isGeneralNonNumericFeeAdvice && !isStatutorySchemeMention && !VERIFICATION_OR_ADVISORY_CHECK_RE.test(clause)) {
         const verifiedFees = entityVerifiedFacts.filter(
           (f) =>
             f.fact_type === "TUITION_FEE" ||
@@ -434,33 +691,28 @@ export function validateLlmReply(
       if (DISCLAIMER_OR_NEGATION_RE.test(statusCheckClause)) continue;
       if (groundedLower.some((g) => g.includes(statusCheckClause.toLowerCase()))) continue;
 
-      const entityVerifiedFacts = (() => {
-        const offerings = payload?.selected_offerings ?? [];
-        if (offerings.length === 0) return verifiedPracticalFacts;
-        const mentionedCodes = offerings
-          .filter((off) => {
-            const norm = String(parseInt(off.college_code, 10));
-            const meta = COHORT_300_METADATA[norm] ?? COHORT_300_METADATA[off.college_code];
-            const aliases = (meta?.aliases ?? []).filter((a) => a.length >= 3);
-            const shortName = off.college_name.split(",")[0].split("(")[0].trim().toLowerCase();
-            return (
-              new RegExp(`\\(${norm}\\)`).test(statusCheckClause) ||
-              (shortName.length >= 6 && statusCheckClause.toLowerCase().includes(shortName)) ||
-              aliases.some((a) =>
-                new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(statusCheckClause)
-              )
-            );
-          })
-          .map((o) => String(parseInt(o.college_code, 10)));
-        if (mentionedCodes.length === 0) return verifiedPracticalFacts;
-        return verifiedPracticalFacts.filter((f) => mentionedCodes.includes(String(parseInt(f.entity_id, 10))));
-      })();
+      const entityVerifiedFacts = filterFactsForSegment(verifiedPracticalFacts, statusCheckClause);
 
-      if (ALWAYS_UNGROUNDED_STATUS_RE.test(statusCheckClause) && !isGeneralConceptGovernanceNote) {
-        throw new UnsafeModelOutputError(
-          "Generated text contained unintroduced institutional-status claim",
-          "INSTITUTIONAL_STATUS"
-        );
+      if (ALWAYS_UNGROUNDED_STATUS_RE.test(statusCheckClause) && !isGeneralConceptGovernanceNote && !VERIFICATION_OR_ADVISORY_CHECK_RE.test(statusCheckClause)) {
+        const mentionedInStatus = findMentionedGroundedCodes(statusCheckClause);
+        const isHostelClaim = /\bhostel\s+(?:rooms?|mess|available|facilities)\b/i.test(statusCheckClause);
+        const isLabClaim = /\blab\s+facilities\b/i.test(statusCheckClause);
+        const hostelGroundedForTargets =
+          isHostelClaim &&
+          (mentionedInStatus.length > 0
+            ? mentionedInStatus.every((c) => approvedSnapshot.groundedHostelCodes.has(c))
+            : approvedSnapshot.groundedHostelCodes.size > 0);
+        const labGroundedForTargets =
+          isLabClaim &&
+          (mentionedInStatus.length > 0
+            ? mentionedInStatus.every((c) => approvedSnapshot.groundedLabCodes.has(c))
+            : approvedSnapshot.groundedLabCodes.size > 0);
+        if (!hostelGroundedForTargets && !labGroundedForTargets) {
+          throw new UnsafeModelOutputError(
+            "Generated text contained unintroduced institutional-status claim",
+            "INSTITUTIONAL_STATUS"
+          );
+        }
       }
 
       for (const sub of INSTITUTIONAL_STATUS_SUBFAMILIES) {
@@ -651,7 +903,7 @@ export function validateLlmReply(
       }
     }
 
-    for (const dir of payload.directory_matches ?? []) {
+    for (const dir of [...(payload.directory_matches ?? []), ...approvedSnapshot.snapshotColleges]) {
       const normalized = String(parseInt(dir.college_code, 10));
       allowedCodes.add(dir.college_code);
       allowedCodes.add(normalized);
@@ -1170,11 +1422,10 @@ export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput)
   const overviewByCode = new Map(
     (input.branchOverviews ?? []).map((b) => [b.code.toUpperCase(), b] as const)
   );
+  // T3/Completeness Contract: Strictly separate explicitly requested branch targets
+  // from background branchOverviews supplied as context to the LLM!
   const allRequestedBranchCodes = [
-    ...new Set([
-      ...overviewByCode.keys(),
-      ...(input.requestedBranchCodes ?? []).map((c) => c.toUpperCase()),
-    ]),
+    ...new Set((input.requestedBranchCodes ?? []).map((c) => c.toUpperCase())),
   ];
   const branchTargets = allRequestedBranchCodes.length >= 2 ? allRequestedBranchCodes : [];
   const collegeTargets =

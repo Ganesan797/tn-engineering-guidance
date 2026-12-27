@@ -91,7 +91,12 @@ import {
   type GovernedKnowledgeItem,
 } from "./knowledge-retriever.ts";
 import { MockMentorExplanationProvider, MockMentorProvider } from "./mock-provider.ts";
-import { UnsafeModelOutputError, validateLlmReply, enforceAnswerCompleteness } from "./output-validator.ts";
+import {
+  UnsafeModelOutputError,
+  validateLlmReply,
+  validateSafetyAndPrivacyInvariants,
+  enforceAnswerCompleteness,
+} from "./output-validator.ts";
 import {
   getAiIdentityDisclosure,
   getSourceProvenanceLabel,
@@ -3160,6 +3165,7 @@ async function explainWithMentorCore(
           plan: validatedInterp.sanitized,
           question: rawQuestionForScope,
           priorComparisonContext: temporaryConversation.m9Search?.comparisonContext,
+          priorPublicContext,
           hasExplicitCutoff: m9Handoff?.cutoff !== null && m9Handoff?.cutoff !== undefined,
           hasExplicitCommunity: Boolean(m9Handoff?.community),
           hasStructuredComparisonInTurn: isStructuredComparisonCandidate(rawQuestionForScope),
@@ -3177,25 +3183,35 @@ async function explainWithMentorCore(
           (activeEligibilityCtx === "BIO_NO_MATH" || activeEligibilityCtx === "COMMERCE_ARTS") &&
           !explicitSwitchToEngineering
         );
-        interpTrackBCrossStream =
-          lockedToNonEngineeringTrack ||
-          s.activeTrack === "tn_awareness" ||
-          s.primaryIntent === "LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS" ||
-          /\b(?:agriculture|horticulture|law|llb|medical|neet|paramedical|allied|polytechnic|diploma|iti|skill|arts|commerce|tngasa|tndalu|tnpoly|tnau|tnmedical|dote|b\.?\s*pharm|nursing|life\s+sciences?)\b|வேளாண்|தோட்டக்கலை|சட்டம்|மருத்துவ|பாலிடெக்னிக்|திறன்|கலை|வணிகவியல்|துணை\s*மருத்துவ/i.test(
+        const hasExplicitTrackBStreamCue =
+          /\b(?:10th|12th|class\s*(?:10|12)|after\s+school|without\s+(?:engineering|maths?)|non[- ]engineering|agriculture|horticulture|law|llb|medical|neet|paramedical|allied|polytechnic|diploma|iti|skill|arts|commerce|tngasa|tndalu|tnpoly|tnau|tnmedical|dote|b\.?\s*pharm|nursing|life\s+sciences?)\b|10[\s-]*(?:ம்|ஆம்)\s*வகுப்பு|12[\s-]*(?:ம்|ஆம்)\s*வகுப்பு|வேளாண்|தோட்டக்கலை|சட்டம்|மருத்துவ|பாலிடெக்னிக்|டிப்ளமோ|ஐடிஐ|திறன்|கலை|வணிகவியல்|துணை\s*மருத்துவ|கணிதம்\s*(?:இல்லை|இல்லாமல்)/i.test(
             rawQuestionForScope
           );
-        if (activeEligibilityCtx) {
+        const isPhysicsOrBranchInterestWithinTnea =
+          !lockedToNonEngineeringTrack &&
+          !hasExplicitTrackBStreamCue &&
+          (/\b(?:physics|chemistry|maths|mathematics|computer|branch|engineering|mech|eee|ece|civil)\b|இயற்பியல்|வேதியியல்|கணிதம்|கம்ப்யூட்டர்|பொறியியல்|பிரிவு/i.test(rawQuestionForScope));
+        interpTrackBCrossStream =
+          lockedToNonEngineeringTrack ||
+          hasExplicitTrackBStreamCue ||
+          (s.activeTrack === "tn_awareness" && !isPhysicsOrBranchInterestWithinTnea) ||
+          (s.primaryIntent === "LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS" && !isPhysicsOrBranchInterestWithinTnea);
+        if (activeEligibilityCtx || (isPhysicsOrBranchInterestWithinTnea && temporaryConversation.m9Search?.activeTrack === "tn_awareness")) {
           temporaryConversation = {
             ...temporaryConversation,
             m9Search: {
               ...(temporaryConversation.m9Search ?? {}),
-              subjectEligibilityContext: activeEligibilityCtx,
+              ...(activeEligibilityCtx ? { subjectEligibilityContext: activeEligibilityCtx } : {}),
+              ...(isPhysicsOrBranchInterestWithinTnea && temporaryConversation.m9Search?.activeTrack === "tn_awareness"
+                ? { activeTrack: "tnea" }
+                : {}),
             },
           };
         }
         const switchedAdaptiveToAwareness = Boolean(
           priorPublicContext?.activeTrack === "tnea" &&
           (s.activeTrack === "tn_awareness" || interpTrackBCrossStream) &&
+          !isPhysicsOrBranchInterestWithinTnea &&
           s.primaryIntent !== "HISTORICAL_ADMISSION_QUERY"
         );
         if (switchedAdaptiveToAwareness) {
@@ -3206,6 +3222,7 @@ async function explainWithMentorCore(
             ...temporaryConversation,
             m9Search: {
               activeTrack: "tn_awareness",
+              ...(activeEligibilityCtx ? { subjectEligibilityContext: activeEligibilityCtx } : {}),
               district: undefined,
               districts: undefined,
               branch: undefined,
@@ -3551,6 +3568,7 @@ async function explainWithMentorCore(
           (preserveComparisonFromPlan && comparisonOptions.length === 0 && !isComparativeAffordabilityFollowUp)
         ) && (effectivePrimaryIntent === "HISTORICAL_ADMISSION_QUERY" || effectivePrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON")) {
           interpSelectedTools.push("college_branch_comparison");
+          const activeDistinctBranches = new Set(comparisonOptions.map((o) => o.branchCode).filter(Boolean));
           const cmpHistorical = activeComparisonResult ?? buildCollegeBranchComparison({
             question: String(request.question ?? minimizedQuestion),
             language,
@@ -3559,7 +3577,10 @@ async function explainWithMentorCore(
               comparisonOptions.length >= 2
                 ? comparisonOptions.map((o) => o.collegeCode).filter((c): c is string => Boolean(c))
                 : effectiveInterpretedCollegeCodes,
-            resolvedBranchCodes: comparisonOptions.length >= 2 ? [] : s.requestedEntities.branchCodes,
+            resolvedBranchCodes:
+              activeDistinctBranches.size > 1 && effectiveScope !== "ALL_ACTIVE_OPTIONS"
+                ? []
+                : s.requestedEntities.branchCodes,
             comparisonContextScope: effectiveScope,
             includeInstitutionalSnapshots: true,
             forceComparison: preserveComparisonFromPlan || effectivePrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON",
@@ -3572,6 +3593,28 @@ async function explainWithMentorCore(
             interpComparisonActions = cmpHistorical.actions ?? [];
             if (isTopicalComparisonFollowUp) {
               interpSelectedTools.push("grounded_llm_explanation");
+              const comparedDirMatches = [
+                ...new Set(
+                  (cmpHistorical.updatedContext?.options ?? comparisonOptions)
+                    .map((o) => o.collegeCode)
+                    .filter((c): c is string => Boolean(c))
+                ),
+              ]
+                .map((code) => {
+                  const meta = COHORT_300_METADATA[code];
+                  if (!meta) return null;
+                  const branches = HISTORICAL_OBSERVATIONS.getAllGovernedOfferings("ALL")
+                    .filter((o) => o.collegeCode === meta.code && !HISTORICAL_OBSERVATIONS.isOfferingHeld(o.collegeCode, o.programmeCode))
+                    .map((o) => o.programmeCode);
+                  return {
+                    college_code: meta.code,
+                    college_name: meta.name,
+                    district: meta.district,
+                    institution_type: meta.type,
+                    matching_branches: branches,
+                  };
+                })
+                .filter((d): d is NonNullable<typeof d> => Boolean(d));
               const cmpGroundingItem: GovernedRetrievalGroundingItem = {
                 knowledgeId: "GOVERNED_COMPARISON_SNAPSHOT",
                 factFamily: "INSTITUTIONAL_COMPARISON",
@@ -3618,8 +3661,21 @@ async function explainWithMentorCore(
                     }))
                   : [];
               const mergedK = [...(llmPayload.retrieved_knowledge ?? []), cmpGroundingItem, ...budgetK];
-              Object.assign(llmPayload, { retrieved_knowledge: mergedK, adaptive_request_interpretation: s });
-              validationPayload = { ...llmPayload, retrieved_knowledge: mergedK };
+              const existingDirMap = new Map((llmPayload.directory_matches ?? []).map((d) => [d.college_code, d] as const));
+              for (const dm of comparedDirMatches) {
+                if (!existingDirMap.has(dm.college_code)) existingDirMap.set(dm.college_code, dm);
+              }
+              const mergedDirs = [...existingDirMap.values()];
+              Object.assign(llmPayload, {
+                retrieved_knowledge: mergedK,
+                adaptive_request_interpretation: s,
+                ...(mergedDirs.length > 0 ? { directory_matches: mergedDirs } : {}),
+              });
+              validationPayload = {
+                ...llmPayload,
+                retrieved_knowledge: mergedK,
+                ...(mergedDirs.length > 0 ? { directory_matches: mergedDirs } : {}),
+              };
               activeAnswerPolicy = "LLM_GROUNDED_EXPLANATION";
               selectedKnowledgeAnswer = false;
               if (options.explanationProvider) activeProvider = options.explanationProvider;
@@ -4255,19 +4311,59 @@ async function explainWithMentorCore(
           }
           if (!interpResolvedDirectReply && hasConfiguredExplanationProvider && (s.recommendedResponseMode === "GROUNDED_EXPLANATION" || effectivePrimaryIntent === "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION" || effectivePrimaryIntent === "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION" || effectivePrimaryIntent === "LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS")) {
             interpSelectedTools.push("governed_directory_and_branch", "grounded_llm_explanation");
-            if (interpTrackBCrossStream || lockedToNonEngineeringTrack || s.activeTrack === "tn_awareness") {
-              const trackBGrounding = buildTrackBGroundedContext(rawQuestionForScope, language);
+            if (interpTrackBCrossStream || lockedToNonEngineeringTrack || (s.activeTrack === "tn_awareness" && hasExplicitTrackBStreamCue)) {
+              const trackBGrounding = buildTrackBGroundedContext(
+                lockedToNonEngineeringTrack === true && activeEligibilityCtx === "BIO_NO_MATH"
+                  ? `${rawQuestionForScope} biology without maths`
+                  : lockedToNonEngineeringTrack === true && activeEligibilityCtx === "COMMERCE_ARTS"
+                    ? `${rawQuestionForScope} commerce arts`
+                    : rawQuestionForScope,
+                language
+              );
+              const eligibilityGuardItem = lockedToNonEngineeringTrack
+                ? [{
+                    knowledgeId: "NON_ENGINEERING_ELIGIBILITY_BOUNDARY",
+                    factFamily: "OFFICIAL_ELIGIBILITY",
+                    content:
+                      activeEligibilityCtx === "BIO_NO_MATH"
+                        ? "Official TNEA rule: B.E./B.Tech. engineering admissions through tneaonline.org require Class 12 Mathematics, Physics, and Chemistry. A Biology-without-Maths student is NOT eligible for general TNEA engineering (do NOT recommend B.E. Biomedical or tneaonline.org); guide them exclusively to non-engineering Tamil Nadu pathways (Allied Health/Paramedical/Nursing via tnmedicalselection.org, B.Sc. Agriculture via tnau.ucanapply.com, B.Sc. Life Sciences via admissionportal.tngasa.in)."
+                        : "Official TNEA rule: B.E./B.Tech. engineering admissions through tneaonline.org require Mathematics, Physics, and Chemistry. A Commerce/Arts student without Mathematics is NOT eligible for general TNEA engineering; guide them to Arts & Science (admissionportal.tngasa.in), Law (www.tndalu.ac.in), and Skill Training (skilltraining.tn.gov.in).",
+                    sourceType: "OFFICIAL_TNEA_BROCHURE" as const,
+                    sourceId: "K01_ELIGIBILITY",
+                    effectiveYear: 2026,
+                    yearClassification: "YEAR_SCOPED" as const,
+                    entityScope: "GLOBAL" as const,
+                    entityId: "TNEA_ELIGIBILITY",
+                    governanceState: "APPROVED" as const,
+                    officialOrExplanatory: "OFFICIAL" as const,
+                    provenance: {
+                      sourceName: "TNEA 2026 Information Brochure — Academic Eligibility",
+                      sourceReference: "Academic Stream HSC (Maths, Physics, Chemistry required for B.E./B.Tech.)",
+                      publisher: "DoTE Tamil Nadu",
+                      publicationDate: "2026",
+                      pageOrSection: null,
+                    },
+                    retrievalReason: "NON_MATHS_ELIGIBILITY_BOUNDARY",
+                  }]
+                : [];
               const mergedKnowledge = [
                 ...(llmPayload.retrieved_knowledge ?? []),
+                ...eligibilityGuardItem,
                 ...trackBGrounding.portalItems,
               ];
-              Object.assign(llmPayload, { retrieved_knowledge: mergedKnowledge });
-              validationPayload = { ...llmPayload, retrieved_knowledge: mergedKnowledge };
-              if (!interpPresentation && (lockedToNonEngineeringTrack || s.activeTrack === "tn_awareness")) {
+              Object.assign(llmPayload, {
+                retrieved_knowledge: mergedKnowledge,
+                ...(lockedToNonEngineeringTrack ? { branch_overviews: undefined, directory_matches: undefined } : {}),
+              });
+              validationPayload = {
+                ...llmPayload,
+                retrieved_knowledge: mergedKnowledge,
+              };
+              if (!interpPresentation && (lockedToNonEngineeringTrack || hasExplicitTrackBStreamCue)) {
                 const filteredPres = lockedToNonEngineeringTrack && trackBGrounding.presentation.kind === "awareness_cards"
                   ? {
                       ...trackBGrounding.presentation,
-                      cards: trackBGrounding.presentation.cards.filter((c) => !/tneaonline\.org|engineering/i.test(`${c.officialUrl} ${c.title}`)),
+                      cards: trackBGrounding.presentation.cards.filter((c) => !/tneaonline\.org|engineering/i.test(`${c.officialUrl ?? ""} ${c.title}`)),
                     }
                   : trackBGrounding.presentation;
                 interpPresentation = filteredPres;
@@ -4656,22 +4752,39 @@ async function explainWithMentorCore(
       // Keep strict factual and safety validation on every path, while scoping
       // approved branch-overview disclaimer wording and LLM-only style checks
       // away from deterministic/reviewed educational responses.
-      const validatedText = interpResolvedDirectReply
-        ? result.reply.trim()
+      const isDeterministicOrReviewed =
+        Boolean(interpResolvedDirectReply) || selectedKnowledgeAnswer;
+      if (interpResolvedDirectReply) {
+        validateSafetyAndPrivacyInvariants(result.reply, language);
+      }
+      const validatedText = isDeterministicOrReviewed
+        ? (selectedKnowledgeAnswer
+            ? validateLlmReply(
+                result.reply,
+                validationPayload,
+                groundedApprovedSnippets,
+                [...(directorySearchPreview?.groundedNumbers ?? []), ...interpGroundedNumbers]
+              )
+            : result.reply.trim())
         : validateLlmReply(
             result.reply,
             validationPayload,
             groundedApprovedSnippets,
             [...(directorySearchPreview?.groundedNumbers ?? []), ...interpGroundedNumbers]
           );
-      // Preserve clean line breaks for deterministic college-preview bullet lists after passing strict validation.
+      // Preserve clean line breaks for deterministic college-preview / governed replies after passing strict validation.
       reply =
-        directorySearchPreview && directorySearchPreview.lines.length > 0
+        interpResolvedDirectReply || (directorySearchPreview && directorySearchPreview.lines.length > 0)
           ? result.reply.trim()
           : validatedText;
-      if (!selectedKnowledgeAnswer) {
+      if (!isDeterministicOrReviewed) {
         const maxQuestions = explicitMultiQuestionRequest ? 5 : 1;
-        if (request.m9Mode && (reply.match(/[?？]/g) ?? []).length > maxQuestions) {
+        const nonBulletedProse = reply
+          .split(/\n+/)
+          .filter((line) => !/^\s*(?:•|\*|-|\d+[.)])\s+/.test(line))
+          .join(" ");
+        const trailingQuestionCount = (nonBulletedProse.match(/[?？]/g) ?? []).length;
+        if (request.m9Mode && trailingQuestionCount > maxQuestions) {
           throw new UnsafeModelOutputError("Multiple follow-up questions", "OTHER_VALIDATOR_ERROR");
         }
         if (
@@ -4706,20 +4819,23 @@ async function explainWithMentorCore(
         responseStatus !== "CLARIFICATION_REQUIRED" &&
         routed.blockedReason !== "PROHIBITED_ACTION"
       ) {
-        reply = enforceAnswerCompleteness({
-          reply,
-          language,
-          requestedBranchCodes: [
-            ...new Set([
-              ...interpReconciledBranchCodes,
-              ...requestedM9Branches,
-              ...detectM9EducationalBranchCodes(minimizedQuestion),
-            ]),
-          ],
-          branchOverviews: llmPayload.branch_overviews,
-          directoryMatches: llmPayload.directory_matches,
-          maxLength: MAX_RESPONSE_LENGTH,
-        });
+        const explicitTurnBranches = [
+          ...new Set([
+            ...interpReconciledBranchCodes,
+            ...requestedM9Branches,
+            ...detectM9EducationalBranchCodes(minimizedQuestion),
+          ]),
+        ];
+        if (explicitTurnBranches.length >= 2) {
+          reply = enforceAnswerCompleteness({
+            reply,
+            language,
+            requestedBranchCodes: explicitTurnBranches,
+            branchOverviews: llmPayload.branch_overviews,
+            directoryMatches: llmPayload.directory_matches,
+            maxLength: MAX_RESPONSE_LENGTH,
+          });
+        }
       }
     } catch (valErr) {
       if (interpTrackBCrossStream && valErr instanceof UnsafeModelOutputError && valErr.category === "EVIDENCE_FIDELITY") {
@@ -5068,6 +5184,9 @@ async function explainWithMentorCore(
         },
         fallbackUsed: true,
         fallbackReason: fallbackSource ?? null,
+        validatedIntent: interpValidatedIntent,
+        selectedTools: interpSelectedTools,
+        legacyOverrideDetected: false,
       },
       ...m9EffectivePayload,
     };

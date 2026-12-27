@@ -948,12 +948,12 @@ export function detectSubjectEligibilityContext(
     return "BIO_NO_MATH";
   }
   if (
-    /\b(?:12th\s+commerce|commerce\s+(?:group|stream|student)|arts\s+group|humanities|accountancy)\b|வணிகவியல்|காமர்ஸ்/i.test(q) &&
+    /\b(?:12th\s+commerce|commerce(?:\s+(?:group|stream|student|background))?|arts\s+(?:group|stream)|humanities|accountancy)\b|வணிகவியல்|காமர்ஸ்/i.test(q) &&
     !/\b(?:b\.?\s*e\.?|b\.?\s*tech|engineering\s+cutoff)\b/i.test(q)
   ) {
     return "COMMERCE_ARTS";
   }
-  if (/\b(?:polytechnic|diploma|iti\s+trade|10th\s+pass)\b|பாலிடெக்னிக்|டிப்ளமோ/i.test(q)) {
+  if (/\b(?:polytechnic|diploma|iti(?:\s+trade)?|10th\s*(?:pass|finish|completed|std)?)\b|பாலிடெக்னிக்|டிப்ளமோ|ஐடிஐ|10[\s-]*(?:ம்|ஆம்)\s*வகுப்பு/i.test(q)) {
     return "DIPLOMA_ITI";
   }
   if (/\b(?:bio[- ]?maths?|maths[- ]?(?:cs|computer|science|biology)|pcm)\b|கணிதம்[–-]அறிவியல்|கணிதமும்\s*படித்திருக்கிறேன்/i.test(q)) {
@@ -966,11 +966,12 @@ export function reconcileAdaptivePlanWithTurn(params: {
   readonly plan: StudentRequestInterpretation;
   readonly question: string;
   readonly priorComparisonContext?: MentorComparisonContext;
+  readonly priorPublicContext?: PriorPublicContext | null;
   readonly hasExplicitCutoff?: boolean;
   readonly hasExplicitCommunity?: boolean;
   readonly hasStructuredComparisonInTurn?: boolean;
 }): AdaptivePlanReconciliationResult {
-  const { plan, question, priorComparisonContext } = params;
+  const { plan, question, priorComparisonContext, priorPublicContext } = params;
   const normQ = toNormalizedMentorText(question);
   const corrections: string[] = [];
 
@@ -1085,6 +1086,30 @@ export function reconcileAdaptivePlanWithTurn(params: {
     corrections.push("RECONCILED_PROCEDURAL_OVER_HISTORICAL");
   }
 
+  const explicitTypesFromTurn = extractExplicitInstitutionTypes(normQ);
+  const hasActiveHistoricalLookup =
+    priorPublicContext?.activeTask === "historical_lookup" &&
+    Boolean(priorPublicContext.branch || (priorPublicContext.districts?.length ?? 0) > 0 || (priorPublicContext.activeEntities?.length ?? 0) > 0) &&
+    plan.topicTransition !== "RESET_NEW_TOPIC";
+  const hasHistoricalFilterRefinementCue =
+    explicitTypesFromTurn.length >= 1 ||
+    /\b(?:only|round\s*[123]|r[123]|202[4-6]|all\s+rounds?|7\.5\s*%?)\b|மட்டும்|mattum/i.test(normQ);
+  const hasProceduralOrShortlistOverrideCue =
+    /\b(?:eligib\w*|who\s+can|certificate|shortlist|choice\s*list|order\b|fees?|scholarship|budget|hostel|placement)\b|தகுதி|சான்றிதழ்|விருப்பப்?\s*பட்டியல்|shortlist|கட்டணம்|உதவித்தொகை|விடுதி/i.test(
+      normQ
+    );
+  if (
+    hasActiveHistoricalLookup &&
+    hasHistoricalFilterRefinementCue &&
+    !hasProceduralOrShortlistOverrideCue &&
+    reconciledPrimaryIntent !== "HISTORICAL_ADMISSION_QUERY" &&
+    reconciledPrimaryIntent !== "OUT_OF_SCOPE_OR_BLOCKED"
+  ) {
+    reconciledPrimaryIntent = "HISTORICAL_ADMISSION_QUERY";
+    reconciledMode = "DIRECT_VERIFIED";
+    corrections.push("PRESERVED_HISTORICAL_FILTER_REFINEMENT");
+  }
+
   const preserveComparison =
     Boolean(params.hasStructuredComparisonInTurn && (reconciledPrimaryIntent === "HISTORICAL_ADMISSION_QUERY" || reconciledPrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON")) ||
     Boolean(
@@ -1094,7 +1119,6 @@ export function reconcileAdaptivePlanWithTurn(params: {
         reconciledPrimaryIntent === "SCHOLARSHIP_OR_AFFORDABILITY")
     );
 
-  const explicitTypesFromTurn = extractExplicitInstitutionTypes(normQ);
   const mergedInstTypes: GovernedInstitutionType[] = [
     ...new Set([
       ...(plan.publicFilters.institutionTypes ?? []),

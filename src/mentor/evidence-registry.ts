@@ -54,7 +54,7 @@ export function selectTrackBStreamFromQuestion(question: string): "engineering" 
   const hasNoMath = /\b(?:without\s+(?:maths?|mathematics)|no\s+(?:maths?|mathematics)|maths?\s+illa|maths?\s+padikkala)\b|கணிதம்\s*(?:இல்லாமல்|இல்லை|படிக்கவில்லை|எடுக்கவில்லை)/i.test(q);
   if (hasBio && hasNoMath) return "bio_no_math";
   if (hasBio) return "bio";
-  if (/\b(?:commerce|arts|law|llb|b\.?com|b\.?a\.?|b\.?c\.?a|b\.?b\.?a|tndalu|tngasa)\b|வணிகவியல்|கலை|சட்டம்/i.test(q)) return "commerce";
+  if (/\b(?:commerce|arts|law|llb|b\.?com|b\.?a\.?|b\.?c\.?a|b\.?b\.?a|tndalu|tngasa)\b|வணிகவியல்|காமர்ஸ்|கலை|சட்டம்/i.test(q)) return "commerce";
   return "all";
 }
 
@@ -165,6 +165,7 @@ export function listTrackPortalCards(track: EvidenceTrack, stream: "engineering"
   if (track !== "tn_awareness") return [];
   const portals = PORTALS.filter(([id, , , group]) => {
     if (stream === "bio_no_math") return group === "bio" || group === "all" || id === "tnea";
+    if (stream === "commerce") return group === "commerce" || group === "all";
     return stream === "all" || group === "all" || group === stream || (stream === "bio" && group === "engineering");
   });
   return [
