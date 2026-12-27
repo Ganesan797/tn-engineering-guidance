@@ -1,6 +1,17 @@
 # Current execution plan
 
-## Active candidate gate — Authoritative Execution Contract Consolidation (2026-12-27)
+## Active candidate gate — Conversation State Integrity & Final Acceptance (2026-12-27)
+
+- **Candidate & Branch:** `fix/student-experience-consolidation` runtime `94d32b0e04e5e59c4de5b3b212e6581bf568b37f` (extending `20a3d0f2` / `6087ac2`; `main` & `origin/main` unchanged at `1084d5dc`; unmerged, unpushed, undeployed).
+- **Consolidated Closures (`94d32b0e`):**
+  1. **Shared Conversation-State Update Contract (`src/mentor/execution-contract.ts`, `college-branch-comparison.ts`, `adaptive-orchestration.ts`, `m9-handoff.ts`, `index.ts`):** `commitTurnConversationState` standardizes state transitions across deterministic, reviewed, grounded AI, Track-B, and governed `recoverGovernedFallbackReply` outer-catch exits; persists pure branch-only `C02_DIFFERENT_BRANCHES` `{ branchCode }` selections without inventing college IDs; surfaces `comparisonBranches` + `activeTask = "comparison"` in `PriorPublicContext`; protects Tamil/English/Tanglish anaphoric comparison continuations (`these/those/இந்த/indha branches`); passes `explicitBranchCodes` directly into `buildM9DirectoryGrounding`; and keeps unrecovered transport fallbacks non-destructive and sensitive inputs scrubbed.
+  2. **Confirmed Shared Validator Fix (`src/mentor/output-validator.ts`):** Resolves `FEE_FACT` false positives observed on `Q08` legitimate Tamil budget advisory output (`"1. 4-ஆண்டு முழுச் செலவு மற்றும் கல்விக் கட்டணம்:"`, `"சரிபார்க்கப்படவில்லை"`, `"ஒப்பிடுவது அவசியம்"`) via colon/bullet sentence boundary preservation, Tamil negation/advisory coverage, and stricter `QUALITATIVE_FEE_RE` so ungrounded fee claims stay rejected.
+- **Verified Results (`94d32b0e`):**
+  - Strict `tsc -p tsconfig.json --noEmit` PASS (`0` errors); `node scripts/check-docs.mjs` PASS (5 living files, 272 local links, 0 credential patterns); 8-suite focused mentor contracts **`57 / 57` top-level tests PASS**; clean-clone (`%TEMP%\tn-state-verify`) all `74` `package.json` canonical files serially **`685 / 685 PASS`** (`549.0s`); Real Chrome `360x800` QA **`20 / 20 PASS`** (`0px` overflow, `0` errors).
+  - Single bounded live acceptance (`gemini-3.5-flash-lite`, `44` turns, `55` attempts, `105,864` tokens, `₹5.3281` base, `p50=1,294ms`, `p95=2,994ms`, **`0` fallbacks, `0` validator errors, `0` critical violations**): **`20 / 20` full credit** on `Q01–Q20` (`Q08` `AI_ASSISTED`, `Q14 -> Q15 -> Q16 -> Q17` closed cleanly), **`11 / 12` full credit** on prior defects (`U08` partial on `CH` omission), and **`9 / 12` full (`3 / 12` partial, `0` fail)** on untouched `K01–K12` (`K05 -> K06` pure unseen branch continuity PASS; `K02` `CS` length saturation, `K08` pre-Stage-3 short-circuit skipping scholarships, `K12` `ARTS_SCIENCE` slash regex missing `"Commerce/Arts"` in Section 1).
+- **Status & Next Action (`HOLD`):** Stopped cleanly without re-tuning; await owner review before addressing `K02`/`K08`/`K12` or authorizing merge/deploy.
+
+## Previous candidate gate — Authoritative Execution Contract Consolidation (`20a3d0f2`, 2026-12-27)
 
 - **Candidate & Branch:** `fix/student-experience-consolidation` runtime `20a3d0f26fc0d4f45701d19b6f4e284d0a345fe7` (consolidating `9fc78d0f`; `main` & `origin/main` unchanged at `1084d5dc`; unmerged, unpushed, undeployed).
 - **Consolidated Architecture (`20a3d0f2`):**
