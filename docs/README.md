@@ -10,7 +10,7 @@
 | [Technical handbook](operations/technical_handbook.md) | Runtime, service configuration, quotas, monitoring or recovery procedures change. Mark account settings pending until checked. |
 | [Annual TNEA update runbook](operations/annual_update_runbook.md) | The controlled official-source, year transition, validation or release procedure changes. |
 
-Keep these five current for their respective subjects. Do not rewrite frozen contracts or remove historical decisions to make a summary shorter. The [current execution plan](planning/current_execution_plan.md) and [Project Status](../PROJECT_STATUS.md) record task sequencing, verified SHAs, Mission V2.1 boundaries, and owner gates (including candidate P02-T10B acceptance hold on `fix/ab-consolidation-generalization`).
+Keep these five current for their respective subjects. Do not rewrite frozen contracts or remove historical decisions to make a summary shorter. The [current execution plan](planning/current_execution_plan.md) and [Project Status](../PROJECT_STATUS.md) record task sequencing, verified SHAs, Mission V2.1 boundaries, and owner gates (including candidate Release C & P02-T11 acceptance status on `fix/ab-consolidation-generalization`).
 
 ## Authority and preserved evidence
 
