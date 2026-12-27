@@ -80,7 +80,7 @@ import {
   type GovernedKnowledgeItem,
 } from "./knowledge-retriever.ts";
 import { MockMentorExplanationProvider, MockMentorProvider } from "./mock-provider.ts";
-import { UnsafeModelOutputError, validateLlmReply } from "./output-validator.ts";
+import { UnsafeModelOutputError, validateLlmReply, enforceAnswerCompleteness } from "./output-validator.ts";
 import {
   getAiIdentityDisclosure,
   getSourceProvenanceLabel,
@@ -1781,7 +1781,7 @@ async function explainWithMentorCore(
   const isSingleCollegeFactFocus = Boolean(
     request.m9Mode && (activeComparisonContext?.options?.length ?? 0) >= 2 &&
     explicitSingleCollege.length === 1 &&
-    !/\b(?:compare|comparison|versus|vs\.?|between)\b|ஒப்பி|ஒப்பீடு/i.test(rawQuestionForScope) &&
+    !/\b(?:compare|comparison|versus|vs\.?|between|switch|swap|change|replace|instead|maathi|mathi)\b|ஒப்பி|ஒப்பீடு|மாற்று|பதிலாக/i.test(rawQuestionForScope) &&
     /\b(?:fee|fees|tuition|hostel|placement|laborator(?:y|ies)|labs?|syllabus|curriculum|offer(?:s|ed)?|programme|program|branch|department)\b|கட்டணம்|விடுதி|வேலைவாய்ப்பு|ஆய்வகம்|பாடத்திட்டம்|உள்ளதா/i.test(rawQuestionForScope)
   );
   if (isSingleCollegeFactFocus) {
@@ -1847,11 +1847,13 @@ async function explainWithMentorCore(
     hasUnresolvedInstitutionDistrictScope(rawQuestionForScope, adaptiveDistrictEntitySignal) &&
     !explicitDistrictDiscoveryForAdaptive
   );
+  const activeComparisonBranchSet = new Set(
+    (activeComparisonContext?.options ?? []).map((o) => o.branchCode).filter(Boolean)
+  );
   const activeComparisonHasSingleSharedBranch = Boolean(
     activeComparisonContext &&
     activeComparisonContext.options.length >= 2 &&
-    activeComparisonContext.options[0]?.branchCode &&
-    activeComparisonContext.options[0]?.branchCode === activeComparisonContext.options[1]?.branchCode
+    activeComparisonBranchSet.size === 1
   );
   const targetsComparisonOptionOrModifiesBranch = Boolean(
     activeComparisonContext &&
@@ -1859,7 +1861,7 @@ async function explainWithMentorCore(
     (requiresAdaptiveComparisonScope(rawQuestionForScope, activeComparisonContext) ||
       detectM9ExplicitCollegeCodes(rawQuestionForScope).length > 0 ||
       detectM9EducationalBranchCodes(rawQuestionForScope).length > 0 ||
-      /\b(?:first|1st|option\s*a|second|2nd|latter|option\s*b|only|both)\b|முதல்|இரண்டாம்|இரண்டாவது|இரண்டிலும்/i.test(rawQuestionForScope))
+      /\b(?:first|1st|option\s*a|second|2nd|latter|option\s*b|third|3rd|option\s*c|fourth|4th|fifth|5th|only|both|all|same\s+(?:options?|colleges?)|all\s+rounds?|7\.5\s*%?|quota)\b|முதல்|இரண்டாம்|இரண்டாவது|மூன்றாம்|நான்காம்|ஐந்தாம்|இரண்டிலும்|அனைத்திலும்|அதே/i.test(rawQuestionForScope))
   );
   const comparisonOwnsFollowUp = Boolean(
     activeComparisonContext &&
@@ -3175,29 +3177,44 @@ async function explainWithMentorCore(
             },
           };
         }
-        if (
-          effectivePrimaryIntent === "HISTORICAL_ADMISSION_QUERY" &&
+        const priorComparisonCtx = temporaryConversation.m9Search?.comparisonContext;
+        const isDistrictOrTypeDiscoverySwitch = Boolean(
+          (s.publicFilters.institutionType ||
+            (interpretedDistricts.length > 0 &&
+              !sameTwoComparisonOptionsFollowUp &&
+              !/\b(?:same|these|those|both|all|options?|colleges?)\b|அதே|இரண்டிலும்|அனைத்திலும்/i.test(rawQuestionForScope))) &&
+          s.requestedEntities.collegeCodes.length === 0
+        );
+        const shouldPreserveActiveComparison = Boolean(
+          (priorComparisonCtx?.options.length ?? 0) >= 2 &&
           s.topicTransition !== "RESET_NEW_TOPIC" &&
-          (temporaryConversation.m9Search?.comparisonContext?.options.length ?? 0) >= 2 &&
-          s.requestedEntities.branchCodes.length > 0
-        ) {
-          interpSelectedTools.push("college_branch_comparison");
+          !isDistrictOrTypeDiscoverySwitch &&
+          !isComparativeAffordabilityFollowUp &&
+          (effectivePrimaryIntent === "HISTORICAL_ADMISSION_QUERY" ||
+            effectivePrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON")
+        );
+        let activeComparisonResult: ReturnType<typeof buildCollegeBranchComparison> | null = null;
+        if (shouldPreserveActiveComparison && priorComparisonCtx) {
           const comparisonUpdate = buildCollegeBranchComparison({
             question: String(request.question ?? minimizedQuestion),
             language,
-            priorContext: temporaryConversation.m9Search?.comparisonContext,
+            priorContext: priorComparisonCtx,
+            resolvedCollegeCodes: s.requestedEntities.collegeCodes,
             resolvedBranchCodes: s.requestedEntities.branchCodes,
             comparisonContextScope: effectiveScope,
             includeInstitutionalSnapshots: false,
+            forceComparison: true,
           });
-          if (!comparisonUpdate.handled || comparisonUpdate.clarificationRequired || !comparisonUpdate.updatedContext) {
+          if (comparisonUpdate.clarificationRequired) {
+            interpSelectedTools.push("college_branch_comparison");
             interpResolvedAsClarification = true;
             interpResolvedDirectReply = comparisonUpdate.reply || (language === "ta"
               ? "இந்தப் பாடப்பிரிவு மாற்றத்தை எந்த ஒப்பீட்டு விருப்பங்களுக்கு பயன்படுத்த வேண்டும் என்பதைத் தெளிவுபடுத்துங்கள்."
               : "Please clarify which comparison option or options should use this programme change.");
             interpTelemetry = { ...interpTelemetry, contribution: "SAFE_COMPARISON_SCOPE_CLARIFICATION" };
-          } else {
-            interpUpdatedComparisonContext = comparisonUpdate.updatedContext;
+          } else if (comparisonUpdate.handled) {
+            activeComparisonResult = comparisonUpdate;
+            interpUpdatedComparisonContext = comparisonUpdate.updatedContext ?? priorComparisonCtx;
             interpComparisonContextModified = true;
           }
         }
@@ -3293,9 +3310,16 @@ async function explainWithMentorCore(
           interpExplanationSourceOverride = "NONE";
           activeAnswerPolicy = "GOVERNED_DETERMINISTIC";
           interpEvidenceCategoriesOverride = ["VERIFIED"];
-        } else if (!interpResolvedAsClarification && (comparisonHasDivergentBranches || (preserveComparisonFromPlan && comparisonOptions.length === 0 && !isComparativeAffordabilityFollowUp)) && (effectivePrimaryIntent === "HISTORICAL_ADMISSION_QUERY" || effectivePrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON")) {
+        } else if (!interpResolvedAsClarification && (
+          (activeComparisonResult?.handled &&
+            (comparisonHasDivergentBranches ||
+              s.requestedEntities.branchCodes.length === 0 ||
+              effectivePrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON")) ||
+          comparisonHasDivergentBranches ||
+          (preserveComparisonFromPlan && comparisonOptions.length === 0 && !isComparativeAffordabilityFollowUp)
+        ) && (effectivePrimaryIntent === "HISTORICAL_ADMISSION_QUERY" || effectivePrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON")) {
           interpSelectedTools.push("college_branch_comparison");
-          const cmpHistorical = buildCollegeBranchComparison({
+          const cmpHistorical = activeComparisonResult ?? buildCollegeBranchComparison({
             question: String(request.question ?? minimizedQuestion),
             language,
             priorContext: comparisonOptions.length >= 2 ? interpUpdatedComparisonContext : undefined,
@@ -3306,6 +3330,7 @@ async function explainWithMentorCore(
             resolvedBranchCodes: comparisonOptions.length >= 2 ? [] : s.requestedEntities.branchCodes,
             comparisonContextScope: effectiveScope,
             includeInstitutionalSnapshots: false,
+            forceComparison: preserveComparisonFromPlan || effectivePrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON",
           });
           if (cmpHistorical.handled) {
             interpResolvedDirectReply = cmpHistorical.reply;
@@ -3314,6 +3339,13 @@ async function explainWithMentorCore(
             interpUpdatedComparisonContext = cmpHistorical.updatedContext ?? interpUpdatedComparisonContext;
             interpUpdatedHistoricalContext = undefined;
             interpComparisonActions = cmpHistorical.actions ?? [];
+            const isPureBranchCmp =
+              cmpHistorical.kind === "C02_DIFFERENT_BRANCHES" &&
+              !(cmpHistorical.updatedContext?.options.some((o) => Boolean(o.collegeCode)));
+            interpStatusOverride = isPureBranchCmp ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC";
+            activeAnswerPolicy = isPureBranchCmp ? "REVIEWED_EDUCATIONAL" : "GOVERNED_DETERMINISTIC";
+            interpExplanationSourceOverride = isPureBranchCmp ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC";
+            interpEvidenceCategoriesOverride = cmpHistorical.evidenceCategories ?? ["VERIFIED", "GENERAL_GUIDANCE", "UNKNOWN"];
             interpTelemetry = { ...interpTelemetry, contribution: "DROVE_GOVERNED_COMPARISON" };
           }
         } else if (!interpResolvedAsClarification && (
@@ -3333,14 +3365,20 @@ async function explainWithMentorCore(
                   : (m9Handoff?.districts ?? []);
           const effDistrict = effDistricts.length === 1 ? effDistricts[0] : undefined;
           const effInstType = s.publicFilters.institutionType ?? interpUpdatedHistoricalContext?.institutionType ?? priorPublicContext?.institutionType;
-          const effBranch = s.requestedEntities.branchCodes[0] ?? s.publicFilters.branchCodes?.[0] ?? interpUpdatedHistoricalContext?.branch;
+          const fallbackComparisonBranches = [...new Set(comparisonOptions.map((o) => o.branchCode).filter((b): b is string => Boolean(b)))];
+          const fallbackComparisonColleges = [...new Set(comparisonOptions.map((o) => o.collegeCode).filter((c): c is string => Boolean(c)))];
+          const effBranch = s.requestedEntities.branchCodes[0] ?? s.publicFilters.branchCodes?.[0] ?? interpUpdatedHistoricalContext?.branch ?? fallbackComparisonBranches[0];
+          const targetCollegesFromInterpOrCmp =
+            effectiveInterpretedCollegeCodes.length > 0
+              ? effectiveInterpretedCollegeCodes
+              : fallbackComparisonColleges;
           const hasHistoricalTarget = Boolean(
             effBranch ||
-            effectiveInterpretedCollegeCodes.length > 0 ||
+            targetCollegesFromInterpOrCmp.length > 0 ||
             effDistricts.length > 0 ||
             effInstType
           );
-          if (effectivePrimaryIntent === "MISSING_HISTORICAL_RECORD_EXPLANATION" && !effBranch && effectiveInterpretedCollegeCodes.length === 0) {
+          if (effectivePrimaryIntent === "MISSING_HISTORICAL_RECORD_EXPLANATION" && !effBranch && targetCollegesFromInterpOrCmp.length === 0) {
             interpSelectedTools.push("governed_historical_meaning");
             const missingReply = tryHandlePracticalCounselling(rawQuestionForScope, language, interpUpdatedHistoricalContext, temporaryConversation.m9Search?.activeTopic);
             interpResolvedDirectReply = missingReply?.handled
@@ -3399,8 +3437,8 @@ async function explainWithMentorCore(
                       r === "ROUND_1" || r === "ROUND_2" || r === "ROUND_3"
                   );
             const matchingColleges =
-              effectiveInterpretedCollegeCodes.length > 0
-                ? [...effectiveInterpretedCollegeCodes]
+              targetCollegesFromInterpOrCmp.length > 0
+                ? [...targetCollegesFromInterpOrCmp]
                 : Object.entries(COHORT_300_METADATA)
                     .filter(([, m]) => {
                       if (
@@ -3505,6 +3543,7 @@ async function explainWithMentorCore(
               : s.requestedEntities.branchCodes,
             comparisonContextScope: effectiveScope,
             includeInstitutionalSnapshots: false,
+            forceComparison: true,
           });
           if (cmpFromInterp.handled) {
             const cmpReply = isComparativeAffordabilityFollowUp && !cmpFromInterp.clarificationRequired
@@ -4126,64 +4165,18 @@ async function explainWithMentorCore(
         ) {
           throw new UnsafeModelOutputError("Unsupported TNEA eligibility claim for non-Maths Biology student", "OTHER_VALIDATOR_ERROR");
         }
-        // Deterministic Answer Completeness Guard: ensure no explicitly requested branch
-        // or college from Stage-2 grounding was silently omitted by Stage-3 generation.
+        // Deterministic Answer Completeness Guard (P02-T11 Closure):
+        // Reserves budget within MAX_RESPONSE_LENGTH for every requested branch/college
+        // and uses concise structured summaries when length pressure omits an option.
         if (request.m9Mode && !interpResolvedDirectReply) {
-          const overviewByCode = new Map((llmPayload.branch_overviews ?? []).map((b) => [b.code.toUpperCase(), b] as const));
-          const allRequestedBranchCodes = [
-            ...new Set([
-              ...overviewByCode.keys(),
-              ...interpReconciledBranchCodes.map((c) => c.toUpperCase()),
-            ]),
-          ];
-          if (allRequestedBranchCodes.length >= 2) {
-            for (const bCode of allRequestedBranchCodes) {
-              const overview = overviewByCode.get(bCode);
-              const enLabel = formatM9BranchLabel(bCode, "en");
-              const taLabel = formatM9BranchLabel(bCode, "ta");
-              const label = overview?.title ?? (language === "ta" ? taLabel : enLabel);
-              const disciplineTerms = [enLabel, taLabel]
-                .flatMap((lbl) => lbl.replace(/\([^)]*\)/g, " ").split(/[\s,/&—-]+/))
-                .map((w) => w.trim())
-                .filter((w) => w.length >= 3 && !/^(?:engineering|technology|science|and|the|for|பிரிவு|பொறியியல்|தொழில்நுட்பம்)$/i.test(w));
-              const hasCode = new RegExp(`\\b${bCode}\\b`, "i").test(reply);
-              const hasDisciplineTerm = disciplineTerms.some((w) =>
-                new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(reply)
-              );
-              if (!hasCode && !hasDisciplineTerm) {
-                const career = getBranchCareerProfile(bCode);
-                const rawSummary = overview
-                  ? overview.overview.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 2).join(" ")
-                  : career
-                    ? formatBranchCareerSummary(career, language)
-                    : language === "ta"
-                      ? "அதிகாரப்பூர்வ பாடத்திட்டம் மற்றும் ஆய்வக விவரங்களைக் கல்லூரி தளத்தில் சரிபார்க்கவும்."
-                      : "Review official core subjects, labs, and syllabus options when comparing this field.";
-                const snippet = rawSummary.replace(/\?/g, ".").slice(0, 140).trim();
-                const displayName = language === "ta" ? taLabel : enLabel;
-                const addition = ` (${displayName}: ${snippet})`;
-                if (reply.length + addition.length <= MAX_RESPONSE_LENGTH) {
-                  reply = `${reply}${addition}`;
-                }
-              }
-            }
-          }
-          const dirMatches = llmPayload.directory_matches ?? [];
-          if (dirMatches.length >= 1 && dirMatches.length <= 3) {
-            for (const dm of dirMatches) {
-              const codePresent = new RegExp(`\\b${dm.college_code}\\b`).test(reply);
-              const nameWord = dm.college_name.split(",")[0].split("(")[0].trim();
-              const namePresent = nameWord.length >= 5 && reply.toLowerCase().includes(nameWord.toLowerCase());
-              if (!codePresent && !namePresent) {
-                const colNote = language === "ta"
-                  ? ` [${dm.college_name} (${dm.college_code}), ${dm.district}]`
-                  : ` [${dm.college_name} (${dm.college_code}), ${dm.district}]`;
-                if (reply.length + colNote.length <= MAX_RESPONSE_LENGTH) {
-                  reply = `${reply}${colNote}`;
-                }
-              }
-            }
-          }
+          reply = enforceAnswerCompleteness({
+            reply,
+            language,
+            requestedBranchCodes: interpReconciledBranchCodes,
+            branchOverviews: llmPayload.branch_overviews,
+            directoryMatches: llmPayload.directory_matches,
+            maxLength: MAX_RESPONSE_LENGTH,
+          });
         }
       }
     } catch (valErr) {

@@ -8,6 +8,7 @@ import {
   type AdaptiveInterpreterProvider,
   type MentorExplanationProvider,
 } from "../../src/mentor/index.ts";
+import { enforceAnswerCompleteness } from "../../src/mentor/output-validator.ts";
 import { reconcileAdaptivePlanWithTurn } from "../../src/mentor/adaptive-orchestration.ts";
 
 const MOCK_ENV = { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" };
@@ -425,4 +426,340 @@ test("P02-T11 Invariant 3 & 4 — Answer completeness supplements omitted branch
   assert.ok(receivedPortalUrls.some((u) => u.includes("skilltraining.tn.gov.in")));
   assert.doesNotMatch(recoveredTrackB.reply, /tnpoly\.oxm\.in/i);
   assert.equal(recoveredTrackB.presentation?.kind, "awareness_cards");
+});
+
+test("P02-T11 Closure Invariant 1 — Comparison context preserves identical & divergent 2–5 pairs across quota/year/round/selective edits", async () => {
+  const store = new MentorSessionStore();
+  const sessionId = "p02-t11-closure-identical-quota";
+
+  // Turn 1: Compare two identical-branch options (2005:EE vs 5901:EE) with initial year & round
+  const initInterp: AdaptiveInterpreterProvider = {
+    name: "cmp-init-identical",
+    model: "injected",
+    async interpret() {
+      return {
+        rawJson: {
+          activeTrack: "tnea",
+          learnerStage: "deciding",
+          primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+          secondaryIntents: ["HISTORICAL_ADMISSION_QUERY"],
+          requestedEntities: { collegeCodes: ["2005", "5901"], ambiguousCollegeAliases: [], branchCodes: ["EE"] },
+          publicFilters: { branchCodes: ["EE"], years: [2025], rounds: ["ROUND_1"], quota: "GENERAL_ACADEMIC" },
+          contextReference: "NONE",
+          comparisonContextScope: "UNSPECIFIED",
+          topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: false },
+          requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+          responseComplexity: "MODERATE",
+          recommendedResponseMode: "DIRECT_VERIFIED",
+        },
+        model: this.model,
+        inputTokens: 60,
+        outputTokens: 30,
+        latencyMs: 1,
+      };
+    },
+  };
+  const t1 = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId,
+      language: "en",
+      question: "Compare GCT Coimbatore (2005) and ACGCET Karaikudi (5901) EEE historical cutoffs for 2025 OC Round 1.",
+    },
+    { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: initInterp }
+  );
+  assert.equal(t1.presentation?.kind, "comparison_factors");
+  assert.deepEqual(
+    (store.m9Snapshot(sessionId)?.m9Search?.comparisonContext?.options ?? []).map((o) => `${o.collegeCode}:${o.branchCode}`),
+    ["2005:EE", "5901:EE"]
+  );
+
+  // Turn 2 (adversarial R_J3_T5 class): LLM mislabels intent as OFFICIAL_PROCEDURE_OR_ELIGIBILITY
+  // and drops 5901 + injects wrong branch "CE". Shared reconciliation + Stage 2 must still preserve
+  // BOTH 2005:EE & 5901:EE, years [2025], rounds [ROUND_1], and apply 7.5% quota via college_branch_comparison.
+  const adversarialQuotaInterp: AdaptiveInterpreterProvider = {
+    name: "cmp-adversarial-quota",
+    model: "injected",
+    async interpret() {
+      return {
+        rawJson: {
+          activeTrack: "tnea",
+          learnerStage: "deciding",
+          primaryIntent: "OFFICIAL_PROCEDURE_OR_ELIGIBILITY",
+          secondaryIntents: [],
+          requestedEntities: { collegeCodes: ["2005"], ambiguousCollegeAliases: [], branchCodes: ["CE"] },
+          publicFilters: { quota: "GOVT_SCHOOL_7_5" },
+          contextReference: "FOLLOW_UP_MODIFICATION",
+          comparisonContextScope: "UNSPECIFIED",
+          topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: false },
+          requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+          responseComplexity: "MODERATE",
+          recommendedResponseMode: "DIRECT_VERIFIED",
+        },
+        model: this.model,
+        inputTokens: 60,
+        outputTokens: 30,
+        latencyMs: 1,
+      };
+    },
+  };
+  const t2 = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId,
+      language: "en",
+      question: "Now show the same options under 7.5% government-school quota.",
+    },
+    { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: adversarialQuotaInterp }
+  );
+  assert.ok((t2.adaptiveTelemetry?.selectedTools ?? []).includes("college_branch_comparison"));
+  assert.equal(t2.presentation?.kind, "comparison_factors");
+  assert.match(t2.reply, /2005/);
+  assert.match(t2.reply, /5901/);
+  assert.match(t2.reply, /7\.5%|GOVT_SCHOOL_7_5/i);
+  assert.doesNotMatch(t2.reply, /CIVIL ENGINEERING/i);
+  const ctx2 = store.m9Snapshot(sessionId)?.m9Search?.comparisonContext;
+  assert.deepEqual(ctx2?.options.map((o) => `${o.collegeCode}:${o.branchCode}`), ["2005:EE", "5901:EE"]);
+  assert.equal(ctx2?.quota, "GOVT_SCHOOL_7_5");
+  assert.deepEqual(ctx2?.years, [2025]);
+  assert.deepEqual(ctx2?.rounds, ["ROUND_1"]);
+
+  // Turn 3: Modify year & round ("Now check 2024 Round 2") — must inherit 7.5% quota and BOTH options
+  const yrRoundInterp: AdaptiveInterpreterProvider = {
+    name: "cmp-year-round-interp",
+    model: "injected",
+    async interpret() {
+      return {
+        rawJson: {
+          activeTrack: "tnea",
+          learnerStage: "deciding",
+          primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+          secondaryIntents: [],
+          requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: [] },
+          publicFilters: { years: [2024], rounds: ["ROUND_2"] },
+          contextReference: "FOLLOW_UP_MODIFICATION",
+          comparisonContextScope: "ALL_ACTIVE_OPTIONS",
+          topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: false },
+          requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+          responseComplexity: "MODERATE",
+          recommendedResponseMode: "DIRECT_VERIFIED",
+        },
+        model: this.model,
+        inputTokens: 55,
+        outputTokens: 25,
+        latencyMs: 1,
+      };
+    },
+  };
+  const t3 = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId,
+      language: "en",
+      question: "Now check 2024 Round 2 for these same options.",
+    },
+    { env: MOCK_ENV, sessionStore: store, adaptiveInterpreter: yrRoundInterp }
+  );
+  assert.ok((t3.adaptiveTelemetry?.selectedTools ?? []).includes("college_branch_comparison"));
+  assert.equal(t3.presentation?.kind, "comparison_factors");
+  assert.match(t3.reply, /2024/);
+  assert.match(t3.reply, /Round 2|ROUND_2/i);
+  assert.match(t3.reply, /7\.5%|GOVT_SCHOOL_7_5/i);
+  const ctx3 = store.m9Snapshot(sessionId)?.m9Search?.comparisonContext;
+  assert.deepEqual(ctx3?.options.map((o) => `${o.collegeCode}:${o.branchCode}`), ["2005:EE", "5901:EE"]);
+  assert.equal(ctx3?.quota, "GOVT_SCHOOL_7_5");
+  assert.deepEqual(ctx3?.years, [2024]);
+  assert.deepEqual(ctx3?.rounds, ["ROUND_2"]);
+
+  // 4-option identical -> selective 4th option swap -> 5-option quota modification preserving all pairs
+  const fourStore = new MentorSessionStore();
+  const s4 = "p02-t11-4way-selective";
+  const fourInit = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: s4,
+      language: "en",
+      question: "Compare CEG (1), MIT (4), GCT (2005), and TCE (5008) for CSE 2025 Round 1 OC",
+    },
+    { env: MOCK_ENV, sessionStore: fourStore }
+  );
+  assert.equal(fourInit.presentation?.kind, "comparison_factors");
+  if (fourInit.presentation?.kind === "comparison_factors") {
+    assert.equal(fourInit.presentation.options.length, 4);
+  }
+  const swap4th = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: s4,
+      language: "en",
+      question: "Change fourth option to IT only for 2025 Round 1",
+    },
+    { env: MOCK_ENV, sessionStore: fourStore }
+  );
+  assert.equal(swap4th.presentation?.kind, "comparison_factors");
+  assert.deepEqual(
+    (fourStore.m9Snapshot(s4)?.m9Search?.comparisonContext?.options ?? []).map((o) => `${o.collegeCode}:${o.branchCode}`),
+    ["1:CS", "4:CS", "2005:CS", "5008:IT"]
+  );
+  const quota4 = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: s4,
+      language: "en",
+      question: "Show all options under 7.5% quota",
+    },
+    { env: MOCK_ENV, sessionStore: fourStore, adaptiveInterpreter: adversarialQuotaInterp }
+  );
+  assert.ok((quota4.adaptiveTelemetry?.selectedTools ?? []).includes("college_branch_comparison"));
+  assert.deepEqual(
+    (fourStore.m9Snapshot(s4)?.m9Search?.comparisonContext?.options ?? []).map((o) => `${o.collegeCode}:${o.branchCode}`),
+    ["1:CS", "4:CS", "2005:CS", "5008:IT"]
+  );
+
+  // 5-option initial comparison + all-rounds update
+  const fiveStore = new MentorSessionStore();
+  const s5 = "p02-t11-5way";
+  const fiveInit = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: s5,
+      language: "en",
+      question: "Compare CEG (1), MIT (4), GCT (2005), TCE (5008), and ACGCET (5901) for EEE 2025 OC Round 1",
+    },
+    { env: MOCK_ENV, sessionStore: fiveStore }
+  );
+  assert.equal(fiveInit.presentation?.kind, "comparison_factors");
+  if (fiveInit.presentation?.kind === "comparison_factors") {
+    assert.equal(fiveInit.presentation.options.length, 5);
+  }
+  const fiveRounds = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: s5,
+      language: "en",
+      question: "Show all rounds for 2024 across these colleges",
+    },
+    { env: MOCK_ENV, sessionStore: fiveStore }
+  );
+  assert.equal(fiveRounds.presentation?.kind, "comparison_factors");
+  assert.deepEqual(
+    (fiveStore.m9Snapshot(s5)?.m9Search?.comparisonContext?.options ?? []).map((o) => `${o.collegeCode}:${o.branchCode}`),
+    ["1:EE", "4:EE", "2005:EE", "5008:EE", "5901:EE"]
+  );
+});
+
+test("P02-T11 Closure Invariant 2 — Answer completeness reserves space under 900-char saturation across Tamil & English", async () => {
+  // 1. Direct contract check: 895-char Stage-3 reply mentioning ONLY CSE and Civil must STILL preserve Chemical (CH) within 900 chars!
+  const saturatedEnglish =
+    "Computer Science and Engineering (CSE) builds skills in software engineering, algorithms, databases, and distributed systems, fitting students who enjoy structured problem solving and programming projects across many digital industries. " +
+    "Civil Engineering (CE) develops foundational strengths in structural mechanics, surveying, geotechnical testing, environmental hydrology, transportation planning, and large infrastructure execution across public and private works. " +
+    "Think about whether you enjoy abstract software modeling or physical site structures, check approved Anna University syllabi, compare four-year total costs carefully with your family, and review historical cutoffs separately before deciding. " +
+    "Neither branch predicts individual placements; explore a small sample chapter from each syllabus with your parents first.";
+  assert.ok(saturatedEnglish.length >= 820 && saturatedEnglish.length <= 900);
+
+  const completedEn = enforceAnswerCompleteness({
+    reply: saturatedEnglish,
+    language: "en",
+    requestedBranchCodes: ["CS", "CH", "CE"],
+    maxLength: 900,
+  });
+  assert.ok(completedEn.length <= 900, `Expected <= 900 chars, got ${completedEn.length}`);
+  assert.match(completedEn, /\b(?:CSE|CS|Computer Science)\b/i);
+  assert.match(completedEn, /\b(?:Civil|CE)\b/i);
+  assert.match(completedEn, /\b(?:Chemical|CH)\b/i, "Chemical (CH) must NOT be silently omitted at 900-char limit");
+
+  // 2. End-to-end explainWithMentorAsync test under saturated 900-char LLM response (exact T10B_U12 failure mode)
+  const u12Interp: AdaptiveInterpreterProvider = {
+    name: "u12-triple-branch-interp",
+    model: "injected",
+    async interpret() {
+      return {
+        rawJson: {
+          activeTrack: "tnea",
+          learnerStage: "exploring",
+          primaryIntent: "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION",
+          secondaryIntents: ["OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION"],
+          requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["CS", "CH", "CE"] },
+          publicFilters: { branchCodes: ["CS", "CH", "CE"] },
+          contextReference: "NONE",
+          comparisonContextScope: "UNSPECIFIED",
+          topicTransition: "CONTINUE",
+          clarificationRequirement: { needed: false },
+          requiredEvidenceTypes: ["BRANCH_CAREER_PROFILE"],
+          responseComplexity: "COMPLEX_TRADEOFF",
+          recommendedResponseMode: "GROUNDED_EXPLANATION",
+        },
+        model: this.model,
+        inputTokens: 65,
+        outputTokens: 30,
+        latencyMs: 1,
+      };
+    },
+  };
+  const overflowingStage3: MentorExplanationProvider = {
+    name: "gemini",
+    async explain() {
+      return { reply: saturatedEnglish };
+    },
+  };
+  const u12Res = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "p02-t11-u12-saturated",
+      language: "en",
+      question: "How should I weigh Computer Science, Chemical Engineering, or Civil Engineering if my family prefers software?",
+    },
+    {
+      env: MOCK_ENV,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: u12Interp,
+      explanationProvider: overflowingStage3,
+    }
+  );
+  assert.equal(u12Res.responseStatus, "AI_ASSISTED");
+  assert.ok(u12Res.reply.length <= 900);
+  assert.match(u12Res.reply, /Computer Science|CSE/i);
+  assert.match(u12Res.reply, /Civil/i);
+  assert.match(u12Res.reply, /Chemical|\bCH\b/i);
+
+  // 3. Five-branch overload (CS, EC, EE, ME, CH) + Tamil/English dense college check where LLM covers only 1 branch
+  const saturatedSingleBranch = "A".repeat(0) + "Computer Science and Engineering (CSE) concentrates on programming, data structures, networks, and software design. ".repeat(7).slice(0, 880);
+  const fiveBranchCompact = enforceAnswerCompleteness({
+    reply: saturatedSingleBranch,
+    language: "en",
+    requestedBranchCodes: ["CS", "EC", "EE", "ME", "CH"],
+    maxLength: 900,
+  });
+  assert.ok(fiveBranchCompact.length <= 900, `5-branch fallback length ${fiveBranchCompact.length} exceeded 900`);
+  for (const [code, re] of [
+    ["CS", /\b(?:CSE|CS)\b/i],
+    ["EC", /\b(?:ECE|EC)\b/i],
+    ["EE", /\b(?:EEE|EE)\b/i],
+    ["ME", /\b(?:MECH|ME)\b/i],
+    ["CH", /\b(?:CHEM(?:ICAL)?|CH)\b/i],
+  ] as const) {
+    assert.ok(
+      re.test(fiveBranchCompact),
+      `Expected branch ${code} in compact summary:\n${fiveBranchCompact}`
+    );
+  }
+  assert.equal((fiveBranchCompact.match(/[?？]/g) ?? []).length, 0);
+
+  // 4. Tamil multi-branch check under 900-char saturation
+  const saturatedTamil =
+    "கணினி அறிவியல் மற்றும் பொறியியல் (CSE) நிரலாக்கம், தரவுக் கட்டமைப்புகள் மற்றும் மென்பொருள் வடிவமைப்பில் கவனம் செலுத்துகிறது. " +
+    "சிவில் பொறியியல் (Civil) கட்டிட அமைப்பு, மண் ஆய்வு, சாலை மற்றும் நீர்வளக் கட்டுமானத்தைக் கற்றுக்கொடுக்கிறது. ".repeat(5);
+  const completedTa = enforceAnswerCompleteness({
+    reply: saturatedTamil.slice(0, 890),
+    language: "ta",
+    requestedBranchCodes: ["CS", "CH", "CE"],
+    maxLength: 900,
+  });
+  assert.ok(completedTa.length <= 900);
+  assert.match(completedTa, /கணினி|CSE|CS/);
+  assert.match(completedTa, /சிவில்|Civil|CE/);
+  assert.match(completedTa, /வேதி|Chemical|CH/);
 });

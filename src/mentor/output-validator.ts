@@ -1,12 +1,18 @@
+import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
+import { APPROVED_BRANCH_COPY, isReleasedBranchCopy } from "../m4/branch-copy.ts";
+import { formatBranchCareerSummary, getBranchCareerProfile } from "../m4/branch-career-enrichment.ts";
 import { getApprovedCollegeFields } from "../m4/approved-college-fields.ts";
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import { detectRequestedBranchCodes } from "./context-resolver.ts";
 import { GOVERNED_PORTAL_HOSTS } from "./evidence-registry.ts";
+import { formatM9BranchLabel } from "./m9-handoff.ts";
 import {
   MAX_RESPONSE_LENGTH,
   type GovernedPracticalFact,
   type LlmContextPayload,
+  type M9ApprovedBranchOverview,
+  type M9DirectoryCollegeSummary,
   type PracticalFactType,
 } from "./types.ts";
 
@@ -989,4 +995,235 @@ export function validateLlmReply(
     return slice.slice(0, lastPeriod + 1);
   }
   return slice + "…";
+}
+
+export interface EnforceAnswerCompletenessInput {
+  readonly reply: string;
+  readonly language: SupportedLanguage;
+  readonly requestedBranchCodes?: readonly string[];
+  readonly branchOverviews?: readonly M9ApprovedBranchOverview[];
+  readonly directoryMatches?: readonly M9DirectoryCollegeSummary[];
+  readonly maxLength?: number;
+}
+
+const BRANCH_COMMON_TOKEN_RE =
+  /^(?:engineering|technology|science|and|the|for|studies|systems|design|p\.?g\.?|பிரிவு|பொறியியல்|தொழில்நுட்பம்|அறிவியல்)$/i;
+
+function getBranchMatchTerms(
+  bCode: string,
+  allCodes: readonly string[],
+  language: SupportedLanguage
+): { codeRegex: RegExp; distinctiveTerms: string[] } {
+  const upper = bCode.toUpperCase();
+  const aliasMap: Record<string, string> = {
+    CS: "\\b(?:CSE?|CS)\\b|கணினி\\s*அறிவியல்|சிஎஸ்இ",
+    CM: "\\b(?:CSE\\s*\\(SS\\)|CM)\\b",
+    EC: "\\b(?:ECE?|EC)\\b|மின்னணு\\s*(?:மற்றும்|&)?\\s*தொடர்பு|இசிஇ",
+    EM: "\\b(?:ECE\\s*\\(SS\\)|EM)\\b",
+    EE: "\\b(?:EEE?|EE)\\b|மின்சார|மின்னியல்|இஇஇ",
+    ME: "\\b(?:MECH(?:ANICAL)?|ME)\\b|மெக்கானிக்கல்|இயந்திர",
+    CE: "\\b(?:CIVIL|CE)\\b|சிவில்|கட்டுமான",
+    CH: "\\b(?:CHEM(?:ICAL)?|CH)\\b|கெமிக்கல்|வேதி",
+    IT: "\\b(?:IT|INFOTECH)\\b|தகவல்\\s*தொழில்நுட்ப|ஐடி",
+    IM: "\\b(?:IT\\s*\\(SS\\)|IM)\\b",
+    AD: "\\b(?:AI\\s*&?\\s*DS|AIDS|AD)\\b",
+  };
+  const codeRegex = new RegExp(aliasMap[upper] ?? `\\b${upper}\\b`, "i");
+
+  const wordsForCode = (code: string) =>
+    [formatM9BranchLabel(code, "en"), formatM9BranchLabel(code, "ta")]
+      .flatMap((lbl) => lbl.replace(/\([^)]*\)/g, " ").split(/[\s,/&—-]+/))
+      .map((w) => w.trim().toLowerCase())
+      .filter((w) => w.length >= 4 && !BRANCH_COMMON_TOKEN_RE.test(w));
+
+  const sharedWithPeers = new Set<string>();
+  for (const peer of allCodes) {
+    if (peer.toUpperCase() === upper) continue;
+    for (const tok of wordsForCode(peer)) {
+      sharedWithPeers.add(tok);
+    }
+  }
+  const ownTokens = [...new Set(wordsForCode(upper))];
+  const distinctive = ownTokens.filter((w) => !sharedWithPeers.has(w));
+  const fallbackList = distinctive.length > 0 ? distinctive : ownTokens;
+  // Prefer user's active language label tokens first if distinctive
+  const preferredOrder = language === "ta" ? fallbackList.reverse() : fallbackList;
+  return { codeRegex, distinctiveTerms: preferredOrder };
+}
+
+function hasBranchMention(
+  text: string,
+  bCode: string,
+  allCodes: readonly string[],
+  language: SupportedLanguage
+): boolean {
+  const { codeRegex, distinctiveTerms } = getBranchMatchTerms(bCode, allCodes, language);
+  if (codeRegex.test(text)) return true;
+  return distinctiveTerms.some((term) =>
+    new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(text)
+  );
+}
+
+function hasCollegeMention(text: string, dm: M9DirectoryCollegeSummary): boolean {
+  if (new RegExp(`\\b${dm.college_code}\\b`).test(text)) return true;
+  const nameWord = dm.college_name.split(",")[0].split("(")[0].trim();
+  return nameWord.length >= 5 && text.toLowerCase().includes(nameWord.toLowerCase());
+}
+
+const RELEASED_BRANCH_SUMMARY_MAP = new Map(
+  APPROVED_BRANCH_COPY.filter(isReleasedBranchCopy).map((entry) => [entry.id.toUpperCase(), entry] as const)
+);
+
+function buildCompactBranchBullet(
+  bCode: string,
+  overview: M9ApprovedBranchOverview | undefined,
+  language: SupportedLanguage,
+  maxSnippetChars: number
+): string {
+  const released = RELEASED_BRANCH_SUMMARY_MAP.get(bCode.toUpperCase());
+  const career = getBranchCareerProfile(bCode);
+  const rawSummary = overview
+    ? overview.overview.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 2).join(" ")
+    : released
+      ? (language === "ta" ? released.copy.ta : released.copy.en)
+          .split("\n")
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .slice(1, 3)
+          .join(" ")
+      : career
+        ? formatBranchCareerSummary(career, language)
+        : language === "ta"
+          ? "அதிகாரப்பூர்வ பாடத்திட்டம் மற்றும் ஆய்வக விவரங்களைக் கல்லூரி தளத்தில் சரிபார்க்கவும்."
+          : "Review official core subjects, labs, and syllabus options when comparing this field.";
+  const cleaned = rawSummary.replace(/\?/g, ".").replace(/\s+/g, " ").trim();
+  const snippet =
+    cleaned.length <= maxSnippetChars
+      ? cleaned
+      : `${cleaned.slice(0, Math.max(24, maxSnippetChars - 1)).replace(/\s+\S*$/, "").trim()}…`;
+  const displayName = formatM9BranchLabel(bCode, language);
+  return `• ${displayName}: ${snippet}`;
+}
+
+function trimToBoundary(text: string, maxLen: number): string {
+  const raw = text.trim();
+  if (raw.length <= maxLen) return raw;
+  const slice = raw.slice(0, Math.max(0, maxLen));
+  const sentenceCut = Math.max(
+    slice.lastIndexOf(". "),
+    slice.lastIndexOf(".\n"),
+    slice.lastIndexOf("! "),
+    slice.lastIndexOf("? "),
+    slice.lastIndexOf("\n")
+  );
+  if (sentenceCut >= Math.floor(maxLen * 0.4)) {
+    return slice.slice(0, sentenceCut + 1).trim();
+  }
+  const periodCut = slice.lastIndexOf(".");
+  if (periodCut >= Math.floor(maxLen * 0.4)) {
+    return slice.slice(0, periodCut + 1).trim();
+  }
+  const wordCut = slice.lastIndexOf(" ");
+  if (wordCut >= Math.floor(maxLen * 0.5)) {
+    return `${slice.slice(0, wordCut).trim()}.`;
+  }
+  return slice.trim();
+}
+
+/**
+ * Shared Answer Completeness Invariant (P02-T11 Closure):
+ * Reserves budget within `maxLength` for EVERY explicitly requested branch
+ * and directory option so length limits never silently drop an option.
+ * Uses concise structured summaries when length pressure prevents full prose.
+ */
+export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput): string {
+  const maxLength = input.maxLength ?? MAX_RESPONSE_LENGTH;
+  const { language } = input;
+  let reply = input.reply.trim();
+
+  const overviewByCode = new Map(
+    (input.branchOverviews ?? []).map((b) => [b.code.toUpperCase(), b] as const)
+  );
+  const allRequestedBranchCodes = [
+    ...new Set([
+      ...overviewByCode.keys(),
+      ...(input.requestedBranchCodes ?? []).map((c) => c.toUpperCase()),
+    ]),
+  ];
+  const branchTargets = allRequestedBranchCodes.length >= 2 ? allRequestedBranchCodes : [];
+  const collegeTargets =
+    (input.directoryMatches?.length ?? 0) >= 1 && (input.directoryMatches?.length ?? 0) <= 5
+      ? (input.directoryMatches ?? [])
+      : [];
+
+  if (branchTargets.length === 0 && collegeTargets.length === 0) {
+    return reply;
+  }
+
+  const presentBranches = branchTargets.filter((c) => hasBranchMention(reply, c, branchTargets, language));
+  const missingBranches = branchTargets.filter((c) => !hasBranchMention(reply, c, branchTargets, language));
+  const presentColleges = collegeTargets.filter((dm) => hasCollegeMention(reply, dm));
+  const missingColleges = collegeTargets.filter((dm) => !hasCollegeMention(reply, dm));
+
+  if (missingBranches.length === 0 && missingColleges.length === 0) {
+    return reply;
+  }
+
+  // 1. Standard append if budget already allows
+  const stdLines: string[] = [
+    ...missingBranches.map((c) => buildCompactBranchBullet(c, overviewByCode.get(c), language, 130)),
+    ...missingColleges.map((dm) => `[${dm.college_name} (${dm.college_code}), ${dm.district}]`),
+  ];
+  const stdBlock = `\n${stdLines.join("\n")}`;
+  if (reply.length + stdBlock.length <= maxLength) {
+    return `${reply}${stdBlock}`;
+  }
+
+  // 2. Reserve compact structured lines for missing options by trimming verbose earlier prose cleanly
+  const compactPerMissing = Math.max(
+    44,
+    Math.min(95, Math.floor((maxLength * 0.42) / Math.max(1, missingBranches.length + missingColleges.length)) - 32)
+  );
+  const compactLines: string[] = [
+    ...missingBranches.map((c) => buildCompactBranchBullet(c, overviewByCode.get(c), language, compactPerMissing)),
+    ...missingColleges.map((dm) => {
+      const shortName = dm.college_name.split(",")[0].split("(")[0].trim().slice(0, 40);
+      return `• ${shortName} (${dm.college_code}), ${dm.district}`;
+    }),
+  ];
+  const compactBlock = `\n${compactLines.join("\n")}`;
+  const remainingForBase = maxLength - compactBlock.length;
+  if (remainingForBase >= 140) {
+    const trimmedBase = trimToBoundary(reply, remainingForBase);
+    const preservedAllPresent =
+      presentBranches.every((c) => hasBranchMention(trimmedBase, c, branchTargets, language)) &&
+      presentColleges.every((dm) => hasCollegeMention(trimmedBase, dm));
+    if (preservedAllPresent && trimmedBase.length + compactBlock.length <= maxLength) {
+      return `${trimmedBase}${compactBlock}`;
+    }
+  }
+
+  // 3. Concise structured summary covering ALL requested options when prose trim cannot fit every option
+  const footer =
+    language === "ta"
+      ? "கல்லூரி-குறிப்பிட்ட பாடத்திட்டம், கட்டணம் மற்றும் 2024–2026 கட்-ஆஃப் விவரங்களை அதிகாரப்பூர்வத் தளத்தில் சரிபார்க்கவும்."
+      : "Compare official syllabi, fees, and 2024–2026 cutoffs before deciding.";
+  const totalItems = branchTargets.length + collegeTargets.length;
+  const availableBody = maxLength - footer.length - 1;
+  const perItemCap = Math.max(36, Math.floor(availableBody / Math.max(1, totalItems)) - 1);
+  const structuredLines: string[] = [
+    ...branchTargets.map((c) => {
+      const label = formatM9BranchLabel(c, language);
+      const snippetBudget = Math.max(20, perItemCap - label.length - 4);
+      const line = buildCompactBranchBullet(c, overviewByCode.get(c), language, snippetBudget);
+      return line.length <= perItemCap ? line : `${line.slice(0, Math.max(12, perItemCap - 1)).trim()}…`;
+    }),
+    ...collegeTargets.map((dm) => {
+      const shortName = dm.college_name.split(",")[0].split("(")[0].trim().slice(0, Math.max(16, perItemCap - 24));
+      const full = `• ${shortName} (${dm.college_code}), ${dm.district}`;
+      return full.length <= perItemCap ? full : full.slice(0, perItemCap).trim();
+    }),
+  ];
+  const candidate = `${structuredLines.join("\n")}\n${footer}`;
+  return candidate.length <= maxLength ? candidate : structuredLines.join("\n").slice(0, maxLength).trim();
 }

@@ -881,23 +881,55 @@ export function reconcileAdaptivePlanWithTurn(params: {
   let reconciledMode = plan.recommendedResponseMode;
 
   if (hasActiveComparison) {
+    const hasExplicitPolicyExplainQuestion =
+      /\b(?:explain(?:\s+about)?|what\s+is|tell\s+me\s+about|how\s+does|eligible|eligibility|who\s+can|rules?|certificate|documents?|tnea\s+rule)\b|(?:பற்றி\s*(?:விளக்|சொல்|தெரி|கூறு)|என்றால்\s*என்ன|விதிமுறை|தகுதி|சான்றிதழ்|ஒதுக்கீடு\s*பற்றி)/i.test(
+        normQ
+      );
+    const hasComparisonQuotaYearRoundFollowUp =
+      Boolean(plan.publicFilters.quota) ||
+      (plan.publicFilters.years?.length ?? 0) > 0 ||
+      Boolean(plan.publicFilters.rounds && plan.publicFilters.rounds !== "ALL") ||
+      /\b(?:7\.5\s*%?|quota|round\s*[123]|all\s+rounds?|all\s+years?|202[4-6]|same\s+options?|same\s+two|both\s+options?|these\s+colleges?)\b|ஒதுக்கீடு|சுற்று|அதே|இரண்டிலும்|அனைத்திலும்/i.test(
+        normQ
+      );
+    if (
+      (reconciledPrimaryIntent === "OFFICIAL_PROCEDURE_OR_ELIGIBILITY" ||
+        reconciledPrimaryIntent === "OUT_OF_SCOPE_OR_BLOCKED") &&
+      !hasExplicitPolicyExplainQuestion &&
+      hasComparisonQuotaYearRoundFollowUp &&
+      !/\b(?:predict|expected|likely|chance|probability|guarantee|safe\s+college|dream\s+college|best\s+college|rank\s+colleges?)\b|உறுதியாக\s*கிடைக்குமா|சிறந்த\s*கல்லூரி/i.test(
+        normQ
+      )
+    ) {
+      reconciledPrimaryIntent = "HISTORICAL_ADMISSION_QUERY";
+      reconciledMode = "DIRECT_VERIFIED";
+      corrections.push("PRESERVED_COMPARISON_QUOTA_FOLLOWUP");
+    }
+
     const isComparisonModificationOrHistory =
       plan.contextReference === "FOLLOW_UP_MODIFICATION" ||
-      plan.primaryIntent === "HISTORICAL_ADMISSION_QUERY" ||
-      plan.primaryIntent === "COLLEGE_OR_BRANCH_COMPARISON";
+      reconciledPrimaryIntent === "HISTORICAL_ADMISSION_QUERY" ||
+      reconciledPrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON";
     if (isComparisonModificationOrHistory) {
-      // Prune any LLM-hallucinated college code not grounded in the turn or active comparison.
+      // Prune any LLM-hallucinated college code not grounded in the turn or active comparison,
+      // and restore the full active option set if a pure quota/year/round follow-up dropped an option.
       const filteredColleges = reconciledColleges.filter(
         (c) => turnCollegeSet.has(c) || (turnCollegeSet.size === 0 && priorColleges.has(c))
       );
-      if (filteredColleges.length !== reconciledColleges.length) {
+      if (
+        filteredColleges.length !== reconciledColleges.length ||
+        (turnCollegeSet.size === 0 &&
+          priorColleges.size >= 2 &&
+          filteredColleges.length > 0 &&
+          filteredColleges.length < priorColleges.size)
+      ) {
         corrections.push("PRUNED_UNGROUNDED_COMPARISON_COLLEGE");
         reconciledColleges =
-          filteredColleges.length > 0
-            ? filteredColleges
-            : turnCollegeSet.size > 0
-              ? [...turnCollegeSet].filter((c) => COHORT_300_METADATA[c] !== undefined)
-              : [...priorColleges];
+          turnCollegeSet.size > 0
+            ? (filteredColleges.length > 0
+                ? filteredColleges
+                : [...turnCollegeSet].filter((c) => COHORT_300_METADATA[c] !== undefined))
+            : [...priorColleges];
       }
 
       // Prune any LLM-hallucinated branch code (e.g. confusing "CEG" for "CE") when no matching

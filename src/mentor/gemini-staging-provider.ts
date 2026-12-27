@@ -103,6 +103,14 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     payload.selected_offerings.some((o) => o.quota === "GOVT_SCHOOL_7_5") ||
     (payload.retrieved_knowledge ?? []).some((k) => k.factFamily === "M11_T02_K06" || /7\.5%/.test(k.content));
   const hasHistoricalMarks = payload.selected_offerings.some((o) => Object.keys(o.observed_marks).length > 0);
+  const requestedOptionCount = Math.max(
+    payload.branch_overviews?.length ?? 0,
+    payload.directory_matches?.length ?? 0
+  );
+  const perOptionReserveHint =
+    requestedOptionCount >= 2
+      ? ` (IMPORTANT: reserve balanced space upfront for ALL ${requestedOptionCount} requested options — about ${Math.max(110, Math.floor((MAX_RESPONSE_LENGTH - 150) / requestedOptionCount))} characters per option in concise bullets — before expanding details so none are truncated at ${MAX_RESPONSE_LENGTH})`
+      : "";
   const langRule =
     language === "ta"
       ? "Write in natural, warm, conversational Tamil (using 'நீங்கள்') that a Tamil-medium Class 12 student and parent can easily follow. Use natural Tamil terms like 'துறைகள்' or 'பிரிவுகள்' (never use 'பிரிவுகள்/துறைகள்' with a slash and never use 'கிளைகள்'). Common technical/TNEA terms like branch, counselling, cutoff, college, choice filling, placement, CSE, ECE, AI&DS may stay in natural usage or brackets. Never mix English words mid-word (avoid 'முன்னர்observed'), never output Hindi/Devanagari, and avoid stiff bureaucratic translation."
@@ -156,9 +164,9 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
       : "5. BRANCH / CODING-READINESS & TRADEOFF MODE: Historical cutoff marks are omitted because the student is asking about branch learning, coding readiness, or personal trade-offs. Give encouraging, balanced, practical guidance: Bio-Maths or non-coding students can pursue CSE subject to applicable TNEA admission eligibility, and lack of prior coding is not a barrier — explain learning opportunities, likely initial challenges, and practical preparation steps without guaranteeing individual ease or success. For college-versus-branch or personal trade-offs, outline concrete decision factors (syllabus fit, 4-year affordability, commute/hostel, labs/projects, and student interest) while clearly distinguishing general educational knowledge from verified institution-specific facts. Preserve the active branch as the topic, do NOT mention cutoffs/marks/rounds or claim every college follows one fixed Year 1 sequence, and leave the final choice to the student.",
     "6. Mention tneaonline.org or seat-guarantee warnings ONLY when the question asks about counselling procedure, dates, or guarantees.",
     "7. Never choose or reorder the student's shortlist; final choice order belongs strictly to the student.",
-    `8. Keep your reply concise (well under ${MAX_RESPONSE_LENGTH} characters).`,
+    `8. Keep your reply concise (well under ${MAX_RESPONSE_LENGTH} characters)${perOptionReserveHint}.`,
     "9. Use the exact governed 'district' field for each college; never infer district from a postal pin-code address inside college_name.",
-    "10. STRICT URL & COMPLETENESS RULE: NEVER invent, alter, or guess website URLs or domains — cite ONLY exact official URLs present in GOVERNED_CONTEXT (`retrieved_knowledge` or `directory_matches`). When the student asks about 2 or more branches, options, or colleges (e.g., comparing Chemical vs. Civil, or 3+ colleges), briefly address EVERY explicitly requested option or mark unavailable details explicitly.",
+    "10. STRICT URL & COMPLETENESS RULE: NEVER invent, alter, or guess website URLs or domains — cite ONLY exact official URLs present in GOVERNED_CONTEXT (`retrieved_knowledge` or `directory_matches`). When the student asks about 2 or more branches, options, or colleges (e.g., comparing CSE, Chemical & Civil, or 3+ colleges), allocate compact space for EVERY explicitly requested option first so no option is dropped.",
   ].join("\n");
 }
 

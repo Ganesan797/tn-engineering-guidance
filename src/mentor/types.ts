@@ -66,6 +66,7 @@ export interface MentorComparisonContext {
     | "C04_REGULAR_AIDED_SS"
     | "C05_HISTORICAL";
   /** Non-sensitive admission dimensions retained only for historical follow-ups (never stores marks/community). */
+  readonly quota?: "GENERAL_ACADEMIC" | "GOVT_SCHOOL_7_5";
   readonly years?: readonly number[];
   readonly rounds?: readonly AllotmentRoundOrAll[];
 }
