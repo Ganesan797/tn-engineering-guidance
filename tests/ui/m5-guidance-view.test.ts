@@ -795,7 +795,7 @@ test("M5 Real Browser Layout Verification: Zero horizontal overflow at 320px, 36
           totalRecords: 25, totalColleges: 12, rows: largeRows,
         },
       };
-      await sendPageCommand("Runtime.evaluate", { expression: `window.__explainCallCount=0;window.fetch=function(_url,opts){if(_url!=='/api/mentor/explain')return Promise.resolve({ok:true,json:function(){return Promise.resolve({})}});window.__explainCallCount++;var body={};try{body=JSON.parse(opts&&opts.body||'{}')}catch(_){};if(body.m9StateOnly||body.resetTopic)return Promise.resolve({ok:true,json:function(){return Promise.resolve({session:{turnCount:0,preferences:{}}})}});return Promise.resolve({ok:true,json:function(){return Promise.resolve(window.__releaseBFixture)}})};` });
+      await sendPageCommand("Runtime.evaluate", { expression: `window.__explainCallCount=0;window.fetch=function(_url,opts){if(_url!=='/api/mentor/explain')return Promise.resolve({ok:true,json:function(){return Promise.resolve({})}});var body={};try{body=JSON.parse(opts&&opts.body||'{}')}catch(_){};if(body.m9StateOnly||body.resetTopic)return Promise.resolve({ok:true,json:function(){return Promise.resolve({session:{turnCount:0,preferences:{}}})}});window.__explainCallCount++;return Promise.resolve({ok:true,json:function(){return Promise.resolve(window.__releaseBFixture)}})};` });
       await submitFixture(largeHistoryResponse, "Show paginated large history", "12 governed colleges");
       assert.match(await evaluate(`document.querySelector('#mentor-ai-out .mentor-hist-meta').textContent`), /1–10|1-10/);
       assert.match(await evaluate(`document.querySelector('#mentor-ai-out .mentor-hist-meta').textContent`), /25/);

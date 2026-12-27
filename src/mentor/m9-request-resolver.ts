@@ -42,24 +42,28 @@ function hasUnknownCapitalizedLocation(question: string, hasDetectedCollege: boo
 }
 
 function compareQuestion(question: string): boolean {
+  const sanitizedForCompare = question.replace(
+    /(?:எந்த|ஒன்றும்)?\s*மதிப்பெண்(?:ணும்)?\s*(?:இல்லாமல்|இல்லாம|இல்லை|தெரியாது)|\b(?:without|no|don't\s+have)\s+(?:any\s+)?marks?\b/gi,
+    " "
+  );
   const isRoundTransitionOnly =
-    /(?:round\s*1|ரவுண்ட்\s*1|முதல்\s*சுற்று).*(?:round\s*2|ரவுண்ட்\s*2|இரண்டாம்\s*சுற்று)|(?:round\s*2|ரவுண்ட்\s*2|இரண்டாம்\s*சுற்று).*(?:மாற|shift|move|change|switch)/i.test(question) &&
-    !/\b(?:cut[\s-]?off|marks?|rank|OC|BCM?|MBC|SCA?|ST)\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை/i.test(question);
+    /(?:round\s*1|ரவுண்ட்\s*1|முதல்\s*சுற்று).*(?:round\s*2|ரவுண்ட்\s*2|இரண்டாம்\s*சுற்று)|(?:round\s*2|ரவுண்ட்\s*2|இரண்டாம்\s*சுற்று).*(?:மாற|shift|move|change|switch)/i.test(sanitizedForCompare) &&
+    !/\b(?:cut[\s-]?off|marks?|rank|OC|BCM?|MBC|SCA?|ST)\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை/i.test(sanitizedForCompare);
   if (isRoundTransitionOnly) return false;
   // Emotional worries ("my cutoff is low, I am worried") or conceptual how-to-compare questions
   // without any numeric cutoff, community, or round are educational guidance, not historical search.
   const hasNumericOrCategory =
-    /\b\d{2,3}(?:\.\d{1,2})?\b|\b(?:OC|BCM?|MBC|SCA?|ST)\b|\bround\s*[1-3]\b|சுற்று\s*[1-3]/i.test(question);
+    /\b\d{2,3}(?:\.\d{1,2})?\b|\b(?:OC|BCM?|MBC|SCA?|ST)\b|\bround\s*[1-3]\b|சுற்று\s*[1-3]/i.test(sanitizedForCompare);
   if (
     !hasNumericOrCategory &&
-    /\b(?:worried|scared|afraid|anxious|low|nervous|how\s+(?:do|can|should)\s+i\s+(?:compare|use|read|check))\b|பயம்|பயமாக|கவலை|குறைவாக|எப்படி\s*ஒப்பி/i.test(question)
+    /\b(?:worried|scared|afraid|anxious|low|nervous|how\s+(?:do|can|should)\s+i\s+(?:compare|use|read|check))\b|பயம்|பயமாக|கவலை|குறைவாக|எப்படி\s*ஒப்பி/i.test(sanitizedForCompare)
   ) {
     return false;
   }
-  return /\b(?:cut[\s-]?off|marks?|rank|round|allotment|historical|past\s+admission|previous[- ]year)\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை|சுற்று|ஒதுக்கீட்(?:டு|டை|டில்)?|ஒதுக்கீடு|வரலாற்று/i.test(question) ||
-    (/\b(?:compare|comparison)\b/i.test(question) && /\b(?:cutoff|cut-off|marks?|rank|round|allotment|historical|previous[- ]year)\b/i.test(question)) ||
-    (/(?:\b\d{2,3}(?:\.\d{1,2})?\b[\s\S]*\b(?:OC|BCM?|MBC|SCA?|ST)\b|\b(?:OC|BCM?|MBC|SCA?|ST)\b[\s\S]*\b\d{2,3}(?:\.\d{1,2})?\b)/i.test(question)) ||
-    (/\b(?:OC|BCM?|MBC|SCA?|ST)\b/i.test(question) && /\b(?:cutoff|cut-off|marks?|rank|round|allotment|colleges?)\b|கட்-?ஆஃப்|மதிப்பெண்|கல்லூரி/i.test(question));
+  return /\b(?:cut[\s-]?off|marks?|rank|round|allotment|historical|past\s+admission|previous[- ]year)\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|மதிப்பெண்|தரவரிசை|சுற்று|ஒதுக்கீட்(?:டு|டை|டில்)?|ஒதுக்கீடு|வரலாற்று/i.test(sanitizedForCompare) ||
+    (/\b(?:compare|comparison)\b/i.test(sanitizedForCompare) && /\b(?:cutoff|cut-off|marks?|rank|round|allotment|historical|previous[- ]year)\b/i.test(sanitizedForCompare)) ||
+    (/(?:\b\d{2,3}(?:\.\d{1,2})?\b[\s\S]*\b(?:OC|BCM?|MBC|SCA?|ST)\b|\b(?:OC|BCM?|MBC|SCA?|ST)\b[\s\S]*\b\d{2,3}(?:\.\d{1,2})?\b)/i.test(sanitizedForCompare)) ||
+    (/\b(?:OC|BCM?|MBC|SCA?|ST)\b/i.test(sanitizedForCompare) && /\b(?:cutoff|cut-off|marks?|rank|round|allotment|colleges?)\b|கட்-?ஆஃப்|மதிப்பெண்|கல்லூரி/i.test(sanitizedForCompare));
 }
 
 function collegeEvidenceQuestion(question: string, hasDetectedProgramme: boolean): boolean {

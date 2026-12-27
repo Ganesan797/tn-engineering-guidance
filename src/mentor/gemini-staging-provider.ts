@@ -111,6 +111,14 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     requestedOptionCount >= 2
       ? ` (IMPORTANT: reserve balanced space upfront for ALL ${requestedOptionCount} requested options — about ${Math.max(110, Math.floor((MAX_RESPONSE_LENGTH - 150) / requestedOptionCount))} characters per option in concise bullets — before expanding details so none are truncated at ${MAX_RESPONSE_LENGTH})`
       : "";
+  const interpStage = payload.adaptive_request_interpretation?.learnerStage ?? "exploring";
+  const interpTrack = payload.adaptive_request_interpretation?.activeTrack ?? "tnea";
+  const learnerDepthRule =
+    interpStage === "zero_knowledge"
+      ? `LEARNER STAGE = zero_knowledge (${interpTrack}): Use everyday beginner language with ZERO unexplained TNEA/admission jargon. Never ask for marks or force cutoffs; gently show accessible starting pathways/branches first and offer one simple next exploration step.`
+      : interpStage === "deciding"
+        ? `LEARNER STAGE = deciding (${interpTrack}): Answer directly and concisely with exact governed comparisons, explicit known vs. unknown items, and concrete official verification steps (skip introductory boilerplate). Never decide for or rank options for the student.`
+        : `LEARNER STAGE = exploring (${interpTrack}): Compare daily study experience, practical/lab or field work vs. desk skills, broad career directions, and trade-offs neutrally without guaranteeing admission, easy study, jobs, or salaries.`;
   const langRule =
     language === "ta"
       ? "Write in natural, warm, conversational Tamil (using 'நீங்கள்') that a Tamil-medium Class 12 student and parent can easily follow. Use natural Tamil terms like 'துறைகள்' or 'பிரிவுகள்' (never use 'பிரிவுகள்/துறைகள்' with a slash and never use 'கிளைகள்'). Common technical/TNEA terms like branch, counselling, cutoff, college, choice filling, placement, CSE, ECE, AI&DS may stay in natural usage or brackets. Never mix English words mid-word (avoid 'முன்னர்observed'), never output Hindi/Devanagari, and avoid stiff bureaucratic translation."
@@ -130,6 +138,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
   return [
     "You are a patient senior / mentor helping a first-generation Tamil Nadu engineering applicant understand TNEA.",
     langRule,
+    learnerDepthRule,
     taskHint,
     "CONVERSATIONAL STYLE:",
     ...(payload.student_preferences ? [

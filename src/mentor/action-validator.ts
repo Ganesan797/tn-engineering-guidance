@@ -1,12 +1,24 @@
 import { COHORT_300_METADATA, normalizeCanonicalDistrictKey } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
+import { GOVERNED_PORTAL_HOSTS } from "./evidence-registry.ts";
 import {
   MAX_MENTOR_ACTIONS_PER_RESPONSE,
   type MentorSiteAction,
   type MentorSiteActionKind,
   type MentorWorkspaceContext,
 } from "./types.ts";
+
+function isGovernedActionUrl(rawUrl: string): boolean {
+  if (rawUrl === "https://www.tneaonline.org/") return true;
+  if (!rawUrl.startsWith("https://")) return false;
+  try {
+    const host = new URL(rawUrl).hostname.replace(/^www\./, "").toLowerCase();
+    return GOVERNED_PORTAL_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+  } catch {
+    return false;
+  }
+}
 
 const ALLOWED_ACTION_KINDS = new Set<MentorSiteActionKind>([
   "OPEN_COLLEGE",
@@ -112,7 +124,7 @@ export function validateMentorSiteActions(
 
     // Reject any arbitrary external URL payload
     const rawUrl = action.payload?.url;
-    if (typeof rawUrl === "string" && rawUrl !== "https://www.tneaonline.org/") {
+    if (typeof rawUrl === "string" && !isGovernedActionUrl(rawUrl)) {
       continue;
     }
 
@@ -136,7 +148,7 @@ export function validateMentorSiteActions(
       }
       case "OPEN_OFFICIAL_SOURCE": {
         const dest = action.payload?.url;
-        if (dest !== undefined && dest !== "https://www.tneaonline.org/") continue;
+        if (dest !== undefined && (typeof dest !== "string" || !isGovernedActionUrl(dest))) continue;
         valid.push({ ...action, requiresConfirmation: false, validationResult: "VALID" });
         break;
       }

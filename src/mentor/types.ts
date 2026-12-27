@@ -626,6 +626,8 @@ export interface LlmContextPayload {
   readonly branch_overviews?: readonly M9ApprovedBranchOverview[];
   /** Validated, non-sensitive adaptive interpretation; never contains marks, rank or community values. */
   readonly adaptive_request_interpretation?: {
+    readonly activeTrack?: string;
+    readonly learnerStage?: string;
     readonly primaryIntent: string;
     readonly secondaryIntents: readonly string[];
     readonly requestedEntities: {

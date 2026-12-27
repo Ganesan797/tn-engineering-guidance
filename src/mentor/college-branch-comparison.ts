@@ -219,8 +219,11 @@ function detectExtraBranchCodes(
   collegeCodes: readonly string[] = [],
   repository: HistoricalRepository = HISTORICAL_OBSERVATIONS
 ): string[] {
-  const found = new Set(detectM9EducationalBranchCodes(text));
-  const norm = toNormalizedMentorText(text);
+  const cleanedText = toNormalizedMentorText(text)
+    .replace(/\b(?:maths?|physics|chem(?:istry)?|bio(?:logy)?|commerce)\s*[-–/&]\s*CS\b|\bCS\s+(?:group|stream)\b/gi, " ")
+    .replace(/\bIT\s+(?:software|job|jobs|sector|industry|company|companies|field|career|firm|service|roles?)\b|IT-?\s*la\s+job/gi, " ");
+  const found = new Set(detectM9EducationalBranchCodes(cleanedText));
+  const norm = cleanedText;
   if (/\bproduction(?:\s+engineering)?\b|ப்ரொடக்ஷன்|உற்பத்திப்?\s*பொறியியல்/i.test(norm)) found.add("PR");
   if (/\b(?:biotech|biotechnology)\b|பயோடெக்|உயிரித்\s*தொழில்நுட்ப/i.test(norm)) found.add("BT");
   if (/\bbiomedical\b|பயோமெடிக்கல்|உயிர்மருத்துவ/i.test(norm)) found.add("BM");
@@ -794,14 +797,20 @@ export function buildCollegeBranchComparison(input: {
   }
 
   const clauses = splitComparisonClauses(q);
+  const entityClauses = clauses.filter(
+    (cl) =>
+      detectM9ExplicitCollegeCodes(cl).length > 0 ||
+      detectExtraBranchCodes(cl, allNamedColleges, repository).length > 0
+  );
 
   // Multi-programme matrix (e.g., "CEG (1) and MIT (4) — compare both IT and CSE"):
   // Trigger ONLY when NOT a clean 1-to-1 paired C03 clause ("GCT Mechanical vs PSG Tech CSE").
   // Preserve ALL requested disciplines and resolve governed Regular + (SS) equivalents
   // (e.g. `IT` -> discovers `IM` = INFORMATION TECHNOLOGY (SS), `CS` -> `CS` + `CM`).
   const isCleanPairedC03 =
-    clauses.length === 2 &&
-    clauses.every(
+    entityClauses.length >= 2 &&
+    entityClauses.length <= 5 &&
+    entityClauses.every(
       (cl) =>
         detectM9ExplicitCollegeCodes(cl).length === 1 &&
         detectExtraBranchCodes(cl, detectM9ExplicitCollegeCodes(cl), repository).length === 1
@@ -1053,9 +1062,11 @@ export function buildCollegeBranchComparison(input: {
   );
   if (options.length === 0 && (hasComparisonIntent(q) || allowStructuredForce)) {
     // Parse 2..5 comparison clauses (handles multi-college, cross-branch, Regular vs SS, and institution types)
-    if (clauses.length >= 2) {
+    const activeClauses = entityClauses.length >= 2 ? entityClauses : clauses;
+    if (activeClauses.length >= 2) {
       const parsedClauses: MentorComparisonOptionState[] = [];
-      for (const clause of clauses.slice(0, 5)) {
+      const activeClauseTexts: string[] = [];
+      for (const clause of activeClauses.slice(0, 5)) {
         const cCodes = detectM9ExplicitCollegeCodes(clause);
         const bCodes = detectExtraBranchCodes(clause, cCodes.length > 0 ? cCodes : allNamedColleges, repository);
         const iType = cCodes.length === 0 ? detectInstitutionTypeMention(clause) : undefined;
@@ -1065,6 +1076,7 @@ export function buildCollegeBranchComparison(input: {
             ...(iType ? { institutionType: iType } : {}),
             ...(bCodes[0] ? { branchCode: bCodes[0] } : {}),
           });
+          activeClauseTexts.push(clause);
         }
       }
       if (parsedClauses.length >= 2) {
@@ -1080,7 +1092,7 @@ export function buildCollegeBranchComparison(input: {
           return opt.collegeCode && opt.branchCode
             ? {
                 ...opt,
-                branchCode: resolveProgrammeVariantForCollege(clauses[idx] ?? q, opt.collegeCode, opt.branchCode, repository),
+                branchCode: resolveProgrammeVariantForCollege(activeClauseTexts[idx] ?? q, opt.collegeCode, opt.branchCode, repository),
               }
             : opt;
         });

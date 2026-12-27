@@ -51,6 +51,13 @@ import {
   type AdaptiveInterpreterProvider,
 } from "./adaptive-orchestration.ts";
 import { buildTrackBGroundedContext } from "./evidence-registry.ts";
+import {
+  buildStudentBudgetBreakdown,
+  buildTneaDecisionReview,
+  buildTrackBPathwayComparison,
+  isExplicitBudgetBreakdownQuery,
+  isExplicitTneaDecisionRequest,
+} from "./decision-support.ts";
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { getApprovedCollegeFields } from "../m4/approved-college-fields.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
@@ -477,38 +484,42 @@ function resolveAuthoritativeContext(
     explicitPreferences: request.explicitPreferences,
     reset: request.resetTopic || temporaryConversation.resetTriggered,
   }) : undefined;
+  const priorTrack =
+    !request.resetTopic && !temporaryConversation.resetTriggered
+      ? temporaryConversation.m9Search?.activeTrack
+      : undefined;
   const activeTrack = request.m9Mode
-    ? inferActiveGuidanceTrack(
-        minimizedQuestion,
-        !request.resetTopic && !temporaryConversation.resetTriggered ? temporaryConversation.m9Search?.activeTrack : undefined
-      )
+    ? inferActiveGuidanceTrack(minimizedQuestion, priorTrack)
     : undefined;
+  const switchedToAwareness = Boolean(priorTrack === "tnea" && activeTrack === "tn_awareness");
   const explicitPreferences = effectiveRequest?.educationalInterests ?? sanitizeExplicitPreferences(request.explicitPreferences);
   if (request.m9Mode && effectiveRequest) temporaryConversation = {
     ...temporaryConversation,
     maxTurns: 8,
     preferences: explicitPreferences,
-    m9Search: {
-      ...(activeTrack ? { activeTrack } : {}),
-      ...effectiveRequest.activeSearch,
-      ...(temporaryConversation.m9Search?.lastCollegeCodes?.length
-        ? { lastCollegeCodes: temporaryConversation.m9Search.lastCollegeCodes }
-        : {}),
-      ...(temporaryConversation.m9Search?.comparisonContext &&
-        !request.resetTopic &&
-        !temporaryConversation.resetTriggered
-        ? { comparisonContext: temporaryConversation.m9Search.comparisonContext }
-        : {}),
-      ...(temporaryConversation.m9Search?.historicalContext &&
-        !request.resetTopic &&
-        !temporaryConversation.resetTriggered
-        ? { historicalContext: temporaryConversation.m9Search.historicalContext }
-        : {}),
-      ...(temporaryConversation.m9Search?.activeTopic
-        ? { activeTopic: temporaryConversation.m9Search.activeTopic }
-        : {}),
-    },
-    m9PendingTask: effectiveRequest.pendingTask ?? undefined,
+    m9Search: switchedToAwareness
+      ? { activeTrack: "tn_awareness" }
+      : {
+          ...(activeTrack ? { activeTrack } : {}),
+          ...effectiveRequest.activeSearch,
+          ...(temporaryConversation.m9Search?.lastCollegeCodes?.length
+            ? { lastCollegeCodes: temporaryConversation.m9Search.lastCollegeCodes }
+            : {}),
+          ...(temporaryConversation.m9Search?.comparisonContext &&
+            !request.resetTopic &&
+            !temporaryConversation.resetTriggered
+            ? { comparisonContext: temporaryConversation.m9Search.comparisonContext }
+            : {}),
+          ...(temporaryConversation.m9Search?.historicalContext &&
+            !request.resetTopic &&
+            !temporaryConversation.resetTriggered
+            ? { historicalContext: temporaryConversation.m9Search.historicalContext }
+            : {}),
+          ...(temporaryConversation.m9Search?.activeTopic
+            ? { activeTopic: temporaryConversation.m9Search.activeTopic }
+            : {}),
+        },
+    m9PendingTask: switchedToAwareness ? undefined : (effectiveRequest.pendingTask ?? undefined),
   };
   const separated: SeparatedMentorContext = {
     governedWorkspace,
@@ -1073,11 +1084,17 @@ function handleNonExplanationOrLimit(
   // rule guidance — executes BEFORE generic cutoff/round handoffs (GAP-04B) and
   // suppresses stale activeSearch filter chips (GAP-08), while NEVER bypassing
   // BLOCKED_REQUEST safety guards or T04 structured comparisons.
+  const hasReleaseCDecisionPath =
+    isExplicitBudgetBreakdownQuery(rawQuestionForScope) ||
+    isExplicitTneaDecisionRequest(rawQuestionForScope) ||
+    Boolean(buildTrackBPathwayComparison({ question: rawQuestionForScope, language }));
+
   const practicalCounselling =
     request.m9Mode &&
     routed.route !== "BLOCKED_REQUEST" &&
     routed.route !== "CANONICAL_REVIEWED" &&
     routed.route !== "INSUFFICIENT_EVIDENCE" &&
+    !hasReleaseCDecisionPath &&
     !isContextualQuotaSwitchFollowUp &&
     !isComparativeAffordabilityFollowUp &&
     !hasHistoricalDimensionFollowUp &&
@@ -1172,6 +1189,7 @@ function handleNonExplanationOrLimit(
   const m10Scope =
     request.m9Mode &&
     !isOfficialScheduleEscalation &&
+    !hasReleaseCDecisionPath &&
     !isT04StructuredCompare &&
     !isComparativeAffordabilityFollowUp &&
     !hasContextualHistoricalBranchFollowUp &&
@@ -1352,7 +1370,7 @@ function handleNonExplanationOrLimit(
     return res;
   }
 
-  if (routed.route !== "AI_EXPLANATION_MOCK" && beginnerEngineeringOrientation?.activeTrack !== "tnea" && !skipEarlyNeedsTwoOptionsForT04 && !skipEarlyVariantFaqForT04 && !skipEarlyForHistoricalBranchFollowUp && !skipEarlyForComparisonAffordabilityFollowUp && !skipEarlyForContextualQuotaSwitch && !skipEarlyForAdaptiveEntityResolution && !isPersonalHostelPreferenceQuestion && !isEducationalTradeoffQuestion && !hasHistoricalDimensionFollowUp && !skipEarlyForGovernedHistoricalLookup && !namedCollegeBranchLearningRequest && !needsAdaptiveComparisonScope && !hasActiveComparisonBranchFollowUp) {
+  if (routed.route !== "AI_EXPLANATION_MOCK" && beginnerEngineeringOrientation?.activeTrack !== "tnea" && !hasReleaseCDecisionPath && !skipEarlyNeedsTwoOptionsForT04 && !skipEarlyVariantFaqForT04 && !skipEarlyForHistoricalBranchFollowUp && !skipEarlyForComparisonAffordabilityFollowUp && !skipEarlyForContextualQuotaSwitch && !skipEarlyForAdaptiveEntityResolution && !isPersonalHostelPreferenceQuestion && !isEducationalTradeoffQuestion && !hasHistoricalDimensionFollowUp && !skipEarlyForGovernedHistoricalLookup && !namedCollegeBranchLearningRequest && !needsAdaptiveComparisonScope && !hasActiveComparisonBranchFollowUp) {
     const status: MentorResponse["status"] = routed.route === "BLOCKED_REQUEST" ? "blocked" : "ok";
     const responseStatus = mapRouteToStatus(routed);
     const officialEscalation = buildOfficialEscalation(routed, language);
@@ -1398,7 +1416,24 @@ function handleNonExplanationOrLimit(
         asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|career|jobs?|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|இன்டர்ன்|ஆய்வகம்|திட்டப்பணி/i.test(rawEarlyQuestion),
       })
     : null;
-  const replyText = m9EarlyPractical?.reply ?? routed.canonicalAnswer ?? "";
+  let replyText = m9EarlyPractical?.reply ?? routed.canonicalAnswer ?? "";
+  if (
+    request.m9Mode &&
+    routed.route === "DETERMINISTIC" &&
+    routed.blockedReason !== "PROHIBITED_ACTION" &&
+    !hasSpecificUnresolvedCollegeReference(minimizedQuestion, resolvedEarlyCollegeCodes)
+  ) {
+    const earlyRequestedBranches = detectM9EducationalBranchCodes(minimizedQuestion);
+    if (earlyRequestedBranches.length >= 2) {
+      replyText = enforceAnswerCompleteness({
+        reply: replyText,
+        language,
+        requestedBranchCodes: earlyRequestedBranches,
+        branchOverviews: m9EarlyGrounding?.branchOverviews,
+        maxLength: MAX_RESPONSE_LENGTH,
+      });
+    }
+  }
   const clearComparisonOnTopicReset =
     Boolean(request.m9Mode) &&
     Boolean(temporaryConversation.m9Search?.comparisonContext) &&
@@ -1990,6 +2025,84 @@ async function explainWithMentorCore(
       : histFollowUpRes;
   }
 
+  // Deterministic Release C decision support when adaptiveInterpreter is omitted
+  if (request.m9Mode && !useAuthoritativeAdaptive && routed.blockedReason !== "PROHIBITED_ACTION") {
+    const rawQDet = String(request.question ?? minimizedQuestion);
+    const detBudget = buildStudentBudgetBreakdown({
+      question: rawQDet,
+      language,
+      collegeCodes: detectM9ExplicitCollegeCodes(rawQDet),
+      priorComparisonOptions: temporaryConversation.m9Search?.comparisonContext?.options,
+    });
+    const detTrackB = !detBudget ? buildTrackBPathwayComparison({ question: rawQDet, language }) : null;
+    const detTneaDecision =
+      !detBudget && !detTrackB && (temporaryConversation.m9Search?.activeTrack ?? "tnea") === "tnea"
+        ? buildTneaDecisionReview({
+            question: rawQDet,
+            language,
+            comparisonOptions: temporaryConversation.m9Search?.comparisonContext?.options,
+            shortlistIdsInOrder: governedWorkspace.shortlistIdsInOrder,
+          })
+        : null;
+    const detDecision = detBudget ?? detTrackB ?? detTneaDecision;
+    if (detDecision?.handled) {
+      const nextStatus: MentorResponseStatus =
+        detDecision.kind === "TRACK_B_COMPARISON" ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC";
+      const detPolicy =
+        detDecision.kind === "TRACK_B_COMPARISON" ? "REVIEWED_EDUCATIONAL" : "GOVERNED_DETERMINISTIC";
+      const savedConv = recordServerTurn(
+        {
+          ...temporaryConversation,
+          m9Search: detDecision.suppressStaleSearch
+            ? {
+                activeTrack: "tn_awareness",
+                district: undefined,
+                districts: undefined,
+                branch: undefined,
+                institutionType: undefined,
+                lastCollegeCodes: undefined,
+                comparisonContext: undefined,
+                historicalContext: undefined,
+              }
+            : temporaryConversation.m9Search,
+        },
+        scrubSensitiveInputsForLlm(minimizedQuestion).scrubbedText,
+        detDecision.reply,
+        nextStatus
+      );
+      sessionStore.saveTurn(request.sessionId, savedConv);
+      return {
+        status: "ok",
+        responseStatus: nextStatus,
+        answerPolicy: detPolicy,
+        mentorMode: providerMode,
+        providerMode,
+        explanationSource: detDecision.kind === "TRACK_B_COMPARISON" ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC",
+        evidenceCategories: detDecision.evidenceCategories,
+        provider: "none",
+        route: "DETERMINISTIC",
+        contextOutcome: context.context_outcome,
+        language,
+        disclosure,
+        provenance,
+        reply: detDecision.reply,
+        presentation: detDecision.presentation,
+        contextCount: context.selected_evidence.length,
+        provenanceRecords: governedWorkspace.historicalEvidenceRefs,
+        suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
+          includeOfficialGuidance: detDecision.kind !== "TRACK_B_COMPARISON",
+          includeShortlist: detDecision.kind === "TNEA_DECISION_REVIEW",
+          includeReset: savedConv.turnCount > 0,
+          extraActions: detDecision.actions,
+        }),
+        suggestedFollowUps: [],
+        officialEscalation: null,
+        conversationState: savedConv,
+        ...m9EffectivePayload,
+      };
+    }
+  }
+
   const pathwayOrientation =
     request.m9Mode && !useAuthoritativeAdaptive
       ? buildTamilNaduPathwayOrientation({
@@ -2043,7 +2156,7 @@ async function explainWithMentorCore(
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
-        includeOfficialGuidance: true,
+        includeOfficialGuidance: pathwayOrientation.activeTrack === "tnea",
         includeReset: nextConv.turnCount > 0,
       }),
       suggestedFollowUps: [],
@@ -2999,9 +3112,33 @@ async function explainWithMentorCore(
         interpTrackBCrossStream =
           s.activeTrack === "tn_awareness" ||
           s.primaryIntent === "LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS" ||
-          /\b(?:agriculture|horticulture|law|llb|medical|neet|paramedical|allied|polytechnic|diploma|iti|skill|arts|commerce|tngasa|tndalu|tnpoly|tnau|tnmedical|dote)\b|வேளாண்|தோட்டக்கலை|சட்டம்|மருத்துவ|பாலிடெக்னிக்|திறன்|கலை|வணிகவியல்/i.test(
+          /\b(?:agriculture|horticulture|law|llb|medical|neet|paramedical|allied|polytechnic|diploma|iti|skill|arts|commerce|tngasa|tndalu|tnpoly|tnau|tnmedical|dote)\b|வேளாண்|தோட்டக்கலை|சட்டம்|மருத்துவ|பாலிடெக்னிக்|திறன்|கலை|வணிகவியல்|துணை\s*மருத்துவ/i.test(
             rawQuestionForScope
           );
+        const switchedAdaptiveToAwareness = Boolean(
+          priorPublicContext?.activeTrack === "tnea" &&
+          (s.activeTrack === "tn_awareness" || interpTrackBCrossStream) &&
+          s.primaryIntent !== "HISTORICAL_ADMISSION_QUERY"
+        );
+        if (switchedAdaptiveToAwareness) {
+          interpSuppressStaleSearch = true;
+          interpUpdatedComparisonContext = undefined;
+          interpUpdatedHistoricalContext = undefined;
+          temporaryConversation = {
+            ...temporaryConversation,
+            m9Search: {
+              activeTrack: "tn_awareness",
+              district: undefined,
+              districts: undefined,
+              branch: undefined,
+              institutionType: undefined,
+              lastCollegeCodes: undefined,
+              comparisonContext: undefined,
+              historicalContext: undefined,
+              activeTopic: undefined,
+            },
+          };
+        }
         const hasLocalSensitiveReentry = detectSensitiveReentryReference(rawQuestionForScope);
         const hasLocalCategoryOrComparisonData = Boolean(
           m9Handoff?.community ||
@@ -3601,7 +3738,53 @@ async function explainWithMentorCore(
           }
           }
         } else if (effectivePrimaryIntent === "OFFICIAL_PROCEDURE_OR_ELIGIBILITY" || effectivePrimaryIntent === "SCHOLARSHIP_OR_AFFORDABILITY") {
-          if (isComparativeAffordabilityFollowUp && activeComparisonContext?.options && activeComparisonContext.options.length >= 2) {
+          const budgetBreakdown = buildStudentBudgetBreakdown({
+            question: rawQuestionForScope,
+            language,
+            collegeCodes: effectiveInterpretedCollegeCodes,
+            priorComparisonOptions: activeComparisonContext?.options,
+          });
+          const trackBPolicyOrAffordability =
+            !budgetBreakdown && (s.activeTrack === "tn_awareness" || interpTrackBCrossStream)
+              ? buildTrackBPathwayComparison({ question: rawQuestionForScope, language })
+              : null;
+          if (budgetBreakdown?.handled) {
+            interpSelectedTools.push("deterministic_budget_breakdown");
+            interpResolvedDirectReply = budgetBreakdown.reply;
+            interpPresentation = budgetBreakdown.presentation;
+            interpComparisonActions = budgetBreakdown.actions;
+            interpStatusOverride = "DETERMINISTIC";
+            activeAnswerPolicy = "GOVERNED_DETERMINISTIC";
+            interpExplanationSourceOverride = "DETERMINISTIC";
+            interpRouteOverride = "DETERMINISTIC";
+            interpEvidenceCategoriesOverride = budgetBreakdown.evidenceCategories;
+            interpSessionTurnText = scrubSensitiveInputsForLlm(minimizedQuestion).scrubbedText;
+            interpTelemetry = { ...interpTelemetry, contribution: "DROVE_GOVERNED_BUDGET_BREAKDOWN" };
+          } else if (trackBPolicyOrAffordability?.handled) {
+            interpSelectedTools.push("track_b_pathway_comparison");
+            interpResolvedDirectReply = trackBPolicyOrAffordability.reply;
+            interpPresentation = trackBPolicyOrAffordability.presentation;
+            interpComparisonActions = trackBPolicyOrAffordability.actions;
+            interpSuppressStaleSearch = true;
+            interpStatusOverride = "REVIEWED_EDUCATIONAL";
+            activeAnswerPolicy = "REVIEWED_EDUCATIONAL";
+            interpExplanationSourceOverride = "REVIEWED_EDUCATIONAL";
+            interpRouteOverride = "DETERMINISTIC";
+            interpEvidenceCategoriesOverride = trackBPolicyOrAffordability.evidenceCategories;
+            temporaryConversation = {
+              ...temporaryConversation,
+              m9Search: {
+                activeTrack: "tn_awareness",
+                district: undefined,
+                districts: undefined,
+                branch: undefined,
+                institutionType: undefined,
+                lastCollegeCodes: undefined,
+                comparisonContext: undefined,
+                historicalContext: undefined,
+              },
+            };
+          } else if (isComparativeAffordabilityFollowUp && activeComparisonContext?.options && activeComparisonContext.options.length >= 2) {
             interpSelectedTools.push("comparative_affordability");
             const cmpAff = buildCollegeBranchComparison({
               question: "fee difference between them",
@@ -3729,7 +3912,74 @@ async function explainWithMentorCore(
           }
         } else {
           // OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION, PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION, LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS
-          if (s.activeTrack === "tn_awareness" && s.learnerStage === "zero_knowledge" && effectiveInterpretedCollegeCodes.length === 0) {
+          const budgetInExploration = buildStudentBudgetBreakdown({
+            question: rawQuestionForScope,
+            language,
+            collegeCodes: effectiveInterpretedCollegeCodes,
+            priorComparisonOptions: activeComparisonContext?.options,
+          });
+          const tneaDecisionInStage =
+            !budgetInExploration && (s.activeTrack === "tnea" && !interpTrackBCrossStream)
+              ? buildTneaDecisionReview({
+                  question: rawQuestionForScope,
+                  language,
+                  comparisonOptions: activeComparisonContext?.options,
+                  shortlistIdsInOrder: governedWorkspace.shortlistIdsInOrder,
+                })
+              : null;
+          const trackBCmp =
+            !budgetInExploration && !tneaDecisionInStage && (s.activeTrack === "tn_awareness" || interpTrackBCrossStream) && effectiveInterpretedCollegeCodes.length === 0
+              ? buildTrackBPathwayComparison({
+                  question: rawQuestionForScope,
+                  language,
+                  requireExplicitDecisionCue: hasConfiguredExplanationProvider,
+                })
+              : null;
+          if (budgetInExploration?.handled) {
+            interpSelectedTools.push("deterministic_budget_breakdown");
+            interpResolvedDirectReply = budgetInExploration.reply;
+            interpPresentation = budgetInExploration.presentation;
+            interpComparisonActions = budgetInExploration.actions;
+            interpStatusOverride = "DETERMINISTIC";
+            activeAnswerPolicy = "GOVERNED_DETERMINISTIC";
+            interpExplanationSourceOverride = "DETERMINISTIC";
+            interpRouteOverride = "DETERMINISTIC";
+            interpEvidenceCategoriesOverride = budgetInExploration.evidenceCategories;
+          } else if (tneaDecisionInStage?.handled) {
+            interpSelectedTools.push("tnea_decision_shortlist_review");
+            interpResolvedDirectReply = tneaDecisionInStage.reply;
+            interpPresentation = tneaDecisionInStage.presentation;
+            interpComparisonActions = tneaDecisionInStage.actions;
+            interpStatusOverride = "DETERMINISTIC";
+            activeAnswerPolicy = "GOVERNED_DETERMINISTIC";
+            interpExplanationSourceOverride = "DETERMINISTIC";
+            interpRouteOverride = "DETERMINISTIC";
+            interpEvidenceCategoriesOverride = tneaDecisionInStage.evidenceCategories;
+          } else if (trackBCmp?.handled) {
+            interpSelectedTools.push("track_b_pathway_comparison");
+            interpResolvedDirectReply = trackBCmp.reply;
+            interpPresentation = trackBCmp.presentation;
+            interpComparisonActions = trackBCmp.actions;
+            interpSuppressStaleSearch = true;
+            interpStatusOverride = "REVIEWED_EDUCATIONAL";
+            activeAnswerPolicy = "REVIEWED_EDUCATIONAL";
+            interpExplanationSourceOverride = "REVIEWED_EDUCATIONAL";
+            interpRouteOverride = "DETERMINISTIC";
+            interpEvidenceCategoriesOverride = trackBCmp.evidenceCategories;
+            temporaryConversation = {
+              ...temporaryConversation,
+              m9Search: {
+                activeTrack: "tn_awareness",
+                district: undefined,
+                districts: undefined,
+                branch: undefined,
+                institutionType: undefined,
+                lastCollegeCodes: undefined,
+                comparisonContext: undefined,
+                historicalContext: undefined,
+              },
+            };
+          } else if (s.activeTrack === "tn_awareness" && s.learnerStage === "zero_knowledge" && effectiveInterpretedCollegeCodes.length === 0) {
             const interpretedOrientation = buildTamilNaduPathwayOrientation({
               question: minimizedQuestion,
               language,
@@ -4165,19 +4415,31 @@ async function explainWithMentorCore(
         ) {
           throw new UnsafeModelOutputError("Unsupported TNEA eligibility claim for non-Maths Biology student", "OTHER_VALIDATOR_ERROR");
         }
-        // Deterministic Answer Completeness Guard (P02-T11 Closure):
-        // Reserves budget within MAX_RESPONSE_LENGTH for every requested branch/college
-        // and uses concise structured summaries when length pressure omits an option.
-        if (request.m9Mode && !interpResolvedDirectReply) {
-          reply = enforceAnswerCompleteness({
-            reply,
-            language,
-            requestedBranchCodes: interpReconciledBranchCodes,
-            branchOverviews: llmPayload.branch_overviews,
-            directoryMatches: llmPayload.directory_matches,
-            maxLength: MAX_RESPONSE_LENGTH,
-          });
-        }
+      }
+      // Deterministic Answer Completeness Guard (P02-T11 Closure & Release C):
+      // Reserves budget within MAX_RESPONSE_LENGTH for every requested branch/college
+      // across both AI-assisted and deterministic/reviewed paths, using concise structured
+      // summaries when length pressure or single-branch fallback omits an option.
+      if (
+        request.m9Mode &&
+        !interpResolvedDirectReply &&
+        responseStatus !== "CLARIFICATION_REQUIRED" &&
+        routed.blockedReason !== "PROHIBITED_ACTION"
+      ) {
+        reply = enforceAnswerCompleteness({
+          reply,
+          language,
+          requestedBranchCodes: [
+            ...new Set([
+              ...interpReconciledBranchCodes,
+              ...requestedM9Branches,
+              ...detectM9EducationalBranchCodes(minimizedQuestion),
+            ]),
+          ],
+          branchOverviews: llmPayload.branch_overviews,
+          directoryMatches: llmPayload.directory_matches,
+          maxLength: MAX_RESPONSE_LENGTH,
+        });
       }
     } catch (valErr) {
       if (interpTrackBCrossStream && valErr instanceof UnsafeModelOutputError && valErr.category === "EVIDENCE_FIDELITY") {
@@ -4330,7 +4592,13 @@ async function explainWithMentorCore(
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
       suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
         includeOfficialGuidance: isTrueFallback || Boolean(interpOfficialEscalationOverride),
-        includeShortlist: !isTrueFallback && responseStatus !== "CLARIFICATION_REQUIRED" && governedWorkspace.shortlistIdsInOrder.length > 0,
+        includeShortlist:
+          temporaryConversation.m9Search?.activeTrack !== "tn_awareness" &&
+          !interpTrackBCrossStream &&
+          !interpSuppressStaleSearch &&
+          !isTrueFallback &&
+          responseStatus !== "CLARIFICATION_REQUIRED" &&
+          (governedWorkspace.shortlistIdsInOrder.length > 0 || isExplicitTneaDecisionRequest(rawQuestionForScope)),
         includeReset: temporaryConversation.turnCount >= 1,
         extraActions:
           isTrueFallback
@@ -4343,8 +4611,10 @@ async function explainWithMentorCore(
                 )
               : [...(interpSuppressStaleSearch ? [] : extraM9Actions), ...interpComparisonActions],
       }).filter((action) =>
-        (!isEducationalTradeoffQuestion && !isTrueFallback && responseStatus !== "CLARIFICATION_REQUIRED") ||
-        action.actionKind !== "REQUEST_FILTER_VIEW"
+        ((temporaryConversation.m9Search?.activeTrack !== "tn_awareness" && !interpTrackBCrossStream && !interpSuppressStaleSearch) ||
+          (action.actionKind !== "REQUEST_FILTER_VIEW" && action.actionKind !== "OPEN_SHORTLIST" && action.actionKind !== "OPEN_COLLEGE")) &&
+        ((!isEducationalTradeoffQuestion && !isTrueFallback && responseStatus !== "CLARIFICATION_REQUIRED") ||
+          action.actionKind !== "REQUEST_FILTER_VIEW")
       ),
       ...(request.m9Mode && m9Handoff && !isTrueFallback
         ? {

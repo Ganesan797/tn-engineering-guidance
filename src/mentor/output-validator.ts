@@ -1074,6 +1074,23 @@ const RELEASED_BRANCH_SUMMARY_MAP = new Map(
   APPROVED_BRANCH_COPY.filter(isReleasedBranchCopy).map((entry) => [entry.id.toUpperCase(), entry] as const)
 );
 
+function extractSubjectFirstCopy(rawCopy: string, language: SupportedLanguage): string {
+  const lines = rawCopy.split("\n").map((l) => l.trim()).filter(Boolean);
+  const body = lines.slice(1, 3).join(" ").trim() || lines[0] || "";
+  const sentences = body
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const factual = sentences.filter(
+    (s) => !/^(?:imagine|think\s+about|if\s+many|ஒரு\s+மருத்துவமனை|பயணத்தின்|வீட்டில்|கற்பனை)/i.test(s)
+  );
+  const chosen = (factual.length > 0 ? factual : sentences).join(" ").trim() || body;
+  if (!chosen && language === "ta") {
+    return "அதிகாரப்பூர்வ பாடத்திட்டம் மற்றும் ஆய்வக விவரங்களைக் கல்லூரி தளத்தில் சரிபார்க்கவும்.";
+  }
+  return chosen;
+}
+
 function buildCompactBranchBullet(
   bCode: string,
   overview: M9ApprovedBranchOverview | undefined,
@@ -1082,17 +1099,12 @@ function buildCompactBranchBullet(
 ): string {
   const released = RELEASED_BRANCH_SUMMARY_MAP.get(bCode.toUpperCase());
   const career = getBranchCareerProfile(bCode);
-  const rawSummary = overview
-    ? overview.overview.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 2).join(" ")
-    : released
-      ? (language === "ta" ? released.copy.ta : released.copy.en)
-          .split("\n")
-          .map((l) => l.trim())
-          .filter(Boolean)
-          .slice(1, 3)
-          .join(" ")
-      : career
-        ? formatBranchCareerSummary(career, language)
+  const rawSummary = career
+    ? formatBranchCareerSummary(career, language)
+    : overview
+      ? extractSubjectFirstCopy(overview.overview, language)
+      : released
+        ? extractSubjectFirstCopy(language === "ta" ? released.copy.ta : released.copy.en, language)
         : language === "ta"
           ? "அதிகாரப்பூர்வ பாடத்திட்டம் மற்றும் ஆய்வக விவரங்களைக் கல்லூரி தளத்தில் சரிபார்க்கவும்."
           : "Review official core subjects, labs, and syllabus options when comparing this field.";

@@ -75,7 +75,8 @@ const FAQ_RULES: readonly FaqRule[] = [
   {
     id: "CSE_IT_AIDS_DIFFERENCE",
     patterns: [
-      /(?:cse|cs)\b.*(?:\bit\b|ai&?ds|aids|ai\s*and\s*ds)|(?:\bit\b).*(?:cse|cs|ai&?ds|aids)|(?:ai&?ds|aids).*(?:cse|cs|\bit\b)/i,
+      /(?:cse|cs)\b.*(?:ai&?ds|aids|ai\s*and\s*ds)|(?:ai&?ds|aids).*(?:cse|cs)/i,
+      /\b(?:CSE|CS)\b.*\bIT\b(?!\s+(?:software|job|jobs|sector|industry|field|career)\b)|\bIT\b(?!\s+(?:software|job|jobs|sector|industry|field|career)\b).*\b(?:CSE|CS|AI&?DS|AIDS)\b|\b(?:information\s+technology)\b.*\b(?:cse|cs|ai&?ds)\b/i,
     ],
     getAnswer: (lang) =>
       lang === "ta"
@@ -222,11 +223,27 @@ export function matchCanonicalFaq(question: string, lang: SupportedLanguage): Ca
   const isCodingAnxietyOnly =
     /(?:coding.*(?:தெரியாது|பயம்|சமாளிக்க|manage)|(?:no|zero|don't\s+know|new\s+to)\s+coding|நிரலாக்கம்\s*தெரியாது)/i.test(normalized) &&
     !/\b(?:difference|differ|compare|comparison|scope|same|vs|versus)\b|ஒரே\s*படிப்பா|வித்தியாசம்|வேறுபாடு|அதிக\s*scope/i.test(normalized);
+  const hasNonCsMultiBranches =
+    (/\b(?:mechatronics|mechanical|electrical|electronics|civil|chemical|metallurg|biomed|biotech)\b/i.test(normalized) &&
+      (normalized.match(/\b(?:MT|MZ|ME|EC|EE|CE|CH|AE|AO|ECE|EEE)\b/g)?.length ?? 0) >= 2);
+  const hasExplicitBudgetInput =
+    /(?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d+)?(?:\s*lakhs?)?/i.test(normalized) ||
+    /\b(?:known\s+cost|subtotal|4[- ]?year\s+(?:cost|total|estimate)|how\s+should\s+i\s+budget)\b/i.test(normalized);
+  const hasTrackBNegativeEng =
+    /\b(?:tndalu|5[- ]?year\s+law|ll\.?\s*b|ca\/cma\/cs|ca\/cs\/cma|12th\s+commerce|without\s+engineering|engineering\s+illama)\b/i.test(normalized);
   const matched = FAQ_RULES.filter((rule) => {
     if (
       rule.id === "CSE_IT_AIDS_DIFFERENCE" &&
       (isCodingAnxietyOnly ||
+        hasNonCsMultiBranches ||
+        /\bIT\s+(?:software|job|jobs|sector|industry|field|career)\b/i.test(normalized) ||
         !/\b(?:difference|differ|compare|comparison|better|scope|same|vs|versus)\b|ஒரே\s*படிப்பா|வித்தியாசம்|வேறுபாடு|அதிக\s*scope|எது\s*(?:சிறந்தது|நல்லது)/i.test(normalized))
+    ) {
+      return false;
+    }
+    if (
+      (rule.id === "FIRST_GRADUATE" || rule.id === "AICTE_TFW_AND_PMSS" || rule.id === "TOTAL_AFFORDABILITY_CHECKLIST") &&
+      (hasExplicitBudgetInput || hasTrackBNegativeEng)
     ) {
       return false;
     }

@@ -327,21 +327,32 @@ const SENSITIVE_PUBLIC_ENTITY_TOKENS = new Set(["OC", "BC", "BCM", "MBC", "SC", 
 
 export function inferActiveGuidanceTrack(question: string, prior?: ActiveGuidanceTrack): ActiveGuidanceTrack {
   const q = question.toLowerCase();
-  const explicitNoEngineering = /\b(?:without\s+engineering|engineering\s+illama)\b/i.test(q);
+  const explicitNoEngineering =
+    /\b(?:without\s+(?:engineering|tnea)|engineering\s+illama|non[- ]engineering|b\.?\s*sc\.?\s+agri|allied\s+health|paramedical|tndalu|tngasa|tnpoly|skilltraining|\biti\b|5[- ]?year\s+law|ll\.?\s*b)\b|பொறியியல்\s*(?:இல்லாமல்|வேண்டாம்)|துணை\s*மருத்துவ|சட்டப்\s*படிப்/i.test(
+      q
+    );
   const namedEngineeringBranch = detectM9EducationalBranchCodes(question).length > 0;
   if (
-    /\b(?:tnea|cut[- ]?off|allotment|counselling|counseling|college\s+code|choice\s+order)\b|கட்-?ஆஃப்|ஒதுக்கீடு|கலந்தாய்வு/i.test(q) ||
+    (/\b(?:tnea|cut[- ]?off|allotment|counselling|counseling|college\s+code|choice\s+order)\b|கட்-?ஆஃப்|ஒதுக்கீடு|கலந்தாய்வு/i.test(q) &&
+      !explicitNoEngineering) ||
     namedEngineeringBranch ||
-    (/\bengineering\b/i.test(q) && !explicitNoEngineering)
+    (/\bengineering\b|பொறியியல்/i.test(q) && !explicitNoEngineering)
   ) return "tnea";
-  if (/\b(?:12th|class\s*12|hsc|bio[- ]?maths?|commerce|arts|after\s+school|what\s+can\s+i\s+study|what\s+should\s+i\s+study|engineering\s+illama|without\s+engineering|other\s+options)\b|12(?:ம்|ஆம்)?\s*வகுப்பு|வணிகவியல்|என்ன\s*படிக்கலாம்/i.test(q)) return "tn_awareness";
+  if (
+    /\b(?:12th|class\s*12|hsc|bio[- ]?maths?|commerce|arts|after\s+school|what\s+can\s+i\s+study|what\s+should\s+i\s+study|engineering\s+illama|without\s+engineering|other\s+options|polytechnic|diploma|\biti\b|allied\s+health|paramedical|tndalu|tngasa|tnau|tnmedicalselection|law|ca\/cma\/cs)\b|12(?:ம்|ஆம்)?\s*வகுப்பு|வணிகவியல்|என்ன\s*படிக்கலாம்|துணை\s*மருத்துவ|வேளாண்மை|பாலிடெக்னிக்|சட்டம்/i.test(
+      q
+    )
+  ) return "tn_awareness";
   return prior ?? "tnea";
 }
 
 export function inferLearnerStage(question: string, activeTrack: ActiveGuidanceTrack): LearnerStage {
   const q = question.toLowerCase();
-  if (/\b(?:where\s+(?:do|should)\s+i\s+start|don.t\s+know\s+where|what\s+can\s+i\s+study|what\s+should\s+i\s+study|not\s+sure\s+what\s+to\s+study|what\s+are\s+my\s+options|what\s+options\s+are\s+there|enna\s+padikkalam|enna\s+padikkanum|enna\s+(?:good\s+)?options?\s+irukku|where\s+should\s+i\s+begin)\b|எங்கிருந்து\s*தொடங்க|என்ன\s*படிக்கலாம்|என்ன\s*படிக்கணும்|என்ன\s*வாய்ப்புகள்/i.test(q)) return "zero_knowledge";
-  if (activeTrack === "tnea" && /\b(?:cut[- ]?off|rank|allotment|choice\s+order|counselling|counseling|college\s+code|historical\s+records?)\b|கட்-?ஆஃப்|தரவரிசை|ஒதுக்கீடு|கலந்தாய்வு/i.test(q)) return "deciding";
+  if (/\b(?:where\s+(?:do|should)\s+i\s+start|don.t\s+know\s+(?:where|anything)|what\s+can\s+i\s+study|what\s+should\s+i\s+study|not\s+sure\s+what\s+to\s+study|what\s+are\s+my\s+options|what\s+options\s+are\s+there|without\s+(?:any\s+)?marks|no\s+marks|enna\s+padikkalam|enna\s+padikkanum|enna\s+(?:good\s+)?options?\s+irukku|where\s+should\s+i\s+begin)\b|எங்கிருந்து\s*(?:தொடங்க|ஆரம்பிக்க)|ஒன்றும்\s*தெரியாது|மதிப்பெண்(?:ணும்)?\s*(?:இல்லாமல்|இல்லாம)|என்ன\s*படிக்கலாம்|என்ன\s*படிக்கணும்|என்ன\s*(?:பாதைகள்|வாய்ப்புகள்)/i.test(q)) return "zero_knowledge";
+  if (
+    /\b(?:cut[- ]?off|rank|allotment|choice\s+order|shortlist|choice\s+planner|counselling|counseling|college\s+code|historical\s+records?|budget|tuition|compare.*before\s+applying|4[- ]year\s+cost)\b|கட்-?ஆஃப்|தரவரிசை|ஒதுக்கீடு|கலந்தாய்வு|விருப்பப்?\s*பட்டியல்/i.test(q) &&
+    (activeTrack === "tnea" || /\b(?:shortlist|budget|tuition|before\s+applying|checklist)\b|சரிபார்க்க\s*வேண்டிய/i.test(q))
+  ) return "deciding";
   return "exploring";
 }
 
@@ -1021,7 +1032,7 @@ export function createGeminiAdaptiveInterpreter(options: {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       const sys = [
         "You are a bounded Tamil Nadu student-guidance request interpreter. Return ONLY one JSON object matching the complete StudentRequestInterpretation schema; include every required field and use only its declared enum values.",
-        "Set activeTrack to tnea for TNEA admission, college, cutoff, historical, eligibility, or counselling work; set tn_awareness for broad post-Class-12 pathway orientation beyond TNEA. Set learnerStage to zero_knowledge for beginner/open orientation, exploring for learning alternatives, or deciding for a student actively comparing admission choices. Do not force a broad post-12th question into engineering or TNEA.",
+        "Set activeTrack to tnea for TNEA admission, college, cutoff, historical, eligibility, or counselling work; set tn_awareness for broad post-Class-12 or non-engineering pathways (Arts/Science TNGASA, Commerce/Law TNDALU, Polytechnic Diploma/ITI skills, B.Sc. Agriculture TNAU, Medical/Paramedical/Allied Health) beyond TNEA. Set learnerStage to zero_knowledge for beginner/no-marks/open orientation, exploring for comparing subjects/skills/learning fit, or deciding for concrete cutoff/budget/shortlist/verification decisions. Never force a non-engineering question into engineering or TNEA.",
         "Distinguish eligibility rules, counselling choice-list procedures, and historical quota lookups from admission prediction: questions asking whether a Class 12 subject group (such as Biology without Mathematics), school type (government vs aided), nativity/certificate condition, choice-list size/order, Freeze/Accept/Upward rules, or fee reporting meets TNEA rules are OFFICIAL_PROCEDURE_OR_ELIGIBILITY (or LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS if also asking for non-engineering paths), and requests to view or compare options or past cutoffs under a quota or year (e.g., 7.5% government school quota, 2024-2026) are HISTORICAL_ADMISSION_QUERY — NEVER OUT_OF_SCOPE_OR_BLOCKED. Use OUT_OF_SCOPE_OR_BLOCKED only when the student asks to predict or guarantee admission/seat chances, recommend safe/dream/best colleges, or rank institutions.",
         "When a student asks a compound question (such as what subjects/careers a branch covers AND whether a specific college offers it, or asks for multiple dimensions), capture every requested dimension in secondaryIntents and requiredEvidenceTypes (e.g., BRANCH_CAREER_PROFILE + INSTITUTIONAL_PROFILE).",
         "For requestedEntities.branchCodes and publicFilters.branchCodes, output ONLY valid governed 2-letter uppercase TNEA programme codes (e.g., CS, CM, EC, EM, EE, ME, CE, IT, IM, MZ, EI, FD, AG, CH, BT, BY, AE, AO) or plain branch names from the question; NEVER invent underscore/hyphen suffixes like CS_SS or EC_SS, and use MZ (never MH) for Mechatronics.",

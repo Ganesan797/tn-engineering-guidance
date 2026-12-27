@@ -489,11 +489,11 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
   { code: "CE", taLabel: "CE (கட்டுமானப் பொறியியல்)", enLabel: "Civil (CE)", pattern: /\bcivil(?:\s+engineering)?\b|சிவில்|கட்டுமானப்\s*பொறியியல்/i },
   { code: "CE", taLabel: "CE (கட்டுமானப் பொறியியல்)", enLabel: "Civil (CE)", pattern: /\bCE\b/ },
   { code: "IT", taLabel: "IT (தகவல் தொழில்நுட்பம்)", enLabel: "IT", pattern: /\binformation\s+technology\b|தகவல்\s*தொழில்நுட்ப/i },
-  { code: "IT", taLabel: "IT (தகவல் தொழில்நுட்பம்)", enLabel: "IT", pattern: /\bIT\b/ },
+  { code: "IT", taLabel: "IT (தகவல் தொழில்நுட்பம்)", enLabel: "IT", pattern: /\bIT\b(?!\s+(?:software|job|jobs|sector|industry|company|companies|field|career|firm|service|roles?)\b)(?!-?\s*la\s+job)/ },
   { code: "AU", taLabel: "AU (வாகனப் பொறியியல்)", enLabel: "Automobile (AU)", pattern: /\bautomobile(?:\s+engineering)?\b|வாகனப்\s*பொறியியல்/i },
   { code: "BM", taLabel: "BM (உயிர்மருத்துவம்)", enLabel: "Biomedical (BM)", pattern: /\bbiomedical(?:\s+engineering)?\b|உயிர்மருத்துவ|பயோமெடிக்கல்/i },
   { code: "CH", taLabel: "CH (வேதிப் பொறியியல்)", enLabel: "Chemical (CH)", pattern: /\bchemical(?:\s+engineering)?\b|வேதிப்\s*பொறியியல்/i },
-  { code: "AG", taLabel: "AG (வேளாண் பொறியியல்)", enLabel: "Agricultural Engineering (AG)", pattern: /\bagricultur(?:al|e)(?:\s+engineering)?\b|வேளாண்\s*பொறியியல்/i },
+  { code: "AG", taLabel: "AG (வேளாண் பொறியியல்)", enLabel: "Agricultural Engineering (AG)", pattern: /(?<!\bb\.?\s*sc\.?\s*)(?<!\btnau\s+)\bagricultur(?:al|e)\s+engineering\b|\bAG\b|வேளாண்\s*பொறியியல்/i },
   { code: "AO", taLabel: "AO (விண்வெளிப் பொறியியல்)", enLabel: "Aerospace Engineering (AO)", pattern: /\baerospace(?:\s+engineering)?\b/i },
   { code: "AE", taLabel: "AE (வானூர்திப் பொறியியல்)", enLabel: "Aeronautical Engineering (AE)", pattern: /\baeronautical(?:\s+engineering)?\b/i },
   { code: "MT", taLabel: "MT (உலோகவியல் பொறியியல்)", enLabel: "Metallurgical Engineering (MT)", pattern: /\bmetallurg(?:ical|y)(?:\s+engineering)?\b/i },
@@ -545,10 +545,9 @@ export function detectM9EducationalBranchCodes(rawQuestion: string): string[] {
       strippedForBaseRules = strippedForBaseRules.replace(regex, " ");
     }
   }
-  strippedForBaseRules = strippedForBaseRules.replace(
-    /\bcomputer\s+science\s+(?:and|&)\s+(?:engineering\s+(?:and|&)\s+)?(?:business|bussiness)\s+systems\b/gi,
-    " "
-  );
+  strippedForBaseRules = strippedForBaseRules
+    .replace(/\bcomputer\s+science\s+(?:and|&)\s+(?:engineering\s+(?:and|&)\s+)?(?:business|bussiness)\s+systems\b/gi, " ")
+    .replace(/\b(?:maths?|physics|chem(?:istry)?|bio(?:logy)?|commerce)\s*[-–/&]\s*CS\b|\bCS\s+(?:group|stream)\b/gi, " ");
   for (const rule of BRANCH_RULES) {
     if (VALID_BRANCHES.has(rule.code) && firstPositiveMatch(strippedForBaseRules, rule.pattern)) {
       found.add(rule.code);
@@ -772,9 +771,16 @@ export function detectM9Stage3Handoff(
     ? clarificationOnly ? null : educationalOnly ? extractBranch(question, preferences, isRawSubjectMarksQuery, explicitCollegeCodes) : effectiveFilters?.branch ?? null
     : extractBranch(question, preferences, isRawSubjectMarksQuery, explicitCollegeCodes);
 
+  const noMarksPhrase =
+    /\b(?:without|no|don't\s+have)\s+(?:any\s+)?marks?\b|(?:எந்த|ஒன்றும்)\s*மதிப்பெண்ணும்\s*(?:இல்லாமல்|இல்லாம|இல்லை)|மதிப்பெண்(?:ணும்)?\s*(?:இல்லாமல்|இல்லாம|தெரியாது)/i.test(
+      question
+    );
+  const questionWithoutNegatedMarks = noMarksPhrase
+    ? question.replace(/(?:எந்த|ஒன்றும்)?\s*மதிப்பெண்(?:ணும்)?\s*(?:இல்லாமல்|இல்லாம|இல்லை|தெரியாது)|\b(?:without|no|don't\s+have)\s+(?:any\s+)?marks?\b/gi, " ")
+    : question;
   const hasHistoricalRetrievalTerm =
     /\b(?:cut[\s-]?off|historical|allotment|round\s*[123]|r[123]|202[4-7]|marks?)\b|கட்[\s-]?ஆஃப்|கட்\s*ஆப்|வரலாற்று|முந்தைய\s*(?:ஆண்டு\s*)?(?:ஒதுக்கீட்|தரவு|சேர்க்கை)|ஒதுக்கீட்டுத்?\s*(?:தரவு|பதிவு|மதிப்பெண்)|சுற்று/i.test(
-      question
+      questionWithoutNegatedMarks
     );
   const isPolicyOrSchemeExplanationOnly =
     cutoff === null &&
@@ -793,7 +799,8 @@ export function detectM9Stage3Handoff(
     !isRawSubjectMarksQuery &&
     effectiveRequest?.intent !== "DIRECTORY_SEARCH" &&
     (/\b(?:worried|scared|afraid|anxious|low|nervous|how\s+(?:do|can|should)\s+i\s+compare|what\s+does|why\s+is|meaning|explain)\b|பயம்|பயமாக|கவலை|குறைவாக|எப்படி\s*ஒப்பி|என்ன\s*அர்த்தம்/i.test(question) ||
-      isPolicyOrSchemeExplanationOnly);
+      isPolicyOrSchemeExplanationOnly ||
+      noMarksPhrase);
   const isCutoffOrCommunityQuery =
     !isCutoffConceptOrWorryOnly &&
     (effectiveRequest?.intent === "HISTORICAL_COMPARISON" ||
@@ -802,7 +809,7 @@ export function detectM9Stage3Handoff(
       /\bcut[\s-]?off\b|கட்\s*ஆஃப்|கட்-?ஆஃப்|கட் ஆப்|cutoff\s*(?:enna|evlo|evalo|how\s+much)/i.test(question) ||
       /வரலாற்று\s*(?:தரவு|ஒதுக்கீட்)|முந்தைய\s*(?:ஆண்டு\s*)?(?:ஒதுக்கீட்(?:டு|டை|ட)?|ஒதுக்கீடு|தரவு|சேர்க்கை)|ஒதுக்கீட்டுத்?\s*(?:தரவு|பதிவு|விவரம்)/i.test(question) ||
       (community !== null &&
-        (/\b(?:cutoff|cut-off|marks?|compare|eligible|list|colleges?)\b|கட்-?ஆஃப்|மதிப்பெண்|கல்லூரி|ஒப்பிடு/i.test(question) ||
+        (/\b(?:cutoff|cut-off|marks?|compare|eligible|list|colleges?)\b|கட்-?ஆஃப்|மதிப்பெண்|கல்லூரி|ஒப்பிடு/i.test(questionWithoutNegatedMarks) ||
           question.trim().length <= 24)));
 
   const isCollegeFilterQuery =

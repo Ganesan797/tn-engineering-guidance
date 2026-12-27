@@ -3,8 +3,8 @@ import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 
 // Coarse labels only: no raw personal statements or identifiers are retained.
 const concepts = {
-  interests: [["mathematics", /math|கணித/i], ["physics", /physics|இயற்பியல்/i], ["computing", /coding|computer|programming|கணினி|நிரலாக்க/i], ["design", /design|drawing|வரை|வடிவமை/i], ["machines", /machine|இயந்திர/i], ["electronics", /electronic|circuit|மின்னணு/i], ["chemistry", /chemistry|வேதியியல்/i], ["biology", /biology|உயிரியல்/i], ["building and repair", /building|repair|பழுது/i]],
-  strengths: [["problem solving", /problem.solv|சிக்கல்.*தீர/i], ["hands-on learning", /hands.on|practical learning|செய்முறை/i], ["reading", /reading|படிப்பது|வாசி/i]],
+  interests: [["mathematics", /math|கணித/i], ["physics", /physics|இயற்பியல்/i], ["computing", /coding|computer|programming|கணினி|நிரலாக்க/i], ["design", /design|drawing|வரை|வடிவமை/i], ["machines", /machine|robotics|இயந்திர|கருவிகள்/i], ["electronics", /electronic|circuit|மின்னணு/i], ["chemistry", /chemistry|வேதியியல்/i], ["biology", /biology|உயிரியல்/i], ["building and repair", /building|repair|பழுது/i], ["practical / field work", /\b(?:outdoor|field\s*work|site\s*work|hands-on|workshop|trade\s*skills)\b|செய்முறை|களப்?\s*பணி/i], ["healthcare / helping people", /\b(?:medical|healthcare|patient|paramedical|allied\s*health|nursing)\b|மருத்துவ|துணை\s*மருத்துவ/i], ["commerce / finance / law", /\b(?:commerce|account(?:s|ing)|finance|law|llb)\b|வணிகவியல்|சட்டம்/i]],
+  strengths: [["problem solving", /problem.solv|சிக்கல்.*தீர/i], ["hands-on learning", /hands.on|practical learning|செய்முறை|பிரித்துப்\s*பார்ப்ப/i], ["reading", /reading|படிப்பது|வாசி/i], ["laboratory work", /\b(?:labs?|laboratory|materials?)\b|ஆய்வக/i]],
   concerns: [["beginner in coding", /new to coding|no coding|coding beginner|coding தெரியாது|நிரலாக்கம் தெரியாது/i], ["uncertain interests", /not sure|confused|தெரியவில்லை|குழப்ப/i]],
   location: [["Chennai", /\b(?:chennai|madras)\b|சென்னை/i], ["Coimbatore", /\b(?:coimbatore|kovai)\b|கோவை|கோயம்புத்தூர(?:்|ில்|ுக்கு|ில)?/i], ["Madurai", /madurai|மதுரை/i], ["Tiruchirappalli", /trichy|tiruch|திருச்சி/i], ["Salem", /salem|சேல(?:ம்|த்தில்|த்திற்கு|த்த)/i], ["Erode", /erode|ஈரோ(?:டு|ட்டில்|ட்ட)/i], ["Vellore", /vellore|வேலூர(?:்|ில்|ுக்கு)?/i], ["Tirunelveli", /\b(?:tirunelveli|nellai)\b|திருநெல்வேலி/i]],
   constraints: [["commute from home", /commut|near home|travel|வீட்டிலிருந்து|பயண/i], ["budget to check", /budget|afford|செலவு|கட்டணம்/i], ["family responsibilities", /family respons|குடும்பப் பொறுப்பு/i], ["government colleges", /\bgovt\.?\s*(?:college|clg)|government\s*college|அரசு(?:ப்|க்)?\s*(?:பொறியியல்\s*)?கல்லூரி/i]],
@@ -37,7 +37,7 @@ export function updateM9Preferences(prior: StudentPreferenceContext, question: s
           !(
             field === "interests" &&
             label === "computing" &&
-            /new to coding|no coding|coding தெரியாது|நிரலாக்கம் தெரியாது|\b(?:not\s+(?:sitting\s+in\s+front\s+of|interested\s+in|liking?|wanting?)\s+(?:a\s+)?(?:computer|coding|programming)|don't\s+like\s+(?:coding|computer|programming)|avoid\s+(?:coding|computer)|coding\s+(?:pidikkadhu|vendam|vendaam))\b|(?:கணினி|கோடிங்|நிரலாக்கம்)\s*(?:பிடிக்காது|வேண்டாம்)/i.test(
+            /new to coding|no coding|coding தெரியாது|நிரலாக்கம் தெரியாது|\b(?:not\s+(?:sitting\s+in\s+front\s+of|interested\s+in|liking?|wanting?)\s+(?:a\s+)?(?:computer|coding|programming|software|it\b)|don't\s+(?:like|want)\s+(?:coding|computer|programming|software|it\s+job)|avoid\s+(?:coding|computer)|(?:coding|software|it)\s+(?:job\s+)?(?:pidikkadhu|vendam|vendaam|venam))\b|(?:கணினி|கோடிங்|நிரலாக்கம்)[^.;,!?]{0,28}(?:பிடிக்காது|வேண்டாம்|விரும்பவில்லை)/i.test(
               interestInput
             )
           )

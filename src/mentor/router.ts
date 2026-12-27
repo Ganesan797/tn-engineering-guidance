@@ -488,7 +488,12 @@ export function routeMentorRequest(
     Boolean(request.m9Mode) &&
     /\b(?:compare|versus|vs\.?|difference|differ)\b|ஒப்பி|வித்தியாசம்|வேறுபாடு/i.test(question) &&
     /\b(?:b\.?\s*e\.?|b\.?\s*tech\.?|engineering|direct(?:ly)?\s+(?:through\s+)?tnea)\b|பொறியியல்|இன்ஜினியரிங்/i.test(question);
-  if (/\b(?:diploma|lateral\s+entry)\b|டிப்ளமோ|லேட்டரல்\s*என்ட்ரி/i.test(question) && !isCrossDegreeDiplomaCompare) {
+  const isTrackBDiplomaOrItiCompare =
+    Boolean(request.m9Mode) &&
+    !/\blateral\s+entry\b|லேட்டரல்\s*என்ட்ரி|\bthrough\s+tnea\b|\bin\s+tnea\b/i.test(question) &&
+    (/\b(?:\biti\b|skilltraining|tnpoly|b\.?\s*sc\.?|arts)\b|தொழிற்பயிற்சி|திறன்\s*பயிற்சி/i.test(question) ||
+      /\b(?:compare|versus|vs\.?|start\s+dates?|fees?|admission)\b/i.test(question));
+  if (/\b(?:diploma|lateral\s+entry)\b|டிப்ளமோ|லேட்டரல்\s*என்ட்ரி/i.test(question) && !isCrossDegreeDiplomaCompare && !isTrackBDiplomaOrItiCompare) {
     return {
       route: "DETERMINISTIC",
       canonicalAnswer: ta
