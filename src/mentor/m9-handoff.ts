@@ -17,6 +17,7 @@ import {
   retrieveGovernedHistoricalRecords,
 } from "./governed-admission-retrieval.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
+import { updateM9Preferences } from "./m9-preferences.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import type { CommunityCategory, QuotaStream } from "../m5/types.ts";
 import type {
@@ -478,7 +479,13 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
   { code: "EC", taLabel: "EC (ECE)", enLabel: "EC", pattern: /\bEC\b/ },
   { code: "EI", taLabel: "EI (மின்னணு மற்றும் கருவியியல்)", enLabel: "Electronics and Instrumentation (EI)", pattern: /\b(?:electronics\s+and\s+instrumentation(?:\s+engineering)?)\b|மின்னணு\s*மற்றும்\s*கருவியியல்/i },
   { code: "EI", taLabel: "EI (மின்னணு மற்றும் கருவியியல்)", enLabel: "EI", pattern: /\bEI\b/ },
-  { code: "EE", taLabel: "EE (EEE)", enLabel: "EEE", pattern: /\b(?:EEE|Electrical\s+and\s+Electronics)\b/i },
+  {
+    code: "EE",
+    taLabel: "EE (EEE)",
+    enLabel: "EEE",
+    pattern:
+      /\b(?:EEE|Electrical\s+and\s+Electronics|Electrical\s+(?:Engineering|branch(?:es)?))\b|(?<=,\s*)\bElectrical\b|\bElectrical\b(?=\s*(?:,|\/|\band\b|vs\.?|versus|பிரிவு|\bor\b))|எலக்ட்ரிக்கல்|மின்\s*பொறியியல்/i,
+  },
   { code: "EE", taLabel: "EE (EEE)", enLabel: "EE", pattern: /\bEE\b/ },
   { code: "IC", taLabel: "IC (கருவியியல் மற்றும் கட்டுப்பாட்டுப் பொறியியல்)", enLabel: "Instrumentation and Control", pattern: /\b(?:instrumentation(?:\s+and\s+control)?|control\s+and\s+instrumentation)\b|கருவியியல்/i },
   { code: "IC", taLabel: "IC (கருவியியல் மற்றும் கட்டுப்பாட்டுப் பொறியியல்)", enLabel: "IC", pattern: /\bIC\b/ },
@@ -501,7 +508,7 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
   { code: "TX", taLabel: "TX (நெசவுத் தொழில்நுட்பம்)", enLabel: "Textile Technology (TX)", pattern: /\btextile(?:\s+technology|\s+engineering)?\b/i },
   { code: "RA", taLabel: "RA (ரோபாட்டிக்ஸ் & ஆட்டோமேஷன்)", enLabel: "Robotics and Automation (RA)", pattern: /\brobotics(?:\s+and\s+automation)?\b/i },
   { code: "BT", taLabel: "BT (உயிரித் தொழில்நுட்பம்)", enLabel: "Biotech (BT)", pattern: /\bbiotechnology\b|உயிரித்\s*தொழில்நுட்ப/i },
-  { code: "FD", taLabel: "FD (உணவுத் தொழில்நுட்பம்)", enLabel: "Food Tech (FD)", pattern: /\bfood\s+technology\b|உணவுத்\s*தொழில்நுட்ப/i },
+  { code: "FD", taLabel: "FD (உணவுத் தொழில்நுட்பம்)", enLabel: "Food Tech (FD)", pattern: /\bfood\s+tech(?:nology)?\b|உணவுத்\s*தொழில்நுட்ப/i },
 ];
 
 const UNIQUE_GOVERNED_EDUCATIONAL_NAMES = (() => {
@@ -1632,15 +1639,28 @@ const OFFERINGS_BY_COLLEGE = (() => {
 })();
 
 const INTEREST_TO_BRANCHES: Record<string, readonly string[]> = {
-  mathematics: ["CS", "EC", "ME"],
-  physics: ["EC", "EE", "ME"],
-  computing: ["CS", "AD"],
-  electronics: ["EC", "EE", "IC"],
-  machines: ["ME", "AU"],
-  design: ["CE", "ME", "AU"],
-  chemistry: ["CH", "FD", "BT"],
   biology: ["BM", "BT", "FD"],
+  "healthcare / helping people": ["BM", "BT", "IC"],
+  chemistry: ["CH", "FD", "BT"],
+  electronics: ["EC", "EE", "IC"],
+  computing: ["CS", "AD"],
+  design: ["CE", "ME", "AU"],
+  machines: ["ME", "AU"],
+  physics: ["EC", "EE", "ME"],
+  mathematics: ["CS", "EC", "ME"],
 };
+
+const APPLIED_DOMAIN_INTEREST_PRIORITY = [
+  "biology",
+  "healthcare / helping people",
+  "chemistry",
+  "electronics",
+  "computing",
+  "design",
+  "machines",
+  "physics",
+  "mathematics",
+] as const;
 
 export function buildM9DirectoryGrounding(input: {
   signal: M9Stage3HandoffSignal;
@@ -1751,9 +1771,23 @@ export function buildM9DirectoryGrounding(input: {
     if (branchCodesToInclude.size >= 3) break;
     if (RELEASED_BRANCH_MAP.has(code)) branchCodesToInclude.add(code);
   }
-  if (branchCodesToInclude.size === 0 && preferences?.interests) {
-    for (const part of preferences.interests.split(",")) {
-      const key = part.trim().toLowerCase();
+  if (branchCodesToInclude.size === 0) {
+    const turnInterestsRaw = updateM9Preferences({}, question).interests ?? "";
+    const mergedInterestKeys = [
+      ...turnInterestsRaw.split(",").map((p) => p.trim().toLowerCase()).filter(Boolean),
+      ...(preferences?.interests ?? "").split(",").map((p) => p.trim().toLowerCase()).filter(Boolean),
+    ];
+    const uniqueKeys = [...new Set(mergedInterestKeys)].sort((a, b) => {
+      const ia = APPLIED_DOMAIN_INTEREST_PRIORITY.indexOf(a as (typeof APPLIED_DOMAIN_INTEREST_PRIORITY)[number]);
+      const ib = APPLIED_DOMAIN_INTEREST_PRIORITY.indexOf(b as (typeof APPLIED_DOMAIN_INTEREST_PRIORITY)[number]);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+    const hasSpecificAppliedDomain = uniqueKeys.some((k) => k !== "mathematics" && k !== "physics" && Boolean(INTEREST_TO_BRANCHES[k]));
+    const mathsAsPrerequisiteOnly =
+      hasSpecificAppliedDomain &&
+      /(?:கணிதமும்\s*(?:படித்த|எடுத்த|உண்டு)|\b(?:also\s+(?:studied|took|have)|studied|took|with)\s+maths?\b)/i.test(question);
+    for (const key of uniqueKeys) {
+      if (mathsAsPrerequisiteOnly && key === "mathematics") continue;
       for (const code of INTEREST_TO_BRANCHES[key] ?? []) {
         if (branchCodesToInclude.size < 3) branchCodesToInclude.add(code);
       }

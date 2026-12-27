@@ -3061,6 +3061,20 @@ async function explainWithMentorCore(
     contribution: "NOT_NEEDED_DETERMINISTIC_OR_REVIEWED",
     bypassReason: null,
   };
+  const stripTneaFromAwarenessPresentation = (
+    pres: MentorStructuredPresentation
+  ): MentorStructuredPresentation => {
+    if (pres.kind !== "awareness_cards") return pres;
+    return {
+      ...pres,
+      sources: (pres.sources ?? []).filter(
+        (src) => !String(src.url ?? "").toLowerCase().includes("tneaonline.org")
+      ),
+      cards: pres.cards.filter(
+        (card) => card.id !== "tnea" && !/tneaonline\.org|engineering/i.test(`${card.officialUrl ?? ""} ${card.title}`)
+      ),
+    };
+  };
   let interpResolvedDirectReply: string | null = null;
   let interpPresentation: MentorStructuredPresentation | undefined;
   let interpResolvedAsClarification = false;
@@ -3183,14 +3197,24 @@ async function explainWithMentorCore(
           (activeEligibilityCtx === "BIO_NO_MATH" || activeEligibilityCtx === "COMMERCE_ARTS") &&
           !explicitSwitchToEngineering
         );
+        const explicitEngineeringBranchFocus =
+          !lockedToNonEngineeringTrack &&
+          (activeEligibilityCtx === "MATHS_SCIENCE" ||
+            /\b(?:which\s+engineering\s+branch|engineering\s+(?:branch(?:es)?|course(?:s)?|speciali[sz]ations?))\b|பொறியியல்\s*(?:பிரிவு|பாடப்பிரிவு)/i.test(
+              rawQuestionForScope
+            )) &&
+          !/\b(?:mbbs|bds|neet|paramedical|allied\s+health|nursing|b\.?\s*pharm|agriculture|horticulture|law|llb|tngasa|tndalu|tnpoly|tnau|tnmedical|polytechnic|diploma|iti)\b|துணை\s*மருத்துவ|வேளாண்|சட்டம்|பாலிடெக்னிக்|டிப்ளமோ|ஐடிஐ/i.test(
+            rawQuestionForScope
+          );
         const hasExplicitTrackBStreamCue =
+          !explicitEngineeringBranchFocus &&
           /\b(?:10th|12th|class\s*(?:10|12)|after\s+school|without\s+(?:engineering|maths?)|non[- ]engineering|agriculture|horticulture|law|llb|medical|neet|paramedical|allied|polytechnic|diploma|iti|skill|arts|commerce|tngasa|tndalu|tnpoly|tnau|tnmedical|dote|b\.?\s*pharm|nursing|life\s+sciences?)\b|10[\s-]*(?:ம்|ஆம்)\s*வகுப்பு|12[\s-]*(?:ம்|ஆம்)\s*வகுப்பு|வேளாண்|தோட்டக்கலை|சட்டம்|மருத்துவ|பாலிடெக்னிக்|டிப்ளமோ|ஐடிஐ|திறன்|கலை|வணிகவியல்|துணை\s*மருத்துவ|கணிதம்\s*(?:இல்லை|இல்லாமல்)/i.test(
             rawQuestionForScope
           );
         const isPhysicsOrBranchInterestWithinTnea =
           !lockedToNonEngineeringTrack &&
           !hasExplicitTrackBStreamCue &&
-          (/\b(?:physics|chemistry|maths|mathematics|computer|branch|engineering|mech|eee|ece|civil)\b|இயற்பியல்|வேதியியல்|கணிதம்|கம்ப்யூட்டர்|பொறியியல்|பிரிவு/i.test(rawQuestionForScope));
+          (/\b(?:physics|chemistry|maths|mathematics|computer|branch|engineering|mech|eee|ece|civil|biology|biomedical|biotech)\b|இயற்பியல்|வேதியியல்|கணிதம்|கம்ப்யூட்டர்|பொறியியல்|பிரிவு|உயிரியல்/i.test(rawQuestionForScope));
         interpTrackBCrossStream =
           lockedToNonEngineeringTrack ||
           hasExplicitTrackBStreamCue ||
@@ -3405,6 +3429,7 @@ async function explainWithMentorCore(
             ...temporaryConversation,
             preferences: {},
             m9Search: {
+              ...(activeEligibilityCtx ? { subjectEligibilityContext: activeEligibilityCtx } : {}),
               district: undefined,
               districts: undefined,
               branch: undefined,
@@ -3485,7 +3510,7 @@ async function explainWithMentorCore(
         } else if (bioNoMathOrientation) {
           interpSelectedTools.push("bio_no_math_eligibility_orientation");
           interpResolvedDirectReply = bioNoMathOrientation.reply;
-          interpPresentation = bioNoMathOrientation.presentation;
+          interpPresentation = stripTneaFromAwarenessPresentation(bioNoMathOrientation.presentation);
           activeAnswerPolicy = "REVIEWED_EDUCATIONAL";
           interpStatusOverride = "REVIEWED_EDUCATIONAL";
           interpExplanationSourceOverride = "REVIEWED_EDUCATIONAL";
@@ -3495,6 +3520,7 @@ async function explainWithMentorCore(
             ...temporaryConversation,
             m9Search: {
               ...temporaryConversation.m9Search,
+              subjectEligibilityContext: activeEligibilityCtx ?? "BIO_NO_MATH",
               activeTrack: bioNoMathOrientation.activeTrack,
               comparisonContext: undefined,
               historicalContext: undefined,
@@ -4275,7 +4301,14 @@ async function explainWithMentorCore(
             });
             if (interpretedOrientation) {
               interpSelectedTools.push("tn_pathway_orientation");
-              interpPresentation = interpretedOrientation.presentation;
+              const isBioOrNonEngOrientation =
+                lockedToNonEngineeringTrack ||
+                isBiologyWithoutMathsQuestion(minimizedQuestion) ||
+                activeEligibilityCtx === "BIO_NO_MATH" ||
+                activeEligibilityCtx === "COMMERCE_ARTS";
+              interpPresentation = isBioOrNonEngOrientation
+                ? stripTneaFromAwarenessPresentation(interpretedOrientation.presentation)
+                : interpretedOrientation.presentation;
               interpResolvedDirectReply = interpretedOrientation.reply;
               activeAnswerPolicy = "REVIEWED_EDUCATIONAL";
               interpStatusOverride = "REVIEWED_EDUCATIONAL";
@@ -4360,13 +4393,9 @@ async function explainWithMentorCore(
                 retrieved_knowledge: mergedKnowledge,
               };
               if (!interpPresentation && (lockedToNonEngineeringTrack || hasExplicitTrackBStreamCue)) {
-                const filteredPres = lockedToNonEngineeringTrack && trackBGrounding.presentation.kind === "awareness_cards"
-                  ? {
-                      ...trackBGrounding.presentation,
-                      cards: trackBGrounding.presentation.cards.filter((c) => !/tneaonline\.org|engineering/i.test(`${c.officialUrl ?? ""} ${c.title}`)),
-                    }
+                interpPresentation = lockedToNonEngineeringTrack
+                  ? stripTneaFromAwarenessPresentation(trackBGrounding.presentation)
                   : trackBGrounding.presentation;
-                interpPresentation = filteredPres;
               }
             } else if (
               m9Handoff?.cutoff !== null &&
@@ -4472,7 +4501,7 @@ async function explainWithMentorCore(
     if (bioFallback) {
       interpSelectedTools.push("bio_no_math_eligibility_orientation", "deterministic_interpreter_fallback");
       interpResolvedDirectReply = bioFallback.reply;
-      interpPresentation = bioFallback.presentation;
+      interpPresentation = stripTneaFromAwarenessPresentation(bioFallback.presentation);
       interpStatusOverride = "REVIEWED_EDUCATIONAL";
       activeAnswerPolicy = "REVIEWED_EDUCATIONAL";
       interpExplanationSourceOverride = "REVIEWED_EDUCATIONAL";
@@ -5022,6 +5051,11 @@ async function explainWithMentorCore(
       }).filter((action) =>
         ((temporaryConversation.m9Search?.activeTrack !== "tn_awareness" && !interpTrackBCrossStream && !interpSuppressStaleSearch) ||
           (action.actionKind !== "REQUEST_FILTER_VIEW" && action.actionKind !== "OPEN_SHORTLIST" && action.actionKind !== "OPEN_COLLEGE")) &&
+        (!((temporaryConversation.m9Search?.subjectEligibilityContext === "BIO_NO_MATH" ||
+            temporaryConversation.m9Search?.subjectEligibilityContext === "COMMERCE_ARTS" ||
+            isBiologyWithoutMathsQuestion(rawQuestionForScope)) &&
+            temporaryConversation.m9Search?.activeTrack === "tn_awareness") ||
+          !`${action.displayLabel} ${Object.values(action.payload).join(" ")}`.toLowerCase().includes("tneaonline.org")) &&
         ((!isEducationalTradeoffQuestion && !isTrueFallback && responseStatus !== "CLARIFICATION_REQUIRED") ||
           action.actionKind !== "REQUEST_FILTER_VIEW")
       ),

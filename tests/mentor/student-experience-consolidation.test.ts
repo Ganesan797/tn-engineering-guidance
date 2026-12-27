@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { explainWithMentorAsync } from "../../src/mentor/index.ts";
+import {
+  buildLlmContextPayload,
+  explainWithMentorAsync,
+  resolveBoundedContext,
+} from "../../src/mentor/index.ts";
 import { MentorSessionStore } from "../../src/mentor/session-store.ts";
 import {
   extractExplicitInstitutionTypes,
@@ -14,6 +18,9 @@ import {
   validateSafetyAndPrivacyInvariants,
   UnsafeModelOutputError,
 } from "../../src/mentor/output-validator.ts";
+import { buildCollegeBranchComparison } from "../../src/mentor/college-branch-comparison.ts";
+import { buildM9DirectoryGrounding } from "../../src/mentor/m9-handoff.ts";
+import { isBiologyWithoutMathsQuestion } from "../../src/mentor/tn-awareness-guidance.ts";
 import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
 import type { LlmContextPayload } from "../../src/mentor/types.ts";
 
@@ -514,4 +521,239 @@ test("Closure Contract 3 — Background overviews do not pollute single-interest
   );
   assert.doesNotMatch(commT2.reply, /tneaonline\.org/i);
   assert.match(commT2.reply, /admissionportal\.tngasa\.in|tndalu\.ac\.in/i);
+});
+
+test("Final Closure Contract 1 — Output validator handles comma-listed unavailability and Tamil advisories without exempting mixed positive claims", () => {
+  const ctx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["2005~ME", "2007~ME"],
+    year: 2025,
+    round: "ROUND_1",
+    quota: "GENERAL_ACADEMIC",
+    community: "BC",
+    language: "en",
+  });
+  const payload = buildLlmContextPayload(ctx, "EXPLAIN_SELECTED_RESULT", "Compare GCT Coimbatore and CIT Coimbatore Mechanical");
+
+  // Legitimate comma-list unavailability and English/Tamil advisory sentences MUST PASS
+  const validOutputs = [
+    "For GCT (2005) and CIT (2007), primary NIRF placement cohorts, verified fee circulars, and campus life details are unavailable in current governed data.",
+    "Tuition fees, hostel availability, mess charges, and lab facilities should be checked directly on each college's official portal.",
+    "Tamil Pudhalvan, First Graduate (FG), and tuition, hostel, and mess charges should be verified on official portals.",
+    "இரு கல்லூரிகளின் கட்டணம், விடுதி மற்றும் உணவுச் செலவுகளை கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் சரிபார்க்கவும்.",
+    "இரண்டு கல்லூரிகளின் வேலைவாய்ப்பு மற்றும் கட்டணத் தரவுகள் தற்போதைய ஆளுகை செய்யப்பட்ட தரவில் கிடைக்கவில்லை.",
+  ];
+  for (const text of validOutputs) {
+    assert.ok(validateLlmReply(text, payload).length > 0, `Expected validator PASS for: ${text}`);
+  }
+
+  // Mixed positive assertions or Tamil qualitative fee claims with trailing advisory MUST STILL REJECT
+  const invalidOutputs = [
+    "For GCT (2005), primary NIRF rank is #14, verified fee circulars, and hostel details are unavailable.",
+    "GCT (2005) and CIT (2007) both offer good placements and lower tuition fees, though hostel details should be verified.",
+    "GCT (2005) கட்டணம் குறைவு, கல்லூரியின் அதிகாரப்பூர்வ இணையதளத்தில் சரிபார்க்கவும்.",
+    "CIT (2007) hostel fee is ₹95000, and placement circulars are unavailable.",
+    "GCT (2005) has NAAC A++ grade, while fee details are unavailable.",
+  ];
+  for (const text of invalidOutputs) {
+    assert.throws(
+      () => validateLlmReply(text, payload),
+      UnsafeModelOutputError,
+      `Expected validator REJECT for: ${text}`
+    );
+  }
+});
+
+test("Final Closure Contract 2 — Relevance, alias normalization (F02), institutional compare (F05), Biology-no-Maths (Q17), and Bio+Maths TNEA (U07)", async () => {
+  // 1. F02 Tamil 3-branch comparison resolves CE, EE, MT
+  const f02Cmp = buildCollegeBranchComparison({
+    question: "இதில் Civil, Electrical, Metallurgy பிரிவுகளை என்ன கற்போம் என்று ஒப்பிட்டுச் சொல்லுங்கள்.",
+    language: "ta",
+  });
+  assert.equal(f02Cmp.handled, true);
+  assert.equal(f02Cmp.clarificationRequired, undefined);
+  assert.match(f02Cmp.reply, /\bCE\b/);
+  assert.match(f02Cmp.reply, /\bEE\b/);
+  assert.match(f02Cmp.reply, /\bMT\b/);
+
+  // 2. F05 multi-attribute institutional comparison with 'historical context' must NOT hijack into cutoff clarification
+  const f05Cmp = buildCollegeBranchComparison({
+    question: "Compare GCE Salem vs ACGCET Karaikudi on fees, hostels, accreditation, and verified historical context.",
+    language: "en",
+  });
+  assert.equal(f05Cmp.handled, true);
+  assert.notEqual(f05Cmp.clarificationRequired, true);
+  assert.equal(f05Cmp.presentation?.kind, "comparison_factors");
+  assert.match(f05Cmp.reply, /GCE Salem|Government College of Engineering.*Salem/i);
+  assert.match(f05Cmp.reply, /ACGCET|Alagappa Chettiar/i);
+
+  // Numerical cutoff comparison without branch MUST still require branch clarification (F02 rule)
+  const numericNoBranchCmp = buildCollegeBranchComparison({
+    question: "Compare GCE Salem vs ACGCET Karaikudi 2025 Round 1 BC cutoffs.",
+    language: "en",
+  });
+  assert.equal(numericNoBranchCmp.clarificationRequired, true);
+
+  // 3. Q17 Biology without Maths Tamil-English mixed phrasing excludes tneaonline.org & tnea card
+  assert.equal(isBiologyWithoutMathsQuestion("நான் Biology படிச்சிருக்கேன், Maths இல்லை. என்ன courses available?"), true);
+  const q17Store = new MentorSessionStore();
+  const q17Res = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "closure-q17", language: "ta", question: "நான் Biology படிச்சிருக்கேன், Maths இல்லை. என்ன courses available?" },
+    {
+      env,
+      sessionStore: q17Store,
+      adaptiveInterpreter: makeInterpreter([
+        makePlan({
+          activeTrack: "tn_awareness",
+          learnerStage: "zero_knowledge",
+          primaryIntent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
+          recommendedResponseMode: "REVIEWED_EDUCATIONAL",
+        }),
+      ]),
+    }
+  );
+  assert.doesNotMatch(q17Res.reply, /tneaonline\.org/i);
+  assert.match(q17Res.reply, /tnmedicalselection\.org|tnau\.ucanapply\.com|admissionportal\.tngasa\.in/i);
+  if (q17Res.presentation?.kind === "awareness_cards") {
+    assert.equal(q17Res.presentation.cards.some((c) => c.id === "tnea" || /tneaonline\.org/i.test(c.officialUrl ?? "")), false);
+    assert.equal(q17Res.presentation.sources.some((s) => /tneaonline\.org/i.test(s.url ?? "")), false);
+  }
+  assert.equal(
+    q17Res.suggestedActions.some((a) => a.actionKind === "REQUEST_FILTER_VIEW" || a.actionKind === "OPEN_SHORTLIST"),
+    false
+  );
+
+  // 4. U07 Biology + medical instruments + Maths stays in TNEA with BM/BT/IC grounding and zero awareness_cards
+  const u07Elig = detectSubjectEligibilityContext(
+    "எனக்கு உயிரியலும் மருத்துவக் கருவிகளும் பிடிக்கும்; கணிதமும் படித்திருக்கிறேன். எந்த பொறியியல் பிரிவுகளைப் பார்க்கலாம்?"
+  );
+  assert.equal(u07Elig, "MATHS_SCIENCE");
+  const u07Grounding = buildM9DirectoryGrounding({
+    signal: {
+      cutoff: null,
+      community: null,
+      quota: null,
+      subjectMarks: null,
+      isRawSubjectMarksQuery: false,
+      districts: [],
+      branch: null,
+      type: null,
+      explicitCollegeCodes: [],
+      isCollegeFilterQuery: false,
+      isCutoffOrCommunityQuery: false,
+      hasAmbiguousCollegeMention: false,
+    },
+    question: "எனக்கு உயிரியலும் மருத்துவக் கருவிகளும் பிடிக்கும்; கணிதமும் படித்திருக்கிறேன். எந்த பொறியியல் பிரிவுகளைப் பார்க்கலாம்?",
+    preferences: { interests: "mathematics, machines, biology, healthcare / helping people" },
+    language: "ta",
+  });
+  const overviewCodes = u07Grounding.branchOverviews.map((b) => b.code);
+  assert.ok(overviewCodes.includes("BM"), `Expected BM in branchOverviews, got: ${overviewCodes.join(",")}`);
+  assert.equal(overviewCodes.includes("CS"), false, "Generic mathematics CS overview must not displace Biology domain overviews");
+
+  let capturedU07Payload: LlmContextPayload | null = null;
+  const u07Res = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "closure-u07",
+      language: "ta",
+      question: "எனக்கு உயிரியலும் மருத்துவக் கருவிகளும் பிடிக்கும்; கணிதமும் படித்திருக்கிறேன். எந்த பொறியியல் பிரிவுகளைப் பார்க்கலாம்?",
+    },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: makeInterpreter([
+        makePlan({
+          activeTrack: "tnea",
+          learnerStage: "exploring",
+          primaryIntent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
+          recommendedResponseMode: "GROUNDED_EXPLANATION",
+        }),
+      ]),
+      explanationProvider: {
+        name: "mock",
+        async explain(input) {
+          capturedU07Payload = (input as unknown as { payload?: LlmContextPayload }).payload ?? (input as unknown as LlmContextPayload);
+          return {
+            reply:
+              "உயிரியல், மருத்துவக் கருவிகள் மற்றும் கணிதம் ஆகிய மூன்றையும் இணைக்க Biomedical Engineering (BM), Biotechnology (BT), மற்றும் Instrumentation and Control (IC) பிரிவுகளைப் பார்க்கலாம்.",
+          };
+        },
+      },
+    }
+  );
+  assert.notEqual(u07Res.presentation?.kind, "awareness_cards");
+  assert.equal(u07Res.conversationState?.m9Search?.activeTrack ?? "tnea", "tnea");
+  assert.ok(capturedU07Payload?.branch_overviews?.some((b) => b.code === "BM"));
+
+  // 5. Offline Q06-Q08 replay: comparison follow-ups with unavailable NIRF/fees/hostel prose pass validator and render HTML cleanly
+  const j2Store = new MentorSessionStore();
+  const j2Interp = makeInterpreter([
+    makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      learnerStage: "deciding",
+      requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: [] },
+    }),
+    makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      learnerStage: "deciding",
+      requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: ["ME"] },
+      contextReference: "FOLLOW_UP_MODIFICATION",
+      comparisonContextScope: "ALL_ACTIVE_OPTIONS",
+    }),
+    makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      learnerStage: "deciding",
+      requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: ["ME"] },
+      contextReference: "FOLLOW_UP_MODIFICATION",
+      comparisonContextScope: "ALL_ACTIVE_OPTIONS",
+      requiredEvidenceTypes: ["INSTITUTIONAL_PROFILE"],
+      recommendedResponseMode: "GROUNDED_EXPLANATION",
+    }),
+    makePlan({
+      primaryIntent: "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION",
+      learnerStage: "deciding",
+      requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: [] },
+      contextReference: "FOLLOW_UP_MODIFICATION",
+      requiredEvidenceTypes: ["SCHOLARSHIP_OR_AFFORDABILITY", "INSTITUTIONAL_PROFILE"],
+      recommendedResponseMode: "GROUNDED_EXPLANATION",
+    }),
+  ]);
+  const j2Provider = {
+    name: "mock",
+    async explain(input: { payload?: LlmContextPayload; language?: string }) {
+      const lang = input.payload?.language ?? input.language;
+      if (lang === "ta") {
+        return {
+          reply:
+            "குடும்ப பட்ஜெட் குறைவாக இருந்தால் First Graduate (FG), Tamil Pudhalvan, Pudhumai Penn போன்ற அரசு சலுகைகளுக்கான தகுதியையும், GCT (2005) மற்றும் CIT (2007) ஆகிய இரு கல்லூரிகளின் கட்டணம், விடுதி மற்றும் உணவுச் செலவுகளையும் கல்லூரி இணையதளங்களில் சரிபார்த்து முடிவு எடுக்கலாம்.",
+        };
+      }
+      return {
+        reply:
+          "For GCT (2005) and CIT (2007), primary NIRF placement cohorts, verified fee circulars, and hostel details remain unavailable in current governed records; check their official college portals directly before finalizing your shortlist.",
+      };
+    },
+  };
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "closure-j2", language: "en", question: "Compare GCT Coimbatore vs CIT Coimbatore." },
+    { env, sessionStore: j2Store, adaptiveInterpreter: j2Interp, explanationProvider: j2Provider }
+  );
+  const q06Replay = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "closure-j2", language: "en", question: "Which is more suitable if I am interested in Mechanical Engineering?" },
+    { env, sessionStore: j2Store, adaptiveInterpreter: j2Interp, explanationProvider: j2Provider }
+  );
+  const q07Replay = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "closure-j2", language: "en", question: "Compare their fees, hostel facilities, placements and campus life based on available information." },
+    { env, sessionStore: j2Store, adaptiveInterpreter: j2Interp, explanationProvider: j2Provider }
+  );
+  const q08Replay = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "closure-j2", language: "en", question: "எனக்கு family budget குறைவு. இந்த இரண்டு colleges-ல என்னென்ன விஷயங்கள் compare பண்ணி முடிவு எடுக்கணும்?" },
+    { env, sessionStore: j2Store, adaptiveInterpreter: j2Interp, explanationProvider: j2Provider }
+  );
+  for (const r of [q06Replay, q07Replay, q08Replay]) {
+    assert.notEqual(r.responseStatus, "FALLBACK", `Expected non-fallback response for replay turn: ${r.reply}`);
+  }
+  const html = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "en" }), { m9OwnerAccess: true });
+  assert.ok(html.includes("<!doctype html>") || html.includes("<html"));
 });

@@ -26,7 +26,7 @@ function awarenessPresentation(track: ActiveGuidanceTrack, stream: "engineering"
 export function isBiologyWithoutMathsQuestion(question: string): boolean {
   const q = question.toLowerCase();
   const biology = /\b(?:bio(?:logy)?|bio[- ]?science|pure\s+science)\b|உயிரியல்/i.test(q);
-  return biology && /\b(?:without\s+(?:maths?|mathematics)|no\s+(?:maths?|mathematics)|did(?:n.t| not)\s+(?:study|take)\s+(?:maths?|mathematics)|maths?\s+illa|maths?\s+padikkala)\b|கணிதம்\s*(?:இல்லாமல்|இல்லை|படிக்கவில்லை|எடுக்கவில்லை)|கணிதம்\s*இல்லாம/i.test(q);
+  return biology && /\b(?:without\s+(?:maths?|mathematics)|no\s+(?:maths?|mathematics)|did(?:n.t| not)\s+(?:study|take)\s+(?:maths?|mathematics)|not\s+(?:taken|studied)\s+(?:maths?|mathematics)|maths?\s+illa|maths?\s+illai|maths?\s+illama|maths?\s+padikkala)\b|(?:கணிதம்|maths?|mathematics)\s*(?:இல்லாமல்|இல்லை|இல்லாம|படிக்கவில்லை|படிக்கல|எடுக்கவில்லை)/i.test(q);
 }
 
 /**

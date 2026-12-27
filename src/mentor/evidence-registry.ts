@@ -51,7 +51,7 @@ export const GOVERNED_PORTAL_HOSTS: readonly string[] = [
 export function selectTrackBStreamFromQuestion(question: string): "engineering" | "bio" | "bio_no_math" | "commerce" | "all" {
   const q = question.toLowerCase();
   const hasBio = /\b(?:bio(?:logy)?|medical|neet|paramedical|allied|nursing|agri(?:culture)?|horticulture|vet)\b|உயிரியல்|மருத்துவ|வேளாண்|தோட்டக்கலை/i.test(q);
-  const hasNoMath = /\b(?:without\s+(?:maths?|mathematics)|no\s+(?:maths?|mathematics)|maths?\s+illa|maths?\s+padikkala)\b|கணிதம்\s*(?:இல்லாமல்|இல்லை|படிக்கவில்லை|எடுக்கவில்லை)/i.test(q);
+  const hasNoMath = /\b(?:without\s+(?:maths?|mathematics)|no\s+(?:maths?|mathematics)|did(?:n.t| not)\s+(?:study|take)\s+(?:maths?|mathematics)|not\s+(?:taken|studied)\s+(?:maths?|mathematics)|maths?\s+illa|maths?\s+illai|maths?\s+illama|maths?\s+padikkala)\b|(?:கணிதம்|maths?|mathematics)\s*(?:இல்லாமல்|இல்லை|இல்லாம|படிக்கவில்லை|படிக்கல|எடுக்கவில்லை)/i.test(q);
   if (hasBio && hasNoMath) return "bio_no_math";
   if (hasBio) return "bio";
   if (/\b(?:commerce|arts|law|llb|b\.?com|b\.?a\.?|b\.?c\.?a|b\.?b\.?a|tndalu|tngasa)\b|வணிகவியல்|காமர்ஸ்|கலை|சட்டம்/i.test(q)) return "commerce";

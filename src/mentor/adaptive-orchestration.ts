@@ -943,7 +943,7 @@ export function detectSubjectEligibilityContext(
   const q = question.trim();
   if (
     (/(?:biology|bio|உயிரியல்)/i.test(q) &&
-      /(?:without\s+math|no\s+math|not\s+(?:taken|studied)\s+math|pure\s+science|கணிதம்\s*(?:இல்லை|இல்லாமல்|படிக்கவில்லை|எடுக்கவில்லை)|maths?\s*(?:இல்லை|illa|illai|illama))/i.test(q))
+      /(?:without\s+math|no\s+math|not\s+(?:taken|studied)\s+math|did(?:n.t| not)\s+(?:study|take)\s+math|pure\s+science|(?:கணிதம்|maths?|mathematics)\s*(?:இல்லை|இல்லாமல்|இல்லாம|படிக்கவில்லை|படிக்கல|எடுக்கவில்லை)|maths?\s*(?:இல்லை|illa|illai|illama))/i.test(q))
   ) {
     return "BIO_NO_MATH";
   }

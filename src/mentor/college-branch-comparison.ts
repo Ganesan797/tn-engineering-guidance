@@ -1251,10 +1251,25 @@ export function buildCollegeBranchComparison(input: {
     /(?:which\s+(?:one|is)\s+(?:more\s+)?(?:affordable|cheaper)|more\s+affordable|fee\s+difference|எது\s*(?:குறைந்த\s*செலவு|மலிவு)|கட்டண\s*வேறுபாடு)/i.test(q) &&
     !HISTORICAL_INTENT_RE.test(q) &&
     !COMPARISON_DIMENSION_UPDATE_RE.test(q);
+  const isNumericalHistoricalAsk =
+    /\b(?:cut[- ]?off|allotment|closing|marks?|rank|round\s*[123]|all\s+rounds?|every\s+round|r[123]|202[4-7]|7\.5\s*%?|quota|oc|bc|bcm|mbc|sc|sca|st)\b|கட்-?ஆஃப்|ஒதுக்கீட்|சுற்று|மதிப்பெண்/i.test(
+      q
+    );
+  const isGeneralInstitutionalComparisonWithoutCutoff =
+    !opt1!.branchCode &&
+    !opt2!.branchCode &&
+    Boolean(opt1!.collegeCode && opt2!.collegeCode) &&
+    !isNumericalHistoricalAsk &&
+    !COMPARISON_DIMENSION_UPDATE_RE.test(q) &&
+    (/\b(?:fees?|hostels?|accreditation|naac|nba|nirf|placements?|campus|facilities|labs?|context)\b|கட்டண|விடுதி|அங்கீகார|வேலைவாய்ப்பு/i.test(
+      q
+    ) ||
+      /\bhistorical\s+(?:context|overview|summary|notes?|trend)\b/i.test(q));
   const isHistorical =
-    HISTORICAL_INTENT_RE.test(q) ||
-    COMPARISON_DIMENSION_UPDATE_RE.test(q) ||
-    Boolean(isFollowUpSwap && priorContext?.kind === "C05_HISTORICAL" && !isFeeOnlyFollowUp);
+    !isGeneralInstitutionalComparisonWithoutCutoff &&
+    (HISTORICAL_INTENT_RE.test(q) ||
+      COMPARISON_DIMENSION_UPDATE_RE.test(q) ||
+      Boolean(isFollowUpSwap && priorContext?.kind === "C05_HISTORICAL" && !isFeeOnlyFollowUp));
   const isRegularVsSS =
     sameCollege &&
     differentBranches &&
