@@ -3958,7 +3958,9 @@ function renderMentorPanel(input: MentorPanelInput): string {
   const retryLabel = esc(t("மீண்டும் முயற்சி", "Try again"));
   const guideLabel = esc(t("கலந்தாய்வு வழிகாட்டிக்குச் செல் →", "Go to Counselling Guide →"));
   const youLabel = esc(t("நீங்கள்", "You"));
-  const aiLabel = esc(t("AI உதவி விளக்கம்", "AI-assisted explanation"));
+  const aiLabel = esc(t("AI உதவி விளக்கம்", "AI-assisted grounded explanation"));
+  const aiGovernedLabel = esc(t("AI புரிதல் · சரிபார்க்கப்பட்ட தரவு", "AI-understood, governed-data answer"));
+  const clarificationLabel = esc(t("தெளிவுபடுத்தல் / வரம்பு", "Clarification or limitation"));
   const canonicalLabel = esc(t("சரிபார்க்கப்பட்ட பொது வழிகாட்டல்", "Reviewed guidance (not AI)"));
   const reviewedEducationalLabel = esc(t("சரிபார்க்கப்பட்ட கல்வி விளக்கம் (AI அல்ல)", "Reviewed educational explanation (not AI)"));
   const deterministicLabel = esc(t("அதிகாரப்பூர்வ தரவு வழிகாட்டல் (AI அல்ல)", "Verified directory guidance (not AI)"));
@@ -4051,12 +4053,14 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `var uSpan=document.createElement('span');uSpan.textContent=txt;uDiv.appendChild(uSpan);` +
     `out.appendChild(uDiv);` +
     `var isFb=(d.responseStatus==='FALLBACK'||d.validationResult==='FALLBACK'||Boolean(d.fallbackSource));` +
-    `var isReviewedEdu=(!isFb&&d.explanationSource==='REVIEWED_EDUCATIONAL');` +
-    `var isCanon=(!isFb&&!isReviewedEdu&&(d.responseStatus==='CANONICAL'||d.explanationSource==='CANONICAL'||d.route==='CANONICAL_REVIEWED'));` +
-    `var isDet=(!isFb&&!isCanon&&(d.responseStatus==='DETERMINISTIC'||d.responseStatus==='CLARIFICATION_REQUIRED'||d.explanationSource==='DETERMINISTIC'||d.route==='DETERMINISTIC'||d.provider==='none'));` +
-    `var isExt=(!isFb&&!isCanon&&!isDet&&d.explanationSource==='EXTERNAL_PROVIDER'&&d.provider&&d.provider!=='none');` +
-    `var botCls=isFb?' is-fallback':(isCanon||isReviewedEdu)?' is-reviewed':(isDet||!isExt)?' is-deterministic':'';` +
-    `var badgeTxt=isFb?'${fallbackLabel}':isReviewedEdu?'${reviewedEducationalLabel}':isCanon?'${canonicalLabel}':(isDet||!isExt)?'${deterministicLabel}':'${aiLabel}';` +
+    `var isClarif=(!isFb&&(d.responseStatus==='CLARIFICATION_REQUIRED'||d.responseStatus==='BLOCKED'));` +
+    `var isExt=(!isFb&&!isClarif&&d.explanationSource==='EXTERNAL_PROVIDER'&&d.provider&&d.provider!=='none');` +
+    `var isAiInterp=(!isFb&&!isClarif&&!isExt&&Boolean(d.adaptiveTelemetry&&d.adaptiveTelemetry.interpretation&&d.adaptiveTelemetry.interpretation.invoked));` +
+    `var isReviewedEdu=(!isFb&&!isClarif&&!isExt&&!isAiInterp&&d.explanationSource==='REVIEWED_EDUCATIONAL');` +
+    `var isCanon=(!isFb&&!isClarif&&!isExt&&!isAiInterp&&!isReviewedEdu&&(d.responseStatus==='CANONICAL'||d.explanationSource==='CANONICAL'||d.route==='CANONICAL_REVIEWED'));` +
+    `var isDet=(!isFb&&!isClarif&&!isExt&&!isAiInterp&&!isCanon&&(d.responseStatus==='DETERMINISTIC'||d.explanationSource==='DETERMINISTIC'||d.route==='DETERMINISTIC'||d.provider==='none'));` +
+    `var botCls=isFb?' is-fallback':isClarif?' is-clarification':(isCanon||isReviewedEdu)?' is-reviewed':(isDet||isAiInterp||!isExt)?' is-deterministic':'';` +
+    `var badgeTxt=isFb?'${fallbackLabel}':isClarif?'${clarificationLabel}':isExt?'${aiLabel}':isAiInterp?'${aiGovernedLabel}':isReviewedEdu?'${reviewedEducationalLabel}':isCanon?'${canonicalLabel}':'${deterministicLabel}';` +
     `var bDiv=document.createElement('div');bDiv.className='mentor-msg-bot'+botCls;` +
     `var tag=document.createElement('span');tag.className='mentor-msg-tag';tag.textContent=badgeTxt;bDiv.appendChild(tag);` +
     `if(Array.isArray(d.evidenceCategories)&&d.evidenceCategories.length){var ev=document.createElement('div');ev.className='mentor-evidence-categories';ev.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 7px;';var evLabels={VERIFIED:'${esc(t("உறுதிப்படுத்தப்பட்ட தகவல்", "Verified facts"))}',GENERAL_GUIDANCE:'${esc(t("பொதுவான வழிகாட்டல்; கல்லூரிக்கான உறுதிப்படுத்தப்பட்ட தகவல் அல்ல", "General guidance; not a verified college-specific fact"))}',UNKNOWN:'${esc(t("கல்லூரி சார்ந்த விவரத்தைச் சரிபார்க்கவும்", "College-specific details need verification"))}'};d.evidenceCategories.forEach(function(c){if(!evLabels[c])return;var chip=document.createElement('span');chip.textContent=evLabels[c];chip.style.cssText='font-size:0.69rem;line-height:1.25;padding:3px 7px;border-radius:999px;background:#f1f5f4;color:#38534e;border:1px solid #d6e5e1;';ev.appendChild(chip);});if(ev.childNodes.length)bDiv.appendChild(ev);}` +
@@ -4086,7 +4090,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `else if(a.actionKind==='OPEN_COLLEGE'&&a.canonicalIds&&a.canonicalIds.collegeCode){var ocu=new URLSearchParams({view:'college',college:String(a.canonicalIds.collegeCode),lang:'${lang}',from:'ai'});if(a.canonicalIds.branchId)ocu.set('branch',String(a.canonicalIds.branchId));window.location.href='/colleges?'+ocu.toString();}` +
     `else if(a.actionKind==='VIEW_OTHER_BRANCHES'&&a.canonicalIds&&a.canonicalIds.collegeCode){var vbu=new URLSearchParams({view:'college',college:String(a.canonicalIds.collegeCode),lang:'${lang}',from:'ai'});window.location.href='/colleges?'+vbu.toString()+'#programme-list';}` +
     `else if((a.actionKind==='SHOW_BRANCH_DETAILS'||a.actionKind==='SHOW_HISTORICAL_EVIDENCE')&&a.canonicalIds&&a.canonicalIds.branchId){var sdu=new URLSearchParams({lang:'${lang}',from:'ai'});if(a.canonicalIds.collegeCode){sdu.set('view','detail');sdu.set('college',String(a.canonicalIds.collegeCode));sdu.set('programme',String(a.canonicalIds.branchId));}else{sdu.set('view','branch');sdu.set('branch',String(a.canonicalIds.branchId));}window.location.href='/colleges?'+sdu.toString();}` +
-    `else if(a.actionKind==='OPEN_OFFICIAL_SOURCE'){window.open('https://www.tneaonline.org/','_blank','noopener');}` +
+    `else if(a.actionKind==='OPEN_OFFICIAL_SOURCE'){var targetUrl=(a.payload&&typeof a.payload.url==='string'&&a.payload.url.startsWith('https://'))?a.payload.url:'https://www.tneaonline.org/';window.open(targetUrl,'_blank','noopener');}` +
     `else if(a.actionKind==='SHOW_OFFICIAL_GUIDANCE'){var slug=a.canonicalIds&&a.canonicalIds.guideSlug;if((a.payload&&a.payload.url==='https://www.tneaonline.org/')||slug==='tnea-portal'){window.open('https://www.tneaonline.org/','_blank','noopener');}else if(slug==='counselling-rounds'){window.location.href='/m5-guidance?tab=counselling&lang=${lang}';}else if(slug==='seven-point-five'){window.location.href='/journey/questions?guide=S07&lang=${lang}';}else if(slug==='cutoff-meaning'){window.location.href='/journey/questions?guide=S06&lang=${lang}';}else if(slug==='autonomous-college'){window.location.href='/journey/questions?guide=S08&lang=${lang}';}else{window.location.href='/journey/questions?lang=${lang}';}}` +
     `else if(a.actionKind==='OPEN_SHORTLIST'){window.location.href='?tab=shortlist&lang=${lang}&shortlist=${esc(shortlistIds.join(","))}';}` +
     `else if(a.actionKind==='VIEW_OTHER_COLLEGES_FOR_BRANCH'&&a.canonicalIds&&a.canonicalIds.branchId){var bu=new URLSearchParams({view:'colleges',lang:'${lang}',from:'ai',branch:String(a.canonicalIds.branchId)});window.location.href='/colleges?'+bu.toString();}` +

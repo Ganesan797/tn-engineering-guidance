@@ -596,11 +596,101 @@ function buildComparisonPresentation(
     const site = option.collegeCode ? lookupEvidenceRecord("tnea", option.collegeCode, "official_website") : null;
     return { option, college, site };
   });
+  const hasAnyCollege = entries.some(({ option }) => Boolean(option.collegeCode));
   const record = (code: string | undefined, dimension: string) => code ? lookupEvidenceRecord("tnea", code, dimension) : null;
   const values = (dimension: string) => entries.map(({ option }) => {
     const item = record(option.collegeCode, dimension);
     return { text: item?.value ?? (ta ? "இங்கு உறுதிப்படுத்தப்படவில்லை" : "Not verified here"), status: item?.status ?? "unknown" as const };
   });
+
+  if (!hasAnyCollege) {
+    // T4.2: Branch-only comparisons must NOT render college-attribute rows filled with Unknown.
+    const branchFactors = [
+      {
+        factor: ta ? "முக்கிய பாடங்கள் & கற்றல்" : "Core subjects & learning",
+        values: entries.map(({ option }) => {
+          const code = option.branchCode?.toUpperCase() ?? "";
+          const career = code ? getBranchCareerProfile(code) : undefined;
+          const text = career
+            ? (ta ? career.typicalSubjects.ta : career.typicalSubjects.en)
+            : (ta ? "அதிகாரப்பூர்வ பாடத்திட்டத்தைப் பார்க்கவும்" : "Review official branch curriculum");
+          return { text, status: career ? "verified" as const : "unknown" as const };
+        }),
+      },
+      {
+        factor: ta ? "ஆய்வகம், பணி & மேற்படிப்பு" : "Labs, career & higher-study directions",
+        values: entries.map(({ option }) => {
+          const code = option.branchCode?.toUpperCase() ?? "";
+          const career = code ? getBranchCareerProfile(code) : undefined;
+          const text = career
+            ? (ta
+                ? `${career.careerPathways.ta} · மேற்படிப்பு: ${career.higherStudies.ta}`
+                : `${career.careerPathways.en} · Higher studies: ${career.higherStudies.en}`)
+            : (ta ? "கல்லூரி ஆய்வகங்கள் & துறை வாய்ப்புகளைச் சரிபார்க்கவும்" : "Check department labs and career paths officially");
+          return { text, status: career ? "reported" as const : "unknown" as const };
+        }),
+      },
+    ];
+    return {
+      kind: "comparison_factors",
+      track: "tnea",
+      title: ta ? "பாடப்பிரிவு ஒப்பீடு" : "Branch comparison",
+      summary: ta
+        ? "ஒவ்வொரு பிரிவிலும் என்ன கற்பீர்கள், எந்த வகையான பணி/மேற்படிப்பு திசைகள் உள்ளன என்பதை ஒப்பிடுங்கள்."
+        : "Compare what you study and the broad career/higher-study directions across these branches.",
+      caveat: ta
+        ? "இவை பொதுவான பாடப்பிரிவு வழிகாட்டல் மட்டுமே; தன்னாட்சி (Autonomous) கல்லூரிகளின் பாடத்திட்டம் மாறுபடலாம்."
+        : "These are general branch overviews, not college-specific syllabi; Autonomous colleges frame their own syllabi.",
+      unknowns: [
+        ta
+          ? "கல்லூரி-குறிப்பிட்ட ஆய்வகங்கள், விருப்பப் பாடங்கள் மற்றும் வேலைவாய்ப்புகளை அந்தந்த கல்லூரித் தளத்தில் சரிபார்க்கவும்."
+          : "Verify college-specific labs, electives, and placement reports directly on official college portals.",
+      ],
+      nextStep: ta
+        ? "உங்களுக்குப் பிடித்த பிரிவுக்குரிய கல்லூரிகள் மற்றும் முந்தைய ஒதுக்கீட்டுத் தரவை அடுத்துப் பார்க்கலாம்."
+        : "Next, you can explore colleges and historical observations for the branch that matches your interest.",
+      options: entries.map(({ option }) => ({
+        id: option.branchCode ?? "unknown",
+        label: buildComparisonOptionHeading(option, language, undefined, repository),
+      })),
+      factors: branchFactors,
+      tradeOffs: [
+        ta ? "பாட ஆர்வம், செய்முறை/ஆய்வக விருப்பம் மற்றும் நீண்டகாலக் குறிக்கோளை நீங்களே எடைபோடுங்கள்." : "Weigh subject interest, hands-on vs. theoretical learning style, and long-term goals yourself.",
+        ...additionalTradeOffs,
+      ],
+      sources: [],
+    };
+  }
+
+  const autoHistoricalSummaries = historicalSummaries ?? entries.map(({ option }) => {
+    if (!option.collegeCode || !option.branchCode) {
+      return { text: ta ? "ஆண்டு/சுற்று/பிரிவுடன் தனியாக ஒப்பிடவும்" : "Compare by year, round and category separately", status: "unknown" as const };
+    }
+    const years = repository.getAvailableYears();
+    const latestYear = years[0] ?? 2025;
+    const rows = repository.getObservationsForOffering({
+      collegeCode: option.collegeCode,
+      programmeCode: option.branchCode,
+      years: [latestYear],
+      quota: "GENERAL_ACADEMIC",
+    });
+    if (rows.length === 0) {
+      return { text: ta ? `${latestYear} பொது ஒதுக்கீட்டுப் பதிவு இல்லை` : `No ${latestYear} General Academic record here`, status: "unknown" as const };
+    }
+    const r1 = rows.filter((r) => r.round === "ROUND_1");
+    const sample = (r1.length > 0 ? r1 : rows).slice(0, 3);
+    const summaryText = sample.map((r) => `${r.allottedCategory} ${r.round.replace("ROUND_", "R")}: ${r.derivedMinimumMark.toFixed(2)}`).join(" · ");
+    return { text: `${latestYear} (${summaryText})`, status: "verified" as const };
+  });
+
+  const instProfileValues = (
+    extractor: (code: string) => { text: string; status: MentorEvidenceStatus } | null
+  ) =>
+    entries.map(({ option }) => {
+      if (!option.collegeCode) return { text: ta ? "இங்கு உறுதிப்படுத்தப்படவில்லை" : "Not verified here", status: "unknown" as const };
+      return extractor(option.collegeCode) ?? { text: ta ? "இங்கு உறுதிப்படுத்தப்படவில்லை" : "Not verified here", status: "unknown" as const };
+    });
+
   const factors = [
     { factor: ta ? "மாவட்டம்" : "District", values: values("district") },
     { factor: ta ? "கல்லூரி வகை" : "Institution type", values: values("institution_type") },
@@ -608,12 +698,32 @@ function buildComparisonPresentation(
       const item = option.collegeCode && option.branchCode ? lookupEvidenceRecord("tnea", `${option.collegeCode}~${option.branchCode}`, "offering_status") : null;
       return { text: item?.value ?? (ta ? "சரிபார்க்கவும்" : "Verify listing"), status: item?.status ?? "unknown" as const };
     }) },
-    { factor: ta ? "அதிகாரப்பூர்வ இணையதளம்" : "Official website", values: values("official_website") },
-    { factor: ta ? "தன்னாட்சி" : "Autonomy", values: values("autonomy_status") },
-    { factor: ta ? "NAAC" : "NAAC", values: values("accreditation_naac") },
-    { factor: ta ? "NBA" : "NBA", values: values("accreditation_nba") },
-    { factor: ta ? "முந்தைய ஒதுக்கீடு" : "Historical context", values: entries.map((_, index) => historicalSummaries?.[index] ?? ({ text: ta ? "ஆண்டு/சுற்று/பிரிவுடன் தனியாக ஒப்பிடவும்" : "Compare by year, round and category separately", status: "unknown" as const })) },
+    { factor: ta ? "தன்னாட்சி & அங்கீகாரம்" : "Autonomy & Accreditation", values: instProfileValues((code) => {
+      const auto = record(code, "autonomy_status");
+      const naac = record(code, "accreditation_naac");
+      const nba = record(code, "accreditation_nba");
+      const parts = [auto?.value, naac?.value ? `NAAC: ${naac.value}` : null, nba?.value ? `NBA: ${nba.value}` : null].filter(Boolean);
+      return parts.length > 0 ? { text: parts.join(" · "), status: auto?.status ?? naac?.status ?? "verified" } : null;
+    }) },
+    { factor: ta ? "முந்தைய ஒதுக்கீடு" : "Historical context", values: autoHistoricalSummaries },
     { factor: ta ? "கட்டண அட்டவணை" : "Fee schedule", values: values("fee_schedule") },
+    { factor: ta ? "NIRF வேலைவாய்ப்பு (நிறுவன மொத்தம்)" : "NIRF Placements (institution-wide)", values: instProfileValues((code) => {
+      const prof = getGovernedInstitutionalProfile(code);
+      const nirf = prof?.placementCohorts?.find((c) => isClaimActiveForDisplay(c, new Date().toISOString().slice(0, 10)) && c.value)?.value;
+      if (!nirf) return null;
+      const placed = `${nirf.placedStudentCount}/${nirf.graduatingStudentCount} placed`;
+      const med = nirf.medianSalaryInrPerYear != null ? `median ${formatInrCompact(nirf.medianSalaryInrPerYear)}/yr` : null;
+      const txt = [placed, med].filter(Boolean).join(", ");
+      return txt ? { text: `${txt} (NIRF ${nirf.reportingYear})`.trim(), status: "reported" } : null;
+    }) },
+    { factor: ta ? "விடுதி" : "Hostel", values: instProfileValues((code) => {
+      const prof = getGovernedInstitutionalProfile(code);
+      const h = prof?.hostelInfo && isClaimActiveForDisplay(prof.hostelInfo, new Date().toISOString().slice(0, 10)) ? prof.hostelInfo.value : null;
+      if (!h) return null;
+      const parts = [h.boysAvailable ? (ta ? "மாணவர் விடுதி" : "Boys hostel") : null, h.girlsAvailable ? (ta ? "மாணவியர் விடுதி" : "Girls hostel") : null].filter(Boolean);
+      return parts.length > 0 ? { text: parts.join(" & "), status: "reported" } : null;
+    }) },
+    { factor: ta ? "அதிகாரப்பூர்வ இணையதளம்" : "Official website", values: values("official_website") },
   ];
   return { kind: "comparison_factors", track: "tnea", title: ta ? "கல்லூரி / பிரிவு ஒப்பீடு" : "College / branch comparison",
     summary: ta ? "சரிபார்க்கப்பட்ட வேறுபாடுகளைப் பாருங்கள்; இறுதித் தேர்வு உங்களுடையது." : "Compare verified attributes; the final choice remains yours.",
@@ -901,10 +1011,15 @@ export function buildCollegeBranchComparison(input: {
     const reply = ta
       ? `1. ஒப்பிடப்படும் பிரிவுகள் (${shownBranches.map((b) => formatM9BranchLabel(b, language)).join(" · ")}):\n${branchLines.join("\n")}\n\n2. முடிவு செய்ய உதவும் காரணிகள் (பொதுக் கல்வி வழிகாட்டல் — கல்லூரி-குறிப்பிட்ட விவரங்களைத் தனியாகச் சரிபார்க்கவும்):\n• தினசரிப் படிப்பு & ஆர்வம்: ஒவ்வொரு பிரிவின் அடிப்படைப் பாடங்கள், ஆய்வகச் செய்முறைகள் மற்றும் திட்டப்பணிகள் உங்கள் ஆர்வத்துடன் எவ்வளவு பொருந்துகின்றன என்பதை ஒப்பிடுங்கள்.\n• நடைமுறைச் சரிபார்ப்பு: இந்தப் பிரிவுகளை வழங்கும் கல்லூரிகளின் அதிகாரப்பூர்வ பாடத்திட்டம், ஆய்வக வசதிகள், கட்டணம் மற்றும் முந்தைய 2024–2026 ஒதுக்கீட்டுப் பதிவுகளை tneaonline.org மற்றும் கல்லூரி இணையதளங்களில் சரிபார்த்து நீங்களே முடிவு செய்யுங்கள்.`
       : `1. Branches compared (${shownBranches.map((b) => formatM9BranchLabel(b, language)).join(" · ")}):\n${branchLines.join("\n")}\n\n2. Practical factors to compare (general educational guidance — verify college-specific details separately):\n• Daily learning & interest: Compare which core subjects, lab work, and hands-on projects match how you enjoy studying.\n• Next verification steps: Check each college's official syllabus, laboratory facilities, total 4-year fees, and governed 2024–2026 historical allotment observations on tneaonline.org before deciding your own preference order.`;
+    const branchPresentation = buildComparisonPresentation(
+      shownBranches.map((b) => ({ branchCode: b })),
+      language
+    );
     return {
       handled: true,
       kind: "C02_DIFFERENT_BRANCHES",
       reply,
+      presentation: branchPresentation,
       actions: [],
       evidenceCategories: ["GENERAL_GUIDANCE"],
     };

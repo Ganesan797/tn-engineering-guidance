@@ -159,7 +159,16 @@ export function resolveM9EffectiveRequest(input: {
     branch: operation(searchBranch, priorSearch.branch, clearBranch),
     institutionType: operation(searchType, priorSearch.institutionType, clearType),
   };
+  const explicitSwitchBackToTnea =
+    (/\b(?:tnea|7\.5\s*%?|engineering|counselling|counseling|cutoff|cut-off|allotment|choice\s+order|shortlist)\b|பொறியியல்|கலந்தாய்வு|கட்-?ஆஃப்|ஒதுக்கீடு/i.test(q) &&
+      !/\b(?:without\s+(?:engineering|tnea)|engineering\s+illama|non[- ]engineering)\b|பொறியியல்\s*(?:இல்லாமல்|வேண்டாம்)/i.test(q)) ||
+    detectM9NamedCollegeCodes(q).length > 0 ||
+    detectM9EducationalBranchCodes(q).length > 0;
   const activeSearch: M9SearchState = {
+    ...(priorSearch.activeTrack && !(priorSearch.activeTrack === "tn_awareness" && explicitSwitchBackToTnea)
+      ? { activeTrack: priorSearch.activeTrack }
+      : {}),
+    ...(priorSearch.subjectEligibilityContext ? { subjectEligibilityContext: priorSearch.subjectEligibilityContext } : {}),
     ...(operations.district === "KEEP"
       ? priorSearch.districts?.length ? { districts: priorSearch.districts } : priorSearch.district ? { district: priorSearch.district } : {}
       : searchDistricts.length > 1 ? { districts: searchDistricts } : district && operations.district !== "CLEAR" ? { district } : {}),

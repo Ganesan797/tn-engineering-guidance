@@ -543,7 +543,7 @@ export function buildTrackBPathwayComparison(input: {
   const pathwayBlocks = selected.map((p, idx) =>
     ta
       ? `${idx + 1}. ${p.titleTa}\n• கற்றல் & திறன்கள்: ${p.focusTa}\n• பரவலான வழிகள்: ${p.skillsDirectionsTa.replace(/^பரவலான வழிகள்:\s*/, "")}\n• சரிபார்க்க வேண்டிய தளம்: ${p.checkTa} (${p.portalUrl})`
-      : `${idx + 1}. ${p.titleEn}\n• Focus & skills: ${p.focusEn}\n• Broad directions: ${p.skillsDirectionsEn}\n• Official check: ${p.checkEn} (${p.portalUrl})`
+      : `${idx + 1}. ${p.titleEn}\n• Focus & skills: ${p.focusEn}\n• Broad directions: ${p.skillsDirectionsEn.replace(/^Broad directions:\s*/i, "")}\n• Official check: ${p.checkEn} (${p.portalUrl})`
   );
 
   const asksBudgetOrScholarship =
@@ -584,8 +584,119 @@ export function buildTrackBPathwayComparison(input: {
   };
 }
 
+export function buildTrackBScholarshipOrPlanGuidance(input: {
+  readonly question: string;
+  readonly language: SupportedLanguage;
+  readonly subjectEligibilityContext?: "BIO_NO_MATH" | "MATHS_SCIENCE" | "COMMERCE_ARTS" | "DIPLOMA_ITI";
+}): DecisionSupportResult | null {
+  const q = input.question.trim();
+  const asksScholarshipOrBudget =
+    /\b(?:budget|low\s+income|income\s+kammi|family\s+budget|scholarship|concession|stipend|government\s+(?:college|institution)|govt\.?\s+(?:college|institution)|free|affordable|fees?)\b|குடும்ப\s*பட்ஜெட்|பட்ஜெட்\s*குறைவு|குறைந்த\s*செலவு|அரசு\s*கல்லூரி|உதவித்தொகை|சலுகை/i.test(q);
+  const asksStepByStepPlan =
+    /\b(?:step[- ]?by[- ]?step|checklist|action\s+plan|application\s+plan|how\s+to\s+(?:explore|apply)|apply\s+(?:for\s+these|through)|official\s+portals?|verify\s+eligibility)\b|படிப்படியாக|எப்படி\s*(?:விண்ணப்பி|தெரிஞ்சுக்க|அறிந்து|சரிபார்க்க)|அதிகாரப்பூர்வ\s*தள/i.test(q);
+  if (!asksScholarshipOrBudget && !asksStepByStepPlan) return null;
+
+  const ta = input.language === "ta";
+  const ctx = input.subjectEligibilityContext;
+  const excludeEngineering = ctx === "BIO_NO_MATH" || ctx === "COMMERCE_ARTS";
+
+  const portalSet =
+    ctx === "BIO_NO_MATH"
+      ? [
+          { id: "medical", name: "TN Medical Selection (Allied Health / Paramedical / Medical)", url: "https://tnmedicalselection.org/", checkTa: "அரசு மருத்துவம், செவிலியர், Allied Health & Paramedical இடங்கள் மற்றும் NEET / +2 தகுதியைச் சரிபார்க்கவும்.", checkEn: "Check government Medical, Nursing, Allied Health & Paramedical seats and NEET vs. Class 12 merit eligibility." },
+          { id: "tnau", name: "TNAU Admissions (B.Sc. Agriculture / Horticulture)", url: "https://tnau.ucanapply.com/", checkTa: "அரசு வேளாண் பல்கலைக்கழகப் படிப்புகள், +2 பாடத் தகுதி & கட்டண அறிவிப்புகளைச் சரிபார்க்கவும்.", checkEn: "Check TNAU government agriculture/horticulture seats, Class 12 subject rules, and fee notices." },
+          { id: "tngasa", name: "TNGASA (TN Govt Arts & Science Colleges — B.Sc. Life Sciences)", url: "https://admissionportal.tngasa.in/", checkTa: "தமிழ்நாடு அரசு கலை மற்றும் அறிவியல் கல்லூரிகளில் B.Sc. Life Sciences / Botany / Zoology / Microbiology விண்ணப்பம் & கட்டணத்தைச் சரிபார்க்கவும்.", checkEn: "Check Tamil Nadu Government Arts & Science colleges for B.Sc. Life Sciences / Botany / Zoology / Microbiology admissions and nominal fees." },
+          { id: "naanmudhalvan", name: "Naan Mudhalvan & 14417 Helpline", url: "https://naanmudhalvan.tn.gov.in/", checkTa: "இலவச வழிகாட்டல், திறன் பயிற்சிகள் மற்றும் 14417 உதவி எண்ணைப் பயன்படுத்தவும்.", checkEn: "Use Naan Mudhalvan career resources and Tamil Nadu's free 14417 student helpline." },
+        ]
+      : ctx === "COMMERCE_ARTS"
+        ? [
+            { id: "tngasa", name: "TNGASA (TN Govt Arts & Science — B.Com. / BBA / B.A.)", url: "https://admissionportal.tngasa.in/", checkTa: "தமிழ்நாடு அரசு கலை மற்றும் அறிவியல் கல்லூரிகளில் B.Com., BBA, B.A. விண்ணப்பத் தேதிகள் & கட்டணத்தைச் சரிபார்க்கவும்.", checkEn: "Check Tamil Nadu Government Arts & Science colleges for B.Com., BBA, and B.A. application windows and fees." },
+            { id: "tndalu", name: "TNDALU (5-Year Integrated / 3-Year Law)", url: "https://www.tndalu.ac.in/", checkTa: "அரசு சட்டக் கல்லூரிகள், 5-ஆண்டு ஒருங்கிணைந்த சட்டப் படிப்பு தகுதி & கட்டணங்களைச் சரிபார்க்கவும்.", checkEn: "Check Government Law Colleges, 5-year integrated LL.B. merit rules, and fee circulars." },
+            { id: "skill", name: "TN Skill Training & Naan Mudhalvan", url: "https://naanmudhalvan.tn.gov.in/", checkTa: "திறன் பயிற்சிகள், கணக்கியல்/நிதி வழிகாட்டல் மற்றும் 14417 உதவி எண்ணைப் பயன்படுத்தவும்.", checkEn: "Check skill/career resources on Naan Mudhalvan and Tamil Nadu's 14417 helpline." },
+          ]
+        : [
+            { id: "tngasa", name: "TNGASA (TN Govt Arts & Science Colleges)", url: "https://admissionportal.tngasa.in/", checkTa: "அரசு கலை & அறிவியல் கல்லூரிகளின் விண்ணப்பம் மற்றும் கட்டணத்தைச் சரிபார்க்கவும்.", checkEn: "Check TN Government Arts & Science admissions and fee notices." },
+            { id: "tnpoly", name: "TN Polytechnic Diploma (DoTE)", url: "https://www.tnpoly.in/", checkTa: "அரசு பாலிடெக்னிக் சேர்க்கை & கட்டண அறிவிப்புகளைச் சரிபார்க்கவும்.", checkEn: "Check TN Government Polytechnic diploma admissions and fee notices." },
+            { id: "skill", name: "TN Govt ITI & Skill Training", url: "https://skilltraining.tn.gov.in/", checkTa: "அரசு ITI தொழிற்பயிற்சி மற்றும் உதவித்தொகை விவரங்களைச் சரிபார்க்கவும்.", checkEn: "Check Government ITI trade admissions and stipend/fee notices." },
+            { id: "naanmudhalvan", name: "Naan Mudhalvan & 14417 Helpline", url: "https://naanmudhalvan.tn.gov.in/", checkTa: "மாநில வழிகாட்டல் மற்றும் 14417 உதவி எண்ணைப் பயன்படுத்தவும்.", checkEn: "Use Naan Mudhalvan and the free 14417 student helpline." },
+          ];
+
+  const blocks: string[] = [];
+  if (asksScholarshipOrBudget) {
+    blocks.push(
+      ta
+        ? `1. குறைந்த செலவு அரசு கல்வி நிறுவனங்கள் (${excludeEngineering ? "TNEA பொறியியல் அல்லாத உங்கள் பாடப்பிரிவுக்குப் பொருந்தும் தளங்கள்" : "அதிகாரப்பூர்வ தளங்கள்"}):\n${portalSet.map((p) => `• ${p.name}: ${p.checkTa} (${p.url})`).join("\n")}`
+        : `1. Government institutions with lower statutory fees (${excludeEngineering ? "applicable to your non-TNEA stream — TNEA Engineering is excluded" : "verified portals"}):\n${portalSet.map((p) => `• ${p.name}: ${p.checkEn} (${p.url})`).join("\n")}`
+    );
+    blocks.push(
+      ta
+        ? "2. சரிபார்க்க வேண்டிய தமிழ்நாடு அரசு உதவித்தொகைத் திட்டங்கள் (எந்தத் திட்டமும் தானாகக் கிடைக்காது; தகுதி நிபந்தனைகளை அதிகாரப்பூர்வமாக உறுதிப்படுத்தவும்):\n• புதுமைப் பெண் (Pudhumai Penn) & தமிழ் புதல்வன் (Tamil Pudhalvan): தமிழ்நாடு அரசுப் பள்ளிகளில் 6–12 படித்த தகுதியுடைய மாணவ/மாணவிகளுக்கு உயர்கல்விப் படிப்புக்கு மாதம் ₹1,000 உதவித்தொகை (அரசு அறிவிப்பு மற்றும் சரிபார்ப்புக்கு உட்பட்டது).\n• Post-Matric & BC / MBC / DNC / SC / ST / Minority உதவித்தொகைகள்: குடும்ப வருமான வரம்பு, சாதி/வருமானச் சான்றிதழ் மற்றும் கல்லூரி வகைக்கு ஏற்ப மாநில நலத்துறை அறிவிப்புகளில் சரிபார்க்கவும்.\n• முதல் பட்டதாரி (First Graduate) சலுகை: குறிப்பிட்ட தொழிற்கல்விப் படிப்புகளுக்கு மட்டுமே பொருந்தும்; நீங்கள் தேர்ந்தெடுக்கும் படிப்புக்குப் பொருந்துமா என்பதை அதிகாரப்பூர்வத் தளத்தில் சரிபார்க்கவும்.\n• கூடுதல் வழிகாட்டலுக்கு தமிழ்நாடு அரசின் இலவச 14417 உதவி எண்ணையும் Naan Mudhalvan (https://naanmudhalvan.tn.gov.in/) தளத்தையும் அணுகலாம்."
+        : "2. Tamil Nadu Government scholarship schemes to verify (no scheme applies automatically — confirm current eligibility rules officially):\n• Pudhumai Penn & Tamil Pudhalvan: ₹1,000/month higher-education assistance for eligible students who studied Classes 6–12 in Tamil Nadu Government schools (subject to official scheme terms and verification).\n• Post-Matric & BC / MBC / DNC / SC / ST / Minority scholarships: Verify family income ceiling, community/income certificate requirements, and course coverage on official TN Welfare department / college notices.\n• First Graduate concession: Applies only to specified professional courses under government orders — confirm whether your chosen course qualifies on its official admission portal.\n• Free official guidance: Call Tamil Nadu's 14417 student helpline or check Naan Mudhalvan (https://naanmudhalvan.tn.gov.in/)."
+    );
+  }
+  if (asksStepByStepPlan) {
+    blocks.push(
+      ta
+        ? `${asksScholarshipOrBudget ? "3" : "1"}. அதிகாரப்பூர்வத் தளங்களில் ஆராய்ந்து விண்ணப்பிக்கும் படிப்படியான திட்டம்:\n• படி 1 — பாடத் தகுதி & நுழைவுத் தேர்வு சரிபார்ப்பு: தேர்ந்தெடுக்கும் படிப்புக்கு +2 மதிப்பெண் அடிப்படையா அல்லது NEET போன்ற நுழைவுத் தேர்வு தேவையா என்பதைக் கீழே உள்ள அதிகாரப்பூர்வத் தளங்களில் உறுதிப்படுத்தவும்.\n• படி 2 — சான்றிதழ்களை முன்கூட்டியே தயார் செய்தல்: 10th & 12th மதிப்பெண் பட்டியல், TC, Community, Income (வருமானம்), Nativity மற்றும் (தேவைப்பட்டால்) 6–12 அரசுப் பள்ளிப் பயில்வுச் சான்றிதழ்.\n• படி 3 — அதிகாரப்பூர்வத் தளங்களில் மட்டும் விண்ணப்பித்தல்:\n${portalSet.map((p) => `  - ${p.name}: ${p.url}`).join("\n")}\n• படி 4 — மொத்தச் செலவு & உதவித்தொகை ஒப்பீடு: கல்லூரி கட்டணம், விடுதி, உணவு, பயணம் மற்றும் புதுமைப் பெண் / தமிழ் புதல்வன் / Post-Matric தகுதியைத் தனித்தனியே சரிபார்த்து உங்கள் இறுதி முடிவை நீங்களே எடுங்கள் (உதவி எண்: 14417).`
+        : `${asksScholarshipOrBudget ? "3" : "1"}. Step-by-step plan to explore and apply through verified official portals:\n• Step 1 — Confirm subject & entrance rules: Verify whether each chosen course uses Class 12 marks or an entrance test (such as NEET) directly on its official portal.\n• Step 2 — Prepare original documents early: Class 10 & 12 marksheets, Transfer Certificate (TC), Community certificate, Income certificate, Nativity certificate (if required), and Class 6–12 Government School bonafide (if applicable).\n• Step 3 — Apply only through the verified official portals:\n${portalSet.map((p) => `  - ${p.name}: ${p.url}`).join("\n")}\n• Step 4 — Compare total cost & scholarships before deciding: Check tuition, hostel, mess, commute, and Pudhumai Penn / Tamil Pudhalvan / Post-Matric eligibility separately (free helpline: 14417).`
+    );
+  }
+  blocks.push(
+    ta
+      ? "இங்கு சரிபார்க்கப்படாதவை (ஊகிக்கப்படாதவை): 2026 நடப்பு விண்ணப்பத் தொடக்கத் தேதிகள், தனிப்பட்ட கட்-ஆஃப் மதிப்பெண்கள் மற்றும் கல்லூரி-குறிப்பிட்ட கட்டணங்கள் — இவற்றை மேலே உள்ள அதிகாரப்பூர்வத் தளங்களில் நேரடியாகச் சரிபார்க்கவும்."
+      : "Unavailable here (never invented): Current-cycle application start dates, exact entrance/mark cutoffs, seat counts, and college-specific fees — confirm these directly on the verified official portals above."
+  );
+
+  const presentation: MentorStructuredPresentation = {
+    kind: "awareness_cards",
+    track: "tn_awareness",
+    title: ta ? "பொருந்தும் அதிகாரப்பூர்வ தமிழ்நாடு தளங்கள் & உதவித்தொகை வழிகாட்டி" : "Applicable Official TN Portals & Next Steps",
+    summary: ta
+      ? "உங்கள் பாடப்பிரிவுக்குப் பொருந்தும் அதிகாரப்பூர்வத் தளங்களையும் உதவித்தொகை சரிபார்ப்புகளையும் கீழே பாருங்கள்."
+      : "Use the verified official portals below that apply to your stream and check current scholarship and application rules.",
+    caveat: ta
+      ? "ஆழமான சரிபார்க்கப்பட்ட கட்-ஆஃப் தேடல் TNEA பொறியியலுக்கு மட்டுமே; பிற படிப்புகளின் தேதிகள், தகுதி மற்றும் கட்டணத்தை அதிகாரப்பூர்வ தளங்களில் சரிபார்க்கவும்."
+      : "Deep verified cutoff lookup is for TNEA Engineering only; verify dates, eligibility, and fees for other tracks on their official portals.",
+    nextStep: ta
+      ? "கீழே உள்ள அதிகாரப்பூர்வத் தளங்களைத் திறந்து நடப்பு ஆண்டு அறிவிப்பைச் சரிபார்க்கவும் (இலவச உதவி எண்: 14417)."
+      : "Open the verified official portals below to check current-cycle notices (free helpline: 14417).",
+    sources: portalSet.map((p) => ({
+      title: p.name,
+      authority: "Official Tamil Nadu admissions / education portal",
+      cycle: "Current cycle: verify on portal",
+      url: p.url,
+    })),
+    cards: portalSet.map((p) => ({
+      id: p.id,
+      title: p.name,
+      subtitle: ta ? p.checkTa : p.checkEn,
+      officialUrl: p.url,
+      accessBadge: p.id === "naanmudhalvan" ? "Helpline / Scheme" as const : "Official portal" as const,
+    })),
+  };
+
+  const actions: MentorSiteAction[] = portalSet.slice(0, 3).map((p) => ({
+    actionKind: "OPEN_OFFICIAL_SOURCE" as const,
+    canonicalIds: { guideSlug: "tnea-portal" },
+    payload: { url: p.url },
+    displayLabel: `${p.name.split("(")[0].trim()} ↗`,
+    requiresConfirmation: false,
+    validationResult: "VALID" as const,
+  }));
+
+  return {
+    handled: true,
+    kind: "TRACK_B_COMPARISON",
+    reply: blocks.join("\n\n"),
+    presentation,
+    actions,
+    evidenceCategories: ["VERIFIED", "GENERAL_GUIDANCE", "UNKNOWN"],
+    suppressStaleSearch: true,
+  };
+}
+
 export function isExplicitTneaDecisionRequest(question: string): boolean {
-  return /\b(?:review\b.*(?:choices?|options?|shortlist)|open\b.*(?:shortlist|choice\s*planner)|step[- ]by[- ]step.*(?:choice|shortlist|decide)|organize\b.*(?:choices?|shortlist)|decide\s+my\s+own\s+order)\b|விருப்பப்?\s*பட்டியல(?:்|ை).*(?:திற|பார்|வரிசை)|என்\s*விருப்பங்களை/i.test(
+  return /\b(?:review\b.*(?:choices?|options?|shortlist)|open\b.*(?:shortlist|choice\s*planner)|step[- ]by[- ]step.*(?:choice|shortlist|decide)|organize\b.*(?:choices?|shortlist)|decide\s+my\s+own\s+order|(?:prepare|build|make|create|plan)\b.*(?:shortlist|choice\s*list)|shortlist\s+(?:epdi|eppadi|how))\b|விருப்பப்?\s*பட்டியல(?:்|ை).*(?:திற|பார்|வரிசை|தயார்|அமை)|shortlist.*(?:தயார்|எப்படி)|என்\s*விருப்பங்களை/i.test(
     question
   );
 }

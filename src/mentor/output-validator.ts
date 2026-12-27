@@ -1051,6 +1051,18 @@ function getBranchMatchTerms(
   return { codeRegex, distinctiveTerms: preferredOrder };
 }
 
+const TAMIL_BRANCH_MENTION_ALIASES: Readonly<Record<string, RegExp>> = {
+  CS: /கணினி\s*அறிவியல்|கம்ப்யூட்டர்\s*சயின்ஸ்/i,
+  EC: /மின்னணுவியல்\s*(?:மற்றும்\s*)?தொடர்பு|இசிஇ/i,
+  EE: /மின்\s*(?:மற்றும்\s*)?மின்னணுவியல்|மின்சாரத்?\s*துறை|இஇஇ/i,
+  ME: /இயந்திரப்?\s*பொறியியல்|இயந்திரவியல்|மெக்கானிக்கல்/i,
+  MZ: /மெகாட்ரானிக்ஸ்|மெகராட்ரினிக்ஸ்|மெக்காட்ரானிக்ஸ்|தானியங்கி\s*அமைப்பு/i,
+  CE: /சிவில்|கட்டுமானப்?\s*பொறியியல்/i,
+  CH: /வேதிப்?\s*பொறியியல்|கெமிக்கல்/i,
+  BM: /உயிர்மருத்துவ|பயோமெடிக்கல்/i,
+  BT: /உயிரித்?\s*தொழில்நுட்ப|பயோடெக்/i,
+};
+
 function hasBranchMention(
   text: string,
   bCode: string,
@@ -1059,6 +1071,8 @@ function hasBranchMention(
 ): boolean {
   const { codeRegex, distinctiveTerms } = getBranchMatchTerms(bCode, allCodes, language);
   if (codeRegex.test(text)) return true;
+  const taAlias = TAMIL_BRANCH_MENTION_ALIASES[bCode.toUpperCase()];
+  if (taAlias && taAlias.test(text)) return true;
   return distinctiveTerms.some((term) =>
     new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(text)
   );

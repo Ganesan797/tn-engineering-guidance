@@ -71,6 +71,7 @@ export interface PublicAdmissionFilters {
   readonly district?: string;
   readonly districts?: readonly string[];
   readonly institutionType?: GovernedInstitutionType;
+  readonly institutionTypes?: readonly GovernedInstitutionType[];
   readonly branchCodes?: readonly string[];
   readonly quota?: AdmissionQuota;
   readonly years?: readonly number[];
@@ -104,6 +105,7 @@ export interface StudentRequestInterpretation {
 
 export interface PriorPublicContext {
   readonly activeTrack?: ActiveGuidanceTrack;
+  readonly subjectEligibilityContext?: "BIO_NO_MATH" | "MATHS_SCIENCE" | "COMMERCE_ARTS" | "DIPLOMA_ITI";
   readonly activeTask?: string;
   readonly activeEntities?: readonly string[];
   readonly comparisonEntities?: readonly string[];
@@ -111,6 +113,7 @@ export interface PriorPublicContext {
   readonly districts?: readonly string[];
   readonly branch?: string;
   readonly institutionType?: string;
+  readonly institutionTypes?: readonly string[];
   readonly quota?: string;
   readonly years?: readonly number[];
   readonly rounds?: readonly AdmissionRound[] | "ALL";
@@ -363,6 +366,7 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
   const activeTrack: ActiveGuidanceTrack | undefined = input.activeTrack === "tn_awareness" ? "tn_awareness" : input.activeTrack === "tnea" ? "tnea" : undefined;
   const safeContext: {
     activeTrack?: ActiveGuidanceTrack;
+    subjectEligibilityContext?: "BIO_NO_MATH" | "MATHS_SCIENCE" | "COMMERCE_ARTS" | "DIPLOMA_ITI";
     activeTask?: string;
     activeEntities?: string[];
     comparisonEntities?: string[];
@@ -370,11 +374,20 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
     districts?: string[];
     branch?: string;
     institutionType?: string;
+    institutionTypes?: string[];
     quota?: string;
     years?: number[];
     rounds?: AdmissionRound[] | "ALL";
   } = {};
   if (activeTrack) safeContext.activeTrack = activeTrack;
+  if (
+    input.subjectEligibilityContext === "BIO_NO_MATH" ||
+    input.subjectEligibilityContext === "MATHS_SCIENCE" ||
+    input.subjectEligibilityContext === "COMMERCE_ARTS" ||
+    input.subjectEligibilityContext === "DIPLOMA_ITI"
+  ) {
+    safeContext.subjectEligibilityContext = input.subjectEligibilityContext;
+  }
   if (typeof input.activeTask === "string" && VALID_ACTIVE_TASKS.has(input.activeTask as ActivePublicTask)) safeContext.activeTask = input.activeTask;
   const sanitizeEntities = (value: unknown): string[] | undefined => {
     if (!Array.isArray(value)) return undefined;
@@ -397,6 +410,10 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
   }
   if (typeof input.branch === "string" && /^[A-Z]{2,3}$/i.test(input.branch.trim()) && !SENSITIVE_PUBLIC_ENTITY_TOKENS.has(input.branch.trim().toUpperCase())) safeContext.branch = input.branch.trim().toUpperCase();
   if (typeof input.institutionType === "string" && VALID_INST_TYPES.has(input.institutionType.trim().toUpperCase())) safeContext.institutionType = input.institutionType.trim().toUpperCase();
+  if (Array.isArray(input.institutionTypes)) {
+    const instTypes = [...new Set(input.institutionTypes.filter((t): t is string => typeof t === "string").map((t) => t.trim().toUpperCase()).filter((t) => VALID_INST_TYPES.has(t)))];
+    if (instTypes.length > 0) safeContext.institutionTypes = instTypes;
+  }
   if (input.quota === "GENERAL_ACADEMIC" || input.quota === "GOVT_SCHOOL_7_5") safeContext.quota = input.quota;
   if (Array.isArray(input.years)) {
     const years = [...new Set(input.years.filter((year): year is number => typeof year === "number" && Number.isInteger(year) && ALLOWED_YEARS.has(year)))];
@@ -455,6 +472,7 @@ export const STUDENT_REQUEST_INTERPRETATION_JSON_SCHEMA = {
         district: { type: "string", enum: [...new Set(GOVERNED_DISTRICTS.values())] },
         districts: { type: "array", items: { type: "string", enum: [...new Set(GOVERNED_DISTRICTS.values())] } },
         institutionType: { type: "string", enum: INSTITUTION_TYPES },
+        institutionTypes: { type: "array", items: { type: "string", enum: INSTITUTION_TYPES } },
         branchCodes: { type: "array", items: { type: "string" } },
         quota: { type: "string", enum: ADMISSION_QUOTAS },
         years: { type: "array", items: { type: "integer" } },
@@ -502,6 +520,10 @@ export function scrubSensitiveInputsForLlm(text: string): {
     ],
     [
       /\b(?:200(?:\.0{1,2})?|1\d{2}(?:\.\d{1,2})?|[789]\d(?:\.\d{1,2})?)\s*(?:cutoff|cut-off|marks?|score|கட்-?ஆஃப்|மதிப்பெண்)\b/gi,
+      "[REDACTED_CUTOFF]",
+    ],
+    [
+      /\b(?:200(?:\.0{1,2})?|1\d{2}(?:\.\d{1,2})?|[789]\d(?:\.\d{1,2})?)\b(?=\s*(?:OC|BC|BCM|MBC|SC|SCA|ST)\b)/g,
       "[REDACTED_CUTOFF]",
     ],
     [/\b(?:OC|BC|BCM|MBC|SC|SCA|ST)\b/g, "[REDACTED_COMMUNITY]"],
@@ -684,6 +706,26 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
       rejections.push(`INVALID_INSTITUTION_TYPE:${pf.institutionType}`);
     }
   }
+  const institutionTypes: GovernedInstitutionType[] = [];
+  if (Array.isArray(pf.institutionTypes)) {
+    for (const rawT of pf.institutionTypes) {
+      const upper = String(rawT).trim().toUpperCase();
+      if (!upper) continue;
+      if (VALID_INST_TYPES.has(upper)) {
+        if (!institutionTypes.includes(upper as GovernedInstitutionType)) {
+          institutionTypes.push(upper as GovernedInstitutionType);
+        }
+      } else {
+        rejections.push(`INVALID_INSTITUTION_TYPE:${rawT}`);
+      }
+    }
+  }
+  if (institutionType && !institutionTypes.includes(institutionType)) {
+    institutionTypes.unshift(institutionType);
+  }
+  if (!institutionType && institutionTypes.length === 1) {
+    institutionType = institutionTypes[0];
+  }
 
   let quota: PublicAdmissionFilters["quota"];
   if (pf.quota === "GOVT_SCHOOL_7_5" || pf.quota === "GENERAL_ACADEMIC") quota = pf.quota;
@@ -780,6 +822,7 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
       ...(district ? { district } : {}),
       ...(districtsList.length > 0 ? { districts: districtsList } : {}),
       ...(institutionType ? { institutionType } : {}),
+      ...(institutionTypes.length > 0 ? { institutionTypes } : {}),
       ...(canonicalBranchCodes.length > 0 ? { branchCodes: canonicalBranchCodes } : {}),
       ...(quota ? { quota } : {}),
       ...(years.length > 0 ? { years } : {}),
@@ -858,6 +901,67 @@ function extractTurnMentionedBranches(
  * 3) Scheme/quota explanations without cutoff/historical retrieval cues never
  *    hijack into cutoff handoffs.
  */
+export function extractExplicitInstitutionTypes(question: string): readonly GovernedInstitutionType[] {
+  const q = question.trim();
+  const out: GovernedInstitutionType[] = [];
+  const hasAided =
+    /\b(?:govt\.?\s*-?\s*aided|government\s*-?\s*aided|aided(?:\s+colleges?)?)\b|அரசு\s*உதவி\s*பெறும்|உதவி\s*பெறும்/i.test(q);
+  const hasGovt =
+    /\b(?:government|govt\.?)\b(?!\s*-?\s*aided\b)|அரசுப்?\s*(?:கல்லூரி|மற்றும்)|அரசு\s*(?:மற்றும்|,)/i.test(q) ||
+    (/(?:government|govt\.?)\s*(?:and|&|\/|\+|மற்றும்)\s*(?:government\s*-?\s*|govt\.?\s*-?\s*)?aided/i.test(q)) ||
+    (/அரசு\s*(?:மற்றும்|,)\s*அரசு\s*உதவி\s*பெறும்/i.test(q));
+  const hasSfc = /\b(?:self[- ]?financing|private\s+colleges?|sfc)\b|சுயநிதி|தனியார்\s*கல்லூரி/i.test(q);
+  const hasUniv = /\b(?:university\s+(?:campus|department)|anna\s+university\s+campus)\b|பல்கலைக்கழக\s*வளாக/i.test(q);
+  const hasConstituent = /\bconstituent\b|உறுப்புக்?\s*கல்லூரி/i.test(q);
+  if (hasGovt) out.push("GOVERNMENT");
+  if (hasAided) out.push("AIDED");
+  if (hasUniv) out.push("UNIVERSITY");
+  if (hasConstituent) out.push("CONSTITUENT");
+  if (hasSfc) out.push("SFC");
+  return out;
+}
+
+export function resolveEffectiveTurnLanguage(
+  question: string,
+  pageLanguage: "ta" | "en"
+): "ta" | "en" {
+  const q = question.trim();
+  if (!q) return pageLanguage;
+  if (/[\u0B80-\u0BFF]/.test(q)) return "ta";
+  // Tanglish cues stay on page language (or Tamil if page is Tamil); clear English sentences answer in English.
+  const tanglishMarker =
+    /\b(?:enna|epdi|eppadi|eppo|yeppadi|edhu|ethu|irukku|irukka|irukkum|irukinga|pannunga|pannalam|panna|padikka|padippanga|padichen|padichaan|sollunga|kaattunga|kidaikkuma|kedaikuma|venam|vendam|mudiyuma|la|ku|illa|illama|mattum|patti|pathi|naan|enaku|enakku|avanukku|indha|andha|nalla|kammi|kurai|selavu|kattanam|kidaikum|thevai)\b/i;
+  if (tanglishMarker.test(q)) return pageLanguage;
+  const englishWords = (q.match(/\b[a-zA-Z]{2,}\b/g) ?? []).length;
+  if (englishWords >= 3) return "en";
+  return pageLanguage;
+}
+
+export function detectSubjectEligibilityContext(
+  question: string
+): "BIO_NO_MATH" | "MATHS_SCIENCE" | "COMMERCE_ARTS" | "DIPLOMA_ITI" | undefined {
+  const q = question.trim();
+  if (
+    (/(?:biology|bio|உயிரியல்)/i.test(q) &&
+      /(?:without\s+math|no\s+math|not\s+(?:taken|studied)\s+math|pure\s+science|கணிதம்\s*(?:இல்லை|இல்லாமல்|படிக்கவில்லை|எடுக்கவில்லை)|maths?\s*(?:இல்லை|illa|illai|illama))/i.test(q))
+  ) {
+    return "BIO_NO_MATH";
+  }
+  if (
+    /\b(?:12th\s+commerce|commerce\s+(?:group|stream|student)|arts\s+group|humanities|accountancy)\b|வணிகவியல்|காமர்ஸ்/i.test(q) &&
+    !/\b(?:b\.?\s*e\.?|b\.?\s*tech|engineering\s+cutoff)\b/i.test(q)
+  ) {
+    return "COMMERCE_ARTS";
+  }
+  if (/\b(?:polytechnic|diploma|iti\s+trade|10th\s+pass)\b|பாலிடெக்னிக்|டிப்ளமோ/i.test(q)) {
+    return "DIPLOMA_ITI";
+  }
+  if (/\b(?:bio[- ]?maths?|maths[- ]?(?:cs|computer|science|biology)|pcm)\b|கணிதம்[–-]அறிவியல்|கணிதமும்\s*படித்திருக்கிறேன்/i.test(q)) {
+    return "MATHS_SCIENCE";
+  }
+  return undefined;
+}
+
 export function reconcileAdaptivePlanWithTurn(params: {
   readonly plan: StudentRequestInterpretation;
   readonly question: string;
@@ -990,6 +1094,18 @@ export function reconcileAdaptivePlanWithTurn(params: {
         reconciledPrimaryIntent === "SCHOLARSHIP_OR_AFFORDABILITY")
     );
 
+  const explicitTypesFromTurn = extractExplicitInstitutionTypes(normQ);
+  const mergedInstTypes: GovernedInstitutionType[] = [
+    ...new Set([
+      ...(plan.publicFilters.institutionTypes ?? []),
+      ...(plan.publicFilters.institutionType ? [plan.publicFilters.institutionType] : []),
+      ...explicitTypesFromTurn,
+    ]),
+  ];
+  if (explicitTypesFromTurn.length >= 2 && (plan.publicFilters.institutionTypes?.length ?? 0) < explicitTypesFromTurn.length) {
+    corrections.push("PRESERVED_COMPOUND_INSTITUTION_TYPES");
+  }
+
   return {
     reconciled: {
       ...plan,
@@ -1002,6 +1118,8 @@ export function reconcileAdaptivePlanWithTurn(params: {
       },
       publicFilters: {
         ...plan.publicFilters,
+        ...(mergedInstTypes.length === 1 ? { institutionType: mergedInstTypes[0] } : {}),
+        ...(mergedInstTypes.length > 0 ? { institutionTypes: mergedInstTypes } : {}),
         ...(reconciledFilterBranches ? { branchCodes: reconciledFilterBranches } : { branchCodes: undefined }),
       },
     },
@@ -1032,8 +1150,9 @@ export function createGeminiAdaptiveInterpreter(options: {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       const sys = [
         "You are a bounded Tamil Nadu student-guidance request interpreter. Return ONLY one JSON object matching the complete StudentRequestInterpretation schema; include every required field and use only its declared enum values.",
-        "Set activeTrack to tnea for TNEA admission, college, cutoff, historical, eligibility, or counselling work; set tn_awareness for broad post-Class-12 or non-engineering pathways (Arts/Science TNGASA, Commerce/Law TNDALU, Polytechnic Diploma/ITI skills, B.Sc. Agriculture TNAU, Medical/Paramedical/Allied Health) beyond TNEA. Set learnerStage to zero_knowledge for beginner/no-marks/open orientation, exploring for comparing subjects/skills/learning fit, or deciding for concrete cutoff/budget/shortlist/verification decisions. Never force a non-engineering question into engineering or TNEA.",
-        "Distinguish eligibility rules, counselling choice-list procedures, and historical quota lookups from admission prediction: questions asking whether a Class 12 subject group (such as Biology without Mathematics), school type (government vs aided), nativity/certificate condition, choice-list size/order, Freeze/Accept/Upward rules, or fee reporting meets TNEA rules are OFFICIAL_PROCEDURE_OR_ELIGIBILITY (or LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS if also asking for non-engineering paths), and requests to view or compare options or past cutoffs under a quota or year (e.g., 7.5% government school quota, 2024-2026) are HISTORICAL_ADMISSION_QUERY — NEVER OUT_OF_SCOPE_OR_BLOCKED. Use OUT_OF_SCOPE_OR_BLOCKED only when the student asks to predict or guarantee admission/seat chances, recommend safe/dream/best colleges, or rank institutions.",
+        "Set activeTrack to tnea for TNEA admission, college, cutoff, historical, eligibility, or counselling work; set tn_awareness for broad post-Class-12 or non-engineering pathways (Arts/Science TNGASA, Commerce/Law TNDALU, Polytechnic Diploma/ITI skills, B.Sc. Agriculture TNAU, Medical/Paramedical/Allied Health) beyond TNEA. If priorPublicContext.subjectEligibilityContext is BIO_NO_MATH or COMMERCE_ARTS, keep activeTrack as tn_awareness on follow-up scholarship, government college, or portal application questions unless the student explicitly switches to TNEA. Set learnerStage to zero_knowledge for beginner/no-marks/open orientation, exploring for comparing subjects/skills/learning fit, or deciding for concrete cutoff/budget/shortlist/verification decisions. Never force a non-engineering question into engineering or TNEA.",
+        "Distinguish natural historical exploration from bare admission prediction: questions asking 'Can I get <named college/branch>?' or mentioning a cutoff/category with a named college/district/branch are HISTORICAL_ADMISSION_QUERY (the system answers with a non-guarantee caveat plus governed historical observations) — NEVER OUT_OF_SCOPE_OR_BLOCKED. Similarly, eligibility rules, choice-list/shortlist preparation, and historical quota lookups are OFFICIAL_PROCEDURE_OR_ELIGIBILITY, PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION, or HISTORICAL_ADMISSION_QUERY. Use OUT_OF_SCOPE_OR_BLOCKED ONLY for bare admission-guarantee/probability predictions without a historical target, future-year cutoff forecasts, safe/target/dream labelling, or college rankings ('best/top college').",
+        "When the student requests multiple institution types (e.g. 'Government and Government-Aided colleges' or 'அரசு மற்றும் அரசு உதவி பெறும் கல்லூரிகள்'), populate publicFilters.institutionTypes with EVERY requested type (e.g. ['GOVERNMENT', 'AIDED']).",
         "When a student asks a compound question (such as what subjects/careers a branch covers AND whether a specific college offers it, or asks for multiple dimensions), capture every requested dimension in secondaryIntents and requiredEvidenceTypes (e.g., BRANCH_CAREER_PROFILE + INSTITUTIONAL_PROFILE).",
         "For requestedEntities.branchCodes and publicFilters.branchCodes, output ONLY valid governed 2-letter uppercase TNEA programme codes (e.g., CS, CM, EC, EM, EE, ME, CE, IT, IM, MZ, EI, FD, AG, CH, BT, BY, AE, AO) or plain branch names from the question; NEVER invent underscore/hyphen suffixes like CS_SS or EC_SS, and use MZ (never MH) for Mechatronics.",
         "Never invent facts, eligibility decisions, or admission predictions. NEVER output cutoff, marks, rank, or community keys.",

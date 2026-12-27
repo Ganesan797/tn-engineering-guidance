@@ -76,20 +76,32 @@ export interface MentorHistoricalContext {
   readonly district?: string;
   readonly districts?: readonly string[];
   readonly institutionType?: string;
+  /** Compound governed institution-type filters (e.g., ["GOVERNMENT", "AIDED"]). */
+  readonly institutionTypes?: readonly string[];
   readonly branch?: string;
   readonly quota?: "GENERAL_ACADEMIC" | "GOVT_SCHOOL_7_5";
   readonly years?: readonly number[];
   readonly rounds?: readonly string[] | "ALL";
 }
 
+export type SubjectEligibilityContext =
+  | "BIO_NO_MATH"
+  | "MATHS_SCIENCE"
+  | "COMMERCE_ARTS"
+  | "DIPLOMA_ITI";
+
 export interface M9SearchState {
   /** Track-agnostic non-sensitive route context for adaptive follow-up interpretation. */
   readonly activeTrack?: "tnea" | "tn_awareness";
+  /** Coarse non-sensitive school stream / eligibility context retained for track applicability (never stores marks/community). */
+  readonly subjectEligibilityContext?: SubjectEligibilityContext;
   readonly district?: string;
   /** Explicit multi-district scope retained separately; never coerced to one district. */
   readonly districts?: readonly string[];
   readonly branch?: string;
   readonly institutionType?: string;
+  /** Compound governed institution-type filters (e.g., ["GOVERNMENT", "AIDED"]). */
+  readonly institutionTypes?: readonly string[];
   /** Public governed 4-digit college codes referenced in the previous turn for anaphora ("that college"). */
   readonly lastCollegeCodes?: readonly string[];
   /** Non-sensitive governed comparison context retained across follow-up turns (never stores marks/community). */
@@ -430,6 +442,8 @@ export interface MentorAdaptiveTelemetry {
   readonly validatedIntent?: string | null;
   readonly selectedTools?: readonly string[];
   readonly legacyOverrideDetected?: boolean;
+  readonly planToolAligned?: boolean;
+  readonly planDiscrepancy?: string | null;
 }
 
 export type MentorEvidenceStatus = "verified" | "reported" | "unknown" | "held" | "expired";
