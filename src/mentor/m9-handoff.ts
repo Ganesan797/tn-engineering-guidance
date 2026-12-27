@@ -1685,6 +1685,7 @@ export function buildM9DirectoryGrounding(input: {
   preferences?: StudentPreferenceContext;
   language: SupportedLanguage;
   repository?: HistoricalRepository;
+  explicitBranchCodes?: readonly string[];
 }): {
   directoryMatches: M9DirectoryCollegeSummary[];
   branchOverviews: M9ApprovedBranchOverview[];
@@ -1780,9 +1781,14 @@ export function buildM9DirectoryGrounding(input: {
   }
 
   const branchCodesToInclude = new Set<string>();
+  for (const bCode of input.explicitBranchCodes ?? []) {
+    if (bCode && bCode.trim()) branchCodesToInclude.add(bCode.trim().toUpperCase());
+  }
   if (signal.branch) branchCodesToInclude.add(signal.branch);
-  for (const rule of BRANCH_RULES) {
-    if (rule.pattern.test(question)) branchCodesToInclude.add(rule.code);
+  if ((input.explicitBranchCodes?.length ?? 0) === 0) {
+    for (const rule of BRANCH_RULES) {
+      if (rule.pattern.test(question)) branchCodesToInclude.add(rule.code);
+    }
   }
   for (const code of preferences?.branchInterest?.split(",") ?? []) {
     if (branchCodesToInclude.size >= 3) break;
@@ -1813,7 +1819,8 @@ export function buildM9DirectoryGrounding(input: {
 
   const branchOverviews: M9ApprovedBranchOverview[] = [];
   const seenProfileIds = new Set<string>();
-  for (const code of [...branchCodesToInclude].slice(0, 3)) {
+  const overviewLimit = Math.max(3, input.explicitBranchCodes?.length ?? 0);
+  for (const code of [...branchCodesToInclude].slice(0, overviewLimit)) {
     const upper = code.toUpperCase();
     let profile = RELEASED_BRANCH_MAP.get(upper);
     if (!profile) {

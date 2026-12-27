@@ -1044,6 +1044,10 @@ export function buildCollegeBranchComparison(input: {
       kind: "C02_DIFFERENT_BRANCHES",
       reply,
       presentation: branchPresentation,
+      updatedContext: {
+        options: shownBranches.map((branchCode) => ({ branchCode })),
+        kind: "C02_DIFFERENT_BRANCHES",
+      },
       actions: [],
       evidenceCategories: ["GENERAL_GUIDANCE"],
     };

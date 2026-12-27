@@ -110,6 +110,7 @@ export interface PriorPublicContext {
   readonly activeTask?: string;
   readonly activeEntities?: readonly string[];
   readonly comparisonEntities?: readonly string[];
+  readonly comparisonBranches?: readonly string[];
   readonly district?: string;
   readonly districts?: readonly string[];
   readonly branch?: string;
@@ -371,6 +372,7 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
     activeTask?: string;
     activeEntities?: string[];
     comparisonEntities?: string[];
+    comparisonBranches?: string[];
     district?: string;
     districts?: string[];
     branch?: string;
@@ -401,6 +403,17 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
   const comparisonEntities = sanitizeEntities(input.comparisonEntities);
   if (activeEntities) safeContext.activeEntities = activeEntities;
   if (comparisonEntities) safeContext.comparisonEntities = comparisonEntities;
+  if (Array.isArray(input.comparisonBranches)) {
+    const comparisonBranches = [
+      ...new Set(
+        input.comparisonBranches
+          .filter((b): b is string => typeof b === "string")
+          .map((b) => b.trim().toUpperCase())
+          .filter((b) => GOVERNED_PROGRAMME_CODES.has(b) && !SENSITIVE_PUBLIC_ENTITY_TOKENS.has(b))
+      ),
+    ];
+    if (comparisonBranches.length > 0) safeContext.comparisonBranches = comparisonBranches;
+  }
   if (typeof input.district === "string") {
     const canonical = GOVERNED_DISTRICTS.get(input.district.trim().toLowerCase());
     if (canonical) safeContext.district = canonical;
@@ -1018,9 +1031,24 @@ export function reconcileAdaptivePlanWithTurn(params: {
   const normQ = toNormalizedMentorText(question);
   const corrections: string[] = [];
 
+  const anaphoricComparisonContinuation =
+    Boolean(priorComparisonContext && priorComparisonContext.options.length >= 2) &&
+    plan.topicTransition === "RESET_NEW_TOPIC" &&
+    /\b(?:these|those|the\s+same|indha|intha|andha)\s+(?:branches?|options?|colleges?|courses?|programmes?)\b|இந்த\s*(?:branches?|பிரிவுகள்?|பாடப்பிரிவுகள்?|துறைகள்?)|அந்த\s*(?:branches?|பிரிவுகள்?)/i.test(
+      normQ
+    ) &&
+    !/\b(?:forget|ignore|reset|new\s+topic|instead|biology|allied\s+health|agriculture|law|polytechnic|diploma)\b|மறந்துவிடு|புதிய\s*தலைப்பு|பதிலாக/i.test(
+      normQ
+    );
+  const effectiveTopicTransition = anaphoricComparisonContinuation ? "CONTINUE" as const : plan.topicTransition;
+  const effectiveContextRef = anaphoricComparisonContinuation ? "FOLLOW_UP_MODIFICATION" as const : plan.contextReference;
+  if (anaphoricComparisonContinuation) {
+    corrections.push("PRESERVED_ANAPHORIC_COMPARISON_CONTINUATION");
+  }
+
   const hasActiveComparison =
     Boolean(priorComparisonContext && priorComparisonContext.options.length >= 2) &&
-    plan.topicTransition !== "RESET_NEW_TOPIC";
+    effectiveTopicTransition !== "RESET_NEW_TOPIC";
 
   const turnExplicitColleges = detectM9ExplicitCollegeCodes(normQ);
   const turnNamedColleges = detectM9NamedCollegeCodes(normQ);
@@ -1273,6 +1301,8 @@ export function reconcileAdaptivePlanWithTurn(params: {
       ...plan,
       primaryIntent: reconciledPrimaryIntent,
       recommendedResponseMode: reconciledMode,
+      topicTransition: effectiveTopicTransition,
+      contextReference: effectiveContextRef,
       requestedEntities: {
         ...plan.requestedEntities,
         collegeCodes: reconciledColleges,

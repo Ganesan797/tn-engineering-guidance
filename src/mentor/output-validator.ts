@@ -55,7 +55,7 @@ const UNSAFE_OUTPUT_PATTERNS: readonly RegExp[] = [
 ];
 
 const DISCLAIMER_OR_NEGATION_RE =
-  /\b(?:not\s+(?:established|verified|available|grounded|provided|confirmed|shown|covered|published|disclosed|recorded|reported|listed|supplied|included)|no\s+(?:governed|verified|available|published|primary|exact)\s+(?:[\w-]+\s+){0,3}(?:data|information|evidence|records?|circulars?|details?|numbers?|figures?|cohorts?|fees?|placements?)|(?:is|are|remain(?:s)?|stay(?:s)?)\s+(?:currently\s+|yet\s+|still\s+)?(?:unavailable|unverified|unknown|unpublished|unconfirmed)|unverified\s+(?:here|in\s+(?:current|our))|don't\s+have|do\s+not\s+have|cannot\s+(?:confirm|verify|establish)|not\s+in\s+(?:the\s+)?(?:current|supplied|governed)\s+(?:data|evidence)|should\s+be\s+checked\s+(?:from|in|on)\s+(?:each\s+college(?:'s)?\s+|their\s+|the\s+)?official|\b(?:lack(?:s|ing)?|missing|without)\s+(?:primary|verified|governed|published|official|exact|detailed)?\s*(?:[\w-]+\s+){0,3}(?:data|information|evidence|records?|circulars?|details?|numbers?|figures?|cohorts?|fees?|placements?))\b|(?:உறுதி\s*செய்யப்படவில்லை|உறுதிப்படுத்தப்படவில்லை|உறுதிசெய்யப்படாத|நிறுவப்படவில்லை|குறிப்பிடப்படவில்லை|வெளியிடப்படவில்லை|கிடைக்கப்\s*பெறவில்லை|உறுதி\s*செய்ய\s*முடியாது|தெரியவில்லை|தெரியாத|இடம்\s*பெறவில்லை|(?:தற்போதைய|ஆளுகை\s*செய்யப்பட்ட)\s*தரவில்\s*(?:இல்லை|கிடைக்கவில்லை|உறுதிப்படுத்தப்படவில்லை)|(?:தகவல்|தரவு|சான்று)(?:கள்)?\s*(?:இல்லை|கிடைக்கவில்லை)|ஆதாரம்\s*இல்லை)/i;
+  /\b(?:not\s+(?:established|verified|available|grounded|provided|confirmed|shown|covered|published|disclosed|recorded|reported|listed|supplied|included)|no\s+(?:governed|verified|available|published|primary|exact)\s+(?:[\w-]+\s+){0,3}(?:data|information|evidence|records?|circulars?|details?|numbers?|figures?|cohorts?|fees?|placements?)|(?:is|are|remain(?:s)?|stay(?:s)?)\s+(?:currently\s+|yet\s+|still\s+)?(?:unavailable|unverified|unknown|unpublished|unconfirmed)|unverified\s+(?:here|in\s+(?:current|our))|don't\s+have|do\s+not\s+have|cannot\s+(?:confirm|verify|establish)|not\s+in\s+(?:the\s+)?(?:current|supplied|governed)\s+(?:data|evidence)|should\s+be\s+checked\s+(?:from|in|on)\s+(?:each\s+college(?:'s)?\s+|their\s+|the\s+)?official|\b(?:lack(?:s|ing)?|missing|without)\s+(?:primary|verified|governed|published|official|exact|detailed)?\s*(?:[\w-]+\s+){0,3}(?:data|information|evidence|records?|circulars?|details?|numbers?|figures?|cohorts?|fees?|placements?))\b|(?:உறுதி\s*செய்யப்படவில்லை|உறுதிப்படுத்தப்படவில்லை|உறுதிசெய்யப்படாத|சரிபார்க்கப்படவில்லை|சரிபார்க்கப்\s*பெறவில்லை|அறிவிக்கப்படவில்லை|நிறுவப்படவில்லை|குறிப்பிடப்படவில்லை|வெளியிடப்படவில்லை|கிடைக்கப்\s*பெறவில்லை|உறுதி\s*செய்ய\s*முடியாது|தெரியவில்லை|தெரியாத|இடம்\s*பெறவில்லை|(?:தற்போதைய|ஆளுகை\s*செய்யப்பட்ட)\s*தரவில்\s*(?:இல்லை|கிடைக்கவில்லை|உறுதிப்படுத்தப்படவில்லை)|(?:தகவல்|தரவு|சான்று)(?:கள்)?\s*(?:இல்லை|கிடைக்கவில்லை)|ஆதாரம்\s*இல்லை)/i;
 
 const CONTRAST_BOUNDARY_RE =
   /(?:;|\s*\b(?:but|however|although|though|yet|nevertheless|still|while)\b\s*|\s*(?:ஆனால்|இருந்தாலும்|எனினும்|ஆயினும்)\s*)/i;
@@ -78,10 +78,10 @@ const SUBJECTIVE_PLACEMENT_RE =
   /\b(?:(?:excellent|good|great|better|strong|top|best|impressive|guaranteed)\s+placements?|top\s+placement\s+college|placement\s+(?:nalla|sirandhadhu))\b|(?:placement\s*(?:நல்லா|சிறப்பு|அதிகம்)|நல்ல\s*placement|சிறந்த\s*வேலைவாய்ப்பு)/i;
 
 const FEE_FACT_FAMILY_RE =
-  /\b(?:cheap|cheaper|cheapest|affordable|costly|expensive|low[- ]cost|high[- ]cost|budget[- ]friendly|(?:affordable|low|lower|cheap|reasonable|nominal|high|higher|expensive|moderate)\s+(?:tuition\s+|hostel\s+|college\s+)?(?:fees?|structures?)|fees?\s+(?:(?:is|are)\s+)?(?:low|high|affordable|cheap|less|more|kammi|adhigam)|(?:tuition|hostel|annual|semester|yearly)\s+fee\s*(?:is|of|:)|(?:tuition|special|hostel)\s+fee)\b|(?:₹|rs\.?)\s*[\d,]+|(?:fees?\s*(?:குறைவு|அதிகம்|கம்மி)|கட்டணம்(?:\s*(?:குறைவு|அதிகம்|கம்மி|குறைவாக\s*(?:இருக்கும்|உள்ளது)|அதிகமாக\s*(?:இருக்கும்|உள்ளது)))?)/i;
+  /\b(?:cheap|cheaper|cheapest|affordable|costly|expensive|low[- ]cost|high[- ]cost|budget[- ]friendly|(?:affordable|low|lower|cheap|cheaper|reasonable|nominal|high|higher|expensive|moderate)\s+(?:tuition\s+|hostel\s+|college\s+)?(?:fees?|structures?)|fees?\s+(?:(?:is|are|was|were)\s+)?(?:very\s+|much\s+)?(?:low|lower|high|higher|affordable|cheap|cheaper|expensive|costly|less|more|kammi|adhigam)|(?:tuition|hostel|annual|semester|yearly)\s+fee\s*(?:is|are|of|:)|(?:tuition|special|hostel)\s+fee)\b|(?:₹|rs\.?)\s*[\d,]+|(?:fees?\s*(?:குறைவு|அதிகம்|கம்மி)|கட்டணம்(?:\s*(?:குறைவு|அதிகம்|கம்மி|குறைவாக\s*(?:இருக்கும்|உள்ளது)|அதிகமாக\s*(?:இருக்கும்|உள்ளது)))?)/i;
 
 const QUALITATIVE_FEE_RE =
-  /\b(?:cheap|cheaper|cheapest|affordable|costly|expensive|low[- ]cost|high[- ]cost|budget[- ]friendly|kammi|adhigam|(?:low|lower|high|higher)\s+(?:tuition\s+)?(?:fees?|structures?))\b|(?:கட்டணம்\s*(?:குறைவு|அதிகம்|கம்மி|குறைவாக\s*(?:இருக்கும்|உள்ளது)|அதிகமாக\s*(?:இருக்கும்|உள்ளது))|fees?\s*(?:குறைவு|அதிகம்|கம்மி))/i;
+  /\b(?:cheap|cheaper|cheapest|affordable|costly|expensive|low[- ]cost|high[- ]cost|budget[- ]friendly|kammi|adhigam|(?:low|lower|high|higher|cheaper)\s+(?:tuition\s+)?(?:fees?|structures?)|(?:tuition|special|hostel|annual|semester)?\s*fees?\s+(?:(?:is|are|was|were)\s+)?(?:very\s+|much\s+)?(?:low|lower|less|high|higher|cheap|cheaper|affordable|expensive|costly|kammi|adhigam))\b|(?:கட்டணம்\s*(?:குறைவு|அதிகம்|கம்மி|குறைவாக\s*(?:இருக்கும்|உள்ளது)|அதிகமாக\s*(?:இருக்கும்|உள்ளது))|fees?\s*(?:குறைவு|அதிகம்|கம்மி))/i;
 
 const NEGATIVE_FACT_VALUES = new Set([
   "false",
@@ -429,6 +429,8 @@ export function validateLlmReply(
   extraAllowedNumbers: readonly number[] = []
 ): string {
   const cleaned = rawText
+    .replace(/:\s*\r?\n+(?=\s*(?:•|\*|-))/g, ":. ")
+    .replace(/\r?\n+(?=\s*(?:•|\*|-|\d+[.)])\s)/g, ". ")
     .replace(new RegExp(STRAY_NON_TAMIL_LATIN_SCRIPT_RE.source, "gu"), "")
     .replace(/\s+/g, " ")
     .trim();
@@ -564,18 +566,31 @@ export function validateLlmReply(
     return masked;
   };
   const VERIFICATION_OR_ADVISORY_CHECK_RE =
-    /(?:\b(?:check|verify|confirm|review|ask|enquire|inquire|compare|refer|consult)\b[^.;!?]{0,75}\b(?:tuition|hostel|mess|fee|fees|cost|charges?|placement|facilities|labs?|curriculum|website|circular|accreditation|nirf|naac|nba|official|college|portal|details?)\b|\b(?:tuition|hostel|mess|fee|fees|placement|facilities|labs?|circulars?|accreditation|nirf|naac|hostel\s+details|campus\s+life|cost)\b[^.;!?]{0,65}\b(?:should|must|need\s+to|can)\s+be\s+(?:checked|verified|confirmed|reviewed|compared)\b)|(?:கட்டணம்|கட்டண|விடுதி|உணவு|வேலைவாய்ப்பு|ஆய்வக|வசதிகள்|சான்று|அங்கீகார|செலவு|தரவு)[^.;!?]{0,95}(?:சரிபார்(?:க்கவும்|த்து|த்துக்|க்க|க்க\s*வேண்டும்)|ஒப்பிட்(?:டுப்\s*பார்|டு\s*முடிவு|டுங்கள்)|கேட்டுத்?\s*(?:தெரிந்து|ப்\s*பார்)|உறுதி\s*(?:செய்து\s*கொள்ள|செய்யவும்|ப்படுத்த|ப்படுத்திக்)|பார்க்கவும்|தெரிந்து\s*(?:கொள்ளவும்|கொள்ளலாம்|கொள்ள\s*வேண்டும்|கொள்ள)|அதிகாரப்பூர்வ\s*(?:தளம்|இணையதளம்))/i;
+    /(?:\b(?:check|verify|confirm|review|ask|enquire|inquire|compare|refer|consult)\b[^.;!?]{0,95}\b(?:tuition|hostel|mess|fee|fees|cost|charges?|placement|facilities|labs?|curriculum|website|circular|accreditation|nirf|naac|nba|official|college|portal|details?)\b|\b(?:tuition|hostel|mess|fee|fees|placement|facilities|labs?|circulars?|accreditation|nirf|naac|hostel\s+details|campus\s+life|cost)\b[^.;!?]{0,80}\b(?:should|must|need\s+to|can)\s+be\s+(?:checked|verified|confirmed|reviewed|compared)\b)|(?:(?:கட்டணம்|கட்டண|விடுதி|உணவு|வேலைவாய்ப்பு|ஆய்வக|வசதிகள்|சான்று|அங்கீகார|செலவு|தரவு)[^.;!?]{0,160}(?:சரிபார்(?:க்கவும்|த்து|த்துக்|க்க|க்க\s*வேண்டும்)|ஒப்பிட்(?:டுப்\s*பார்|டு\s*முடிவு|டுங்கள்)|ஒப்பிட(?:ு?வது\s*அவசியம்|\s*வேண்டும்|\s*வும்|\s*லாம்)|கணக்கிட(?:ுங்கள்|\s*வேண்டும்|\s*வும்|\s*லாம்)|கவனிக்க(?:வும்|\s*வேண்டும்)|பரிசீலிக்க(?:வும்|\s*வேண்டும்)|விசாரிக்க(?:வும்|\s*வேண்டும்)|கேட்டுத்?\s*(?:தெரிந்து|ப்\s*பார்)|உறுதி\s*(?:செய்து\s*கொள்ள|செய்யவும்|ப்படுத்த|ப்படுத்திக்)|பார்க்கவும்|தெரிந்து\s*(?:கொள்ளவும்|கொள்ளலாம்|கொள்ள\s*வேண்டும்|கொள்ள)|அதிகாரப்பூர்வ\s*(?:தளம்|இணையதளம்))|(?:சரிபார்க்க|ஒப்பிட|கவனிக்க)\s*(?:வேண்டியது|வேண்டியவை|வேண்டிய\s*விஷயங்கள்)[^.;!?]{0,120}(?:கட்டணம்|கட்டண|விடுதி|உணவு|செலவு|வேலைவாய்ப்பு))/i;
   const hasPositiveClaimInClause = (c: string): boolean =>
     QUALITATIVE_FEE_RE.test(c) ||
     SUBJECTIVE_PLACEMENT_RE.test(c) ||
     EXPLICIT_NUMERIC_OR_GRADE_STAT_RE.test(c) ||
+    /(?:\b\d{3,}\b)/.test(c.replace(/\(\d{1,4}\)/g, " ")) ||
     (POSITIVE_ASSERTION_VERB_RE.test(c) &&
       !DISCLAIMER_OR_NEGATION_RE.test(c) &&
       !VERIFICATION_OR_ADVISORY_CHECK_RE.test(c));
-  const isSegmentSafeUnknownOrAdvisoryClause = (c: string, segment: string): boolean => {
+  const isNeutralTopicHeadingOnly = (c: string, _seg: string, fullSentence?: string): boolean => {
+    const trimmedSentence = (fullSentence ?? "").trim();
+    const looksLikeHeading = /:\s*$/.test(trimmedSentence) && c.trim().length <= 140;
+    if (!looksLikeHeading) return false;
+    return (
+      !QUALITATIVE_FEE_RE.test(trimmedSentence) &&
+      !EXPLICIT_NUMERIC_OR_GRADE_STAT_RE.test(trimmedSentence) &&
+      !/(?:₹|rs\.?)\s*\d|\b\d{3,}\b/i.test(trimmedSentence.replace(/\(\d{1,4}\)/g, " ")) &&
+      !POSITIVE_ASSERTION_VERB_RE.test(trimmedSentence)
+    );
+  };
+  const isSegmentSafeUnknownOrAdvisoryClause = (c: string, segment: string, fullSentence?: string): boolean => {
     if (DISCLAIMER_OR_NEGATION_RE.test(c)) {
       return !/(?:₹|rs\.?)\s*\d|\b\d+(?:\.\d+)?%\b|\b\d+(?:\.\d+)?\s*lpa\b/i.test(c);
     }
+    if (isNeutralTopicHeadingOnly(c, segment, fullSentence)) return true;
     if (VERIFICATION_OR_ADVISORY_CHECK_RE.test(c) && !hasPositiveClaimInClause(c)) return true;
     const segmentSafe = DISCLAIMER_OR_NEGATION_RE.test(segment) || VERIFICATION_OR_ADVISORY_CHECK_RE.test(segment);
     return segmentSafe && !hasPositiveClaimInClause(c);
@@ -593,7 +608,7 @@ export function validateLlmReply(
     for (const contrastSegment of contrastSegments) {
       const clauses = contrastSegment.split(COMMA_LIST_SPLIT_RE).map((c) => c.trim()).filter(Boolean);
       for (const clause of clauses) {
-        if (isSegmentSafeUnknownOrAdvisoryClause(clause, contrastSegment)) continue;
+        if (isSegmentSafeUnknownOrAdvisoryClause(clause, contrastSegment, sentence)) continue;
         if (groundedLower.some((g) => g.includes(clause.toLowerCase()))) continue;
 
         const entityVerifiedFacts = filterFactsForSegment(verifiedPracticalFacts, clause);
@@ -719,7 +734,7 @@ export function validateLlmReply(
     for (const statusContrastSegment of statusContrastSegments) {
       const statusClauses = statusContrastSegment.split(COMMA_LIST_SPLIT_RE).map((c) => c.trim()).filter(Boolean);
       for (const statusCheckClause of statusClauses) {
-        if (isSegmentSafeUnknownOrAdvisoryClause(statusCheckClause, statusContrastSegment)) continue;
+        if (isSegmentSafeUnknownOrAdvisoryClause(statusCheckClause, statusContrastSegment, statusSentence)) continue;
         if (groundedLower.some((g) => g.includes(statusCheckClause.toLowerCase()))) continue;
 
         const entityVerifiedFacts = filterFactsForSegment(verifiedPracticalFacts, statusCheckClause);

@@ -64,6 +64,7 @@ import {
 } from "./decision-support.ts";
 import {
   buildNormalizedExecutionContract,
+  commitTurnConversationState,
   enforceResponseConformanceBoundary,
   institutionMatchesTypes,
   type NormalizedExecutionContract,
@@ -595,13 +596,19 @@ function buildAdaptivePriorPublicContext(search?: M9SearchState) {
   const comparisonEntities = [...new Set((search.comparisonContext?.options ?? [])
     .map((option) => option.collegeCode)
     .filter((code): code is string => Boolean(code)))];
+  const comparisonBranches = [...new Set((search.comparisonContext?.options ?? [])
+    .map((option) => option.branchCode)
+    .filter((code): code is string => Boolean(code)))];
   const historicalEntities = [...new Set(search.historicalContext?.collegeCodes ?? [])];
   const activeEntities = historicalEntities.length > 0
     ? historicalEntities
     : comparisonEntities.length > 0
       ? comparisonEntities
       : search.lastCollegeCodes ?? [];
-  const activeTask = comparisonEntities.length >= 2 || (search.lastCollegeCodes?.length ?? 0) >= 2
+  const activeTask =
+    (search.comparisonContext?.options?.length ?? 0) >= 2 ||
+    comparisonEntities.length >= 2 ||
+    (search.lastCollegeCodes?.length ?? 0) >= 2
     ? "comparison"
     : search.historicalContext
       ? "historical_lookup"
@@ -616,9 +623,13 @@ function buildAdaptivePriorPublicContext(search?: M9SearchState) {
     activeTask,
     activeEntities,
     comparisonEntities,
+    comparisonBranches,
     district: search.historicalContext?.district ?? search.district,
     districts: search.historicalContext?.districts ?? search.districts,
-    branch: search.historicalContext?.branch ?? search.branch,
+    branch:
+      search.historicalContext?.branch ??
+      search.branch ??
+      (comparisonBranches.length === 1 ? comparisonBranches[0] : undefined),
     institutionType: search.historicalContext?.institutionType ?? search.institutionType,
     institutionTypes: search.historicalContext?.institutionTypes ?? search.institutionTypes,
     quota: search.historicalContext?.quota,
@@ -2045,28 +2056,24 @@ async function explainWithMentorCore(
             rounds: rounds === "ALL" ? undefined : [...rounds],
           }
         : undefined;
-    const nextConversation = recordServerTurn(
-      {
-        ...temporaryConversation,
-        m9Search: {
-          ...temporaryConversation.m9Search,
-          activeTrack: "tnea",
-          ...(nextComparisonContext ? { comparisonContext: nextComparisonContext } : {}),
-          historicalContext: {
-            ...activeHistorical,
-            collegeCodes: nextCollegeCodes,
-            branch: nextBranch,
-            quota: nextQuota,
-            years: nextYears,
-            rounds: rounds === "ALL" ? "ALL" : [...rounds],
-            ...(explicitCollegeCodes.length > 0 ? { district: COHORT_300_METADATA[explicitCollegeCodes[0]!]?.district } : {}),
-          },
-        },
+    const nextConversation = commitTurnConversationState({
+      baseConversation: temporaryConversation,
+      requestM9Mode: request.m9Mode,
+      responseStatus: "DETERMINISTIC",
+      turnText: minimizedQuestion,
+      replyText: reply,
+      activeTrackUpdate: "tnea",
+      ...(nextComparisonContext ? { comparisonContextUpdate: nextComparisonContext } : {}),
+      historicalContextUpdate: {
+        ...activeHistorical,
+        collegeCodes: nextCollegeCodes,
+        branch: nextBranch,
+        quota: nextQuota,
+        years: nextYears,
+        rounds: rounds === "ALL" ? "ALL" : [...rounds],
+        ...(explicitCollegeCodes.length > 0 ? { district: COHORT_300_METADATA[explicitCollegeCodes[0]!]?.district } : {}),
       },
-      minimizedQuestion,
-      reply,
-      "DETERMINISTIC"
-    );
+    });
     sessionStore.saveTurn(request.sessionId, nextConversation);
     const histFollowUpRes: MentorResponse = {
       status: "ok",
@@ -2125,26 +2132,16 @@ async function explainWithMentorCore(
         detDecision.kind === "TRACK_B_COMPARISON" ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC";
       const detPolicy =
         detDecision.kind === "TRACK_B_COMPARISON" ? "REVIEWED_EDUCATIONAL" : "GOVERNED_DETERMINISTIC";
-      const savedConv = recordServerTurn(
-        {
-          ...temporaryConversation,
-          m9Search: detDecision.suppressStaleSearch
-            ? {
-                activeTrack: "tn_awareness",
-                district: undefined,
-                districts: undefined,
-                branch: undefined,
-                institutionType: undefined,
-                lastCollegeCodes: undefined,
-                comparisonContext: undefined,
-                historicalContext: undefined,
-              }
-            : temporaryConversation.m9Search,
-        },
-        scrubSensitiveInputsForLlm(minimizedQuestion).scrubbedText,
-        detDecision.reply,
-        nextStatus
-      );
+      const savedConv = commitTurnConversationState({
+        baseConversation: temporaryConversation,
+        requestM9Mode: request.m9Mode,
+        responseStatus: nextStatus,
+        turnText: scrubSensitiveInputsForLlm(minimizedQuestion).scrubbedText,
+        replyText: detDecision.reply,
+        ...(detDecision.suppressStaleSearch
+          ? { activeTrackUpdate: "tn_awareness" as const, suppressStaleSearch: true }
+          : {}),
+      });
       sessionStore.saveTurn(request.sessionId, savedConv);
       return {
         status: "ok",
@@ -2192,25 +2189,15 @@ async function explainWithMentorCore(
         })
       : null;
   if (pathwayOrientation) {
-    const orientationState = {
-      ...temporaryConversation,
-      m9Search: {
-        activeTrack: pathwayOrientation.activeTrack,
-        district: undefined,
-        districts: undefined,
-        branch: undefined,
-        institutionType: undefined,
-        lastCollegeCodes: undefined,
-        comparisonContext: undefined,
-        historicalContext: undefined,
-      },
-    };
-    const nextConv = recordServerTurn(
-      orientationState,
-      minimizedQuestion,
-      pathwayOrientation.reply,
-      "REVIEWED_EDUCATIONAL"
-    );
+    const nextConv = commitTurnConversationState({
+      baseConversation: temporaryConversation,
+      requestM9Mode: request.m9Mode,
+      responseStatus: "REVIEWED_EDUCATIONAL",
+      turnText: minimizedQuestion,
+      replyText: pathwayOrientation.reply,
+      activeTrackUpdate: pathwayOrientation.activeTrack,
+      suppressStaleSearch: true,
+    });
     sessionStore.saveTurn(request.sessionId, nextConv);
     return {
       status: "ok",
@@ -2493,15 +2480,15 @@ async function explainWithMentorCore(
         : "DETERMINISTIC";
       const updatedBranches = (t04Cmp.updatedContext?.options ?? []).map((o) => o.branchCode).filter(Boolean);
       const comparisonHasDivergentBranches = updatedBranches.length >= 2 && new Set(updatedBranches).size > 1;
-      const convWithCmp = {
-        ...temporaryConversation,
-        m9Search: {
-          ...temporaryConversation.m9Search,
-          comparisonContext: t04Cmp.updatedContext ?? undefined,
-          ...(comparisonHasDivergentBranches ? { historicalContext: undefined } : {}),
-        },
-      };
-      const nextConv = recordServerTurn(convWithCmp, minimizedQuestion, comparisonReply, responseStatus);
+      const nextConv = commitTurnConversationState({
+        baseConversation: temporaryConversation,
+        requestM9Mode: request.m9Mode,
+        responseStatus,
+        turnText: minimizedQuestion,
+        replyText: comparisonReply,
+        comparisonContextUpdate: t04Cmp.updatedContext ?? null,
+        ...(comparisonHasDivergentBranches ? { historicalContextUpdate: null } : {}),
+      });
       sessionStore.saveTurn(request.sessionId, nextConv);
       const cmpPacket = buildMentorGroundingPacket(separated, context, { retrievalStatus: "NOT_INVOKED" });
       const isPureBranchComparison =
@@ -3353,6 +3340,7 @@ async function explainWithMentorCore(
         executionContract = buildNormalizedExecutionContract({
           interpretation: {
             ...s,
+            activeTrack: interpTrackBCrossStream ? "tn_awareness" : "tnea",
             primaryIntent: effectivePrimaryIntent,
             contextReference: effectiveContextReference,
             comparisonContextScope: effectiveScope,
@@ -3421,12 +3409,18 @@ async function explainWithMentorCore(
           Object.assign(llmPayload, { directory_matches: [...directoryMatchesByCode.values()] });
           validationPayload = { ...llmPayload, directory_matches: [...directoryMatchesByCode.values()] };
         }
-        const comparisonContextBranchCodes =
+        const hasActiveBranchComparisonFollowUp =
           s.requestedEntities.branchCodes.length === 0 &&
           s.topicTransition !== "RESET_NEW_TOPIC" &&
-          s.contextReference !== "NONE"
-            ? [...new Set((temporaryConversation.m9Search?.comparisonContext?.options ?? []).map((o) => o.branchCode).filter(Boolean))]
-            : [];
+          !interpSuppressStaleSearch &&
+          (temporaryConversation.m9Search?.comparisonContext?.options?.length ?? 0) >= 2 &&
+          (s.contextReference !== "NONE" ||
+            effectivePrimaryIntent === "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION" ||
+            effectivePrimaryIntent === "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION" ||
+            effectivePrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON");
+        const comparisonContextBranchCodes = hasActiveBranchComparisonFollowUp
+          ? [...new Set((temporaryConversation.m9Search?.comparisonContext?.options ?? []).map((o) => o.branchCode).filter((b): b is string => Boolean(b)))]
+          : [];
         const groundingBranchCodes =
           s.requestedEntities.branchCodes.length > 0
             ? s.requestedEntities.branchCodes
@@ -3451,16 +3445,19 @@ async function explainWithMentorCore(
               branch: groundingBranchCodes[0] ?? null,
               explicitCollegeCodes: effectiveInterpretedCollegeCodes,
             },
-            question: [minimizedQuestion, ...groundingBranchCodes].join(" "),
+            question: minimizedQuestion,
+            explicitBranchCodes: groundingBranchCodes,
             preferences: separated.explicitPreferences,
             language,
           });
           if (extraGrounding.branchOverviews.length > 0) {
-            const byCode = new Map(
-              [...(llmPayload.branch_overviews ?? []), ...extraGrounding.branchOverviews].map((b) => [b.code, b] as const)
+            const groundingBranchSet = new Set(groundingBranchCodes.map((b) => b.toUpperCase()));
+            const scopedOverviews = extraGrounding.branchOverviews.filter((b) =>
+              groundingBranchSet.has(b.code.toUpperCase())
             );
-            Object.assign(llmPayload, { branch_overviews: [...byCode.values()] });
-            validationPayload = { ...llmPayload, branch_overviews: [...byCode.values()] };
+            const nextOverviews = scopedOverviews.length > 0 ? scopedOverviews : extraGrounding.branchOverviews;
+            Object.assign(llmPayload, { branch_overviews: nextOverviews });
+            validationPayload = { ...llmPayload, branch_overviews: nextOverviews };
           }
         }
         if (s.topicTransition === "RESET_NEW_TOPIC") {
@@ -5481,39 +5478,49 @@ async function explainWithMentorCore(
     }
 
     const detectedEligForSave = detectSubjectEligibilityContext(rawQuestionForScope) ?? temporaryConversation.m9Search?.subjectEligibilityContext;
-    const convToSave = {
-      ...temporaryConversation,
-      ...(request.m9Mode && (m9Handoff?.explicitCollegeCodes.length || interpResolvedAsHistorical || interpResolvedAsComparison || interpComparisonContextModified || interpActiveTopicOverride || interpSuppressStaleSearch || detectedEligForSave || executionContract?.requestedTopicsAndPathways.trackBPathwayIds.length)
-        ? {
-            m9Search: {
-              ...temporaryConversation.m9Search,
-              ...(detectedEligForSave ? { subjectEligibilityContext: detectedEligForSave } : {}),
-              ...(executionContract?.task.activeTrack === "tn_awareness" && executionContract.requestedTopicsAndPathways.trackBPathwayIds.length > 0
-                ? { trackBPathways: executionContract.requestedTopicsAndPathways.trackBPathwayIds }
-                : executionContract?.task.activeTrack === "tnea"
-                  ? { trackBPathways: undefined }
-                  : {}),
-              ...(interpSuppressStaleSearch ? { lastCollegeCodes: undefined, comparisonContext: undefined } : {}),
-              ...(m9Handoff && m9Handoff.explicitCollegeCodes.length > 0 && !interpSuppressStaleSearch
-                ? { lastCollegeCodes: m9Handoff.explicitCollegeCodes.slice(0, 2) }
-                : {}),
-              ...(interpResolvedAsComparison && interpResolvedCollegeCodes.length > 0
-                ? { lastCollegeCodes: interpResolvedCollegeCodes.slice(0, 2) }
-                : {}),
-              ...(interpResolvedAsComparison || interpComparisonContextModified ? { comparisonContext: interpUpdatedComparisonContext } : {}),
-              ...(interpResolvedAsHistorical ? { historicalContext: interpUpdatedHistoricalContext } : {}),
-              ...(interpActiveTopicOverride ? { activeTopic: interpActiveTopicOverride } : {}),
-              ...(interpDistrictReplaced ? { lastCollegeCodes: undefined } : {}),
-            },
-          }
-        : {}),
-    };
-    const nextConv = recordServerTurn(
-      convToSave,
-      interpSessionTurnText ?? minimizedQuestion,
-      interpSessionReplyText ?? reply,
-      responseStatus
+    const isExplicitNewResetForSave = Boolean(
+      request.resetTopic ||
+      interpSelectedTools.includes("context_reset")
     );
+    const nextConv = commitTurnConversationState({
+      baseConversation: temporaryConversation,
+      requestM9Mode: request.m9Mode,
+      responseStatus,
+      isGovernedRecovery: recoveredGovernedSafeFallback,
+      turnText: interpSessionTurnText ?? minimizedQuestion,
+      replyText: interpSessionReplyText ?? reply,
+      activeTrackUpdate: executionContract?.task.activeTrack,
+      subjectEligibilityUpdate: detectedEligForSave,
+      trackBPathwaysUpdate:
+        executionContract?.task.activeTrack === "tn_awareness" && executionContract.requestedTopicsAndPathways.trackBPathwayIds.length > 0
+          ? executionContract.requestedTopicsAndPathways.trackBPathwayIds
+          : executionContract?.task.activeTrack === "tnea"
+            ? null
+            : undefined,
+      comparisonContextUpdate:
+        interpSuppressStaleSearch
+          ? null
+          : interpResolvedAsComparison || interpComparisonContextModified
+            ? (interpUpdatedComparisonContext ?? null)
+            : undefined,
+      historicalContextUpdate:
+        interpResolvedAsHistorical
+          ? (interpUpdatedHistoricalContext ?? null)
+          : interpSuppressStaleSearch
+            ? null
+            : undefined,
+      explicitCollegeCodes:
+        interpResolvedAsComparison && interpResolvedCollegeCodes.length > 0
+          ? interpResolvedCollegeCodes
+          : m9Handoff && m9Handoff.explicitCollegeCodes.length > 0
+            ? m9Handoff.explicitCollegeCodes
+            : undefined,
+      activeTopicUpdate: interpActiveTopicOverride,
+      districtWasReplaced: interpDistrictReplaced,
+      suppressStaleSearch: interpSuppressStaleSearch,
+      isExplicitNewTopicReset: isExplicitNewResetForSave,
+      scrubSensitiveTurnText: false,
+    });
     sessionStore.saveTurn(request.sessionId, nextConv);
 
     const isTrueFallback =
@@ -5725,12 +5732,42 @@ async function explainWithMentorCore(
       isNonFatalTransportFallback: !(err instanceof UnsafeModelOutputError),
     });
     const fallback = boundedOuterFallback.safeReply;
-    const nextConv = recordServerTurn(
-      temporaryConversation,
-      minimizedQuestion,
-      fallback,
-      "FALLBACK"
-    );
+    const nextConv = commitTurnConversationState({
+      baseConversation: temporaryConversation,
+      requestM9Mode: request.m9Mode,
+      responseStatus: "FALLBACK",
+      isGovernedRecovery: Boolean(recoveredOuterFallback),
+      turnText: interpSessionTurnText ?? minimizedQuestion,
+      replyText: interpSessionReplyText ?? fallback,
+      activeTrackUpdate: recoveredOuterFallback ? executionContract?.task.activeTrack : undefined,
+      subjectEligibilityUpdate:
+        detectSubjectEligibilityContext(rawQuestionForScope) ?? temporaryConversation.m9Search?.subjectEligibilityContext,
+      trackBPathwaysUpdate:
+        recoveredOuterFallback && executionContract?.task.activeTrack === "tn_awareness" && executionContract.requestedTopicsAndPathways.trackBPathwayIds.length > 0
+          ? executionContract.requestedTopicsAndPathways.trackBPathwayIds
+          : recoveredOuterFallback && executionContract?.task.activeTrack === "tnea"
+            ? null
+            : undefined,
+      comparisonContextUpdate:
+        recoveredOuterFallback
+          ? (interpSuppressStaleSearch
+              ? null
+              : interpResolvedAsComparison || interpComparisonContextModified
+                ? (interpUpdatedComparisonContext ?? null)
+                : undefined)
+          : undefined,
+      historicalContextUpdate:
+        recoveredOuterFallback
+          ? (interpResolvedAsHistorical
+              ? (interpUpdatedHistoricalContext ?? null)
+              : interpSuppressStaleSearch
+                ? null
+                : undefined)
+          : undefined,
+      activeTopicUpdate: recoveredOuterFallback ? interpActiveTopicOverride : undefined,
+      suppressStaleSearch: Boolean(recoveredOuterFallback && interpSuppressStaleSearch),
+      scrubSensitiveTurnText: Boolean(recoveredOuterFallback),
+    });
     sessionStore.saveTurn(request.sessionId, nextConv);
     const res: MentorResponse = {
       status: "ok",

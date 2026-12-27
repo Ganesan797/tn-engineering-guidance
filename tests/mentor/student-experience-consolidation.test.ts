@@ -23,6 +23,7 @@ import { buildM9DirectoryGrounding } from "../../src/mentor/m9-handoff.ts";
 import { isBiologyWithoutMathsQuestion } from "../../src/mentor/tn-awareness-guidance.ts";
 import {
   buildNormalizedExecutionContract,
+  commitTurnConversationState,
   enforceResponseConformanceBoundary,
   institutionMatchesTypes,
 } from "../../src/mentor/execution-contract.ts";
@@ -1638,5 +1639,297 @@ test("Contract Consolidation 5 — Shortlist decision intent succeeds determinis
       assert.equal(t2.presentation, undefined);
       assert.doesNotMatch(t2.reply, /தற்காலிகமாகக் கிடைக்கவில்லை/);
     }
+  }
+});
+
+test("State Integrity 1 — Pure branch comparisons (2+ & 3+ branches) persist exact programmes without inventing colleges across multilingual adversarial follow-ups", async () => {
+  const cases = [
+    {
+      name: "Q14->Q15->Q16->Q17 ME/EE/MZ Tamil+English+TrackB reset",
+      compareQ: "Compare Mechanical, EEE and Mechatronics based on what I will learn, practical work and career opportunities.",
+      expectedBranches: ["ME", "EE", "MZ"],
+      followupQ1: "Maths எனக்கு கொஞ்சம் கஷ்டம். இந்த branches எனக்கு suitable ஆகுமா?",
+      followupLang1: "ta" as const,
+      followupQ2: "How can I explore these branches practically before choosing?",
+      followupLang2: "en" as const,
+      resetQ: "நான் Biology படிச்சிருக்கேன், Maths இல்லை. என்ன courses available?",
+    },
+    {
+      name: "CE/EC/AD Tanglish comparison + follow-up",
+      compareQ: "Compare Civil, ECE and AI & DS.",
+      expectedBranches: ["AD", "CE", "EC"],
+      followupQ1: "Physics/chemistry konjam tough ah irundha indha branches explain pannunga.",
+      followupLang1: "en" as const,
+      followupQ2: "Which everyday activities help me explore these branches?",
+      followupLang2: "en" as const,
+      resetQ: "Commerce student without maths — what are my options in Tamil Nadu?",
+    },
+  ];
+
+  for (const tc of cases) {
+    const store = new MentorSessionStore();
+    const seenPrior: { priorContext?: unknown; scrubbedQuestion?: string }[] = [];
+    const observedPayloads: LlmContextPayload[] = [];
+    const interp = makeInterpreter(
+      [
+        makePlan({
+          primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+          requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: tc.expectedBranches },
+          topicTransition: "RESET_NEW_TOPIC",
+        }),
+        // Adversarial turn 2: drops branchCodes AND sets contextReference=NONE + bogus RESET_NEW_TOPIC despite "these/இந்த branches"
+        makePlan({
+          primaryIntent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
+          requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: [] },
+          contextReference: "NONE",
+          topicTransition: "RESET_NEW_TOPIC",
+          recommendedResponseMode: "GROUNDED_EXPLANATION",
+        }),
+        // Adversarial turn 3: drops branchCodes + mentions CS distractor in question-like follow-up
+        makePlan({
+          primaryIntent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
+          requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: [] },
+          contextReference: "FOLLOW_UP_MODIFICATION",
+          recommendedResponseMode: "GROUNDED_EXPLANATION",
+        }),
+        // Explicit new non-engineering topic clears branch comparison
+        makePlan({
+          activeTrack: "tn_awareness",
+          learnerStage: "zero_knowledge",
+          primaryIntent: "LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS",
+          topicTransition: "RESET_NEW_TOPIC",
+        }),
+      ],
+      seenPrior
+    );
+
+    const mockExplainer = {
+      name: "mock" as const,
+      async explain({ payload }: { payload: LlmContextPayload }) {
+        observedPayloads.push(payload);
+        const codes = (payload.branch_overviews ?? []).map((b) => b.code).join(", ");
+        return { reply: `Guided overview covering ${codes}. Verify college syllabi separately.` };
+      },
+    };
+
+    const t1 = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `branch-state-${tc.name}`, language: "en", question: tc.compareQ },
+      { env, sessionStore: store, adaptiveInterpreter: interp, explanationProvider: mockExplainer }
+    );
+    assert.equal(t1.responseStatus, "REVIEWED_EDUCATIONAL");
+    const snap1 = store.m9Snapshot(`branch-state-${tc.name}`)?.m9Search;
+    assert.equal(snap1?.comparisonContext?.kind, "C02_DIFFERENT_BRANCHES");
+    assert.deepEqual(
+      snap1?.comparisonContext?.options.map((o) => o.branchCode).sort(),
+      [...tc.expectedBranches].sort()
+    );
+    assert.equal(
+      snap1?.comparisonContext?.options.some((o) => Boolean(o.collegeCode)),
+      false,
+      "Must NEVER invent collegeCode for branch-only comparison"
+    );
+    assert.equal(snap1?.lastCollegeCodes, undefined);
+
+    const t2 = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `branch-state-${tc.name}`, language: tc.followupLang1, question: tc.followupQ1 },
+      { env, sessionStore: store, adaptiveInterpreter: interp, explanationProvider: mockExplainer }
+    );
+    assert.equal(t2.responseStatus, "AI_ASSISTED_MOCK");
+    // Prior context passed to Stage 1 includes activeTask=comparison and exact comparisonBranches
+    assert.equal((seenPrior[1]?.priorContext as { activeTask?: string })?.activeTask, "comparison");
+    assert.deepEqual(
+      ([...(seenPrior[1]?.priorContext as { comparisonBranches?: string[] })?.comparisonBranches ?? []]).sort(),
+      [...tc.expectedBranches].sort()
+    );
+    assert.deepEqual(
+      (observedPayloads[0]?.branch_overviews ?? []).map((b) => b.code).sort(),
+      [...tc.expectedBranches].sort(),
+      "Follow-up 1 must receive exact active comparison branches (never CS/EC fallback)"
+    );
+
+    const t3 = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `branch-state-${tc.name}`, language: tc.followupLang2, question: tc.followupQ2 },
+      { env, sessionStore: store, adaptiveInterpreter: interp, explanationProvider: mockExplainer }
+    );
+    assert.equal(t3.responseStatus, "AI_ASSISTED_MOCK");
+    assert.deepEqual(
+      (observedPayloads[1]?.branch_overviews ?? []).map((b) => b.code).sort(),
+      [...tc.expectedBranches].sort(),
+      "Follow-up 2 must STILL preserve exact active comparison branches"
+    );
+
+    // Explicit Track-B reset clears branch comparison context cleanly
+    await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `branch-state-${tc.name}`, language: "ta", question: tc.resetQ },
+      { env, sessionStore: store, adaptiveInterpreter: interp, explanationProvider: mockExplainer }
+    );
+    const snap4 = store.m9Snapshot(`branch-state-${tc.name}`)?.m9Search;
+    assert.equal(snap4?.activeTrack, "tn_awareness");
+    assert.equal(snap4?.comparisonContext, undefined, "Track-B topic change must clear stale branch comparison");
+  }
+});
+
+test("State Integrity 2 — Shared commitTurnConversationState enforces contracts across all origins and preserves sensitive non-persistence", () => {
+  const base = {
+    topicId: "GENERAL_ENGINEERING_AWARENESS" as const,
+    turnCount: 1,
+    maxTurns: 8,
+    recentTurns: [],
+    clarificationState: "NONE" as const,
+    compactSummary: null,
+    workspaceRevision: "rev-1",
+    stale: false,
+    resetTriggered: false,
+    preferences: { interests: "machines" },
+    m9Search: {
+      activeTrack: "tnea" as const,
+      district: "Coimbatore",
+      lastCollegeCodes: ["2005"],
+      historicalContext: { district: "Coimbatore", branch: "EC", collegeCodes: ["2005"] },
+    },
+  };
+
+  // 1. Branch-only comparison clears stale college history and never invents college codes
+  const afterBranchCmp = commitTurnConversationState({
+    baseConversation: base,
+    requestM9Mode: true,
+    responseStatus: "REVIEWED_EDUCATIONAL",
+    turnText: "Compare ME, EE, MZ",
+    replyText: "Branches compared",
+    comparisonContextUpdate: {
+      kind: "C02_DIFFERENT_BRANCHES",
+      options: [{ branchCode: "ME" }, { branchCode: "EE" }, { branchCode: "MZ" }],
+    },
+  });
+  assert.equal(afterBranchCmp.m9Search?.lastCollegeCodes, undefined);
+  assert.equal(afterBranchCmp.m9Search?.historicalContext, undefined);
+  assert.deepEqual(
+    afterBranchCmp.m9Search?.comparisonContext?.options,
+    [{ branchCode: "ME" }, { branchCode: "EE" }, { branchCode: "MZ" }]
+  );
+
+  // 2. Governed recovery persists Track-B / eligibility updates while unrecovered transport fallback leaves active state untouched
+  const afterRecovered = commitTurnConversationState({
+    baseConversation: base,
+    requestM9Mode: true,
+    responseStatus: "FALLBACK",
+    isGovernedRecovery: true,
+    turnText: "My cutoff is 195 BC — check agriculture vs allied health",
+    replyText: "Recovered guidance",
+    activeTrackUpdate: "tn_awareness",
+    subjectEligibilityUpdate: "BIO_NO_MATH",
+    trackBPathwaysUpdate: ["tnau", "tnmedical"],
+  });
+  assert.equal(afterRecovered.m9Search?.activeTrack, "tn_awareness");
+  assert.equal(afterRecovered.m9Search?.subjectEligibilityContext, "BIO_NO_MATH");
+  assert.deepEqual(afterRecovered.m9Search?.trackBPathways, ["tnau", "tnmedical"]);
+  assert.equal(afterRecovered.m9Search?.lastCollegeCodes, undefined);
+  assert.equal(afterRecovered.m9Search?.historicalContext, undefined);
+  assert.doesNotMatch(afterRecovered.recentTurns[0]?.text ?? "", /\b195\b|\bBC\b/);
+
+  const afterUnrecoveredTransport = commitTurnConversationState({
+    baseConversation: afterBranchCmp,
+    requestM9Mode: true,
+    responseStatus: "FALLBACK",
+    isGovernedRecovery: false,
+    turnText: "My 188 MBC followup",
+    replyText: "Temporary unavailable",
+    comparisonContextUpdate: null,
+  });
+  assert.deepEqual(
+    afterUnrecoveredTransport.m9Search?.comparisonContext?.options,
+    [{ branchCode: "ME" }, { branchCode: "EE" }, { branchCode: "MZ" }],
+    "Unrecovered transport fallback must NOT destroy valid active comparison"
+  );
+  assert.doesNotMatch(afterUnrecoveredTransport.recentTurns.at(-1)?.text ?? "", /\b188\b|\bMBC\b/);
+
+  // 3. Explicit new topic reset clears preferences & stale state
+  const afterReset = commitTurnConversationState({
+    baseConversation: afterBranchCmp,
+    requestM9Mode: true,
+    responseStatus: "DETERMINISTIC",
+    turnText: "2025 Round 2 in Madurai CSE",
+    replyText: "Madurai CSE",
+    isExplicitNewTopicReset: true,
+    preferencesUpdate: {},
+    historicalContextUpdate: { districts: ["Madurai"], branch: "CS", years: [2025], quota: "GENERAL_ACADEMIC", rounds: ["ROUND_2"] },
+  });
+  assert.deepEqual(afterReset.preferences, {});
+  assert.equal(afterReset.m9Search?.comparisonContext, undefined);
+  assert.equal(afterReset.m9Search?.historicalContext?.branch, "CS");
+});
+
+test("Validator Review 3 — Q08 Tamil legitimate fee advisory passes without false-positive FEE_FACT while real fee claims still reject", async () => {
+  const store = new MentorSessionStore();
+  const interp = makeInterpreter([
+    makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      learnerStage: "deciding",
+      requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: [] },
+    }),
+    makePlan({
+      primaryIntent: "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION",
+      learnerStage: "deciding",
+      requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: [] },
+      recommendedResponseMode: "GROUNDED_EXPLANATION",
+    }),
+  ]);
+
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "q08-val-review", language: "en", question: "Compare GCT Coimbatore vs CIT Coimbatore." },
+    { env, sessionStore: store, adaptiveInterpreter: interp }
+  );
+
+  const legitimateTamilAdvisory = [
+    "குடும்பச் சூழல் மற்றும் கட்டணத்தைக் கருத்தில் கொண்டு முடிவு செய்யும்போது, Government College of Technology, Coimbatore (2005) மற்றும் Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore (2007) ஆகிய இரண்டு கல்லூரிகளிலும் சில முக்கியமான விஷயங்களை நீங்கள் கவனிக்க வேண்டும்.",
+    "1. 4-ஆண்டு முழுச் செலவு மற்றும் கல்விக் கட்டணம்:\n• இரண்டு கல்லூரிகளும் Coimbatore மாவட்டத்தில் உள்ள அரசு மற்றும் அரசு உதவி பெறும் நிறுவனங்கள் என்றாலும், துல்லியமான கட்டணச் சுற்றறிக்கை இங்கே இன்னும் சரிபார்க்கப்படவில்லை. எனவே, அதிகாரப்பூர்வ இணையதளங்கள் மூலமாகவோ அல்லது கல்லூரி அலுவலகத்தைத் தொடர்பு கொண்டோ 4 ஆண்டுகளுக்கான கல்விக் கட்டணம், விடுதி மற்றும் உணவுச் செலவு குறித்த எழுத்துப்பூர்வ விவரங்களை நேரில் பெற்று ஒப்பிடுவது அவசியம்.",
+    "2. கல்வி உதவித்தொகை மற்றும் அரசுத் திட்டங்கள்:\n• உங்களுக்கு 7.5% அரசுப் பள்ளி ஒதுக்கீடு, முதல் பட்டதாரி கல்விக் கட்டணச் சலுகை அல்லது புதுமைப் பெண் திட்டம் போன்ற உதவித்தொகைகள் பொருந்துமா என்பதைச் சரிபார்க்கவும்.",
+  ].join("\n\n");
+
+  const passRes = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "q08-val-review",
+      language: "en",
+      question: "எனக்கு family budget குறைவு. இந்த இரண்டு colleges-ல என்னென்ன விஷயங்கள் compare பண்ணி முடிவு எடுக்கணும்?",
+    },
+    {
+      env,
+      sessionStore: store,
+      adaptiveInterpreter: interp,
+      explanationProvider: {
+        name: "mock",
+        async explain() {
+          return { reply: legitimateTamilAdvisory };
+        },
+      },
+    }
+  );
+  assert.equal(passRes.responseStatus, "AI_ASSISTED_MOCK");
+  assert.equal(passRes.validatorError, null);
+  assert.equal(passRes.conversationState?.m9Search?.comparisonContext?.options.length, 2);
+
+  // Real ungrounded fee claim STILL rejects with FEE_FACT and triggers governed recovery
+  const payload = {
+    language: "ta" as const,
+    intent: "EXPLAIN_SELECTED_RESULT" as const,
+    student_question: "budget",
+    selected_offerings: [],
+    directory_matches: [
+      { college_code: "2005", college_name: "Government College of Technology, Coimbatore", district: "Coimbatore", institution_type: "GOVERNMENT" as const, matching_branches: ["ME"] },
+      { college_code: "2007", college_name: "Coimbatore Institute of Technology, Civil Aerodrome Post, Coimbatore", district: "Coimbatore", institution_type: "AIDED" as const, matching_branches: ["ME"] },
+    ],
+  };
+  for (const ungroundedFeeClaim of [
+    "Government College of Technology (2005) fees are lower than CIT.",
+    "GCT (2005) கட்டணம் குறைவு.",
+    "1. Fee comparison:\n• CEG tuition fee: 45000.",
+    "CEG Tuition fee:\n• ₹50,000 per year.",
+  ]) {
+    assert.throws(
+      () => validateLlmReply(ungroundedFeeClaim, payload),
+      (err: unknown) => err instanceof UnsafeModelOutputError && err.category === "FEE_FACT",
+      `Expected FEE_FACT rejection for: ${ungroundedFeeClaim}`
+    );
   }
 });

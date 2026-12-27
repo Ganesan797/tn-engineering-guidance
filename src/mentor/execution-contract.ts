@@ -8,20 +8,26 @@
  */
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
-import type {
-  ActiveGuidanceTrack,
-  LearnerStage,
-  StudentRequestInterpretation,
+import {
+  scrubSensitiveInputsForLlm,
+  type ActiveGuidanceTrack,
+  type LearnerStage,
+  type StudentRequestInterpretation,
 } from "./adaptive-orchestration.ts";
 import { detectTrackBPathwayDomainIds, listTrackPortalCardsForDomains } from "./evidence-registry.ts";
 import { getOfficialKnowledgeUnit, type OfficialKnowledgeId } from "./official-tnea-knowledge.ts";
+import { recordServerTurn } from "./session-store.ts";
 import type {
+  M9SearchState,
+  MentorComparisonContext,
   MentorComparisonOptionState,
   MentorHistoricalContext,
+  MentorResponseStatus,
   MentorSiteAction,
   MentorStructuredPresentation,
   OfficialEscalation,
   SubjectEligibilityContext,
+  TemporaryConversationState,
 } from "./types.ts";
 
 export type PreferredRecoveryMode =
@@ -580,4 +586,195 @@ export function enforceResponseConformanceBoundary(params: {
   }
 
   return { safeReply, safePresentation, safeActions, safeEscalation };
+}
+
+export interface ConversationStateCommitInput {
+  readonly baseConversation: TemporaryConversationState;
+  readonly requestM9Mode?: boolean;
+  readonly responseStatus: MentorResponseStatus;
+  readonly isGovernedRecovery?: boolean;
+  readonly turnText: string;
+  readonly replyText: string;
+  readonly activeTrackUpdate?: ActiveGuidanceTrack;
+  readonly subjectEligibilityUpdate?: SubjectEligibilityContext;
+  readonly trackBPathwaysUpdate?: readonly string[] | null;
+  readonly comparisonContextUpdate?: MentorComparisonContext | null;
+  readonly historicalContextUpdate?: MentorHistoricalContext | null;
+  readonly explicitCollegeCodes?: readonly string[];
+  readonly activeTopicUpdate?: M9SearchState["activeTopic"] | null;
+  readonly districtWasReplaced?: boolean;
+  readonly suppressStaleSearch?: boolean;
+  readonly isExplicitNewTopicReset?: boolean;
+  readonly preferencesUpdate?: TemporaryConversationState["preferences"];
+  readonly scrubSensitiveTurnText?: boolean;
+}
+
+function pickPublicHistoricalContext(
+  ctx: MentorHistoricalContext
+): MentorHistoricalContext {
+  return {
+    ...(ctx.collegeCodes?.length ? { collegeCodes: [...ctx.collegeCodes] } : {}),
+    ...(ctx.isDistrictDiscoveryScope !== undefined ? { isDistrictDiscoveryScope: ctx.isDistrictDiscoveryScope } : {}),
+    ...(ctx.district ? { district: ctx.district } : {}),
+    ...(ctx.districts?.length ? { districts: [...ctx.districts] } : {}),
+    ...(ctx.institutionType ? { institutionType: ctx.institutionType } : {}),
+    ...(ctx.institutionTypes?.length ? { institutionTypes: [...ctx.institutionTypes] } : {}),
+    ...(ctx.branch ? { branch: ctx.branch } : {}),
+    ...(ctx.quota ? { quota: ctx.quota } : {}),
+    ...(ctx.years?.length ? { years: [...ctx.years] } : {}),
+    ...(ctx.rounds ? { rounds: ctx.rounds === "ALL" ? "ALL" : [...ctx.rounds] } : {}),
+  };
+}
+
+/**
+ * Single shared conversation-state update contract for all structured responses:
+ * - Branch-only comparisons (without inventing college identities)
+ * - College and programme comparisons
+ * - Historical filter refinements (never storing cutoffs, marks, or community)
+ * - Track-B educational pathway comparisons and subject eligibility locks
+ * - Deterministic, reviewed, grounded generated answers, and governed recovery
+ */
+export function commitTurnConversationState(
+  input: ConversationStateCommitInput
+): TemporaryConversationState {
+  const safeTurnText =
+    input.scrubSensitiveTurnText === false ||
+    input.turnText === "[cutoff-comparison-handoff]" ||
+    input.turnText === "[pending-task-resumed]"
+      ? input.turnText
+      : scrubSensitiveInputsForLlm(input.turnText).scrubbedText;
+
+  if (!input.requestM9Mode) {
+    return recordServerTurn(
+      input.baseConversation,
+      safeTurnText,
+      input.replyText,
+      input.responseStatus
+    );
+  }
+
+  const isUnrecoveredFallback =
+    input.responseStatus === "FALLBACK" && !input.isGovernedRecovery;
+  if (isUnrecoveredFallback && !input.isExplicitNewTopicReset) {
+    return recordServerTurn(
+      input.baseConversation,
+      safeTurnText,
+      input.replyText,
+      input.responseStatus
+    );
+  }
+
+  const baseSearch: M9SearchState = input.isExplicitNewTopicReset
+    ? {}
+    : { ...(input.baseConversation.m9Search ?? {}) };
+  const nextSearch: Record<string, unknown> = { ...baseSearch };
+
+  const effectiveEligibility =
+    input.subjectEligibilityUpdate ??
+    (input.isExplicitNewTopicReset ? undefined : baseSearch.subjectEligibilityContext);
+  if (effectiveEligibility) {
+    nextSearch.subjectEligibilityContext = effectiveEligibility;
+  }
+
+  if (input.activeTrackUpdate === "tn_awareness") {
+    nextSearch.activeTrack = "tn_awareness";
+    const pathways =
+      input.trackBPathwaysUpdate && input.trackBPathwaysUpdate.length > 0
+        ? [...new Set(input.trackBPathwaysUpdate)]
+        : input.trackBPathwaysUpdate === null
+          ? undefined
+          : baseSearch.trackBPathways;
+    nextSearch.trackBPathways = pathways?.length ? pathways : undefined;
+    nextSearch.district = undefined;
+    nextSearch.districts = undefined;
+    nextSearch.branch = undefined;
+    nextSearch.institutionType = undefined;
+    nextSearch.institutionTypes = undefined;
+    nextSearch.lastCollegeCodes = undefined;
+    nextSearch.comparisonContext = undefined;
+    nextSearch.historicalContext = undefined;
+    nextSearch.activeTopic = undefined;
+  } else {
+    if (input.activeTrackUpdate === "tnea") {
+      nextSearch.activeTrack = "tnea";
+      nextSearch.trackBPathways = undefined;
+    }
+
+    if (input.suppressStaleSearch) {
+      nextSearch.lastCollegeCodes = undefined;
+      nextSearch.comparisonContext = undefined;
+      nextSearch.historicalContext = undefined;
+    }
+
+    if (input.comparisonContextUpdate === null) {
+      nextSearch.comparisonContext = undefined;
+      nextSearch.lastCollegeCodes = undefined;
+    } else if (input.comparisonContextUpdate !== undefined) {
+      nextSearch.comparisonContext = input.comparisonContextUpdate;
+      const cmpColleges = [
+        ...new Set(
+          input.comparisonContextUpdate.options
+            .map((o) => o.collegeCode)
+            .filter((c): c is string => Boolean(c && COHORT_300_METADATA[c]))
+        ),
+      ];
+      const cmpBranches = [
+        ...new Set(
+          input.comparisonContextUpdate.options
+            .map((o) => o.branchCode)
+            .filter((b): b is string => Boolean(b))
+        ),
+      ];
+      if (cmpColleges.length > 0) {
+        nextSearch.lastCollegeCodes = cmpColleges.slice(0, 2);
+      } else {
+        // Branch-only comparison: preserve zero invented college identities and clear stale college history
+        nextSearch.lastCollegeCodes = undefined;
+        if (input.historicalContextUpdate === undefined) {
+          nextSearch.historicalContext = undefined;
+        }
+      }
+      if (cmpBranches.length > 1 && input.historicalContextUpdate === undefined) {
+        nextSearch.historicalContext = undefined;
+      }
+    } else if (
+      input.explicitCollegeCodes?.length &&
+      !input.suppressStaleSearch
+    ) {
+      nextSearch.lastCollegeCodes = input.explicitCollegeCodes.slice(0, 2);
+    }
+
+    if (input.historicalContextUpdate === null) {
+      nextSearch.historicalContext = undefined;
+    } else if (input.historicalContextUpdate !== undefined) {
+      nextSearch.historicalContext = pickPublicHistoricalContext(input.historicalContextUpdate);
+    }
+
+    if (input.activeTopicUpdate === null) {
+      nextSearch.activeTopic = undefined;
+    } else if (input.activeTopicUpdate !== undefined) {
+      nextSearch.activeTopic = input.activeTopicUpdate;
+    }
+
+    if (input.districtWasReplaced && !(input.explicitCollegeCodes?.length)) {
+      nextSearch.lastCollegeCodes = undefined;
+    }
+  }
+
+  const cleanSearch = Object.fromEntries(
+    Object.entries(nextSearch).filter(([, value]) => value !== undefined)
+  ) as M9SearchState;
+
+  const convToSave: TemporaryConversationState = {
+    ...input.baseConversation,
+    ...(input.preferencesUpdate !== undefined ? { preferences: input.preferencesUpdate } : {}),
+    m9Search: cleanSearch,
+  };
+
+  return recordServerTurn(
+    convToSave,
+    safeTurnText,
+    input.replyText,
+    input.responseStatus
+  );
 }
