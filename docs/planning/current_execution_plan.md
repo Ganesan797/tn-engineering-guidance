@@ -1,6 +1,18 @@
 # Current execution plan
 
-## Active candidate gate — Authoritative Boundary Integrity Closure (2026-12-27)
+## Active candidate gate — Authoritative Execution Contract Consolidation (2026-12-27)
+
+- **Candidate & Branch:** `fix/student-experience-consolidation` runtime `20a3d0f26fc0d4f45701d19b6f4e284d0a345fe7` (consolidating `9fc78d0f`; `main` & `origin/main` unchanged at `1084d5dc`; unmerged, unpushed, undeployed).
+- **Consolidated Architecture (`20a3d0f2`):**
+  1. **Single Normalized Contract & Conformance (`src/mentor/execution-contract.ts`, `types.ts`, `index.ts`):** `buildNormalizedExecutionContract` establishes one typed contract post-Stage-1 distinguishing explicit/inherited college selections from cached district discovery sets (`MentorHistoricalContext.isDistrictDiscoveryScope`), and `enforceResponseConformanceBoundary` validates structured `historical_table` `institutionTypes`, TNEA portal stripping, Track-B card coverage, and compound `K01–K12` completeness across all exits.
+  2. **Consolidated Track-B & Shortlist Execution (`evidence-registry.ts`, `decision-support.ts`, `tn-awareness-guidance.ts`):** Unified portal/card selection via `detectTrackBPathwayDomainIds` / `listTrackPortalCardsForDomains` + `M9SearchState.trackBPathways` session persistence, added `composeTrackBGuidance`, and enabled `forceFromValidatedIntent` shortlist priority in `buildTneaDecisionReview` and `recoverGovernedFallbackReply`.
+  3. **Compound Knowledge Composition (`official-tnea-knowledge.ts`, `router.ts`, `practical-counselling.ts`):** Added `extractRequestedKnowledgeUnitIds` across `K01–K12` (isolating `K03` vs `K06`) and general hostel/mess non-coverage disclosures across tuition/DBT schemes.
+- **Verified Results (`20a3d0f2`):**
+  - Strict `tsc -p tsconfig.json --noEmit` PASS (`0` errors); `node scripts/check-docs.mjs` PASS (5 living files, 272 local links, 0 credential patterns); 8-suite focused mentor contracts **`105 / 105 PASS`**; clean-clone 74-file canonical serial regression **`682 / 682 PASS`** (`553.7s`); Real Chrome `360x800` QA **`20 / 20 PASS`** (`0px` overflow, `0` errors).
+  - Single bounded live acceptance (`gemini-3.5-flash-lite`, `44` turns, `54` attempts, `98,523` tokens, `₹4.9608` base, `p50=1,354ms`, `p95=2,615ms`, `0` critical violations): **`12 / 12` full credit** on untouched frozen `J01–J12` (`J04` filtered Govt+Constituent `8` rows, `J06` deterministic shortlist `2369/2607`, `J08` compound `K07+K10+hostel`, `J10–J12` persisted `tnau+tnmedical` & composed compare/checklist with `0 tnea`), **`12 / 12` full credit** on prior defects, and **`17 / 20` strict (`18 / 20` lenient)** on `Q01–Q20` (`Q11` closed to `1` IRTT row / `0` SFC; `Q12` shortlist removed `2329` SFC; `Q14` pure-branch `REVIEWED_EDUCATIONAL` left `comparisonContext` undefined causing `Q15/Q16` drift to CSE/ECE; `Q08` hit `FEE_FACT` before outer-catch governed recovery).
+- **Status & Next Action (`HOLD`):** Stopped cleanly per Section 6 without another loop; await owner review of `Q14 -> Q15/Q16` pure-branch `comparisonContext` retention and `Q08` fallback status before authorizing merge/deploy.
+
+## Previous candidate gate — Authoritative Boundary Integrity Closure (`9fc78d0f`, 2026-12-27)
 
 - **Candidate & Branch:** `fix/student-experience-consolidation` runtime `9fc78d0f7c8ff2d44506a5744c5308c9010bf861` (extending `d38ab970`; `main` & `origin/main` unchanged at `1084d5dc`; unmerged, unpushed, undeployed).
 - **Closed Mechanisms (`9fc78d0f`):**
