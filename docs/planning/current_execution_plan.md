@@ -1,6 +1,17 @@
 # Current execution plan
 
-## Active candidate gate — Final Shared Contract Closure `T1–T4` (2026-12-27)
+## Active candidate gate — Final Validation, Relevance & Acceptance Closure (2026-12-27)
+
+- **Candidate & Branch:** `fix/student-experience-consolidation` runtime `d38ab970fd6ceddf06c63d08464b2f33ead61588` (extending `b4cad3b8`; `main` & `origin/main` unchanged at `1084d5dc`; unmerged, unpushed, undeployed).
+- **Closed Mechanisms (`d38ab970`):**
+  1. **Output validation (`output-validator.ts`):** Contrast-segment boundary splitting (`;`, `but`, `however`, `although`, `though`, `ஆனால்`, `இருந்தாலும்`) before comma-list propagation so unasserted unavailable nouns inherit trailing disclaimers/advisories while mixed positive/qualitative claims remain strictly rejected; added Tamil advisory verbs (`சரிபார்க்கவும்`/`சரிபார்த்து`/`ஒப்பிட்டு`) and zero-collision statutory acronyms (`FG`, `TFW`, `MBC`, `BCM`, `SCA`, `DOTE`, `TNAU`, etc.).
+  2. **Pathway & relevance closures (`tn-awareness-guidance.ts`, `evidence-registry.ts`, `adaptive-orchestration.ts`, `m9-handoff.ts`, `college-branch-comparison.ts`, `index.ts`):** Matches mixed `"Maths இல்லை"` (`Q17`), strips `tnea`/`tneaonline.org` on `BIO_NO_MATH` orientation, keeps `MATHS_SCIENCE` + `"மருத்துவக் கருவிகள்"` on TNEA with `BM`/`BT`/`IC` overviews (`U07`), and routes multi-attribute institutional comparisons mentioning `"historical context"` directly to `comparison_factors` (`F05`).
+- **Verified Results (`d38ab970`):**
+  - Strict `tsc -p tsconfig.json --noEmit` PASS (`0` errors); `node scripts/check-docs.mjs` PASS; 6-file focused mentor regression **`71 / 71 PASS`**; clean-clone 74-file canonical serial regression **`670 / 670 PASS`** (`272.5s`); Real Chrome `360x800` QA **`11 / 11 PASS`** (`0px` overflow, `0` errors).
+  - Single bounded live acceptance (`gemini-3.5-flash-lite`, zero retries, `41` turns total, `₹4.2287` base, `p50=1,375ms`, `p95=3,044ms`): **`17 / 20` full credit** on original 20-turn replay (closed `Q06`, `Q17`; `Q18` partial `tnea` card; `Q07`, `Q08` `FALLBACK`); closed **`U07`** & **`F05`** (`F02` still dropped `EE` via Stage-1); **`10 / 12` full credit** on freshly frozen `N01–N12` (`N01–N06`, `N09–N12` PASS; **`N07`/`N08`** failed from Stage-1 hallucinating `FT`/`PT` instead of `FD`/`PH`).
+- **Status & Remaining Blockers:** **`HOLD` (below `18/20` replay and `11/12` unseen gates; do not merge or deploy).** Next focused fix: (1) deterministically verify/override Stage-1 `branchCodes` from explicit governed programme aliases (`PH` Pharmaceutical Tech, `FD` Food Tech, `EE` Electrical), (2) filter `tnea` card inside `trackBCmp` for `BIO_NO_MATH`/`COMMERCE_ARTS` (`Q18`, `U09`), and (3) inspect exact live Stage-3 rejected strings for `Q07`/`Q08` via private test diagnostics before closing `output-validator.ts`.
+
+## Previous gate — Final Shared Contract Closure `T1–T4` (`b4cad3b8`, 2026-12-27)
 
 - **Candidate & Branch:** `fix/student-experience-consolidation` runtime `b4cad3b8a5a29c9606ff5b4d91e26c3fc4eacb9b` (extending `ce5d7b45` / docs `598b294b`; `main` & `origin/main` unchanged at `1084d5dc`; unmerged, unpushed, undeployed).
 - **Closed Shared Contracts (`b4cad3b8`):**
