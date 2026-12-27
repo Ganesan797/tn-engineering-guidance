@@ -304,7 +304,7 @@ export function hasUnresolvedNamedInstitutionReference(
   if (resolvedCollegeCodes.length > 0) return false;
   const q = question.trim();
   if (!q || /\b(?:government|govt\.?|aided|autonomous|affiliated|self[- ]?financing|university)\s+(?:engineering\s+)?colleges?\b|\b(?:any|all|nearby)\s+colleges?\b|university\s+campus|தன்னாட்சி|இணைப்பு|தமிழ்\s*புதல்வன்|புதுமைப்\s*பெண்/i.test(q)) return false;
-  const institutionSpecificIntent = /\b(?:historical|cut[- ]?off|allotment|admission|offer(?:s|ed)?|programme|program|branch|syllabus|curriculum|fees?|tuition|hostel|placement|internship|laborator(?:y|ies)|labs?|facilities)\b|கட்-?ஆஃப்|ஒதுக்கீடு|சேர்க்கை|உள்ளதா|இருக்கிறதா|கட்டணம்|விடுதி|வேலைவாய்ப்பு|பயிற்சி|ஆய்வகம்|பாடத்திட்டம்/i.test(q);
+  const institutionSpecificIntent = /\b(?:historical|cut[- ]?offs?|allotments?|admissions?|offer(?:s|ed)?|programme|program|branch|syllabus|curriculum|fees?|tuition|hostel|placements?|internships?|laborator(?:y|ies)|labs?|facilities)\b|கட்-?ஆஃப்|ஒதுக்கீடு|சேர்க்கை|உள்ளதா|இருக்கிறதா|கட்டணம்|விடுதி|வேலைவாய்ப்பு|பயிற்சி|ஆய்வகம்|பாடத்திட்டம்/i.test(q);
   if (!institutionSpecificIntent) return false;
   const candidates: string[] = [];
   const anchoredEntityPattern = /\b(?:at|for|from)\s+(?:the\s+)?([\p{L}\d][\p{L}\d&.'-]*(?:\s+[\p{L}\d&.'-]+){0,4}?)(?=\s+(?:in|for|with|offering|that|which|who|during|under|202[4-7])\b|[,?.!]|$)/giu;

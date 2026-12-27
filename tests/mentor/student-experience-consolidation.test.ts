@@ -1041,3 +1041,240 @@ test("Boundary Integrity Closure — Final Pathway Applicability blocks TNEA car
     false
   );
 });
+
+test("Boundary Integrity Closure — Q05 invalid Stage-1 college code (2003) reconciles to GCT vs CIT (2005 vs 2007) while unknown institution still clarifies", async () => {
+  const q05Interp = makeInterpreter([
+    makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      learnerStage: "deciding",
+      requestedEntities: {
+        collegeCodes: ["2003"],
+        ambiguousCollegeAliases: ["GCT Coimbatore", "CIT Coimbatore"],
+        branchCodes: [],
+      },
+      recommendedResponseMode: "GROUNDED_EXPLANATION",
+    }),
+  ]);
+  const q05Res = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-q05-reconcile",
+      language: "en",
+      question: "Compare GCT Coimbatore vs CIT Coimbatore.",
+    },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: q05Interp,
+    }
+  );
+  assert.notEqual(q05Res.responseStatus, "CLARIFICATION_REQUIRED");
+  assert.equal(q05Res.presentation?.kind, "comparison_factors");
+  assert.match(q05Res.reply, /2005/);
+  assert.match(q05Res.reply, /2007/);
+
+  const unknownInterp = makeInterpreter([
+    makePlan({
+      primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+      learnerStage: "exploring",
+      requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["CS"] },
+    }),
+  ]);
+  const unknownRes = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-unknown-inst",
+      language: "en",
+      question: "What were the 2025 CSE cutoffs at Silverleaf Engineering Academy?",
+    },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: unknownInterp,
+    }
+  );
+  assert.equal(unknownRes.responseStatus, "CLARIFICATION_REQUIRED");
+});
+
+test("Boundary Integrity Closure — Wrong-subject LLM codes (FT/PT) are purged in favor of explicit governed disciplines (PH/FD/CH)", async () => {
+  const pharmaInterp = makeInterpreter([
+    makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      learnerStage: "exploring",
+      requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["FT", "PT"] },
+      recommendedResponseMode: "DIRECT_VERIFIED",
+    }),
+  ]);
+  const pharmaRes = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-pharma-food",
+      language: "en",
+      question: "Compare Pharmaceutical Technology, Food Technology and Chemical Engineering.",
+    },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: pharmaInterp,
+    }
+  );
+  assert.equal(pharmaRes.presentation?.kind, "comparison_factors");
+  assert.match(pharmaRes.reply, /\(PH\)/);
+  assert.match(pharmaRes.reply, /\(FD\)/);
+  assert.match(pharmaRes.reply, /\(CH\)/);
+  assert.doesNotMatch(pharmaRes.reply, /\(FT\)|Fashion Technology|\(PT\)|Printing/i);
+});
+
+test("Boundary Integrity Closure — Outer catch GeminiStagingMentorProvider-style UnsafeModelOutputError recovers governed comparison (Q08) and active branch overviews (Q15)", async () => {
+  // Q08 outer catch (FEE_FACT thrown inside explanationProvider.explain)
+  const q08OuterStore = new MentorSessionStore();
+  const q08OuterInterp = makeInterpreter([
+    makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      learnerStage: "deciding",
+      requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: [] },
+    }),
+    makePlan({
+      primaryIntent: "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION",
+      secondaryIntents: ["COLLEGE_OR_BRANCH_COMPARISON", "SCHOLARSHIP_OR_AFFORDABILITY"],
+      learnerStage: "deciding",
+      requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: [] },
+      recommendedResponseMode: "GROUNDED_EXPLANATION",
+    }),
+  ]);
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "boundary-q08-outer", language: "en", question: "Compare GCT Coimbatore vs CIT Coimbatore." },
+    { env, sessionStore: q08OuterStore, adaptiveInterpreter: q08OuterInterp }
+  );
+  const q08OuterRes = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-q08-outer",
+      language: "en",
+      question: "எனக்கு family budget குறைவு. இந்த இரண்டு colleges-ல என்னென்ன விஷயங்கள் compare பண்ணி முடிவு எடுக்கணும்?",
+    },
+    {
+      env,
+      sessionStore: q08OuterStore,
+      adaptiveInterpreter: q08OuterInterp,
+      explanationProvider: {
+        name: "mock",
+        async explain() {
+          throw new UnsafeModelOutputError(
+            "Inferred unverified low fee claim",
+            "FEE_FACT",
+            "Inferred low fees without verified fee circular"
+          );
+        },
+      },
+    }
+  );
+  assert.equal(q08OuterRes.responseStatus, "FALLBACK");
+  assert.equal(q08OuterRes.fallbackSource, "OUTPUT_VALIDATOR");
+  assert.equal(q08OuterRes.validatorError?.category, "FEE_FACT");
+  assert.equal(q08OuterRes.presentation, undefined);
+  assert.match(q08OuterRes.reply, /2005/);
+  assert.match(q08OuterRes.reply, /2007/);
+  assert.doesNotMatch(q08OuterRes.reply, /தற்காலிகமாகக் கிடைக்கவில்லை/);
+
+  // Q15 outer catch (SCRIPT_CORRUPTION on follow-up to ME/EE/MZ comparison where Stage-1 omits branchCodes)
+  const q15OuterStore = new MentorSessionStore();
+  const q15OuterInterp = makeInterpreter([
+    makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      learnerStage: "exploring",
+      requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["ME", "EE", "MZ"] },
+    }),
+    makePlan({
+      primaryIntent: "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION",
+      learnerStage: "deciding",
+      contextReference: "FOLLOW_UP_MODIFICATION",
+      requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: [] },
+      recommendedResponseMode: "GROUNDED_EXPLANATION",
+    }),
+  ]);
+  await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-q15-outer",
+      language: "ta",
+      question: "Compare Mechanical, EEE and Mechatronics in Tamil Nadu engineering.",
+    },
+    { env, sessionStore: q15OuterStore, adaptiveInterpreter: q15OuterInterp }
+  );
+  const q15OuterRes = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-q15-outer",
+      language: "ta",
+      question: "Maths எனக்கு கொஞ்சம் கஷ்டம். இந்த branches எனக்கு suitable ஆகுமா?",
+    },
+    {
+      env,
+      sessionStore: q15OuterStore,
+      adaptiveInterpreter: q15OuterInterp,
+      explanationProvider: {
+        name: "mock",
+        async explain() {
+          throw new UnsafeModelOutputError(
+            "Model reply contained disallowed script characters",
+            "SCRIPT_CORRUPTION",
+            "Malformed non-Tamil/English script character in reply"
+          );
+        },
+      },
+    }
+  );
+  assert.equal(q15OuterRes.responseStatus, "FALLBACK");
+  assert.equal(q15OuterRes.fallbackSource, "OUTPUT_VALIDATOR");
+  assert.equal(q15OuterRes.validatorError?.category, "SCRIPT_CORRUPTION");
+  assert.equal(q15OuterRes.presentation, undefined);
+  assert.match(q15OuterRes.reply, /ME|EE|MZ|Mechanical|Electrical|Mechatronics/i);
+  assert.doesNotMatch(q15OuterRes.reply, /தற்காலிகமாகக் கிடைக்கவில்லை/);
+});
+
+test("Boundary Integrity Closure — U09 non-engineering opt-out after MATHS_SCIENCE prior turn strips TNEA card, URLs, and actions across live and fallback paths", async () => {
+  const u09Store = new MentorSessionStore();
+  const u09Interp = makeInterpreter([
+    makePlan({
+      activeTrack: "tnea",
+      learnerStage: "exploring",
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["CS", "EC"] },
+    }),
+    makePlan({
+      activeTrack: "tn_awareness",
+      learnerStage: "exploring",
+      primaryIntent: "LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS",
+      recommendedResponseMode: "GROUNDED_EXPLANATION",
+    }),
+  ]);
+  await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-u09-optout",
+      language: "en",
+      question: "I took Maths Physics Chemistry Computer Science in 12th. Compare CSE and ECE.",
+    },
+    { env, sessionStore: u09Store, adaptiveInterpreter: u09Interp }
+  );
+  const u09Res = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-u09-optout",
+      language: "en",
+      question: "Engineering venam na, B.Pharm or Nursing/Paramedical ku enna difference and official site enna?",
+    },
+    { env, sessionStore: u09Store, adaptiveInterpreter: u09Interp }
+  );
+  assert.equal(u09Res.presentation?.kind, "awareness_cards");
+  if (u09Res.presentation?.kind === "awareness_cards") {
+    assert.equal(u09Res.presentation.cards.some((c) => c.id === "tnea" || /tneaonline\.org/i.test(c.officialUrl ?? "")), false);
+    assert.equal(u09Res.presentation.sources.some((s) => /tneaonline\.org/i.test(s.url ?? "")), false);
+  }
+  assert.equal(
+    u09Res.suggestedActions.some((a) => /tneaonline\.org/i.test(`${a.displayLabel} ${Object.values(a.payload).join(" ")}`)),
+    false
+  );
+  assert.equal(u09Res.officialEscalation ?? null, null);
+});

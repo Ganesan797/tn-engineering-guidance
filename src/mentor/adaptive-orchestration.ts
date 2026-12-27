@@ -612,6 +612,11 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     ? reqEnt.ambiguousCollegeAliases.map((x) => String(x).trim()).filter(Boolean)
     : [];
 
+  const turnGovernedColleges = [...new Set([
+    ...detectM9ExplicitCollegeCodes(question),
+    ...detectM9NamedCollegeCodes(question),
+  ])].filter((code) => Boolean(COHORT_300_METADATA[code]));
+
   const collegeCodes: string[] = [];
   if (Array.isArray(reqEnt.collegeCodes)) {
     for (const c of reqEnt.collegeCodes) {
@@ -630,9 +635,18 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
       else if (matches.length > 1) {
         rejections.push(`AMBIGUOUS_COLLEGE_IDENTITY:${rawIdentity}`);
         ambiguousCollegeAliases.push(rawIdentity);
-      } else rejections.push(`UNVERIFIED_COLLEGE_IDENTITY:${rawIdentity}`);
+      } else if (turnGovernedColleges.length === 0) {
+        rejections.push(`UNVERIFIED_COLLEGE_IDENTITY:${rawIdentity}`);
+      }
     }
   }
+  for (const tc of turnGovernedColleges) {
+    if (!collegeCodes.includes(tc)) collegeCodes.push(tc);
+  }
+  const normalizedAmbiguousAliases = ambiguousCollegeAliases.filter((alias) => {
+    const m = [...new Set([...detectM9ExplicitCollegeCodes(alias), ...detectM9NamedCollegeCodes(alias)])];
+    return !(m.length === 1 && COHORT_300_METADATA[m[0]!] !== undefined);
+  });
 
   const pf = (obj.publicFilters && typeof obj.publicFilters === "object"
     ? obj.publicFilters
@@ -818,7 +832,7 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     learnerStage,
     primaryIntent,
     secondaryIntents,
-    requestedEntities: { collegeCodes: [...new Set(collegeCodes)], ambiguousCollegeAliases, branchCodes: canonicalBranchCodes },
+    requestedEntities: { collegeCodes: [...new Set(collegeCodes)], ambiguousCollegeAliases: normalizedAmbiguousAliases, branchCodes: canonicalBranchCodes },
     publicFilters: {
       ...(district ? { district } : {}),
       ...(districtsList.length > 0 ? { districts: districtsList } : {}),

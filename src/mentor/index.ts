@@ -3396,7 +3396,17 @@ async function explainWithMentorCore(
           Object.assign(llmPayload, { directory_matches: [...directoryMatchesByCode.values()] });
           validationPayload = { ...llmPayload, directory_matches: [...directoryMatchesByCode.values()] };
         }
-        if (s.requestedEntities.branchCodes.length > 0) {
+        const comparisonContextBranchCodes =
+          s.requestedEntities.branchCodes.length === 0 &&
+          s.topicTransition !== "RESET_NEW_TOPIC" &&
+          s.contextReference !== "NONE"
+            ? [...new Set((temporaryConversation.m9Search?.comparisonContext?.options ?? []).map((o) => o.branchCode).filter(Boolean))]
+            : [];
+        const groundingBranchCodes =
+          s.requestedEntities.branchCodes.length > 0
+            ? s.requestedEntities.branchCodes
+            : comparisonContextBranchCodes;
+        if (groundingBranchCodes.length > 0) {
           const extraGrounding = buildM9DirectoryGrounding({
             signal: {
               ...(m9Handoff ?? {
@@ -3406,17 +3416,17 @@ async function explainWithMentorCore(
                 subjectMarks: null,
                 isRawSubjectMarksQuery: false,
                 districts: interpretedDistricts,
-                branch: s.requestedEntities.branchCodes[0] ?? null,
+                branch: groundingBranchCodes[0] ?? null,
                 type: s.publicFilters.institutionType ?? null,
                 explicitCollegeCodes: effectiveInterpretedCollegeCodes,
                 isCollegeFilterQuery: false,
                 isCutoffOrCommunityQuery: false,
                 hasAmbiguousCollegeMention: false,
               }),
-              branch: s.requestedEntities.branchCodes[0] ?? null,
+              branch: groundingBranchCodes[0] ?? null,
               explicitCollegeCodes: effectiveInterpretedCollegeCodes,
             },
-            question: [minimizedQuestion, ...s.requestedEntities.branchCodes].join(" "),
+            question: [minimizedQuestion, ...groundingBranchCodes].join(" "),
             preferences: separated.explicitPreferences,
             language,
           });
@@ -4944,6 +4954,160 @@ async function explainWithMentorCore(
     interpPresentation = attachComparisonNarrative(interpPresentation, interpResolvedDirectReply);
   }
 
+  const recoverGovernedFallbackReply = (preferredComparisonResult: {
+    readonly reply: string;
+    readonly presentation?: MentorStructuredPresentation;
+    readonly actions?: readonly MentorSiteAction[];
+  } | null): {
+    reply: string;
+    presentation?: MentorStructuredPresentation;
+    actions?: MentorSiteAction[];
+  } | null => {
+    if (!request.m9Mode || selectedKnowledgeAnswer || interpResolvedDirectReply) {
+      return null;
+    }
+    if (preferredComparisonResult) {
+      return {
+        reply: preferredComparisonResult.reply,
+        presentation: preferredComparisonResult.presentation,
+        actions: preferredComparisonResult.actions ? [...preferredComparisonResult.actions] : undefined,
+      };
+    }
+    if (interpTrackBCrossStream || temporaryConversation.m9Search?.activeTrack === "tn_awareness" || isBiologyWithoutMathsQuestion(rawQuestionForScope)) {
+      const recoveredOrientation = buildTamilNaduPathwayOrientation({
+        question: minimizedQuestion,
+        language,
+        activeTrack: "tn_awareness",
+        learnerStage: "zero_knowledge",
+      });
+      if (recoveredOrientation?.reply) {
+        return {
+          reply: recoveredOrientation.reply,
+          presentation: buildTrackBGroundedContext(rawQuestionForScope, language).presentation,
+        };
+      }
+    }
+    const overviewBranchCodes = (llmPayload.branch_overviews ?? []).map((b) => b.code);
+    const effectiveFallbackBranchCodes =
+      interpReconciledBranchCodes.length > 0 ? interpReconciledBranchCodes : overviewBranchCodes;
+    if (
+      (llmPayload.branch_overviews?.length ?? 0) > 0 ||
+      (llmPayload.directory_matches?.length ?? 0) > 0 ||
+      (llmPayload.retrieved_knowledge?.length ?? 0) > 0
+    ) {
+      const practicalRecovery = buildM9PracticalGuidance({
+        question: rawQuestionForScope,
+        language,
+        colleges: llmPayload.directory_matches ?? [],
+        branchOverviews: llmPayload.branch_overviews ?? [],
+        requestedBranchCodes: effectiveFallbackBranchCodes,
+        hasUnresolvedCollegeReference: false,
+        asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|fee|fees|budget|hostel|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|கட்டணம்|பட்ஜெட்|விடுதி/i.test(rawQuestionForScope),
+      });
+      if (practicalRecovery) {
+        return { reply: practicalRecovery.reply };
+      }
+      if ((llmPayload.branch_overviews?.length ?? 0) > 0) {
+        const branchSummaryLines = (llmPayload.branch_overviews ?? [])
+          .slice(0, 3)
+          .map((b) => {
+            const snippet = b.overview.split(/\n+/).slice(1, 3).join(" ").trim();
+            return `• ${b.title}: ${snippet.slice(0, 220)}`;
+          });
+        return {
+          reply: `${branchSummaryLines.join("\n")}\n\n${language === "ta" ? "கல்லூரி-குறிப்பிட்ட கட்டணம், ஆய்வக வசதி மற்றும் 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவை அதிகாரப்பூர்வத் தளத்தில் சரிபார்க்கவும்." : "Verify college-specific fees, laboratory facilities, and 2024–2026 historical observations on official portals before deciding."}`,
+        };
+      }
+    }
+    return null;
+  };
+
+  const boundaryEligibilityLock =
+    detectSubjectEligibilityContext(rawQuestionForScope) ?? temporaryConversation.m9Search?.subjectEligibilityContext;
+  const enforceFinalPathwayApplicabilityBoundary = (candidate: {
+    replyText: string;
+    presentationData: MentorStructuredPresentation | undefined;
+    actionsData: MentorSiteAction[];
+    escalationData: OfficialEscalation | null;
+  }): {
+    safeReply: string;
+    safePresentation: MentorStructuredPresentation | undefined;
+    safeActions: MentorSiteAction[];
+    safeEscalation: OfficialEscalation | null;
+  } => {
+    const isBioNoMath =
+      boundaryEligibilityLock === "BIO_NO_MATH" || isBiologyWithoutMathsQuestion(rawQuestionForScope);
+    const isCommerceArts = boundaryEligibilityLock === "COMMERCE_ARTS";
+    const isIneligibleForTnea = isBioNoMath || isCommerceArts;
+    const isTrackBAwareness =
+      isIneligibleForTnea ||
+      temporaryConversation.m9Search?.activeTrack === "tn_awareness" ||
+      interpTrackBCrossStream;
+    const explicitNonEngineeringChoice =
+      isTrackBAwareness &&
+      (/\b(?:without\s+engineering|engineering\s+(?:venam|vendaam|vendam|illa|illama)|non[- ]engineering)\b|பொறியியல்\s*(?:வேண்டாம்|இல்லாமல்)/i.test(rawQuestionForScope) ||
+        !/\b(?:engineering|tnea|b\.?\s*e|b\.?\s*tech)\b|பொறியியல்/i.test(rawQuestionForScope));
+    const stripTneaPortalAccess = isIneligibleForTnea || explicitNonEngineeringChoice;
+
+    let safeReply = candidate.replyText;
+    if (stripTneaPortalAccess && /tneaonline\.org/i.test(safeReply) && /colleges\s*\/\s*choice\s*planner|அதிகாரப்பூர்வ\s*TNEA\s*விதிகள்|கல்லூரிப்\s*பட்டியல்\s*மற்றும்\s*கலந்தாய்வுத்\s*தகவல்களுக்கு/i.test(safeReply)) {
+      safeReply = isBioNoMath
+        ? (language === "ta"
+            ? "கணிதம் இல்லாத உயிரியல் பாடப்பிரிவுக்கு, தமிழ்நாடு மருத்துவத் தேர்வு (tnmedicalselection.org), TNAU வேளாண்மை (tnau.ucanapply.com), அரசு கலை மற்றும் அறிவியல் (admissionportal.tngasa.in), மற்றும் பாலிடெக்னிக் (tnpoly.in) ஆகிய அதிகாரப்பூர்வத் தளங்களில் நேரடியாகத் தகுதியைச் சரிபார்க்கவும்."
+            : "For Biology without Maths, verify current eligibility and admission notices directly on tnmedicalselection.org, tnau.ucanapply.com, admissionportal.tngasa.in, and tnpoly.in.")
+        : isCommerceArts
+          ? (language === "ta"
+              ? "வணிகவியல் / கலைப் பிரிவுக்கு, அரசு கலை மற்றும் அறிவியல் கல்லூரிகள் (admissionportal.tngasa.in), சட்டப் படிப்புகள் (tndalu.ac.in), மற்றும் திறன் பயிற்சி (skilltraining.tn.gov.in) ஆகிய அதிகாரப்பூர்வத் தளங்களில் தகுதியைச் சரிபார்க்கவும்."
+              : "For Commerce/Arts streams, verify current eligibility and applications directly on admissionportal.tngasa.in, www.tndalu.ac.in, and skilltraining.tn.gov.in.")
+          : (language === "ta"
+              ? "பொறியியல் அல்லாத படிப்புகளுக்கு tnmedicalselection.org, tnau.ucanapply.com, admissionportal.tngasa.in, tndalu.ac.in, மற்றும் tnpoly.in ஆகிய அதிகாரப்பூர்வத் தளங்களில் தகுதி மற்றும் சேர்க்கை விவரங்களைச் சரிபார்க்கவும்."
+              : "For non-engineering pathways, verify current eligibility and admission details directly on tnmedicalselection.org, tnau.ucanapply.com, admissionportal.tngasa.in, www.tndalu.ac.in, and tnpoly.in.");
+    }
+
+    let safePresentation = candidate.presentationData;
+    if (stripTneaPortalAccess && safePresentation) {
+      const cleanSources = (safePresentation.sources ?? []).filter(
+        (src) => !String(src.url ?? "").toLowerCase().includes("tneaonline.org")
+      );
+      if (safePresentation.kind === "awareness_cards") {
+        safePresentation = {
+          ...safePresentation,
+          sources: cleanSources,
+          cards: safePresentation.cards.filter(
+            (card) =>
+              card.id !== "tnea" &&
+              !/tneaonline\.org|\bengineering\b|TNEA/i.test(`${card.officialUrl ?? ""} ${card.title}`)
+          ),
+        };
+      } else {
+        safePresentation = {
+          ...safePresentation,
+          sources: cleanSources,
+        };
+      }
+    }
+
+    const safeActions = candidate.actionsData.filter((action) => {
+      if (isTrackBAwareness && (action.actionKind === "REQUEST_FILTER_VIEW" || action.actionKind === "OPEN_SHORTLIST" || action.actionKind === "OPEN_COLLEGE")) {
+        return false;
+      }
+      if (stripTneaPortalAccess) {
+        const hay = `${action.displayLabel} ${Object.values(action.payload).join(" ")}`.toLowerCase();
+        if (hay.includes("tneaonline.org") || /\btnea\b|choice\s*planner/i.test(action.displayLabel)) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const safeEscalation =
+      stripTneaPortalAccess && candidate.escalationData && /tneaonline\.org/i.test(candidate.escalationData.officialDestination)
+        ? null
+        : candidate.escalationData;
+
+    return { safeReply, safePresentation, safeActions, safeEscalation };
+  };
+
   let reservedExternalDispatch = false;
   const dispatchModel = activeProvider.name === "gemini" ? "gemini-3.5-flash-lite" : activeProvider.name;
   let genTelemetry = {
@@ -5146,46 +5310,16 @@ async function explainWithMentorCore(
           valErr instanceof UnsafeModelOutputError
             ? { category: valErr.category, detail: valErr.detail }
             : { category: "OTHER_VALIDATOR_ERROR", detail: "Output validation failed" };
-        if (request.m9Mode && useAuthoritativeAdaptive && interpRecoveredComparisonResult) {
-          reply = interpRecoveredComparisonResult.reply;
-          if (interpRecoveredComparisonResult.presentation) {
-            interpPresentation = interpRecoveredComparisonResult.presentation;
+        const recoveredInnerFallback = recoverGovernedFallbackReply(interpRecoveredComparisonResult);
+        if (recoveredInnerFallback) {
+          reply = recoveredInnerFallback.reply;
+          if (recoveredInnerFallback.presentation) {
+            interpPresentation = recoveredInnerFallback.presentation;
           }
-          if ((interpRecoveredComparisonResult.actions?.length ?? 0) > 0) {
-            interpComparisonActions = interpRecoveredComparisonResult.actions!;
+          if ((recoveredInnerFallback.actions?.length ?? 0) > 0) {
+            interpComparisonActions = recoveredInnerFallback.actions!;
           }
           recoveredGovernedSafeFallback = true;
-        } else if (
-          request.m9Mode &&
-          useAuthoritativeAdaptive &&
-          ((llmPayload.branch_overviews?.length ?? 0) > 0 ||
-            (llmPayload.directory_matches?.length ?? 0) > 0 ||
-            (llmPayload.retrieved_knowledge?.length ?? 0) > 0)
-        ) {
-          const practicalRecovery = buildM9PracticalGuidance({
-            question: rawQuestionForScope,
-            language,
-            colleges: llmPayload.directory_matches ?? [],
-            branchOverviews: llmPayload.branch_overviews ?? [],
-            requestedBranchCodes: interpReconciledBranchCodes,
-            hasUnresolvedCollegeReference: false,
-            asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|fee|fees|budget|hostel|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|கட்டணம்|பட்ஜெட்|விடுதி/i.test(rawQuestionForScope),
-          });
-          if (practicalRecovery) {
-            reply = practicalRecovery.reply;
-            recoveredGovernedSafeFallback = true;
-          } else if ((llmPayload.branch_overviews?.length ?? 0) > 0) {
-            const branchSummaryLines = (llmPayload.branch_overviews ?? [])
-              .slice(0, 3)
-              .map((b) => {
-                const snippet = b.overview.split(/\n+/).slice(1, 3).join(" ").trim();
-                return `• ${b.title}: ${snippet.slice(0, 220)}`;
-              });
-            reply = `${branchSummaryLines.join("\n")}\n\n${language === "ta" ? "கல்லூரி-குறிப்பிட்ட கட்டணம், ஆய்வக வசதி மற்றும் 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவை அதிகாரப்பூர்வத் தளத்தில் சரிபார்க்கவும்." : "Verify college-specific fees, laboratory facilities, and 2024–2026 historical observations on official portals before deciding."}`;
-            recoveredGovernedSafeFallback = true;
-          } else {
-            reply = vettedFallbackReply();
-          }
         } else {
           reply = vettedFallbackReply();
         }
@@ -5277,78 +5411,6 @@ async function explainWithMentorCore(
         interpTelemetry.contribution === "ROUTED_ENTITY_CLARIFICATION" ||
         interpTelemetry.contribution === "CLARIFIED_UNVALIDATED_GOVERNED_IDENTITY" ||
         interpTelemetry.contribution === "ROUTED_PRIVACY_REENTRY_CLARIFICATION");
-
-    const finalEligibilityLock =
-      detectedEligForSave ?? temporaryConversation.m9Search?.subjectEligibilityContext;
-    const enforceFinalPathwayApplicabilityBoundary = (candidate: {
-      replyText: string;
-      presentationData: MentorStructuredPresentation | undefined;
-      actionsData: MentorSiteAction[];
-      escalationData: OfficialEscalation | null;
-    }) => {
-      const isBioNoMath =
-        finalEligibilityLock === "BIO_NO_MATH" || isBiologyWithoutMathsQuestion(rawQuestionForScope);
-      const isCommerceArts = finalEligibilityLock === "COMMERCE_ARTS";
-      const isIneligibleForTnea = isBioNoMath || isCommerceArts;
-      const isTrackBAwareness =
-        isIneligibleForTnea ||
-        temporaryConversation.m9Search?.activeTrack === "tn_awareness" ||
-        interpTrackBCrossStream;
-
-      let safeReply = candidate.replyText;
-      if (isIneligibleForTnea && /tneaonline\.org/i.test(safeReply) && /colleges\s*\/\s*choice\s*planner|அதிகாரப்பூர்வ\s*TNEA\s*விதிகள்|கல்லூரிப்\s*பட்டியல்\s*மற்றும்\s*கலந்தாய்வுத்\s*தகவல்களுக்கு/i.test(safeReply)) {
-        safeReply = isBioNoMath
-          ? (language === "ta"
-              ? "கணிதம் இல்லாத உயிரியல் பாடப்பிரிவுக்கு, தமிழ்நாடு மருத்துவத் தேர்வு (tnmedicalselection.org), TNAU வேளாண்மை (tnau.ucanapply.com), அரசு கலை மற்றும் அறிவியல் (admissionportal.tngasa.in), மற்றும் பாலிடெக்னிக் (tnpoly.in) ஆகிய அதிகாரப்பூர்வத் தளங்களில் நேரடியாகத் தகுதியைச் சரிபார்க்கவும்."
-              : "For Biology without Maths, verify current eligibility and admission notices directly on tnmedicalselection.org, tnau.ucanapply.com, admissionportal.tngasa.in, and tnpoly.in.")
-          : (language === "ta"
-              ? "வணிகவியல் / கலைப் பிரிவுக்கு, அரசு கலை மற்றும் அறிவியல் கல்லூரிகள் (admissionportal.tngasa.in), சட்டப் படிப்புகள் (tndalu.ac.in), மற்றும் திறன் பயிற்சி (skilltraining.tn.gov.in) ஆகிய அதிகாரப்பூர்வத் தளங்களில் தகுதியைச் சரிபார்க்கவும்."
-              : "For Commerce/Arts streams, verify current eligibility and applications directly on admissionportal.tngasa.in, www.tndalu.ac.in, and skilltraining.tn.gov.in.");
-      }
-
-      let safePresentation = candidate.presentationData;
-      if (isIneligibleForTnea && safePresentation) {
-        const cleanSources = (safePresentation.sources ?? []).filter(
-          (src) => !String(src.url ?? "").toLowerCase().includes("tneaonline.org")
-        );
-        if (safePresentation.kind === "awareness_cards") {
-          safePresentation = {
-            ...safePresentation,
-            sources: cleanSources,
-            cards: safePresentation.cards.filter(
-              (card) =>
-                card.id !== "tnea" &&
-                !/tneaonline\.org|\bengineering\b|TNEA/i.test(`${card.officialUrl ?? ""} ${card.title}`)
-            ),
-          };
-        } else {
-          safePresentation = {
-            ...safePresentation,
-            sources: cleanSources,
-          };
-        }
-      }
-
-      const safeActions = candidate.actionsData.filter((action) => {
-        if (isTrackBAwareness && (action.actionKind === "REQUEST_FILTER_VIEW" || action.actionKind === "OPEN_SHORTLIST" || action.actionKind === "OPEN_COLLEGE")) {
-          return false;
-        }
-        if (isIneligibleForTnea) {
-          const hay = `${action.displayLabel} ${Object.values(action.payload).join(" ")}`.toLowerCase();
-          if (hay.includes("tneaonline.org") || /\btnea\b|choice\s*planner/i.test(action.displayLabel)) {
-            return false;
-          }
-        }
-        return true;
-      });
-
-      const safeEscalation =
-        isIneligibleForTnea && candidate.escalationData && /tneaonline\.org/i.test(candidate.escalationData.officialDestination)
-          ? null
-          : candidate.escalationData;
-
-      return { safeReply, safePresentation, safeActions, safeEscalation };
-    };
 
     const rawPresentation: MentorStructuredPresentation | undefined =
       isTrueFallback || (responseStatus === "CLARIFICATION_REQUIRED" && !interpResolvedAsComparison)
@@ -5512,14 +5574,39 @@ async function explainWithMentorCore(
               : "ORCHESTRATION";
     const validatorError =
       err instanceof UnsafeModelOutputError
-        ? { category: err.category, detail: err.message }
+        ? { category: err.category, detail: err.detail ?? err.message }
         : null;
-    const fallback =
-      request.m9Mode && !selectedKnowledgeAnswer
+    const recoveredOuterFallback =
+      useAuthoritativeAdaptive && err instanceof UnsafeModelOutputError
+        ? recoverGovernedFallbackReply(interpRecoveredComparisonResult)
+        : null;
+    const rawOuterFallback =
+      recoveredOuterFallback?.reply ??
+      (request.m9Mode && !selectedKnowledgeAnswer
         ? language === "ta"
           ? "தற்போது AI விளக்கச் சேவை தற்காலிகமாகக் கிடைக்கவில்லை (அதிக கோரிக்கை அல்லது இணைப்புத் தாமதம்). சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்; அதிகாரப்பூர்வ TNEA விதிகள், கல்லூரிப் பட்டியல் மற்றும் கலந்தாய்வுத் தகவல்களுக்கு tneaonline.org தளத்தைப் பார்க்கவும்."
           : "Live AI explanation is temporarily unavailable right now (service busy or timeout). Please try again shortly, or use the Colleges / Choice Planner tabs and tneaonline.org for verified TNEA information."
-        : vettedFallbackReply();
+        : vettedFallbackReply());
+    const rawOuterActions = buildSafeMentorActions(governedWorkspace, language, {
+      includeOfficialGuidance: true,
+      includeReset: temporaryConversation.turnCount >= 1,
+    });
+    const rawOuterEscalation: OfficialEscalation = {
+      reason: "PROVIDER_FAILURE",
+      officialSourceType: "TNEA_PORTAL",
+      officialDestination: "https://www.tneaonline.org/",
+      explanation:
+        language === "ta"
+          ? "அதிகாரப்பூர்வ தகவலுக்கு tneaonline.org தளத்தைப் பார்க்கவும்."
+          : "Refer to tneaonline.org for official information.",
+    };
+    const boundedOuterFallback = enforceFinalPathwayApplicabilityBoundary({
+      replyText: rawOuterFallback,
+      presentationData: undefined,
+      actionsData: rawOuterActions,
+      escalationData: rawOuterEscalation,
+    });
+    const fallback = boundedOuterFallback.safeReply;
     const nextConv = recordServerTurn(
       temporaryConversation,
       minimizedQuestion,
@@ -5542,10 +5629,7 @@ async function explainWithMentorCore(
       reply: fallback,
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
-      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
-        includeOfficialGuidance: true,
-        includeReset: temporaryConversation.turnCount >= 1,
-      }),
+      suggestedActions: boundedOuterFallback.safeActions,
       ...(request.m9Mode && m9Handoff
         ? {
             suggestedFollowUps: buildContextualFollowUps({
@@ -5559,15 +5643,7 @@ async function explainWithMentorCore(
             }),
           }
         : {}),
-      officialEscalation: {
-        reason: "PROVIDER_FAILURE",
-        officialSourceType: "TNEA_PORTAL",
-        officialDestination: "https://www.tneaonline.org/",
-        explanation:
-          language === "ta"
-            ? "அதிகாரப்பூர்வ தகவலுக்கு tneaonline.org தளத்தைப் பார்க்கவும்."
-            : "Refer to tneaonline.org for official information.",
-      },
+      ...(boundedOuterFallback.safeEscalation ? { officialEscalation: boundedOuterFallback.safeEscalation } : {}),
       conversationState: nextConv,
       groundingPacket,
       fallbackSource,
