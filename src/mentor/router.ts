@@ -3,7 +3,7 @@ import { getCounsellingGuidance } from "../m5/counselling-guidance.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import { matchCanonicalFaq } from "./faq-registry.ts";
-import { getOfficialKnowledgeText } from "./official-tnea-knowledge.ts";
+import { extractRequestedKnowledgeUnitIds, getOfficialKnowledgeText } from "./official-tnea-knowledge.ts";
 import { detectBlockedRequest } from "./policy.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { BoundedExplanationContext, MentorRequest, MentorRouteType } from "./types.ts";
@@ -281,17 +281,23 @@ export function routeMentorRequest(
     };
   }
 
-  // 4c. TN State welfare schemes (Tamil Pudhalvan / Pudhumai Penn) -> verified scheme facts + honest individual verification notice
+  // 4c. TN State welfare & scholarship schemes -> return ALL explicitly requested verified units
   const mentionsPudhumai = /(?:pudhumai\s*penn|புதுமை(?:ப்)?\s*பெண்)/i.test(question);
   const mentionsPudhalvan = /(?:tamil\s*pudhalvan|தமிழ்(?:ப்)?\s*புதல்வன்)/i.test(question);
   if (mentionsPudhumai || mentionsPudhalvan) {
-    const parts: string[] = [];
-    if (mentionsPudhumai) parts.push(getOfficialKnowledgeText("K08", lang));
-    if (mentionsPudhalvan) parts.push(getOfficialKnowledgeText("K09", lang));
+    const requestedSchemeIds = extractRequestedKnowledgeUnitIds(question).filter((id) =>
+      id === "K06" || id === "K07" || id === "K08" || id === "K09" || id === "K10"
+    );
+    const orderedIds = requestedSchemeIds.length > 0
+      ? requestedSchemeIds
+      : [
+          ...(mentionsPudhumai ? (["K08"] as const) : []),
+          ...(mentionsPudhalvan ? (["K09"] as const) : []),
+        ];
     return {
       route: "INSUFFICIENT_EVIDENCE",
       insufficientReason: "UNSUPPORTED_FACT_DOMAIN",
-      canonicalAnswer: parts.join("\n\n"),
+      canonicalAnswer: orderedIds.map((id) => getOfficialKnowledgeText(id, lang)).join("\n\n"),
     };
   }
 

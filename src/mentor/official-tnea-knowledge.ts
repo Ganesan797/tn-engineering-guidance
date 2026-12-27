@@ -389,3 +389,54 @@ export function getOfficialKnowledgeText(id: OfficialKnowledgeId, lang: Supporte
   const unit = getOfficialKnowledgeUnit(id);
   return lang === "ta" ? unit.ta : unit.en;
 }
+
+/**
+ * Extracts all explicitly requested governed knowledge units (K01–K12) in a
+ * compound student question rather than stopping at a single winner.
+ */
+export function extractRequestedKnowledgeUnitIds(question: string): OfficialKnowledgeId[] {
+  const q = question.toLowerCase();
+  const matched: OfficialKnowledgeId[] = [];
+  const add = (id: OfficialKnowledgeId) => {
+    if (!matched.includes(id)) matched.push(id);
+  };
+
+  if (/\bnativity\b|இருப்பிடச்?\s*சான்றிதழ்|\b(?:tn\s+native|outside\s+tamil\s+nadu)\b|வெளிமாநில/i.test(q)) {
+    add("K01");
+  }
+  if (/\b(?:cbse|improvement\s+marks?|reappear|state\s+board\s+normalization)\b|மறுதேர்வு/i.test(q)) {
+    add("K02");
+  }
+  const has75Cue = /(?:7\.5|government\s*school\s*quota|govt\.?\s*school\s*quota|g\.?o\.?\s*221|go\s*221|act\s*14\/2021|அரசுப்?\s*பள்ளி.*ஒதுக்கீடு|7\.5%\s*ஒதுக்கீடு)/i.test(q);
+  const has75ExpenseCue = /(?:g\.?o\.?\s*221|go\s*221|அரசாணை|\bfee|\bfees|\bhostel|\bmess|\bexpense|\bcover|\bwavier|\bfree\b|கட்டணம்|விடுதி|உணவு|செலவு|சலுகை)/i.test(q);
+  if (has75Cue && has75ExpenseCue) {
+    add("K06");
+  } else if (has75Cue || /\b(?:aided\s+school)\b|அரசு\s*உதவி\s*பெறும்\s*பள்ளி/i.test(q)) {
+    add("K03");
+  }
+  if (/\b(?:tfc|certificate\s+verification|original\s+documents?|document\s+upload)\b|சான்றிதழ்\s*சரிபார்ப்பு/i.test(q)) {
+    add("K04");
+  }
+  if (/\b(?:upward\s+movement|accept\s+and\s+upward|decline\s+and\s+upward|supplementary\s+counselling|missed\s+deadline)\b|மேல்நோக்கிய\s*நகர்வு/i.test(q)) {
+    add("K05");
+  }
+  if (/\bfirst\s+graduate\b|முதல்\s*பட்டதாரி/i.test(q)) {
+    add("K07");
+  }
+  if (/\bpudhumai\s+penn\b|\bmoovalur\b|புதுமைப்?\s*பெண்/i.test(q)) {
+    add("K08");
+  }
+  if (/\btamil\s+pudhalvan\b|தமிழ்ப்?\s*புதல்வன்|தமிழ்\s*புதல்வன்/i.test(q)) {
+    add("K09");
+  }
+  if (/\b(?:post[- ]?matric|pmss|aicte\s+tfw|tuition\s+fee\s+waiver|\btfw\b|scholarship\s+compatibility)\b|போஸ்ட்\s*மெட்ரிக்/i.test(q)) {
+    add("K10");
+  }
+  if (/\b(?:4[- ]?year\s+(?:cost|fee)|total\s+education\s+affordability|pre[- ]?joining\s+fee\s+checklist)\b|4[- ]?ஆண்டு\s*மொத்த/i.test(q)) {
+    add("K11");
+  }
+  if (/\b(?:choice\s+filling\s+order|choice\s*list\s+mistakes?|backup\s+college)\b/i.test(q)) {
+    add("K12");
+  }
+  return matched;
+}

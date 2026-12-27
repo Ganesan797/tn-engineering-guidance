@@ -73,6 +73,8 @@ export interface MentorComparisonContext {
 
 export interface MentorHistoricalContext {
   readonly collegeCodes?: readonly string[];
+  /** True when collegeCodes came from district/broad filter discovery rather than explicit user-selected colleges. */
+  readonly isDistrictDiscoveryScope?: boolean;
   readonly district?: string;
   readonly districts?: readonly string[];
   readonly institutionType?: string;
@@ -95,6 +97,8 @@ export interface M9SearchState {
   readonly activeTrack?: "tnea" | "tn_awareness";
   /** Coarse non-sensitive school stream / eligibility context retained for track applicability (never stores marks/community). */
   readonly subjectEligibilityContext?: SubjectEligibilityContext;
+  /** Non-sensitive Track-B pathway IDs mentioned or explored in current session (never stores marks/community). */
+  readonly trackBPathways?: readonly string[];
   readonly district?: string;
   /** Explicit multi-district scope retained separately; never coerced to one district. */
   readonly districts?: readonly string[];

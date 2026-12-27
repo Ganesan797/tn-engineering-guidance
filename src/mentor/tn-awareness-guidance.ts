@@ -1,5 +1,5 @@
 import type { ActiveGuidanceTrack, LearnerStage } from "./adaptive-orchestration.ts";
-import { listTrackPortalCards } from "./evidence-registry.ts";
+import { detectTrackBPathwayDomainIds, listTrackPortalCardsForDomains } from "./evidence-registry.ts";
 import type { MentorStructuredPresentation } from "./types.ts";
 
 export interface TamilNaduPathwayOrientation {
@@ -9,8 +9,8 @@ export interface TamilNaduPathwayOrientation {
   readonly presentation: MentorStructuredPresentation;
 }
 
-function awarenessPresentation(track: ActiveGuidanceTrack, stream: "engineering" | "bio" | "bio_no_math" | "commerce" | "all", language: "ta" | "en", summary: string): MentorStructuredPresentation {
-  const records = listTrackPortalCards("tn_awareness", stream);
+function awarenessPresentation(track: ActiveGuidanceTrack, stream: "engineering" | "bio" | "bio_no_math" | "commerce" | "all", language: "ta" | "en", summary: string, explicitDomainIds: readonly string[] = []): MentorStructuredPresentation {
+  const records = listTrackPortalCardsForDomains("tn_awareness", explicitDomainIds, stream, false);
   const selected = track === "tnea" ? records.filter((record) => ["tnea", "naanmudhalvan", "14417", "seven_point_five", "pudhumai_penn", "tamil_pudhalvan"].includes(record.entityId)) : records;
   return {
     kind: "awareness_cards", track, title: language === "ta" ? "எங்கே தொடங்கலாம்?" : "Where to begin",
@@ -104,5 +104,5 @@ export function buildTamilNaduPathwayOrientation(input: {
     : ta
     ? `12-ஆம் வகுப்புக்குப் பிறகு பல பாதைகள் உள்ளன; இப்போது ஒன்றை முடிவு செய்ய வேண்டியதில்லை.\n\n${paths}\n\nதொடக்க உதவி: Naan Mudhalvan; வழிகாட்டலுக்கு 14417-ஐ அணுகலாம். அதிகாரப்பூர்வ தொடக்கத் தளங்கள்: ${portals}. 7.5% ஒதுக்கீடு, Pudhumai Penn (புதுமைப் பெண்), Tamil Pudhalvan (தமிழ் புதல்வன்) போன்ற திட்டங்களின் தற்போதைய தகுதி மற்றும் நிபந்தனைகளை அதிகாரப்பூர்வமாகச் சரிபார்க்கவும்; இவை தானாகப் பொருந்தும் என்று கருத வேண்டாம்.\n\nஇங்கு ஆழமான சரிபார்க்கப்பட்ட கட்-ஆஃப் / கல்லூரி ஒப்பீடு TNEA பொறியியல் தரவுக்கே உள்ளது; மற்ற பாதைகளின் தகுதி, விண்ணப்பம் மற்றும் விவரங்களுக்கு அந்தந்த அதிகாரப்பூர்வ தளங்களைப் பார்க்கவும்.\n\nஅடுத்த படி: உங்கள் 12-ஆம் வகுப்பு பாடப்பிரிவையும் உங்களுக்கு பிடித்த 1–2 பாடங்கள் அல்லது செயல்களையும் சொல்லுங்கள்; அதற்கேற்ற பாதைகளைச் சுருக்கமாக ஒப்பிடலாம்.`
     : `After Class 12 there are several paths; you do not have to decide on one now.\n\n${paths}\n\nStarting points: Naan Mudhalvan; you can ask for guidance through 14417. Official portals: ${portals}. Check current eligibility and conditions for schemes such as the 7.5% quota, Pudhumai Penn and Tamil Pudhalvan on their official sources; do not assume that a scheme applies automatically.\n\nDeep, verified cutoff and college comparison is currently available here for TNEA Engineering. For other tracks, verify eligibility, applications and details through the relevant official portals.\n\nNext step: tell me your Class 12 subject group and one or two subjects or activities you enjoy, and I can help compare relevant paths.`;
-  return { activeTrack: "tn_awareness", learnerStage: "zero_knowledge", reply, presentation: awarenessPresentation("tn_awareness", commerce ? "commerce" : biologyWithoutMaths ? "bio_no_math" : bioMaths ? "bio" : "all", input.language, ta ? "12-ஆம் வகுப்புக்குப் பிறகு பல பாதைகள் உள்ளன; ஒன்றை இப்போது முடிவு செய்ய வேண்டியதில்லை." : "Several paths are open after Class 12; you need not decide now.") };
+  return { activeTrack: "tn_awareness", learnerStage: "zero_knowledge", reply, presentation: awarenessPresentation("tn_awareness", commerce ? "commerce" : biologyWithoutMaths ? "bio_no_math" : bioMaths ? "bio" : "all", input.language, ta ? "12-ஆம் வகுப்புக்குப் பிறகு பல பாதைகள் உள்ளன; ஒன்றை இப்போது முடிவு செய்ய வேண்டியதில்லை." : "Several paths are open after Class 12; you need not decide now.", detectTrackBPathwayDomainIds(input.question)) };
 }

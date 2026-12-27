@@ -58,10 +58,17 @@ import {
   buildStudentBudgetBreakdown,
   buildTneaDecisionReview,
   buildTrackBPathwayComparison,
-  buildTrackBScholarshipOrPlanGuidance,
+  composeTrackBGuidance,
   isExplicitBudgetBreakdownQuery,
   isExplicitTneaDecisionRequest,
 } from "./decision-support.ts";
+import {
+  buildNormalizedExecutionContract,
+  enforceResponseConformanceBoundary,
+  institutionMatchesTypes,
+  type NormalizedExecutionContract,
+} from "./execution-contract.ts";
+import { extractRequestedKnowledgeUnitIds, getOfficialKnowledgeText } from "./official-tnea-knowledge.ts";
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { getApprovedCollegeFields } from "../m4/approved-college-fields.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
@@ -530,6 +537,11 @@ function resolveAuthoritativeContext(
             : {}),
           ...(temporaryConversation.m9Search?.activeTopic
             ? { activeTopic: temporaryConversation.m9Search.activeTopic }
+            : {}),
+          ...(temporaryConversation.m9Search?.trackBPathways?.length &&
+            !request.resetTopic &&
+            !temporaryConversation.resetTriggered
+            ? { trackBPathways: temporaryConversation.m9Search.trackBPathways }
             : {}),
         },
     m9PendingTask: switchedToAwareness ? undefined : (effectiveRequest.pendingTask ?? undefined),
@@ -3107,6 +3119,7 @@ async function explainWithMentorCore(
   let interpValidatedIntent: string | null = null;
   let interpTrackBCrossStream = false;
   let interpReconciledBranchCodes: readonly string[] = [];
+  let executionContract: NormalizedExecutionContract | null = null;
   const interpSelectedTools: string[] = [];
 
   if (
@@ -3332,34 +3345,46 @@ async function explainWithMentorCore(
           s.requestedEntities.collegeCodes.length === 0 &&
           (!s.publicFilters.district || s.publicFilters.district === priorPublicContext.district) &&
           (s.requestedEntities.branchCodes.length > 0 || Boolean(s.publicFilters.quota));
-        const interpretedDistricts = [
-          ...new Set([
-            ...(s.publicFilters.districts ?? []),
-            ...(s.publicFilters.district ? [s.publicFilters.district] : []),
-          ]),
-        ];
+        const explicitInstTypesInTurnForContract = extractExplicitInstitutionTypes(rawQuestionForScope);
+        const explicitTurnCollegesForContract =
+          s.requestedEntities.collegeCodes.length > 0
+            ? [...s.requestedEntities.collegeCodes]
+            : detectM9ExplicitCollegeCodes(rawQuestionForScope);
+        executionContract = buildNormalizedExecutionContract({
+          interpretation: {
+            ...s,
+            primaryIntent: effectivePrimaryIntent,
+            contextReference: effectiveContextReference,
+            comparisonContextScope: effectiveScope,
+          },
+          rawQuestion: rawQuestionForScope,
+          turnLanguage: language,
+          explicitTurnColleges: explicitTurnCollegesForContract,
+          explicitInstTypesInTurn: explicitInstTypesInTurnForContract,
+          priorComparisonOptions: temporaryConversation.m9Search?.comparisonContext?.options,
+          priorHistoricalContext: temporaryConversation.m9Search?.historicalContext,
+          priorTrackBPathways: temporaryConversation.m9Search?.trackBPathways,
+          priorActiveTrack: temporaryConversation.m9Search?.activeTrack,
+          activeEligibilityCtx,
+          lockedToNonEngineeringTrack,
+          interpTrackBCrossStream,
+          hasUnresolvedInstitution: hasUnresolvedNamedInstitutionReference || (adaptiveDistrictEntityResolution && !explicitDistrictDiscoveryForAdaptive && !s.publicFilters.institutionType),
+          comparisonRequested: isStructuredComparisonCandidate(rawQuestionForScope) || /\b(?:compare|versus|vs\.?|difference|differ)\b|ஒப்பி|வித்தியாசம்/i.test(rawQuestionForScope),
+          shortlistIdsInOrder: governedWorkspace.shortlistIdsInOrder,
+          knowledgeUnitIds: extractRequestedKnowledgeUnitIds(rawQuestionForScope),
+          availableYears: HISTORICAL_OBSERVATIONS.getAvailableYears(),
+          asksPreviousYear: /\b(?:previous[- ]?year|last[- ]?year|latest)\b|கடந்த\s*ஆண்டு|முந்தைய\s*ஆண்டு/i.test(rawQuestionForScope),
+        });
+        const interpretedDistricts = [...executionContract.discoveryScopeAndFilters.districts];
         const priorDistricts = [
           ...new Set([
             ...(priorPublicContext?.districts ?? []),
             ...(priorPublicContext?.district ? [priorPublicContext.district] : []),
           ]),
         ];
-        const districtWasReplaced = Boolean(
-          interpretedDistricts.length > 0 &&
-          (priorDistricts.length === 0 || interpretedDistricts.join(",") !== priorDistricts.join(","))
-        );
+        const districtWasReplaced = executionContract.discoveryScopeAndFilters.districtWasReplaced;
         interpDistrictReplaced = districtWasReplaced && s.requestedEntities.collegeCodes.length === 0;
-        const inheritedPublicEntities =
-          s.topicTransition !== "RESET_NEW_TOPIC" &&
-          !districtWasReplaced &&
-          (effectiveContextReference === "FOLLOW_UP_MODIFICATION" || hasContextualHistoricalBranchFollowUp || sameCollegeHistoricalFollowUp)
-            ? (priorPublicContext?.activeTask === "comparison"
-                ? priorPublicContext.comparisonEntities ?? priorPublicContext.activeEntities
-                : priorPublicContext?.activeEntities)
-            : undefined;
-        const effectiveInterpretedCollegeCodes = s.requestedEntities.collegeCodes.length > 0
-          ? [...s.requestedEntities.collegeCodes]
-          : [...(inheritedPublicEntities ?? [])].filter((code) => COHORT_300_METADATA[code] !== undefined);
+        const effectiveInterpretedCollegeCodes = [...executionContract.entities.effectiveTargetColleges];
         interpResolvedCollegeCodes = effectiveInterpretedCollegeCodes;
         const interpretedDirectoryMatches = effectiveInterpretedCollegeCodes.flatMap((code) => {
           const meta = COHORT_300_METADATA[code];
@@ -3825,14 +3850,15 @@ async function explainWithMentorCore(
             interpTelemetry = { ...interpTelemetry, contribution: "DROVE_GOVERNED_CUTOFF_HANDOFF" };
           } else if (hasHistoricalTarget && (effBranch || targetCollegesFromInterpOrCmp.length > 0)) {
             interpSelectedTools.push("governed_historical_retrieval");
-            const effQuota = (
-              s.publicFilters.quota ?? interpUpdatedHistoricalContext?.quota ?? priorPublicContext?.quota ?? "GENERAL_ACADEMIC"
-            ) as "GENERAL_ACADEMIC" | "GOVT_SCHOOL_7_5";
+            const effQuota = executionContract
+              ? executionContract.discoveryScopeAndFilters.quota
+              : ((s.publicFilters.quota ?? interpUpdatedHistoricalContext?.quota ?? priorPublicContext?.quota ?? "GENERAL_ACADEMIC") as "GENERAL_ACADEMIC" | "GOVT_SCHOOL_7_5");
             const availableYears = HISTORICAL_OBSERVATIONS.getAvailableYears();
             const latestYear = availableYears.length > 0 ? Math.max(...availableYears) : 2025;
             const asksPreviousYear = /\b(?:previous[- ]?year|last[- ]?year|latest)\b|கடந்த\s*ஆண்டு|முந்தைய\s*ஆண்டு/i.test(rawQuestionForScope);
-            const effYears =
-              s.publicFilters.years && s.publicFilters.years.length > 0
+            const effYears = executionContract
+              ? [...executionContract.discoveryScopeAndFilters.years]
+              : s.publicFilters.years && s.publicFilters.years.length > 0
                 ? [...s.publicFilters.years]
                 : asksPreviousYear
                   ? [latestYear]
@@ -3844,16 +3870,21 @@ async function explainWithMentorCore(
                         ? [latestYear]
                         : availableYears;
             const rawRounds = s.publicFilters.rounds ?? interpUpdatedHistoricalContext?.rounds ?? priorPublicContext?.rounds ?? ("ALL" as const);
-            const effRounds: "ALL" | ("ROUND_1" | "ROUND_2" | "ROUND_3")[] =
-              rawRounds === "ALL"
+            const effRounds: "ALL" | ("ROUND_1" | "ROUND_2" | "ROUND_3")[] = executionContract
+              ? (executionContract.discoveryScopeAndFilters.rounds === "ALL" ? "ALL" : [...executionContract.discoveryScopeAndFilters.rounds])
+              : rawRounds === "ALL"
                 ? "ALL"
                 : rawRounds.filter(
                     (r): r is "ROUND_1" | "ROUND_2" | "ROUND_3" =>
                       r === "ROUND_1" || r === "ROUND_2" || r === "ROUND_3"
                   );
-            const matchingColleges =
+            const rawMatchingColleges =
               targetCollegesFromInterpOrCmp.length > 0
-                ? [...targetCollegesFromInterpOrCmp]
+                ? (effInstTypes.length > 0 && (executionContract?.entities.explicitTurnColleges.length ?? 0) === 0
+                    ? targetCollegesFromInterpOrCmp.filter((code) =>
+                        institutionMatchesTypes(COHORT_300_METADATA[code]?.type, effInstTypes)
+                      )
+                    : [...targetCollegesFromInterpOrCmp])
                 : Object.entries(COHORT_300_METADATA)
                     .filter(([, m]) => {
                       if (
@@ -3862,16 +3893,10 @@ async function explainWithMentorCore(
                       ) {
                         return false;
                       }
-                      if (effInstTypes.length > 0) {
-                        return effInstTypes.some((t) =>
-                          t === "GOVERNMENT"
-                            ? m.type === "GOVERNMENT" || m.type === "UNIVERSITY" || m.type === "CONSTITUENT"
-                            : m.type === t
-                        );
-                      }
-                      return true;
+                      return institutionMatchesTypes(m.type, effInstTypes);
                     })
                     .map(([code]) => code);
+            const matchingColleges = rawMatchingColleges;
             const effColleges = [...matchingColleges];
             const effProgrammes = effBranch
               ? [effBranch]
@@ -3940,7 +3965,8 @@ async function explainWithMentorCore(
             interpPresentation = buildGovernedHistoricalPresentation(govResult, govQuery);
             interpResolvedAsHistorical = true;
             interpUpdatedHistoricalContext = {
-              ...(!districtWasReplaced || s.requestedEntities.collegeCodes.length > 0 ? (effColleges.length > 0 ? { collegeCodes: effColleges } : {}) : {}),
+              ...(effColleges.length > 0 ? { collegeCodes: effColleges } : {}),
+              isDistrictDiscoveryScope: targetCollegesFromInterpOrCmp.length === 0 && effDistricts.length > 0,
               ...(effDistrict ? { district: effDistrict } : {}),
               ...(effDistricts.length > 0 ? { districts: effDistricts } : {}),
               ...(effInstTypes.length === 1 ? { institutionType: effInstTypes[0] } : effInstType ? { institutionType: effInstType } : {}),
@@ -3974,14 +4000,11 @@ async function explainWithMentorCore(
           const trackBComparisonInCompareIntent =
             (lockedToNonEngineeringTrack || s.activeTrack === "tn_awareness" || interpTrackBCrossStream) &&
             effectiveInterpretedCollegeCodes.length === 0
-              ? buildTrackBScholarshipOrPlanGuidance({
+              ? composeTrackBGuidance({
                   question: rawQuestionForScope,
                   language,
                   subjectEligibilityContext: activeEligibilityCtx,
-                }) ??
-                buildTrackBPathwayComparison({
-                  question: rawQuestionForScope,
-                  language,
+                  retainedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
                 })
               : null;
           if (trackBComparisonInCompareIntent?.handled) {
@@ -3995,6 +4018,23 @@ async function explainWithMentorCore(
             interpExplanationSourceOverride = "REVIEWED_EDUCATIONAL";
             interpRouteOverride = "DETERMINISTIC";
             interpEvidenceCategoriesOverride = trackBComparisonInCompareIntent.evidenceCategories;
+            temporaryConversation = {
+              ...temporaryConversation,
+              m9Search: {
+                activeTrack: "tn_awareness",
+                ...(activeEligibilityCtx ? { subjectEligibilityContext: activeEligibilityCtx } : {}),
+                ...(executionContract?.requestedTopicsAndPathways.trackBPathwayIds.length
+                  ? { trackBPathways: executionContract.requestedTopicsAndPathways.trackBPathwayIds }
+                  : {}),
+                district: undefined,
+                districts: undefined,
+                branch: undefined,
+                institutionType: undefined,
+                lastCollegeCodes: undefined,
+                comparisonContext: undefined,
+                historicalContext: undefined,
+              },
+            };
           } else {
           const hasCompoundBranchAndCollege =
             hasConfiguredExplanationProvider &&
@@ -4092,11 +4132,12 @@ async function explainWithMentorCore(
           });
           const trackBPolicyOrAffordability =
             !budgetBreakdown && (lockedToNonEngineeringTrack || s.activeTrack === "tn_awareness" || interpTrackBCrossStream)
-              ? buildTrackBScholarshipOrPlanGuidance({
+              ? composeTrackBGuidance({
                   question: rawQuestionForScope,
                   language,
                   subjectEligibilityContext: activeEligibilityCtx,
-                }) ?? buildTrackBPathwayComparison({ question: rawQuestionForScope, language })
+                  retainedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
+                })
               : null;
           if (budgetBreakdown?.handled) {
             interpSelectedTools.push("deterministic_budget_breakdown");
@@ -4126,6 +4167,9 @@ async function explainWithMentorCore(
               m9Search: {
                 activeTrack: "tn_awareness",
                 ...(activeEligibilityCtx ? { subjectEligibilityContext: activeEligibilityCtx } : {}),
+                ...(executionContract?.requestedTopicsAndPathways.trackBPathwayIds.length
+                  ? { trackBPathways: executionContract.requestedTopicsAndPathways.trackBPathwayIds }
+                  : {}),
                 district: undefined,
                 districts: undefined,
                 branch: undefined,
@@ -4179,6 +4223,16 @@ async function explainWithMentorCore(
                   : pcResult.intent === "CHOICE_ORDER_BACKUP_TRAP" || pcResult.intent === "CHOICE_FILLING_STRATEGY" || pcResult.intent === "PRE_LOCK_CHECKLIST" || pcResult.intent === "POST_ALLOTMENT_AND_MISSED_DEADLINE"
                     ? "counselling"
                     : temporaryConversation.m9Search?.activeTopic;
+            } else if ((executionContract?.obligations.requestedKnowledgeIds.length ?? 0) >= 2 && effectiveInterpretedCollegeCodes.length === 0) {
+              interpSelectedTools.push("official_tnea_knowledge");
+              interpResolvedDirectReply = executionContract!.obligations.requestedKnowledgeIds
+                .map((id) => getOfficialKnowledgeText(id, language))
+                .join("\n\n");
+              interpStatusOverride = "CANONICAL";
+              interpRouteOverride = "CANONICAL_REVIEWED";
+              interpExplanationSourceOverride = "CANONICAL";
+              activeAnswerPolicy = "GOVERNED_DETERMINISTIC";
+              interpActiveTopicOverride = "scholarships";
             } else if (routed.route === "CANONICAL_REVIEWED" || (routed.route === "INSUFFICIENT_EVIDENCE" && (routed.insufficientReason === "OFFICIAL_SCHEDULE_ESCALATION" || routed.insufficientReason === "SEVEN_POINT_FIVE_VERIFICATION"))) {
               interpSelectedTools.push("official_tnea_knowledge");
               interpResolvedDirectReply = routed.canonicalAnswer ?? "";
@@ -4377,6 +4431,7 @@ async function explainWithMentorCore(
               ? buildTneaDecisionReview({
                   question: rawQuestionForScope,
                   language,
+                  forceFromValidatedIntent: Boolean(executionContract?.obligations.mustIncludeShortlistReview),
                   comparisonOptions:
                     activeComparisonContext?.options && activeComparisonContext.options.length > 0
                       ? activeComparisonContext.options
@@ -4389,13 +4444,11 @@ async function explainWithMentorCore(
               : null;
           const trackBCmp =
             !budgetInExploration && !tneaDecisionInStage && (lockedToNonEngineeringTrack || s.activeTrack === "tn_awareness" || interpTrackBCrossStream) && effectiveInterpretedCollegeCodes.length === 0
-              ? buildTrackBScholarshipOrPlanGuidance({
+              ? composeTrackBGuidance({
                   question: rawQuestionForScope,
                   language,
                   subjectEligibilityContext: activeEligibilityCtx,
-                }) ?? buildTrackBPathwayComparison({
-                  question: rawQuestionForScope,
-                  language,
+                  retainedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
                   requireExplicitDecisionCue: hasConfiguredExplanationProvider,
                 })
               : null;
@@ -4435,6 +4488,9 @@ async function explainWithMentorCore(
               m9Search: {
                 activeTrack: "tn_awareness",
                 ...(activeEligibilityCtx ? { subjectEligibilityContext: activeEligibilityCtx } : {}),
+                ...(executionContract?.requestedTopicsAndPathways.trackBPathwayIds.length
+                  ? { trackBPathways: executionContract.requestedTopicsAndPathways.trackBPathwayIds }
+                  : {}),
                 district: undefined,
                 districts: undefined,
                 branch: undefined,
@@ -4503,7 +4559,11 @@ async function explainWithMentorCore(
                   : lockedToNonEngineeringTrack === true && activeEligibilityCtx === "COMMERCE_ARTS"
                     ? `${rawQuestionForScope} commerce arts`
                     : rawQuestionForScope,
-                language
+                language,
+                {
+                  retainedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
+                  excludeEngineering: executionContract?.applicabilityConstraints.stripTneaPortalAccess,
+                }
               );
               const eligibilityGuardItem = lockedToNonEngineeringTrack
                 ? [{
@@ -4966,6 +5026,47 @@ async function explainWithMentorCore(
     if (!request.m9Mode || selectedKnowledgeAnswer || interpResolvedDirectReply) {
       return null;
     }
+    if (executionContract?.obligations.preferredRecoveryMode === "SHORTLIST_DECISION") {
+      const shortlistRecovery = buildTneaDecisionReview({
+        question: rawQuestionForScope,
+        language,
+        forceFromValidatedIntent: true,
+        comparisonOptions: activeComparisonContext?.options ?? [],
+        shortlistIdsInOrder: governedWorkspace.shortlistIdsInOrder,
+      });
+      if (shortlistRecovery?.handled) {
+        return {
+          reply: shortlistRecovery.reply,
+          presentation: shortlistRecovery.presentation,
+          actions: [...shortlistRecovery.actions],
+        };
+      }
+    }
+    if (executionContract?.obligations.preferredRecoveryMode === "TRACK_B_COMPOSED") {
+      const trackBRecovery = composeTrackBGuidance({
+        question: rawQuestionForScope,
+        language,
+        subjectEligibilityContext: executionContract.applicabilityConstraints.subjectEligibilityContext,
+        retainedPathwayIds: executionContract.requestedTopicsAndPathways.trackBPathwayIds,
+      });
+      if (trackBRecovery?.handled) {
+        return {
+          reply: trackBRecovery.reply,
+          presentation: trackBRecovery.presentation,
+          actions: [...trackBRecovery.actions],
+        };
+      }
+    }
+    if (
+      executionContract?.obligations.preferredRecoveryMode === "MULTI_KNOWLEDGE" &&
+      executionContract.obligations.requestedKnowledgeIds.length >= 2
+    ) {
+      return {
+        reply: executionContract.obligations.requestedKnowledgeIds
+          .map((id) => getOfficialKnowledgeText(id, language))
+          .join("\n\n"),
+      };
+    }
     if (preferredComparisonResult) {
       return {
         reply: preferredComparisonResult.reply,
@@ -5029,12 +5130,22 @@ async function explainWithMentorCore(
     presentationData: MentorStructuredPresentation | undefined;
     actionsData: MentorSiteAction[];
     escalationData: OfficialEscalation | null;
+    isNonFatalTransportFallback?: boolean;
   }): {
     safeReply: string;
     safePresentation: MentorStructuredPresentation | undefined;
     safeActions: MentorSiteAction[];
     safeEscalation: OfficialEscalation | null;
   } => {
+    if (executionContract) {
+      return enforceResponseConformanceBoundary({
+        contract: executionContract,
+        language,
+        isNonFatalTransportFallback: candidate.isNonFatalTransportFallback,
+        rawQuestion: rawQuestionForScope,
+        candidate,
+      });
+    }
     const isBioNoMath =
       boundaryEligibilityLock === "BIO_NO_MATH" || isBiologyWithoutMathsQuestion(rawQuestionForScope);
     const isCommerceArts = boundaryEligibilityLock === "COMMERCE_ARTS";
@@ -5048,7 +5159,6 @@ async function explainWithMentorCore(
       (/\b(?:without\s+engineering|engineering\s+(?:venam|vendaam|vendam|illa|illama)|non[- ]engineering)\b|பொறியியல்\s*(?:வேண்டாம்|இல்லாமல்)/i.test(rawQuestionForScope) ||
         !/\b(?:engineering|tnea|b\.?\s*e|b\.?\s*tech)\b|பொறியியல்/i.test(rawQuestionForScope));
     const stripTneaPortalAccess = isIneligibleForTnea || explicitNonEngineeringChoice;
-
     let safeReply = candidate.replyText;
     if (stripTneaPortalAccess && /tneaonline\.org/i.test(safeReply) && /colleges\s*\/\s*choice\s*planner|அதிகாரப்பூர்வ\s*TNEA\s*விதிகள்|கல்லூரிப்\s*பட்டியல்\s*மற்றும்\s*கலந்தாய்வுத்\s*தகவல்களுக்கு/i.test(safeReply)) {
       safeReply = isBioNoMath
@@ -5373,11 +5483,16 @@ async function explainWithMentorCore(
     const detectedEligForSave = detectSubjectEligibilityContext(rawQuestionForScope) ?? temporaryConversation.m9Search?.subjectEligibilityContext;
     const convToSave = {
       ...temporaryConversation,
-      ...(request.m9Mode && (m9Handoff?.explicitCollegeCodes.length || interpResolvedAsHistorical || interpResolvedAsComparison || interpComparisonContextModified || interpActiveTopicOverride || interpSuppressStaleSearch || detectedEligForSave)
+      ...(request.m9Mode && (m9Handoff?.explicitCollegeCodes.length || interpResolvedAsHistorical || interpResolvedAsComparison || interpComparisonContextModified || interpActiveTopicOverride || interpSuppressStaleSearch || detectedEligForSave || executionContract?.requestedTopicsAndPathways.trackBPathwayIds.length)
         ? {
             m9Search: {
               ...temporaryConversation.m9Search,
               ...(detectedEligForSave ? { subjectEligibilityContext: detectedEligForSave } : {}),
+              ...(executionContract?.task.activeTrack === "tn_awareness" && executionContract.requestedTopicsAndPathways.trackBPathwayIds.length > 0
+                ? { trackBPathways: executionContract.requestedTopicsAndPathways.trackBPathwayIds }
+                : executionContract?.task.activeTrack === "tnea"
+                  ? { trackBPathways: undefined }
+                  : {}),
               ...(interpSuppressStaleSearch ? { lastCollegeCodes: undefined, comparisonContext: undefined } : {}),
               ...(m9Handoff && m9Handoff.explicitCollegeCodes.length > 0 && !interpSuppressStaleSearch
                 ? { lastCollegeCodes: m9Handoff.explicitCollegeCodes.slice(0, 2) }
@@ -5428,7 +5543,9 @@ async function explainWithMentorCore(
         !interpSuppressStaleSearch &&
         !isTrueFallback &&
         responseStatus !== "CLARIFICATION_REQUIRED" &&
-        (governedWorkspace.shortlistIdsInOrder.length > 0 || isExplicitTneaDecisionRequest(rawQuestionForScope)),
+        (governedWorkspace.shortlistIdsInOrder.length > 0 ||
+          isExplicitTneaDecisionRequest(rawQuestionForScope) ||
+          Boolean(executionContract?.obligations.mustIncludeShortlistReview)),
       includeReset: temporaryConversation.turnCount >= 1,
       extraActions:
         isTrueFallback
@@ -5605,6 +5722,7 @@ async function explainWithMentorCore(
       presentationData: undefined,
       actionsData: rawOuterActions,
       escalationData: rawOuterEscalation,
+      isNonFatalTransportFallback: !(err instanceof UnsafeModelOutputError),
     });
     const fallback = boundedOuterFallback.safeReply;
     const nextConv = recordServerTurn(

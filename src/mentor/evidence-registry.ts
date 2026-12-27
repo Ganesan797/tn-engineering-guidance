@@ -58,6 +58,59 @@ export function selectTrackBStreamFromQuestion(question: string): "engineering" 
   return "all";
 }
 
+const DOMAIN_PORTAL_SPECS: readonly {
+  readonly domainId: string;
+  readonly portalId: string;
+  readonly matchRe: RegExp;
+}[] = [
+  {
+    domainId: "AGRICULTURE",
+    portalId: "tnau",
+    matchRe: /(?<!\bengineering\s+)\b(?:b\.?\s*sc\.?\s+agri(?:culture)?|agri(?:culture)?|horticulture|tnau)\b|வேளாண்மை|தோட்டக்கலை/i,
+  },
+  {
+    domainId: "MEDICAL_ALLIED",
+    portalId: "tnmedical",
+    matchRe: /\b(?:allied\s+health|paramedical|medical|mbbs|bds|ayush|nursing|optometry|physiotherapy|b\.?\s*pharm)\b|மருத்துவ|துணை\s*மருத்துவ|செவிலியர்/i,
+  },
+  {
+    domainId: "LAW",
+    portalId: "tndalu",
+    matchRe: /\b(?:5[- ]?year\s+law|law|ll\.?\s*b\.?|tndalu|b\.?\s*a\.?\s*ll\.?\s*b|b\.?\s*com\.?\s*ll\.?\s*b)\b|சட்டப்?\s*படிப்பு|சட்டம்/i,
+  },
+  {
+    domainId: "COMMERCE_PRO",
+    portalId: "tngasa",
+    matchRe: /\b(?:ca\s*\/\s*cma|ca\s*\/\s*cs|\bcma\b|chartered\s+account|company\s+secretary|cost\s+account|b\.?\s*com\.?(?!\s*ll)|commerce)\b|(?:\bcommerce\b|வணிகவியல்)/i,
+  },
+  {
+    domainId: "ARTS_SCIENCE",
+    portalId: "tngasa",
+    matchRe: /\b(?:tngasa|arts\s+and\s+science|b\.?\s*sc\.?(?!\s*agri)|b\.?\s*a\.?|bba|bca|life\s+sciences?)\b|கலை\s*(?:மற்றும்|&)\s*அறிவியல்|பி\.?\s*எஸ்சி/i,
+  },
+  {
+    domainId: "POLYTECHNIC",
+    portalId: "tnpoly",
+    matchRe: /\b(?:polytechnic|diploma|tndte|tnpoly)\b|பாலிடெக்னிக்|டிப்ளமோ/i,
+  },
+  {
+    domainId: "ITI_SKILL",
+    portalId: "skills",
+    matchRe: /\b(?:\biti\b|industrial\s+training|skill\s+courses?|trade\s+skills?|naan\s+mudhalvan|skilltraining)\b|தொழிற்பயிற்சி|திறன்\s*பயிற்சி/i,
+  },
+];
+
+/** Extracts all explicitly requested Track-B non-engineering pathway domains from student text. */
+export function detectTrackBPathwayDomainIds(question: string): string[] {
+  const out: string[] = [];
+  for (const spec of DOMAIN_PORTAL_SPECS) {
+    if (spec.matchRe.test(question) && !out.includes(spec.domainId)) {
+      out.push(spec.domainId);
+    }
+  }
+  return out;
+}
+
 /**
  * Build governed Track-B grounding entries and awareness cards for any direct or
  * beginner Tamil Nadu cross-stream query (Arts/Science, Commerce/Law, Polytechnic,
@@ -65,7 +118,11 @@ export function selectTrackBStreamFromQuestion(question: string): "engineering" 
  */
 export function buildTrackBGroundedContext(
   question: string,
-  language: "ta" | "en"
+  language: "ta" | "en",
+  options?: {
+    readonly retainedPathwayIds?: readonly string[];
+    readonly excludeEngineering?: boolean;
+  }
 ): {
   readonly portalItems: readonly {
     readonly knowledgeId: string;
@@ -91,7 +148,11 @@ export function buildTrackBGroundedContext(
   readonly presentation: import("./types.ts").MentorStructuredPresentation;
 } {
   const stream = selectTrackBStreamFromQuestion(question);
-  const records = listTrackPortalCards("tn_awareness", stream);
+  const explicitDomains = detectTrackBPathwayDomainIds(question);
+  const mergedDomains = explicitDomains.length > 0
+    ? explicitDomains
+    : [...(options?.retainedPathwayIds ?? [])];
+  const records = listTrackPortalCardsForDomains("tn_awareness", mergedDomains, stream, options?.excludeEngineering);
   const portalItems = records
     .filter((r) => Boolean(r.officialUrl))
     .map((r) => ({
@@ -160,6 +221,32 @@ const SCHEMES = [
   ["pudhumai_penn", "Pudhumai Penn", "Verify current scheme criteria"],
   ["tamil_pudhalvan", "Tamil Pudhalvan", "Verify current scheme criteria"],
 ] as const;
+
+export function listTrackPortalCardsForDomains(
+  track: EvidenceTrack,
+  pathwayIds: readonly string[],
+  streamFallback: "engineering" | "bio" | "bio_no_math" | "commerce" | "all" = "all",
+  excludeEngineering = false
+): readonly EvidenceRecord[] {
+  if (track !== "tn_awareness") return [];
+  if (pathwayIds.length === 0) {
+    return listTrackPortalCards(track, streamFallback);
+  }
+  const requestedPortalIds = new Set<string>(["naanmudhalvan"]);
+  for (const pid of pathwayIds) {
+    const spec = DOMAIN_PORTAL_SPECS.find((s) => s.domainId === pid);
+    if (spec) requestedPortalIds.add(spec.portalId);
+  }
+  const portals = PORTALS.filter(([id]) => {
+    if (excludeEngineering && id === "tnea") return false;
+    return requestedPortalIds.has(id);
+  });
+  const activeSchemes = SCHEMES.filter(([id]) => !(excludeEngineering && id === "seven_point_five"));
+  return [
+    ...portals.map(([entityId, label, officialUrl]) => ({ track, entityId, dimension: "official_portal", label, value: label, authority: "Official Tamil Nadu admissions / education portal", cycle: "Current cycle: verify on portal", scope: "Starting point; eligibility not decided here", status: "verified" as const, officialUrl })),
+    ...activeSchemes.map(([entityId, label, limitation]) => ({ track, entityId, dimension: "guidance", label, value: label, authority: "Tamil Nadu official guidance; check current notice", cycle: "Current cycle: verify officially", scope: "General pointer", status: "verified" as const, limitation })),
+  ];
+}
 
 export function listTrackPortalCards(track: EvidenceTrack, stream: "engineering" | "bio" | "bio_no_math" | "commerce" | "all" = "all"): readonly EvidenceRecord[] {
   if (track !== "tn_awareness") return [];

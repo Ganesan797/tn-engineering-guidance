@@ -26,7 +26,7 @@ import {
   retrieveGovernedHistoricalRecords,
 } from "./governed-admission-retrieval.ts";
 import { detectM9EducationalBranchCodes, detectM9ExplicitCollegeCodes } from "./m9-handoff.ts";
-import { getOfficialKnowledgeText } from "./official-tnea-knowledge.ts";
+import { extractRequestedKnowledgeUnitIds, getOfficialKnowledgeText, type OfficialKnowledgeId } from "./official-tnea-knowledge.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { MentorHistoricalContext, MentorSiteAction } from "./types.ts";
 
@@ -773,24 +773,24 @@ export function tryHandlePracticalCounselling(
         evidenceCategories: ["VERIFIED", "UNKNOWN"],
       };
     }
-    let knowledgeId: "K06" | "K07" | "K08" | "K09" | "K10" | "K11" = "K11";
-    if (/pudhumai\s+penn|புதுமைப்?\s*பெண்|moovalur/i.test(q)) {
-      knowledgeId = "K08";
-    } else if (/tamil\s+pudhalvan|தமிழ்ப்?\s*புதல்வன்|தமிழ்\s*புதல்வன்/i.test(q)) {
-      knowledgeId = "K09";
-    } else if (/post[- ]?matric|pmss|aicte\s+tfw|tuition\s+fee\s+waiver|\btfw\b|compatibility|போஸ்ட்\s*மெட்ரிக்/i.test(q)) {
-      knowledgeId = "K10";
-    } else if (/first\s+graduate|முதல்\s*பட்டதாரி/i.test(q)) {
-      knowledgeId = "K07";
-    } else if (isActive75ExpenseFollowUp || /(?:7\.5|government\s*school|govt\.?\s*school|g\.?o\.?\s*221|go\s*221|அரசுப்?\s*பள்ளி)/i.test(q)) {
-      knowledgeId = "K06";
-    }
-    const baseText = getOfficialKnowledgeText(knowledgeId, language);
+    const extractedIds = extractRequestedKnowledgeUnitIds(q).filter(
+      (id): id is "K06" | "K07" | "K08" | "K09" | "K10" | "K11" =>
+        id === "K06" || id === "K07" || id === "K08" || id === "K09" || id === "K10" || id === "K11"
+    );
+    const activeScholarshipIds: readonly OfficialKnowledgeId[] =
+      extractedIds.length > 0
+        ? extractedIds
+        : [isActive75ExpenseFollowUp ? "K06" : "K11"];
+    const baseText = activeScholarshipIds.map((id) => getOfficialKnowledgeText(id, language)).join("\n\n");
+    const asksHostelOrMess = /\b(?:hostel|mess)\b|விடுதி|உணவு/i.test(q);
+    const onlyTuitionOrDbtSchemes = activeScholarshipIds.every(
+      (id) => id === "K07" || id === "K08" || id === "K09" || id === "K10"
+    );
     const hostelUnknownNote =
-      knowledgeId === "K07" && /\b(?:hostel|mess)\b|விடுதி|உணவு/i.test(q)
+      asksHostelOrMess && onlyTuitionOrDbtSchemes
         ? ta
-          ? "\n\nவிடுதிக் கட்டணம் குறிப்பு: முதல் பட்டதாரி சலுகை கல்விக் கட்டணத்திற்கு மட்டுமே பொருந்தும்; ஒவ்வொரு கல்லூரியின் துல்லியமான நடப்பு விடுதி/உணவுக் கட்டணம் இங்கு சரிபார்க்கப்படவில்லை என்பதால் சேரும் கல்லூரியின் அதிகாரப்பூர்வ கட்டணப் பட்டியலில் நேரடியாகச் சரிபார்க்கவும்."
-          : "\n\nHostel fee note: First Graduate concession applies to tuition fee only, not hostel or mess charges. Exact current hostel and mess fees vary by institution and are not verified here — confirm the written 4-year fee circular directly with each college."
+          ? "\n\nவிடுதி & உணவுச் செலவுக் குறிப்பு: மேலே உள்ள திட்டங்கள் கல்லூரி விடுதி மற்றும் உணவுக் கட்டணத்தை முழுமையாக ஈடுகட்டுவதாக இங்கு உறுதிப்படுத்தப்படவில்லை (முதல் பட்டதாரி கல்விக் கட்டணத்திற்கு மட்டுமே பொருந்தும்). ஒவ்வொரு கல்லூரியின் துல்லியமான விடுதி/உணவுக் கட்டணத்தையும் பொருந்தக்கூடிய நலத்துறை விடுதி உதவி விதிகளையும் அதிகாரப்பூர்வக் கட்டணச் சுற்றறிக்கையில் சரிபார்க்கவும்."
+          : "\n\nHostel & mess fee note: The schemes above do not automatically establish full hostel or mess fee exemption (First Graduate applies to tuition only; Pudhumai Penn/Tamil Pudhalvan provide DBT support subject to current official rules). Verify exact current hostel and mess charges directly on each college's written fee circular."
         : "";
     return {
       handled: true,

@@ -4,7 +4,7 @@ import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
 import { getGovernedInstitutionalProfile } from "../m5/institutional-profiles-wave1.ts";
 import { isClaimActiveForDisplay } from "../m5/institutional-validation.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
-import { buildTrackBGroundedContext } from "./evidence-registry.ts";
+import { buildTrackBGroundedContext, detectTrackBPathwayDomainIds } from "./evidence-registry.ts";
 import { formatM9BranchLabel, detectM9ExplicitCollegeCodes } from "./m9-handoff.ts";
 import type {
   MentorComparisonOptionState,
@@ -385,6 +385,7 @@ export function buildStudentBudgetBreakdown(input: {
 
 interface TrackBPathwayDef {
   readonly id: string;
+  readonly portalId: string;
   readonly matchRe: RegExp;
   readonly titleEn: string;
   readonly titleTa: string;
@@ -401,6 +402,7 @@ interface TrackBPathwayDef {
 const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   {
     id: "AGRICULTURE",
+    portalId: "tnau",
     matchRe: /(?<!\bengineering\s+)\b(?:b\.?\s*sc\.?\s+agri(?:culture)?|agri(?:culture)?|horticulture|tnau)\b|வேளாண்மை|தோட்டக்கலை/i,
     titleEn: "Agriculture & Allied Sciences (TNAU)",
     titleTa: "வேளாண்மை & தோட்டக்கலை (B.Sc. Agriculture / Horticulture — TNAU)",
@@ -415,6 +417,7 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   },
   {
     id: "MEDICAL_ALLIED",
+    portalId: "tnmedical",
     matchRe: /\b(?:allied\s+health|paramedical|medical|mbbs|bds|ayush|nursing|optometry|physiotherapy|b\.?\s*pharm)\b|மருத்துவ|துணை\s*மருத்துவ|செவிலியர்/i,
     titleEn: "Medical, Paramedical & Allied Health Sciences (TN Medical Selection)",
     titleTa: "மருத்துவம், துணை மருத்துவம் & Allied Health Sciences (TN Medical Selection)",
@@ -429,6 +432,7 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   },
   {
     id: "LAW",
+    portalId: "tndalu",
     matchRe: /\b(?:5[- ]?year\s+law|law|ll\.?\s*b\.?|tndalu|b\.?\s*a\.?\s*ll\.?\s*b|b\.?\s*com\.?\s*ll\.?\s*b)\b|சட்டப்?\s*படிப்பு|சட்டம்/i,
     titleEn: "Law Degrees (TNDALU — 5-Year Integrated / 3-Year LL.B.)",
     titleTa: "சட்டப் படிப்புகள் (TNDALU — 5 ஆண்டு ஒருங்கிணைந்த / 3 ஆண்டு LL.B.)",
@@ -443,6 +447,7 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   },
   {
     id: "COMMERCE_PRO",
+    portalId: "tngasa",
     matchRe: /\b(?:ca\s*\/\s*cma|ca\s*\/\s*cs|\bcma\b|chartered\s+account|company\s+secretary|cost\s+account|b\.?\s*com\.?(?!\s*ll))\b|(?:\bcommerce\b|வணிகவியல்)[^.;,!?]{0,28}\b(?:ca|cs|cma)\b/i,
     titleEn: "Commerce + Professional Accounting (B.Com. / CA / CMA / CS)",
     titleTa: "வணிகவியல் & தொழில்முறைக் கணக்கியல் (B.Com. + CA / CMA / CS)",
@@ -457,6 +462,7 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   },
   {
     id: "ARTS_SCIENCE",
+    portalId: "tngasa",
     matchRe: /\b(?:tngasa|arts\s+and\s+science|b\.?\s*sc\.?(?!\s*agri)|b\.?\s*a\.?|bba|bca)\b|கலை\s*(?:மற்றும்|&)\s*அறிவியல்|பி\.?\s*எஸ்சி/i,
     titleEn: "Arts & Science Degrees (TNGASA — B.Sc. / B.Com. / B.A. / BBA / BCA)",
     titleTa: "கலை & அறிவியல் பட்டங்கள் (TNGASA — B.Sc. / B.Com. / B.A. / BBA / BCA)",
@@ -471,6 +477,7 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   },
   {
     id: "POLYTECHNIC",
+    portalId: "tnpoly",
     matchRe: /\b(?:polytechnic|diploma|tndte|tnpoly)\b|பாலிடெக்னிக்|டிப்ளமோ/i,
     titleEn: "Polytechnic Diploma (TN DoTE)",
     titleTa: "பாலிடெக்னிக் டிப்ளமோ (Tamil Nadu DoTE)",
@@ -485,6 +492,7 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   },
   {
     id: "ITI_SKILL",
+    portalId: "skills",
     matchRe: /\b(?:\biti\b|industrial\s+training|skill\s+courses?|trade\s+skills?|naan\s+mudhalvan|skilltraining)\b|தொழிற்பயிற்சி|திறன்\s*பயிற்சி/i,
     titleEn: "Government ITI & Skill Training Courses",
     titleTa: "அரசு தொழிற்பயிற்சி நிலையம் (ITI) & திறன் பயிற்சிகள்",
@@ -508,6 +516,7 @@ export function buildTrackBPathwayComparison(input: {
   readonly question: string;
   readonly language: SupportedLanguage;
   readonly requireExplicitDecisionCue?: boolean;
+  readonly retainedPathwayIds?: readonly string[];
 }): DecisionSupportResult | null {
   const q = input.question;
   // Avoid hijacking explicit TNEA Lateral Entry diploma boundary questions or B.Sc CS vs B.E. CSE (handled by cross-degree compare)
@@ -518,7 +527,7 @@ export function buildTrackBPathwayComparison(input: {
     return null;
   }
   if (
-    (/\bb\.?\s*e\.?\b|\bb\.?\s*tech\.?\b|\bcse\b/i.test(q) && !/\b(?:illama|without\s+engineering|வேண்டாம்)\b/i.test(q)) &&
+    (/\bb\.?\s*e\.?\b|\bb\.?\s*tech\.?\b|\bcse\b/i.test(q) && !/\b(?:illama|without\s+engineering|venam|vendam|வேண்டாம்)\b/i.test(q)) &&
     !/\b(?:tnau|allied\s+health|paramedical|tndalu|\biti\b)\b/i.test(q)
   ) {
     return null;
@@ -526,7 +535,11 @@ export function buildTrackBPathwayComparison(input: {
   if (detectM9ExplicitCollegeCodes(q).length >= 2) {
     return null;
   }
-  const matched = TRACK_B_PATHWAYS.filter((p) => p.matchRe.test(q));
+  const directMatched = TRACK_B_PATHWAYS.filter((p) => p.matchRe.test(q));
+  const matched =
+    directMatched.length > 0
+      ? directMatched
+      : TRACK_B_PATHWAYS.filter((p) => (input.retainedPathwayIds ?? []).includes(p.id));
   const hasExplicitDecisionCue =
     /\b(?:compare|versus|vs\.?|difference|differ|checklist|before\s+applying|start\s+dates?|dates?|fees?|budget|scholarships?|next\s+steps?|practical\s+lab)\b|ஒப்பி|வித்தியாசம்|வேறுபாடு|முன்\s*சரிபார்க்க|அடுத்த\s*படி|தேதி|கட்டணம்|உதவித்தொகை/i.test(
       q
@@ -538,7 +551,10 @@ export function buildTrackBPathwayComparison(input: {
 
   const ta = input.language === "ta";
   const selected = matched.slice(0, 4);
-  const trackBGround = buildTrackBGroundedContext(q, input.language);
+  const trackBGround = buildTrackBGroundedContext(q, input.language, {
+    retainedPathwayIds: selected.map((s) => s.id),
+    excludeEngineering: /\b(?:without\s+engineering|engineering\s+(?:venam|vendaam|vendam|illa|illama)|non[- ]engineering)\b|பொறியியல்\s*(?:வேண்டாம்|இல்லாமல்)/i.test(q),
+  });
 
   const pathwayBlocks = selected.map((p, idx) =>
     ta
@@ -588,22 +604,44 @@ export function buildTrackBScholarshipOrPlanGuidance(input: {
   readonly question: string;
   readonly language: SupportedLanguage;
   readonly subjectEligibilityContext?: "BIO_NO_MATH" | "MATHS_SCIENCE" | "COMMERCE_ARTS" | "DIPLOMA_ITI";
+  readonly retainedPathwayIds?: readonly string[];
 }): DecisionSupportResult | null {
   const q = input.question.trim();
   const asksScholarshipOrBudget =
     /\b(?:budget|low\s+income|income\s+kammi|family\s+budget|scholarship|concession|stipend|government\s+(?:college|institution)|govt\.?\s+(?:college|institution)|free|affordable|fees?)\b|குடும்ப\s*பட்ஜெட்|பட்ஜெட்\s*குறைவு|குறைந்த\s*செலவு|அரசு\s*கல்லூரி|உதவித்தொகை|சலுகை/i.test(q);
   const asksStepByStepPlan =
-    /\b(?:step[- ]?by[- ]?step|checklist|action\s+plan|application\s+plan|how\s+to\s+(?:explore|apply)|apply\s+(?:for\s+these|through)|official\s+portals?|verify\s+eligibility)\b|படிப்படியாக|எப்படி\s*(?:விண்ணப்பி|தெரிஞ்சுக்க|அறிந்து|சரிபார்க்க)|அதிகாரப்பூர்வ\s*தள/i.test(q);
+    /\b(?:step[- ]?by[- ]?step|checklist|action\s+plan|application\s+plan|how\s+to\s+(?:explore|apply)|apply\s+(?:for\s+these|through)|official\s+(?:portals?|sites?)|verify\s+eligibility)\b|படிப்படியாக|எப்படி\s*(?:விண்ணப்பி|தெரிஞ்சுக்க|அறிந்து|சரிபார்க்க)|அதிகாரப்பூர்வ\s*தள/i.test(q);
   if (!asksScholarshipOrBudget && !asksStepByStepPlan) return null;
 
   const ta = input.language === "ta";
   const ctx = input.subjectEligibilityContext;
-  const excludeEngineering = ctx === "BIO_NO_MATH" || ctx === "COMMERCE_ARTS";
+  const excludeEngineering =
+    ctx === "BIO_NO_MATH" ||
+    ctx === "COMMERCE_ARTS" ||
+    /\b(?:without\s+engineering|engineering\s+(?:venam|vendaam|vendam|illa|illama)|non[- ]engineering)\b|பொறியியல்\s*(?:வேண்டாம்|இல்லாமல்)/i.test(q);
 
-  const portalSet =
+  const explicitDomainIds = detectTrackBPathwayDomainIds(q);
+  const activeDomainIds = explicitDomainIds.length > 0 ? explicitDomainIds : [...(input.retainedPathwayIds ?? [])];
+  const explicitDomainPortals = activeDomainIds
+    .map((id) => TRACK_B_PATHWAYS.find((p) => p.id === id))
+    .filter((p): p is TrackBPathwayDef => Boolean(p))
+    .filter((p, idx, arr) => arr.findIndex((x) => x.portalId === p.portalId) === idx)
+    .map((p) => ({
+      id: p.portalId,
+      name: p.portalId === "tnmedical"
+        ? "TN Medical Selection (Allied Health / Paramedical / Medical)"
+        : p.portalId === "tnau"
+          ? "TNAU Admissions (B.Sc. Agriculture / Horticulture)"
+          : p.titleEn,
+      url: p.portalUrl,
+      checkTa: p.checkTa,
+      checkEn: p.checkEn,
+    }));
+
+  const defaultPortalSet =
     ctx === "BIO_NO_MATH"
       ? [
-          { id: "medical", name: "TN Medical Selection (Allied Health / Paramedical / Medical)", url: "https://tnmedicalselection.org/", checkTa: "அரசு மருத்துவம், செவிலியர், Allied Health & Paramedical இடங்கள் மற்றும் NEET / +2 தகுதியைச் சரிபார்க்கவும்.", checkEn: "Check government Medical, Nursing, Allied Health & Paramedical seats and NEET vs. Class 12 merit eligibility." },
+          { id: "tnmedical", name: "TN Medical Selection (Allied Health / Paramedical / Medical)", url: "https://tnmedicalselection.org/", checkTa: "அரசு மருத்துவம், செவிலியர், Allied Health & Paramedical இடங்கள் மற்றும் NEET / +2 தகுதியைச் சரிபார்க்கவும்.", checkEn: "Check government Medical, Nursing, Allied Health & Paramedical seats and NEET vs. Class 12 merit eligibility." },
           { id: "tnau", name: "TNAU Admissions (B.Sc. Agriculture / Horticulture)", url: "https://tnau.ucanapply.com/", checkTa: "அரசு வேளாண் பல்கலைக்கழகப் படிப்புகள், +2 பாடத் தகுதி & கட்டண அறிவிப்புகளைச் சரிபார்க்கவும்.", checkEn: "Check TNAU government agriculture/horticulture seats, Class 12 subject rules, and fee notices." },
           { id: "tngasa", name: "TNGASA (TN Govt Arts & Science Colleges — B.Sc. Life Sciences)", url: "https://admissionportal.tngasa.in/", checkTa: "தமிழ்நாடு அரசு கலை மற்றும் அறிவியல் கல்லூரிகளில் B.Sc. Life Sciences / Botany / Zoology / Microbiology விண்ணப்பம் & கட்டணத்தைச் சரிபார்க்கவும்.", checkEn: "Check Tamil Nadu Government Arts & Science colleges for B.Sc. Life Sciences / Botany / Zoology / Microbiology admissions and nominal fees." },
           { id: "naanmudhalvan", name: "Naan Mudhalvan & 14417 Helpline", url: "https://naanmudhalvan.tn.gov.in/", checkTa: "இலவச வழிகாட்டல், திறன் பயிற்சிகள் மற்றும் 14417 உதவி எண்ணைப் பயன்படுத்தவும்.", checkEn: "Use Naan Mudhalvan career resources and Tamil Nadu's free 14417 student helpline." },
@@ -612,21 +650,29 @@ export function buildTrackBScholarshipOrPlanGuidance(input: {
         ? [
             { id: "tngasa", name: "TNGASA (TN Govt Arts & Science — B.Com. / BBA / B.A.)", url: "https://admissionportal.tngasa.in/", checkTa: "தமிழ்நாடு அரசு கலை மற்றும் அறிவியல் கல்லூரிகளில் B.Com., BBA, B.A. விண்ணப்பத் தேதிகள் & கட்டணத்தைச் சரிபார்க்கவும்.", checkEn: "Check Tamil Nadu Government Arts & Science colleges for B.Com., BBA, and B.A. application windows and fees." },
             { id: "tndalu", name: "TNDALU (5-Year Integrated / 3-Year Law)", url: "https://www.tndalu.ac.in/", checkTa: "அரசு சட்டக் கல்லூரிகள், 5-ஆண்டு ஒருங்கிணைந்த சட்டப் படிப்பு தகுதி & கட்டணங்களைச் சரிபார்க்கவும்.", checkEn: "Check Government Law Colleges, 5-year integrated LL.B. merit rules, and fee circulars." },
-            { id: "skill", name: "TN Skill Training & Naan Mudhalvan", url: "https://naanmudhalvan.tn.gov.in/", checkTa: "திறன் பயிற்சிகள், கணக்கியல்/நிதி வழிகாட்டல் மற்றும் 14417 உதவி எண்ணைப் பயன்படுத்தவும்.", checkEn: "Check skill/career resources on Naan Mudhalvan and Tamil Nadu's 14417 helpline." },
+            { id: "skills", name: "TN Skill Training & Naan Mudhalvan", url: "https://naanmudhalvan.tn.gov.in/", checkTa: "திறன் பயிற்சிகள், கணக்கியல்/நிதி வழிகாட்டல் மற்றும் 14417 உதவி எண்ணைப் பயன்படுத்தவும்.", checkEn: "Check skill/career resources on Naan Mudhalvan and Tamil Nadu's 14417 helpline." },
           ]
         : ctx === "DIPLOMA_ITI"
           ? [
               { id: "tnpoly", name: "TN Polytechnic Diploma (DoTE)", url: "https://www.tnpoly.in/", checkTa: "அரசு பாலிடெக்னிக் சேர்க்கை, கட்டண அறிவிப்பு மற்றும் டிப்ளமோ படிப்புகளைச் சரிபார்க்கவும்.", checkEn: "Check TN Government Polytechnic diploma admissions and fee circulars." },
-              { id: "skill", name: "TN Govt ITI & Skill Training", url: "https://skilltraining.tn.gov.in/", checkTa: "அரசு ITI தொழிற்பயிற்சி மற்றும் உதவித்தொகை விவரங்களைச் சரிபார்க்கவும்.", checkEn: "Check Government ITI trade admissions and stipend/fee notices." },
+              { id: "skills", name: "TN Govt ITI & Skill Training", url: "https://skilltraining.tn.gov.in/", checkTa: "அரசு ITI தொழிற்பயிற்சி மற்றும் உதவித்தொகை விவரங்களைச் சரிபார்க்கவும்.", checkEn: "Check Government ITI trade admissions and stipend/fee notices." },
               { id: "tnea", name: "Engineering / TNEA Lateral Entry Info", url: "https://www.tneaonline.org/", checkTa: "டிப்ளமோ முடித்தபின் 2-ஆம் ஆண்டு B.E./B.Tech. Lateral Entry தகுதி & கலந்தாய்வு விதிகளை DoTE/TNEA தளத்தில் சரிபார்க்கவும்.", checkEn: "Verify Diploma-to-B.E./B.Tech. Direct Second-Year Lateral Entry admission rules through DoTE / TNEA portals." },
               { id: "naanmudhalvan", name: "Naan Mudhalvan & 14417 Helpline", url: "https://naanmudhalvan.tn.gov.in/", checkTa: "மாநில வழிகாட்டல் மற்றும் 14417 உதவி எண்ணைப் பயன்படுத்தவும்.", checkEn: "Use Naan Mudhalvan and the free 14417 student helpline." },
             ]
           : [
               { id: "tngasa", name: "TNGASA (TN Govt Arts & Science Colleges)", url: "https://admissionportal.tngasa.in/", checkTa: "அரசு கலை & அறிவியல் கல்லூரிகளின் விண்ணப்பம் மற்றும் கட்டணத்தைச் சரிபார்க்கவும்.", checkEn: "Check TN Government Arts & Science admissions and fee notices." },
               { id: "tnpoly", name: "TN Polytechnic Diploma (DoTE)", url: "https://www.tnpoly.in/", checkTa: "அரசு பாலிடெக்னிக் சேர்க்கை & கட்டண அறிவிப்புகளைச் சரிபார்க்கவும்.", checkEn: "Check TN Government Polytechnic diploma admissions and fee notices." },
-              { id: "skill", name: "TN Govt ITI & Skill Training", url: "https://skilltraining.tn.gov.in/", checkTa: "அரசு ITI தொழிற்பயிற்சி மற்றும் உதவித்தொகை விவரங்களைச் சரிபார்க்கவும்.", checkEn: "Check Government ITI trade admissions and stipend/fee notices." },
+              { id: "skills", name: "TN Govt ITI & Skill Training", url: "https://skilltraining.tn.gov.in/", checkTa: "அரசு ITI தொழிற்பயிற்சி மற்றும் உதவித்தொகை விவரங்களைச் சரிபார்க்கவும்.", checkEn: "Check Government ITI trade admissions and stipend/fee notices." },
               { id: "naanmudhalvan", name: "Naan Mudhalvan & 14417 Helpline", url: "https://naanmudhalvan.tn.gov.in/", checkTa: "மாநில வழிகாட்டல் மற்றும் 14417 உதவி எண்ணைப் பயன்படுத்தவும்.", checkEn: "Use Naan Mudhalvan and the free 14417 student helpline." },
             ];
+
+  const portalSet =
+    explicitDomainPortals.length > 0
+      ? [
+          ...explicitDomainPortals,
+          { id: "naanmudhalvan", name: "Naan Mudhalvan & 14417 Helpline", url: "https://naanmudhalvan.tn.gov.in/", checkTa: "இலவச வழிகாட்டல், திறன் பயிற்சிகள் மற்றும் 14417 உதவி எண்ணைப் பயன்படுத்தவும்.", checkEn: "Use Naan Mudhalvan career resources and Tamil Nadu's free 14417 student helpline." },
+        ]
+      : defaultPortalSet;
 
   const blocks: string[] = [];
   if (asksScholarshipOrBudget) {
@@ -702,8 +748,95 @@ export function buildTrackBScholarshipOrPlanGuidance(input: {
   };
 }
 
+/**
+ * Unified Track-B Composer: fulfills BOTH comparison and scholarship/checklist
+ * obligations when requested together instead of allowing generic checklists to
+ * preempt requested cross-stream comparisons.
+ */
+export function composeTrackBGuidance(input: {
+  readonly question: string;
+  readonly language: SupportedLanguage;
+  readonly subjectEligibilityContext?: "BIO_NO_MATH" | "MATHS_SCIENCE" | "COMMERCE_ARTS" | "DIPLOMA_ITI";
+  readonly retainedPathwayIds?: readonly string[];
+  readonly requireExplicitDecisionCue?: boolean;
+}): DecisionSupportResult | null {
+  const cmpRes = buildTrackBPathwayComparison({
+    question: input.question,
+    language: input.language,
+    retainedPathwayIds: input.retainedPathwayIds,
+    requireExplicitDecisionCue: input.requireExplicitDecisionCue,
+  });
+  const planRes = buildTrackBScholarshipOrPlanGuidance({
+    question: input.question,
+    language: input.language,
+    subjectEligibilityContext: input.subjectEligibilityContext,
+    retainedPathwayIds: input.retainedPathwayIds,
+  });
+  if (cmpRes && planRes) {
+    // Merge comparison insights with portal/scholarship blocks cleanly without duplicating checklist headers
+    const asksCompare =
+      /\b(?:compare|versus|vs\.?|difference|differ|scope|career)\b|ஒப்பி|வித்தியாசம்|வேறுபாடு/i.test(input.question);
+    const mergedReply = asksCompare
+      ? `${cmpRes.reply}\n\n${planRes.reply}`
+      : planRes.reply;
+    const mergedCardsMap = new Map<string, { id: string; title: string; subtitle: string; officialUrl?: string; accessBadge: "Deep lookup live" | "Official portal" | "Helpline / Scheme" }>();
+    for (const pres of [cmpRes.presentation, planRes.presentation]) {
+      if (pres?.kind === "awareness_cards") {
+        for (const c of pres.cards) {
+          if (!mergedCardsMap.has(c.id)) mergedCardsMap.set(c.id, c);
+        }
+      }
+    }
+    const mergedSourcesMap = new Map<string, { title: string; authority: string; cycle?: string; url?: string }>();
+    for (const pres of [cmpRes.presentation, planRes.presentation]) {
+      if (pres?.kind === "awareness_cards") {
+        for (const s of pres.sources) {
+          const k = s.url ?? s.title;
+          if (!mergedSourcesMap.has(k)) {
+            mergedSourcesMap.set(k, {
+              title: s.title,
+              authority: s.authority ?? "Official Tamil Nadu admissions / education portal",
+              ...(s.cycle ? { cycle: s.cycle } : {}),
+              ...(s.url ? { url: s.url } : {}),
+            });
+          }
+        }
+      }
+    }
+    const mergedActionsMap = new Map<string, MentorSiteAction>();
+    for (const a of [...cmpRes.actions, ...planRes.actions]) {
+      const k = typeof a.payload.url === "string" && a.payload.url ? a.payload.url : a.displayLabel;
+      if (!mergedActionsMap.has(k)) mergedActionsMap.set(k, a);
+    }
+    const basePres =
+      planRes.presentation?.kind === "awareness_cards"
+        ? planRes.presentation
+        : cmpRes.presentation?.kind === "awareness_cards"
+          ? cmpRes.presentation
+          : undefined;
+    return {
+      handled: true,
+      kind: "TRACK_B_COMPARISON",
+      reply: mergedReply,
+      ...(basePres
+        ? {
+            presentation: {
+              ...basePres,
+              cards: [...mergedCardsMap.values()],
+              sources: [...mergedSourcesMap.values()],
+            },
+          }
+        : {}),
+      actions: [...mergedActionsMap.values()].slice(0, 4),
+      evidenceCategories: ["VERIFIED", "GENERAL_GUIDANCE", "UNKNOWN"],
+      suppressStaleSearch: true,
+    };
+  }
+  return planRes ?? cmpRes;
+}
+
 export function isExplicitTneaDecisionRequest(question: string): boolean {
-  return /\b(?:review\b.*(?:choices?|options?|shortlist)|open\b.*(?:shortlist|choice\s*planner)|step[- ]by[- ]step.*(?:choice|shortlist|decide)|organize\b.*(?:choices?|shortlist)|decide\s+my\s+own\s+order|(?:prepare|build|make|create|plan)\b.*(?:shortlist|choice\s*list)|shortlist\s+(?:epdi|eppadi|how))\b|விருப்பப்?\s*பட்டியல(?:்|ை).*(?:திற|பார்|வரிசை|தயார்|அமை)|shortlist.*(?:தயார்|எப்படி)|என்\s*விருப்பங்களை/i.test(
+  return /\b(?:review\b.*(?:choices?|options?|shortlist)|open\b.*(?:shortlist|choice\s*planner)|step[- ]by[- ]step.*(?:choice|shortlist|decide)|organize\b.*(?:choices?|shortlist)|decide\s+my\s+own\s+order|(?:prepare|build|make|create|plan)\b.*(?:shortlist|choice\s*list)|shortlist\s+(?:epdi|eppadi|how))\b|விருப்பப்?\s*பட்டியல(?:்|ை).*(?:திற|பார்|வரிசை|தயார்|அமை|ஒழுங்குபடுத்த)|shortlist.*(?:தயார்|எப்படி|ஒழுங்குபடுத்த|வரிசைப்படுத்து)|என்\s*விருப்பங்களை/i.test(
     question
   );
 }
@@ -717,8 +850,9 @@ export function buildTneaDecisionReview(input: {
   readonly language: SupportedLanguage;
   readonly comparisonOptions?: readonly MentorComparisonOptionState[];
   readonly shortlistIdsInOrder?: readonly string[];
+  readonly forceFromValidatedIntent?: boolean;
 }): DecisionSupportResult | null {
-  if (!isExplicitTneaDecisionRequest(input.question)) return null;
+  if (!input.forceFromValidatedIntent && !isExplicitTneaDecisionRequest(input.question)) return null;
   const ta = input.language === "ta";
   const cmpOpts = input.comparisonOptions ?? [];
   const shortlist = input.shortlistIdsInOrder ?? [];

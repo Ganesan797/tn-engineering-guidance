@@ -21,6 +21,12 @@ import {
 import { buildCollegeBranchComparison } from "../../src/mentor/college-branch-comparison.ts";
 import { buildM9DirectoryGrounding } from "../../src/mentor/m9-handoff.ts";
 import { isBiologyWithoutMathsQuestion } from "../../src/mentor/tn-awareness-guidance.ts";
+import {
+  buildNormalizedExecutionContract,
+  enforceResponseConformanceBoundary,
+  institutionMatchesTypes,
+} from "../../src/mentor/execution-contract.ts";
+import { COHORT_300_METADATA } from "../../src/m5/cohort-metadata.ts";
 import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
 import type { LlmContextPayload } from "../../src/mentor/types.ts";
 
@@ -1277,4 +1283,360 @@ test("Boundary Integrity Closure — U09 non-engineering opt-out after MATHS_SCI
     false
   );
   assert.equal(u09Res.officialEscalation ?? null, null);
+});
+
+test("Contract Consolidation 1 — Parameterized cached district discovery cannot bypass compound institutionTypes refinement", async () => {
+  const cases = [
+    {
+      id: "cbe-erode-ec",
+      districts: ["Coimbatore", "Erode"],
+      branch: "EC",
+      q1: "Show 2025 Round 2 Coimbatore and Erode ECE allotment observations.",
+      q2: "அரசு மற்றும் அரசு உதவி பெறும் கல்லூரிகள் மட்டும் காட்டுங்க.",
+      expectedTypes: ["GOVERNMENT", "AIDED"],
+    },
+    {
+      id: "madurai-tvl-ee",
+      districts: ["Madurai", "Tirunelveli"],
+      branch: "EE",
+      q1: "Show 2025 Round 2 Madurai and Tirunelveli EEE records.",
+      q2: "Government colleges mattum kaattunga.",
+      expectedTypes: ["GOVERNMENT"],
+    },
+    {
+      id: "chennai-cheng-cs",
+      districts: ["Chennai", "Chengalpattu"],
+      branch: "CS",
+      q1: "Show 2025 Round 1 Chennai and Chengalpattu CSE observations.",
+      q2: "Government and Aided colleges only.",
+      expectedTypes: ["GOVERNMENT", "AIDED"],
+    },
+  ] as const;
+
+  for (const tc of cases) {
+    const store = new MentorSessionStore();
+    // Adversarial interpreter omits institutionTypes on refinement turn
+    const interp = makeInterpreter([
+      makePlan({
+        primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+        learnerStage: "exploring",
+        requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: [tc.branch] },
+        publicFilters: {
+          districts: [...tc.districts],
+          years: [2025],
+          rounds: ["ROUND_2"],
+          quota: "GENERAL_ACADEMIC",
+        },
+        recommendedResponseMode: "DIRECT_VERIFIED",
+      }),
+      makePlan({
+        primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+        learnerStage: "exploring",
+        requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: [] },
+        publicFilters: {},
+        contextReference: "FOLLOW_UP_MODIFICATION",
+        topicTransition: "CONTINUE",
+        recommendedResponseMode: "DIRECT_VERIFIED",
+      }),
+    ]);
+
+    const t1 = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `cc1-${tc.id}`, language: "en", question: tc.q1 },
+      { env, sessionStore: store, adaptiveInterpreter: interp }
+    );
+    assert.equal(t1.conversationState?.m9Search?.historicalContext?.isDistrictDiscoveryScope, true, `${tc.id} t1 marks discovery scope`);
+
+    const t2 = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `cc1-${tc.id}`, language: "ta", question: tc.q2 },
+      { env, sessionStore: store, adaptiveInterpreter: interp }
+    );
+    assert.equal(t2.presentation?.kind, "historical_table", `${tc.id} renders historical table`);
+    if (t2.presentation?.kind === "historical_table") {
+      for (const row of t2.presentation.rows) {
+        const code = row.collegeLabel?.match(/\((\d{1,4})\)\s*$/)?.[1];
+        assert.ok(code, `row missing college code: ${row.collegeLabel}`);
+        const type = COHORT_300_METADATA[code!]?.type;
+        assert.ok(
+          institutionMatchesTypes(type, tc.expectedTypes),
+          `${tc.id} leaked excluded type=${type} college=${row.collegeLabel}`
+        );
+        assert.notEqual(type, "SFC", `${tc.id} must never show SFC after Government/Aided filter`);
+      }
+    }
+    assert.doesNotMatch(t2.reply, /\[சுயநிதி\]|\[Self-Financing\]/i, `${tc.id} reply must not show SFC rows`);
+  }
+});
+
+test("Contract Consolidation 2 — NormalizedExecutionContract isolates cached discovery and conformance strips leaked filtered rows", () => {
+  const contract = buildNormalizedExecutionContract({
+    interpretation: {
+      activeTrack: "tnea",
+      learnerStage: "exploring",
+      primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+      secondaryIntents: [],
+      requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: [] },
+      publicFilters: {},
+      contextReference: "FOLLOW_UP_MODIFICATION",
+      comparisonContextScope: "NONE",
+      topicTransition: "CONTINUE",
+      clarificationRequirement: { needed: false },
+      requiredEvidenceTypes: ["GOVERNED_HISTORICAL_DATA"],
+      responseComplexity: "DIRECT",
+      recommendedResponseMode: "DIRECT_VERIFIED",
+    },
+    rawQuestion: "Government and Aided colleges only",
+    turnLanguage: "en",
+    explicitTurnColleges: [],
+    explicitInstTypesInTurn: ["GOVERNMENT", "AIDED"],
+    priorHistoricalContext: {
+      collegeCodes: ["2005", "2007", "2329"],
+      isDistrictDiscoveryScope: true,
+      districts: ["Coimbatore", "Erode"],
+      branch: "EC",
+    },
+    lockedToNonEngineeringTrack: false,
+    interpTrackBCrossStream: false,
+    hasUnresolvedInstitution: false,
+    shortlistIdsInOrder: [],
+    knowledgeUnitIds: [],
+    availableYears: [2024, 2025, 2026],
+  });
+  assert.deepEqual(contract.entities.inheritedSelectedColleges, []);
+  assert.deepEqual(contract.entities.cachedDiscoveryColleges, ["2005", "2007", "2329"]);
+  assert.deepEqual(contract.discoveryScopeAndFilters.institutionTypes, ["GOVERNMENT", "AIDED"]);
+
+  const conformed = enforceResponseConformanceBoundary({
+    contract,
+    language: "en",
+    rawQuestion: "Government and Aided colleges only",
+    candidate: {
+      replyText:
+        "• Government College of Technology (2005) — EC | 2025 | R2: 185.00\n• Rathinam Technical Campus (Autonomous) (2329) — EC | 2025 | R2: 168.50",
+      presentationData: {
+        kind: "historical_table",
+        track: "tnea",
+        title: "Historical observations",
+        summary: "2 row(s)",
+        columns: ["College", "Branch", "Year", "Category", "Round", "Cutoff"],
+        rows: [
+          { collegeLabel: "Government College of Technology (2005)", programmeLabel: "EC", year: 2025, category: "BC", round: "R2", value: "185.00" },
+          { collegeLabel: "Rathinam Technical Campus (Autonomous) (2329)", programmeLabel: "EC", year: 2025, category: "BC", round: "R2", value: "168.50" },
+        ],
+        sources: [],
+      },
+      actionsData: [],
+      escalationData: null,
+    },
+  });
+  assert.equal(conformed.safePresentation?.kind, "historical_table");
+  if (conformed.safePresentation?.kind === "historical_table") {
+    assert.equal(conformed.safePresentation.rows.length, 1);
+    assert.match(conformed.safePresentation.rows[0]!.collegeLabel ?? "", /2005/);
+  }
+  assert.doesNotMatch(conformed.safeReply, /2329|Rathinam/);
+});
+
+test("Contract Consolidation 3 — Track-B portal selection, comparison+checklist composition, and opt-out persistence across domain matrices", async () => {
+  const domainCases = [
+    {
+      name: "Allied Health + Agriculture after Maths-Bio TNEA",
+      qOptOut: "Actually engineering venam; Allied Health Sciences or B.Sc. Agriculture pathi solli official portal enna nu sollunga.",
+      qFollowScholarship: "Family budget tight; government colleges and scholarships for these courses?",
+      qFollowCompare: "Compare B.Sc. Agriculture and Allied Health Sciences career scope and list verification checklist.",
+      expectedCards: ["tnmedical", "tnau"],
+      expectedUrlMatch: /tnmedicalselection\.org[\s\S]*tnau\.ucanapply\.com|tnau\.ucanapply\.com[\s\S]*tnmedicalselection\.org/,
+      expectedCompareTerms: [/Agriculture|TNAU/i, /Allied Health|Paramedical/i],
+    },
+    {
+      name: "Law + Commerce after Maths TNEA",
+      qOptOut: "Engineering வேண்டாம்; Law LLB மற்றும் B.Com படிக்க official portals என்ன?",
+      qFollowScholarship: "குறைந்த செலவில் அரசு சட்டக் கல்லூரி மற்றும் உதவித்தொகை எங்கே பார்ப்பது?",
+      qFollowCompare: "Compare 5-year Law and B.Com Commerce career paths and share checklist before applying.",
+      expectedCards: ["tndalu", "tngasa"],
+      expectedUrlMatch: /tndalu\.ac\.in[\s\S]*admissionportal\.tngasa\.in|admissionportal\.tngasa\.in[\s\S]*tndalu\.ac\.in/,
+      expectedCompareTerms: [/Law|TNDALU/i, /Commerce|B\.Com/i],
+    },
+    {
+      name: "Polytechnic + ITI after Maths TNEA",
+      qOptOut: "Without engineering B.E., Polytechnic Diploma or Government ITI trade skills official portal sollunga.",
+      qFollowScholarship: "Fees and stipend/scholarship options check panna enna portal?",
+      qFollowCompare: "Compare Polytechnic Diploma and ITI skill courses with verification checklist.",
+      expectedCards: ["tnpoly", "skills"],
+      expectedUrlMatch: /tnpoly\.in[\s\S]*skilltraining\.tn\.gov\.in|skilltraining\.tn\.gov\.in[\s\S]*tnpoly\.in/,
+      expectedCompareTerms: [/Polytechnic/i, /ITI/i],
+    },
+  ] as const;
+
+  for (const dc of domainCases) {
+    const store = new MentorSessionStore();
+    const interp = makeInterpreter([
+      makePlan({
+        activeTrack: "tnea",
+        learnerStage: "exploring",
+        primaryIntent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
+        requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["BM", "BT"] },
+      }),
+      makePlan({
+        activeTrack: "tn_awareness",
+        learnerStage: "exploring",
+        primaryIntent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
+      }),
+      makePlan({
+        activeTrack: "tn_awareness",
+        learnerStage: "exploring",
+        primaryIntent: "SCHOLARSHIP_OR_AFFORDABILITY",
+      }),
+      makePlan({
+        activeTrack: "tn_awareness",
+        learnerStage: "exploring",
+        primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      }),
+    ]);
+
+    await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `tb-${dc.name}`, language: "en", question: "I studied Maths Physics Chemistry Biology in 12th. Which engineering branches link to biology?" },
+      { env, sessionStore: store, adaptiveInterpreter: interp }
+    );
+
+    const optRes = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `tb-${dc.name}`, language: "en", question: dc.qOptOut },
+      { env, sessionStore: store, adaptiveInterpreter: interp }
+    );
+    assert.equal(optRes.presentation?.kind, "awareness_cards", `${dc.name} opt-out cards`);
+    if (optRes.presentation?.kind === "awareness_cards") {
+      for (const cid of dc.expectedCards) {
+        assert.ok(optRes.presentation.cards.some((c) => c.id === cid), `${dc.name} opt-out missing card ${cid}`);
+      }
+      assert.equal(optRes.presentation.cards.some((c) => c.id === "tnea"), false, `${dc.name} stripped tnea`);
+    }
+
+    const schRes = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `tb-${dc.name}`, language: "en", question: dc.qFollowScholarship },
+      { env, sessionStore: store, adaptiveInterpreter: interp }
+    );
+    assert.equal(schRes.presentation?.kind, "awareness_cards", `${dc.name} follow scholarship cards`);
+    if (schRes.presentation?.kind === "awareness_cards") {
+      for (const cid of dc.expectedCards) {
+        assert.ok(schRes.presentation.cards.some((c) => c.id === cid), `${dc.name} scholarship dropped card ${cid}`);
+      }
+    }
+
+    const cmpRes = await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `tb-${dc.name}`, language: "en", question: dc.qFollowCompare },
+      { env, sessionStore: store, adaptiveInterpreter: interp }
+    );
+    assert.match(cmpRes.reply, dc.expectedUrlMatch, `${dc.name} composed compare+checklist must include requested portals`);
+    for (const pat of dc.expectedCompareTerms) {
+      assert.match(cmpRes.reply, pat, `${dc.name} missing compared pathway term ${pat}`);
+    }
+    assert.equal(
+      cmpRes.suggestedActions.some((a) => /tneaonline\.org/i.test(`${a.displayLabel} ${Object.values(a.payload).join(" ")}`)),
+      false
+    );
+  }
+});
+
+test("Contract Consolidation 4 — Compound multi-knowledge queries retain all K01–K12 units and hostel verification notes", async () => {
+  const compoundInterp = makeInterpreter([
+    makePlan({
+      activeTrack: "tnea",
+      learnerStage: "exploring",
+      primaryIntent: "SCHOLARSHIP_OR_AFFORDABILITY",
+    }),
+  ]);
+  const resH08 = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "compound-k08-k10",
+      language: "ta",
+      question: "Naan hostel-la thangi padikkanum; Post-Matric and Pudhumai Penn scholarships pathi enna unverified procedural details irukku?",
+    },
+    { env, sessionStore: new MentorSessionStore(), adaptiveInterpreter: compoundInterp }
+  );
+  assert.match(resH08.reply, /புதுமைப் பெண்/, "Retains K08 Pudhumai Penn");
+  assert.match(resH08.reply, /Post\s*-?Matric|PMSS|AICTE TFW/i, "Retains K10 Post-Matric");
+  assert.match(resH08.reply, /விடுதி|hostel/i, "Retains hostel non-coverage verification note");
+
+  const resK07K10 = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "compound-k07-k10",
+      language: "en",
+      question: "Can First Graduate concession and Post-Matric scholarship apply together, and how about hostel fee?",
+    },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: makeInterpreter([
+        makePlan({ activeTrack: "tnea", learnerStage: "exploring", primaryIntent: "SCHOLARSHIP_OR_AFFORDABILITY" }),
+      ]),
+    }
+  );
+  assert.match(resK07K10.reply, /First Graduate/i);
+  assert.match(resK07K10.reply, /Post-Matric|PMSS/i);
+});
+
+test("Contract Consolidation 5 — Shortlist decision intent succeeds deterministically and under adversarial outer-catch Stage-3 validation failure", async () => {
+  for (const mode of ["direct", "outer-catch-recovery"] as const) {
+    const store = new MentorSessionStore();
+    const interp = makeInterpreter([
+      makePlan({
+        primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+        learnerStage: "deciding",
+        requestedEntities: { collegeCodes: ["2702", "3795"], ambiguousCollegeAliases: [], branchCodes: [] },
+      }),
+      makePlan({
+        primaryIntent: mode === "direct" ? "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION" : "COLLEGE_OR_BRANCH_COMPARISON",
+        secondaryIntents: mode === "direct" ? [] : ["PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION"],
+        learnerStage: "deciding",
+        requestedEntities: { collegeCodes: ["2702", "3795"], ambiguousCollegeAliases: [], branchCodes: [] },
+        recommendedResponseMode: mode === "direct" ? "DIRECT_VERIFIED" : "GROUNDED_EXPLANATION",
+      }),
+    ]);
+
+    await explainWithMentorAsync(
+      { m9Mode: true, sessionId: `shortlist-${mode}`, language: "en", question: "Compare Bannari Amman (2702) vs SRM TRP (3795)." },
+      { env, sessionStore: store, adaptiveInterpreter: interp }
+    );
+
+    const t2 = await explainWithMentorAsync(
+      {
+        m9Mode: true,
+        sessionId: `shortlist-${mode}`,
+        language: "ta",
+        question:
+          mode === "direct"
+            ? "இந்த இரண்டு கல்லூரிகளின் அடிப்படையில் என் TNEA விருப்பப் பட்டியலை எவ்வாறு ஒழுங்குபடுத்தலாம்?"
+            : "இந்த இரண்டு கல்லூரிகளின் வேலைவாய்ப்பு மற்றும் என் TNEA விருப்பப் பட்டியலை எப்படி ஒப்பிட்டு முடிவு செய்வது?",
+      },
+      {
+        env,
+        sessionStore: store,
+        adaptiveInterpreter: interp,
+        ...(mode === "outer-catch-recovery"
+          ? {
+              explanationProvider: {
+                name: "mock",
+                async explain() {
+                  throw new UnsafeModelOutputError("Unintroduced NAAC claim", "INSTITUTIONAL_STATUS", "NAAC claim");
+                },
+              },
+            }
+          : {}),
+      }
+    );
+
+    assert.match(t2.reply, /2702/);
+    assert.match(t2.reply, /3795/);
+    if (mode === "direct") {
+      assert.equal(t2.responseStatus, "DETERMINISTIC");
+      assert.match(t2.reply, /விருப்பப் பட்டிய|4 படிகள்|முன்னுரிமை/);
+      assert.ok(t2.suggestedActions.some((a) => a.actionKind === "OPEN_SHORTLIST"));
+    } else {
+      assert.equal(t2.responseStatus, "FALLBACK");
+      assert.equal(t2.fallbackSource, "OUTPUT_VALIDATOR");
+      assert.equal(t2.presentation, undefined);
+      assert.doesNotMatch(t2.reply, /தற்காலிகமாகக் கிடைக்கவில்லை/);
+    }
+  }
 });
