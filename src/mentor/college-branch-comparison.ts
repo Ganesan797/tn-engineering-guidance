@@ -844,9 +844,25 @@ export function buildCollegeBranchComparison(input: {
     ...detectM9ExplicitCollegeCodes(q),
     ...(input.resolvedCollegeCodes ?? []).map((code) => code.toUpperCase()).filter((code) => governedCollegeCodes.has(code)),
   ])];
+  const turnExplicitBranches = detectExtraBranchCodes(q, allNamedColleges, repository);
+  const turnBranchBaseFamilies = new Set(
+    turnExplicitBranches.map((code) => {
+      const off = repository.getAllGovernedOfferings().find((o) => o.programmeCode.toUpperCase() === code.toUpperCase());
+      return off ? normalizeBaseProgrammeName(off.programmeName) : code.toUpperCase();
+    })
+  );
+  const validatedResolvedBranches = (input.resolvedBranchCodes ?? [])
+    .map((code) => code.toUpperCase())
+    .filter((code) => {
+      if (!governedBranchCodes.has(code)) return false;
+      if (turnExplicitBranches.length === 0) return true;
+      if (turnExplicitBranches.includes(code)) return true;
+      const off = repository.getAllGovernedOfferings().find((o) => o.programmeCode.toUpperCase() === code);
+      return Boolean(off && turnBranchBaseFamilies.has(normalizeBaseProgrammeName(off.programmeName)));
+    });
   const allBranches = [...new Set([
-    ...detectExtraBranchCodes(q, allNamedColleges, repository),
-    ...(input.resolvedBranchCodes ?? []).map((code) => code.toUpperCase()).filter((code) => governedBranchCodes.has(code)),
+    ...turnExplicitBranches,
+    ...validatedResolvedBranches,
   ])];
   const isExplicitSwapCue =
     /\b(?:instead\s+of|replace|swap|change|switch|badhila|maathi|mathi)\b|பதிலாக|மாற்றி|பதில்|மாற்று/i.test(q);
@@ -985,7 +1001,15 @@ export function buildCollegeBranchComparison(input: {
     ...allBranches,
     ...(/\bmechanical\b|மெக்கானிக்கல்|இயந்திரப்/i.test(q) ? ["ME"] : []),
   ])];
-  if (allNamedColleges.length === 0 && multiBranchList.length >= 3 && !priorContext) {
+  const explicitTurnNamedColleges = detectM9ExplicitCollegeCodes(q);
+  const isPureBranchStudyComparison =
+    explicitTurnNamedColleges.length === 0 &&
+    multiBranchList.length >= 3 &&
+    (!priorContext ||
+      /\b(?:study|learn|subjects?|curriculum|syllabus|core\s+learning|career\s+directions?)\b|என்ன\s*(?:படிப்ப|கற்ப)|பாடத்திட்ட/i.test(
+        q
+      ));
+  if ((allNamedColleges.length === 0 || isPureBranchStudyComparison) && multiBranchList.length >= 3 && (!priorContext || isPureBranchStudyComparison)) {
     const shownBranches = multiBranchList.slice(0, 4);
     const branchLines = shownBranches.map((code) => {
       const entry = RELEASED_BRANCH_MAP.get(code.toUpperCase());
@@ -1194,7 +1218,7 @@ export function buildCollegeBranchComparison(input: {
           activeClauseTexts.push(clause);
         }
       }
-      if (parsedClauses.length >= 2) {
+      if (parsedClauses.length >= 2 && !(allNamedColleges.length <= 1 && allBranches.length > parsedClauses.length)) {
         const firstBranch = parsedClauses.find((p) => Boolean(p.branchCode))?.branchCode ?? allBranches[0];
         const firstCollege = parsedClauses.find((p) => Boolean(p.collegeCode))?.collegeCode;
         options = parsedClauses.map((rawOpt, idx) => {

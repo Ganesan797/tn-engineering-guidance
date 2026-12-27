@@ -3076,6 +3076,13 @@ async function explainWithMentorCore(
     };
   };
   let interpResolvedDirectReply: string | null = null;
+  let interpRecoveredComparisonResult: {
+    readonly reply: string;
+    readonly presentation?: MentorStructuredPresentation;
+    readonly actions?: readonly MentorSiteAction[];
+    readonly options?: readonly { readonly collegeCode?: string; readonly institutionType?: string; readonly branchCode?: string }[];
+  } | null = null;
+  let recoveredGovernedSafeFallback = false;
   let interpPresentation: MentorStructuredPresentation | undefined;
   let interpResolvedAsClarification = false;
   let interpResolvedAsHistorical = false;
@@ -3614,6 +3621,12 @@ async function explainWithMentorCore(
           if (cmpHistorical.handled) {
             interpPresentation = cmpHistorical.presentation;
             interpResolvedAsComparison = true;
+            interpRecoveredComparisonResult = {
+              reply: cmpHistorical.reply,
+              presentation: cmpHistorical.presentation,
+              actions: cmpHistorical.actions ?? [],
+              options: cmpHistorical.updatedContext?.options ?? comparisonOptions,
+            };
             interpUpdatedComparisonContext = cmpHistorical.updatedContext ?? interpUpdatedComparisonContext;
             interpUpdatedHistoricalContext = undefined;
             interpComparisonActions = cmpHistorical.actions ?? [];
@@ -3948,6 +3961,31 @@ async function explainWithMentorCore(
             interpTelemetry = { ...interpTelemetry, contribution: "DROVE_GOVERNED_CUTOFF_HANDOFF" };
           }
         } else if (effectivePrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON") {
+          const trackBComparisonInCompareIntent =
+            (lockedToNonEngineeringTrack || s.activeTrack === "tn_awareness" || interpTrackBCrossStream) &&
+            effectiveInterpretedCollegeCodes.length === 0
+              ? buildTrackBScholarshipOrPlanGuidance({
+                  question: rawQuestionForScope,
+                  language,
+                  subjectEligibilityContext: activeEligibilityCtx,
+                }) ??
+                buildTrackBPathwayComparison({
+                  question: rawQuestionForScope,
+                  language,
+                })
+              : null;
+          if (trackBComparisonInCompareIntent?.handled) {
+            interpSelectedTools.push("track_b_pathway_comparison");
+            interpResolvedDirectReply = trackBComparisonInCompareIntent.reply;
+            interpPresentation = trackBComparisonInCompareIntent.presentation;
+            interpComparisonActions = trackBComparisonInCompareIntent.actions;
+            interpSuppressStaleSearch = true;
+            interpStatusOverride = "REVIEWED_EDUCATIONAL";
+            activeAnswerPolicy = "REVIEWED_EDUCATIONAL";
+            interpExplanationSourceOverride = "REVIEWED_EDUCATIONAL";
+            interpRouteOverride = "DETERMINISTIC";
+            interpEvidenceCategoriesOverride = trackBComparisonInCompareIntent.evidenceCategories;
+          } else {
           const hasCompoundBranchAndCollege =
             hasConfiguredExplanationProvider &&
             effectiveInterpretedCollegeCodes.length === 1 &&
@@ -4032,6 +4070,7 @@ async function explainWithMentorCore(
                 interpEvidenceCategoriesOverride = singlePractical.evidenceCategories;
               }
             }
+          }
           }
           }
         } else if (effectivePrimaryIntent === "OFFICIAL_PROCEDURE_OR_ELIGIBILITY" || effectivePrimaryIntent === "SCHOLARSHIP_OR_AFFORDABILITY") {
@@ -4204,6 +4243,109 @@ async function explainWithMentorCore(
               Object.assign(llmPayload, { retrieved_knowledge: mergedKnowledge });
               validationPayload = { ...llmPayload, retrieved_knowledge: mergedKnowledge };
               if (!interpPresentation) interpPresentation = trackBGrounding.presentation;
+            }
+            const recoveryColleges =
+              effectiveInterpretedCollegeCodes.length >= 2
+                ? effectiveInterpretedCollegeCodes
+                : (activeComparisonContext?.options ?? []).map((o) => o.collegeCode).filter((c): c is string => Boolean(c));
+            if (!lockedToNonEngineeringTrack && !interpRecoveredComparisonResult && recoveryColleges.length >= 2) {
+              const cmpRecovery = buildCollegeBranchComparison({
+                question: String(request.question ?? minimizedQuestion),
+                language,
+                priorContext: activeComparisonContext,
+                resolvedCollegeCodes: recoveryColleges,
+                resolvedBranchCodes: s.requestedEntities.branchCodes,
+                comparisonContextScope: effectiveScope,
+                includeInstitutionalSnapshots: true,
+                forceComparison: true,
+              });
+              if (cmpRecovery.handled) {
+                const isBudgetFocus = /\b(?:budget|fee|fees|cost|scholarship|affordable)\b|பட்ஜெட்|கட்டண|செலவு|உதவித்தொகை/i.test(rawQuestionForScope);
+                const recoveredReplyText = isBudgetFocus && !cmpRecovery.clarificationRequired
+                  ? buildComparativeAffordabilityReply(cmpRecovery.updatedContext?.options ?? activeComparisonContext?.options ?? [], language)
+                  : cmpRecovery.reply;
+                const recoveredPres = isBudgetFocus
+                  ? buildAffordabilityPresentation(cmpRecovery.presentation, language)
+                  : cmpRecovery.presentation;
+                interpRecoveredComparisonResult = {
+                  reply: recoveredReplyText,
+                  presentation: recoveredPres,
+                  actions: cmpRecovery.actions ?? [],
+                  options: cmpRecovery.updatedContext?.options ?? activeComparisonContext?.options ?? [],
+                };
+                if (!interpPresentation && recoveredPres) {
+                  interpPresentation = recoveredPres;
+                }
+                const cmpSnapshotItem: GovernedRetrievalGroundingItem = {
+                  knowledgeId: "GOVERNED_COMPARISON_SNAPSHOT",
+                  factFamily: "INSTITUTIONAL_COMPARISON",
+                  content: cmpRecovery.reply,
+                  sourceType: "OFFICIAL_TNEA_BROCHURE",
+                  sourceId: "GOVERNED_COMPARISON",
+                  effectiveYear: 2026,
+                  yearClassification: "YEAR_SCOPED",
+                  entityScope: "GLOBAL",
+                  entityId: "comparison_snapshot",
+                  governanceState: "APPROVED",
+                  officialOrExplanatory: "OFFICIAL",
+                  provenance: {
+                    sourceName: "Governed TNEA 2026 Directory, Institutional Profiles & Historical Observations",
+                    sourceReference: "Verified governed comparison snapshot",
+                    publisher: "DoTE / Approved Institutional Sources",
+                    publicationDate: "2026",
+                    pageOrSection: null,
+                  },
+                  retrievalReason: "TRADEOFF_COMPARISON_SNAPSHOT_GROUNDING",
+                };
+                const extraBudgetKnowledge = isBudgetFocus
+                  ? getApprovedKnowledgeItemsForActiveTopic("scholarships").slice(0, 3).map((item) => ({
+                      knowledgeId: item.knowledgeId,
+                      factFamily: item.factFamily,
+                      content: item.content,
+                      sourceType: item.provenance.sourceType,
+                      sourceId: item.provenance.sourceId,
+                      effectiveYear: item.effectiveYear,
+                      yearClassification: item.yearClassification,
+                      entityScope: item.entityScope,
+                      entityId: item.entityId,
+                      governanceState: "APPROVED" as const,
+                      officialOrExplanatory: item.provenance.officialOrExplanatory,
+                      provenance: {
+                        sourceName: item.provenance.sourceName,
+                        sourceReference: item.provenance.sourceReference,
+                        publisher: item.provenance.publisher,
+                        publicationDate: item.provenance.publicationDate,
+                        pageOrSection: item.provenance.pageOrSection ?? null,
+                      },
+                      retrievalReason: "TRADEOFF_BUDGET_SCHEME_GROUNDING",
+                    }))
+                  : [];
+                const mergedRecoveryK = [...(llmPayload.retrieved_knowledge ?? []), cmpSnapshotItem, ...extraBudgetKnowledge];
+                const recoveryDirMatches = recoveryColleges
+                  .map((code) => COHORT_300_METADATA[code])
+                  .filter((meta): meta is NonNullable<typeof meta> => Boolean(meta))
+                  .map((meta) => ({
+                    college_code: meta.code,
+                    college_name: meta.name,
+                    district: meta.district,
+                    institution_type: meta.type,
+                    matching_branches: HISTORICAL_OBSERVATIONS.getAllGovernedOfferings("ALL")
+                      .filter((o) => o.collegeCode === meta.code && !HISTORICAL_OBSERVATIONS.isOfferingHeld(o.collegeCode, o.programmeCode))
+                      .map((o) => o.programmeCode),
+                  }));
+                const dirMap = new Map((llmPayload.directory_matches ?? []).map((d) => [d.college_code, d] as const));
+                for (const dm of recoveryDirMatches) if (!dirMap.has(dm.college_code)) dirMap.set(dm.college_code, dm);
+                const mergedDir = [...dirMap.values()];
+                Object.assign(llmPayload, {
+                  retrieved_knowledge: mergedRecoveryK,
+                  ...(mergedDir.length > 0 ? { directory_matches: mergedDir } : {}),
+                });
+                validationPayload = {
+                  ...llmPayload,
+                  retrieved_knowledge: mergedRecoveryK,
+                  ...(mergedDir.length > 0 ? { directory_matches: mergedDir } : {}),
+                };
+              }
             }
             activeAnswerPolicy = "LLM_GROUNDED_EXPLANATION";
             selectedKnowledgeAnswer = false;
@@ -4436,6 +4578,109 @@ async function explainWithMentorCore(
                   };
                   interpResolvedAsHistorical = true;
                 }
+              }
+            }
+            const recoveryColleges =
+              effectiveInterpretedCollegeCodes.length >= 2
+                ? effectiveInterpretedCollegeCodes
+                : (activeComparisonContext?.options ?? []).map((o) => o.collegeCode).filter((c): c is string => Boolean(c));
+            if (!lockedToNonEngineeringTrack && !interpRecoveredComparisonResult && recoveryColleges.length >= 2) {
+              const cmpRecovery = buildCollegeBranchComparison({
+                question: String(request.question ?? minimizedQuestion),
+                language,
+                priorContext: activeComparisonContext,
+                resolvedCollegeCodes: recoveryColleges,
+                resolvedBranchCodes: s.requestedEntities.branchCodes,
+                comparisonContextScope: effectiveScope,
+                includeInstitutionalSnapshots: true,
+                forceComparison: true,
+              });
+              if (cmpRecovery.handled) {
+                const isBudgetFocus = /\b(?:budget|fee|fees|cost|scholarship|affordable)\b|பட்ஜெட்|கட்டண|செலவு|உதவித்தொகை/i.test(rawQuestionForScope);
+                const recoveredReplyText = isBudgetFocus && !cmpRecovery.clarificationRequired
+                  ? buildComparativeAffordabilityReply(cmpRecovery.updatedContext?.options ?? activeComparisonContext?.options ?? [], language)
+                  : cmpRecovery.reply;
+                const recoveredPres = isBudgetFocus
+                  ? buildAffordabilityPresentation(cmpRecovery.presentation, language)
+                  : cmpRecovery.presentation;
+                interpRecoveredComparisonResult = {
+                  reply: recoveredReplyText,
+                  presentation: recoveredPres,
+                  actions: cmpRecovery.actions ?? [],
+                  options: cmpRecovery.updatedContext?.options ?? activeComparisonContext?.options ?? [],
+                };
+                if (!interpPresentation && recoveredPres) {
+                  interpPresentation = recoveredPres;
+                }
+                const cmpSnapshotItem: GovernedRetrievalGroundingItem = {
+                  knowledgeId: "GOVERNED_COMPARISON_SNAPSHOT",
+                  factFamily: "INSTITUTIONAL_COMPARISON",
+                  content: cmpRecovery.reply,
+                  sourceType: "OFFICIAL_TNEA_BROCHURE",
+                  sourceId: "GOVERNED_COMPARISON",
+                  effectiveYear: 2026,
+                  yearClassification: "YEAR_SCOPED",
+                  entityScope: "GLOBAL",
+                  entityId: "comparison_snapshot",
+                  governanceState: "APPROVED",
+                  officialOrExplanatory: "OFFICIAL",
+                  provenance: {
+                    sourceName: "Governed TNEA 2026 Directory, Institutional Profiles & Historical Observations",
+                    sourceReference: "Verified governed comparison snapshot",
+                    publisher: "DoTE / Approved Institutional Sources",
+                    publicationDate: "2026",
+                    pageOrSection: null,
+                  },
+                  retrievalReason: "TRADEOFF_COMPARISON_SNAPSHOT_GROUNDING",
+                };
+                const extraBudgetKnowledge = isBudgetFocus
+                  ? getApprovedKnowledgeItemsForActiveTopic("scholarships").slice(0, 3).map((item) => ({
+                      knowledgeId: item.knowledgeId,
+                      factFamily: item.factFamily,
+                      content: item.content,
+                      sourceType: item.provenance.sourceType,
+                      sourceId: item.provenance.sourceId,
+                      effectiveYear: item.effectiveYear,
+                      yearClassification: item.yearClassification,
+                      entityScope: item.entityScope,
+                      entityId: item.entityId,
+                      governanceState: "APPROVED" as const,
+                      officialOrExplanatory: item.provenance.officialOrExplanatory,
+                      provenance: {
+                        sourceName: item.provenance.sourceName,
+                        sourceReference: item.provenance.sourceReference,
+                        publisher: item.provenance.publisher,
+                        publicationDate: item.provenance.publicationDate,
+                        pageOrSection: item.provenance.pageOrSection ?? null,
+                      },
+                      retrievalReason: "TRADEOFF_BUDGET_SCHEME_GROUNDING",
+                    }))
+                  : [];
+                const mergedRecoveryK = [...(llmPayload.retrieved_knowledge ?? []), cmpSnapshotItem, ...extraBudgetKnowledge];
+                const recoveryDirMatches = recoveryColleges
+                  .map((code) => COHORT_300_METADATA[code])
+                  .filter((meta): meta is NonNullable<typeof meta> => Boolean(meta))
+                  .map((meta) => ({
+                    college_code: meta.code,
+                    college_name: meta.name,
+                    district: meta.district,
+                    institution_type: meta.type,
+                    matching_branches: HISTORICAL_OBSERVATIONS.getAllGovernedOfferings("ALL")
+                      .filter((o) => o.collegeCode === meta.code && !HISTORICAL_OBSERVATIONS.isOfferingHeld(o.collegeCode, o.programmeCode))
+                      .map((o) => o.programmeCode),
+                  }));
+                const dirMap = new Map((llmPayload.directory_matches ?? []).map((d) => [d.college_code, d] as const));
+                for (const dm of recoveryDirMatches) if (!dirMap.has(dm.college_code)) dirMap.set(dm.college_code, dm);
+                const mergedDir = [...dirMap.values()];
+                Object.assign(llmPayload, {
+                  retrieved_knowledge: mergedRecoveryK,
+                  ...(mergedDir.length > 0 ? { directory_matches: mergedDir } : {}),
+                });
+                validationPayload = {
+                  ...llmPayload,
+                  retrieved_knowledge: mergedRecoveryK,
+                  ...(mergedDir.length > 0 ? { directory_matches: mergedDir } : {}),
+                };
               }
             }
             activeAnswerPolicy = "LLM_GROUNDED_EXPLANATION";
@@ -4901,7 +5146,49 @@ async function explainWithMentorCore(
           valErr instanceof UnsafeModelOutputError
             ? { category: valErr.category, detail: valErr.detail }
             : { category: "OTHER_VALIDATOR_ERROR", detail: "Output validation failed" };
-        reply = vettedFallbackReply();
+        if (request.m9Mode && useAuthoritativeAdaptive && interpRecoveredComparisonResult) {
+          reply = interpRecoveredComparisonResult.reply;
+          if (interpRecoveredComparisonResult.presentation) {
+            interpPresentation = interpRecoveredComparisonResult.presentation;
+          }
+          if ((interpRecoveredComparisonResult.actions?.length ?? 0) > 0) {
+            interpComparisonActions = interpRecoveredComparisonResult.actions!;
+          }
+          recoveredGovernedSafeFallback = true;
+        } else if (
+          request.m9Mode &&
+          useAuthoritativeAdaptive &&
+          ((llmPayload.branch_overviews?.length ?? 0) > 0 ||
+            (llmPayload.directory_matches?.length ?? 0) > 0 ||
+            (llmPayload.retrieved_knowledge?.length ?? 0) > 0)
+        ) {
+          const practicalRecovery = buildM9PracticalGuidance({
+            question: rawQuestionForScope,
+            language,
+            colleges: llmPayload.directory_matches ?? [],
+            branchOverviews: llmPayload.branch_overviews ?? [],
+            requestedBranchCodes: interpReconciledBranchCodes,
+            hasUnresolvedCollegeReference: false,
+            asksForOutcomes: /placement|placed|salary|package|recruiters?|internships?|labs?|laborator|projects?|fee|fees|budget|hostel|வேலைவாய்ப்பு|சம்பளம்|பயிற்சி|ஆய்வகம்|கட்டணம்|பட்ஜெட்|விடுதி/i.test(rawQuestionForScope),
+          });
+          if (practicalRecovery) {
+            reply = practicalRecovery.reply;
+            recoveredGovernedSafeFallback = true;
+          } else if ((llmPayload.branch_overviews?.length ?? 0) > 0) {
+            const branchSummaryLines = (llmPayload.branch_overviews ?? [])
+              .slice(0, 3)
+              .map((b) => {
+                const snippet = b.overview.split(/\n+/).slice(1, 3).join(" ").trim();
+                return `• ${b.title}: ${snippet.slice(0, 220)}`;
+              });
+            reply = `${branchSummaryLines.join("\n")}\n\n${language === "ta" ? "கல்லூரி-குறிப்பிட்ட கட்டணம், ஆய்வக வசதி மற்றும் 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவை அதிகாரப்பூர்வத் தளத்தில் சரிபார்க்கவும்." : "Verify college-specific fees, laboratory facilities, and 2024–2026 historical observations on official portals before deciding."}`;
+            recoveredGovernedSafeFallback = true;
+          } else {
+            reply = vettedFallbackReply();
+          }
+        } else {
+          reply = vettedFallbackReply();
+        }
       }
     }
 
@@ -4991,6 +5278,120 @@ async function explainWithMentorCore(
         interpTelemetry.contribution === "CLARIFIED_UNVALIDATED_GOVERNED_IDENTITY" ||
         interpTelemetry.contribution === "ROUTED_PRIVACY_REENTRY_CLARIFICATION");
 
+    const finalEligibilityLock =
+      detectedEligForSave ?? temporaryConversation.m9Search?.subjectEligibilityContext;
+    const enforceFinalPathwayApplicabilityBoundary = (candidate: {
+      replyText: string;
+      presentationData: MentorStructuredPresentation | undefined;
+      actionsData: MentorSiteAction[];
+      escalationData: OfficialEscalation | null;
+    }) => {
+      const isBioNoMath =
+        finalEligibilityLock === "BIO_NO_MATH" || isBiologyWithoutMathsQuestion(rawQuestionForScope);
+      const isCommerceArts = finalEligibilityLock === "COMMERCE_ARTS";
+      const isIneligibleForTnea = isBioNoMath || isCommerceArts;
+      const isTrackBAwareness =
+        isIneligibleForTnea ||
+        temporaryConversation.m9Search?.activeTrack === "tn_awareness" ||
+        interpTrackBCrossStream;
+
+      let safeReply = candidate.replyText;
+      if (isIneligibleForTnea && /tneaonline\.org/i.test(safeReply) && /colleges\s*\/\s*choice\s*planner|அதிகாரப்பூர்வ\s*TNEA\s*விதிகள்|கல்லூரிப்\s*பட்டியல்\s*மற்றும்\s*கலந்தாய்வுத்\s*தகவல்களுக்கு/i.test(safeReply)) {
+        safeReply = isBioNoMath
+          ? (language === "ta"
+              ? "கணிதம் இல்லாத உயிரியல் பாடப்பிரிவுக்கு, தமிழ்நாடு மருத்துவத் தேர்வு (tnmedicalselection.org), TNAU வேளாண்மை (tnau.ucanapply.com), அரசு கலை மற்றும் அறிவியல் (admissionportal.tngasa.in), மற்றும் பாலிடெக்னிக் (tnpoly.in) ஆகிய அதிகாரப்பூர்வத் தளங்களில் நேரடியாகத் தகுதியைச் சரிபார்க்கவும்."
+              : "For Biology without Maths, verify current eligibility and admission notices directly on tnmedicalselection.org, tnau.ucanapply.com, admissionportal.tngasa.in, and tnpoly.in.")
+          : (language === "ta"
+              ? "வணிகவியல் / கலைப் பிரிவுக்கு, அரசு கலை மற்றும் அறிவியல் கல்லூரிகள் (admissionportal.tngasa.in), சட்டப் படிப்புகள் (tndalu.ac.in), மற்றும் திறன் பயிற்சி (skilltraining.tn.gov.in) ஆகிய அதிகாரப்பூர்வத் தளங்களில் தகுதியைச் சரிபார்க்கவும்."
+              : "For Commerce/Arts streams, verify current eligibility and applications directly on admissionportal.tngasa.in, www.tndalu.ac.in, and skilltraining.tn.gov.in.");
+      }
+
+      let safePresentation = candidate.presentationData;
+      if (isIneligibleForTnea && safePresentation) {
+        const cleanSources = (safePresentation.sources ?? []).filter(
+          (src) => !String(src.url ?? "").toLowerCase().includes("tneaonline.org")
+        );
+        if (safePresentation.kind === "awareness_cards") {
+          safePresentation = {
+            ...safePresentation,
+            sources: cleanSources,
+            cards: safePresentation.cards.filter(
+              (card) =>
+                card.id !== "tnea" &&
+                !/tneaonline\.org|\bengineering\b|TNEA/i.test(`${card.officialUrl ?? ""} ${card.title}`)
+            ),
+          };
+        } else {
+          safePresentation = {
+            ...safePresentation,
+            sources: cleanSources,
+          };
+        }
+      }
+
+      const safeActions = candidate.actionsData.filter((action) => {
+        if (isTrackBAwareness && (action.actionKind === "REQUEST_FILTER_VIEW" || action.actionKind === "OPEN_SHORTLIST" || action.actionKind === "OPEN_COLLEGE")) {
+          return false;
+        }
+        if (isIneligibleForTnea) {
+          const hay = `${action.displayLabel} ${Object.values(action.payload).join(" ")}`.toLowerCase();
+          if (hay.includes("tneaonline.org") || /\btnea\b|choice\s*planner/i.test(action.displayLabel)) {
+            return false;
+          }
+        }
+        return true;
+      });
+
+      const safeEscalation =
+        isIneligibleForTnea && candidate.escalationData && /tneaonline\.org/i.test(candidate.escalationData.officialDestination)
+          ? null
+          : candidate.escalationData;
+
+      return { safeReply, safePresentation, safeActions, safeEscalation };
+    };
+
+    const rawPresentation: MentorStructuredPresentation | undefined =
+      isTrueFallback || (responseStatus === "CLARIFICATION_REQUIRED" && !interpResolvedAsComparison)
+        ? undefined
+        : interpPresentation
+          ? interpPresentation
+          : request.m9Mode && (responseStatus === "REVIEWED_EDUCATIONAL" || responseStatus === "AI_ASSISTED" || responseStatus === "AI_ASSISTED_MOCK")
+            ? buildGuidedPresentationFromReply(reply, language, temporaryConversation.m9Search?.activeTrack ?? "tnea")
+            : undefined;
+    const rawActions = buildSafeMentorActions(governedWorkspace, language, {
+      includeOfficialGuidance: isTrueFallback || Boolean(interpOfficialEscalationOverride),
+      includeShortlist:
+        temporaryConversation.m9Search?.activeTrack !== "tn_awareness" &&
+        !interpTrackBCrossStream &&
+        !interpSuppressStaleSearch &&
+        !isTrueFallback &&
+        responseStatus !== "CLARIFICATION_REQUIRED" &&
+        (governedWorkspace.shortlistIdsInOrder.length > 0 || isExplicitTneaDecisionRequest(rawQuestionForScope)),
+      includeReset: temporaryConversation.turnCount >= 1,
+      extraActions:
+        isTrueFallback
+          ? []
+          : responseStatus === "CLARIFICATION_REQUIRED"
+            ? (
+                isUnresolvedClarification
+                  ? [...interpComparisonActions]
+                  : [...extraM9Actions.filter((a) => a.actionKind !== "REQUEST_FILTER_VIEW"), ...interpComparisonActions]
+              )
+            : [...(interpSuppressStaleSearch && !recoveredGovernedSafeFallback ? [] : extraM9Actions), ...interpComparisonActions],
+    }).filter((action) =>
+      ((temporaryConversation.m9Search?.activeTrack !== "tn_awareness" && !interpTrackBCrossStream && (!interpSuppressStaleSearch || recoveredGovernedSafeFallback)) ||
+        (action.actionKind !== "REQUEST_FILTER_VIEW" && action.actionKind !== "OPEN_SHORTLIST" && action.actionKind !== "OPEN_COLLEGE")) &&
+      ((!isEducationalTradeoffQuestion && !isTrueFallback && responseStatus !== "CLARIFICATION_REQUIRED") ||
+        action.actionKind !== "REQUEST_FILTER_VIEW")
+    );
+    const boundedFinal = enforceFinalPathwayApplicabilityBoundary({
+      replyText: reply,
+      presentationData: rawPresentation,
+      actionsData: rawActions,
+      escalationData: interpOfficialEscalationOverride ?? null,
+    });
+    reply = boundedFinal.safeReply;
+
     const res: MentorResponse = {
       status: interpStatusCodeOverride ?? "ok",
       responseStatus,
@@ -5018,47 +5419,10 @@ async function explainWithMentorCore(
       disclosure,
       provenance,
       reply,
-      ...(isTrueFallback ||
-        (responseStatus === "CLARIFICATION_REQUIRED" && !interpResolvedAsComparison)
-        ? {}
-        : interpPresentation
-          ? { presentation: interpPresentation }
-          : request.m9Mode && (responseStatus === "REVIEWED_EDUCATIONAL" || responseStatus === "AI_ASSISTED" || responseStatus === "AI_ASSISTED_MOCK")
-            ? { presentation: buildGuidedPresentationFromReply(reply, language, temporaryConversation.m9Search?.activeTrack ?? "tnea") }
-            : {}),
+      ...(boundedFinal.safePresentation ? { presentation: boundedFinal.safePresentation } : {}),
       contextCount: context.selected_evidence.length,
       provenanceRecords: governedWorkspace.historicalEvidenceRefs,
-      suggestedActions: buildSafeMentorActions(governedWorkspace, language, {
-        includeOfficialGuidance: isTrueFallback || Boolean(interpOfficialEscalationOverride),
-        includeShortlist:
-          temporaryConversation.m9Search?.activeTrack !== "tn_awareness" &&
-          !interpTrackBCrossStream &&
-          !interpSuppressStaleSearch &&
-          !isTrueFallback &&
-          responseStatus !== "CLARIFICATION_REQUIRED" &&
-          (governedWorkspace.shortlistIdsInOrder.length > 0 || isExplicitTneaDecisionRequest(rawQuestionForScope)),
-        includeReset: temporaryConversation.turnCount >= 1,
-        extraActions:
-          isTrueFallback
-            ? []
-            : responseStatus === "CLARIFICATION_REQUIRED"
-              ? (
-                  isUnresolvedClarification
-                    ? [...interpComparisonActions]
-                    : [...extraM9Actions.filter((a) => a.actionKind !== "REQUEST_FILTER_VIEW"), ...interpComparisonActions]
-                )
-              : [...(interpSuppressStaleSearch ? [] : extraM9Actions), ...interpComparisonActions],
-      }).filter((action) =>
-        ((temporaryConversation.m9Search?.activeTrack !== "tn_awareness" && !interpTrackBCrossStream && !interpSuppressStaleSearch) ||
-          (action.actionKind !== "REQUEST_FILTER_VIEW" && action.actionKind !== "OPEN_SHORTLIST" && action.actionKind !== "OPEN_COLLEGE")) &&
-        (!((temporaryConversation.m9Search?.subjectEligibilityContext === "BIO_NO_MATH" ||
-            temporaryConversation.m9Search?.subjectEligibilityContext === "COMMERCE_ARTS" ||
-            isBiologyWithoutMathsQuestion(rawQuestionForScope)) &&
-            temporaryConversation.m9Search?.activeTrack === "tn_awareness") ||
-          !`${action.displayLabel} ${Object.values(action.payload).join(" ")}`.toLowerCase().includes("tneaonline.org")) &&
-        ((!isEducationalTradeoffQuestion && !isTrueFallback && responseStatus !== "CLARIFICATION_REQUIRED") ||
-          action.actionKind !== "REQUEST_FILTER_VIEW")
-      ),
+      suggestedActions: boundedFinal.safeActions,
       ...(request.m9Mode && m9Handoff && !isTrueFallback
         ? {
             suggestedFollowUps: buildContextualFollowUps({
@@ -5072,7 +5436,7 @@ async function explainWithMentorCore(
             }),
           }
         : {}),
-      officialEscalation: interpOfficialEscalationOverride ?? null,
+      officialEscalation: boundedFinal.safeEscalation,
       conversationState: nextConv,
       groundingPacket,
       fallbackSource,

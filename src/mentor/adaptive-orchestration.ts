@@ -1,5 +1,6 @@
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
+import { normalizeBaseProgrammeName } from "./governed-admission-retrieval.ts";
 import {
   detectM9EducationalBranchCodes,
   detectM9ExplicitCollegeCodes,
@@ -864,6 +865,34 @@ const RECONCILE_COMMON_2LETTER_WORDS = new Set([
   "ME", "MY", "NO", "OF", "ON", "OR", "SO", "TO", "UP", "US", "WE", "VS",
 ]);
 
+const GOVERNED_PROGRAMME_BASE_NAMES = (() => {
+  const byCode = new Map<string, Set<string>>();
+  for (const off of HISTORICAL_OBSERVATIONS.getAllGovernedOfferings()) {
+    const code = off.programmeCode.toUpperCase();
+    let set = byCode.get(code);
+    if (!set) {
+      set = new Set<string>();
+      byCode.set(code, set);
+    }
+    set.add(normalizeBaseProgrammeName(off.programmeName));
+  }
+  return byCode;
+})();
+
+/** True when two governed programme codes refer to the same underlying engineering discipline (e.g. PH & PM, CS & CM). */
+export function sharesGovernedProgrammeFamily(codeA: string, codeB: string): boolean {
+  const a = codeA.toUpperCase();
+  const b = codeB.toUpperCase();
+  if (a === b) return true;
+  const basesA = GOVERNED_PROGRAMME_BASE_NAMES.get(a);
+  const basesB = GOVERNED_PROGRAMME_BASE_NAMES.get(b);
+  if (!basesA || !basesB) return false;
+  for (const base of basesA) {
+    if (basesB.has(base)) return true;
+  }
+  return false;
+}
+
 function extractTurnMentionedBranches(
   normQuestion: string,
   turnCollegeCodes: readonly string[]
@@ -995,6 +1024,93 @@ export function reconcileAdaptivePlanWithTurn(params: {
   let reconciledFilterBranches = plan.publicFilters.branchCodes ? [...plan.publicFilters.branchCodes] : undefined;
   let reconciledPrimaryIntent = plan.primaryIntent;
   let reconciledMode = plan.recommendedResponseMode;
+
+  // Authoritative College Reconciliation across ALL turns (first turn and follow-ups):
+  // explicit turn colleges always govern over LLM guesses; unresolved ambiguous aliases
+  // are never resolved via arbitrary LLM-guessed college codes.
+  if (turnCollegeSet.size > 0) {
+    const mergedColleges: string[] = [];
+    for (const c of reconciledColleges) {
+      if (turnCollegeSet.has(c) && !mergedColleges.includes(c)) mergedColleges.push(c);
+    }
+    for (const c of turnCollegeSet) {
+      if (COHORT_300_METADATA[c] !== undefined && !mergedColleges.includes(c)) mergedColleges.push(c);
+    }
+    if (
+      mergedColleges.length !== reconciledColleges.length ||
+      mergedColleges.some((c, idx) => reconciledColleges[idx] !== c)
+    ) {
+      corrections.push("AUTHORITATIVE_TURN_COLLEGE_RECONCILIATION");
+      if (hasActiveComparison && reconciledColleges.some((c) => !turnCollegeSet.has(c))) {
+        corrections.push("PRUNED_UNGROUNDED_COMPARISON_COLLEGE");
+      }
+      reconciledColleges = mergedColleges;
+    }
+  } else if (!hasActiveComparison && plan.requestedEntities.ambiguousCollegeAliases.length > 0 && reconciledColleges.length > 0) {
+    const priorNamedColleges = new Set(priorPublicContext?.activeEntities ?? []);
+    const survivingPrior = reconciledColleges.filter((c) => priorNamedColleges.has(c) && plan.contextReference === "FOLLOW_UP_MODIFICATION");
+    if (survivingPrior.length !== reconciledColleges.length) {
+      corrections.push("PRUNED_AMBIGUOUS_LLM_COLLEGE_GUESS");
+      reconciledColleges = survivingPrior;
+    }
+  }
+
+  // Authoritative Programme Reconciliation across ALL turns:
+  // 1) An LLM-proposed branch code MUST belong to a governed discipline requested in the turn
+  //    or carried in active comparison/prior public lookup context; otherwise it is purged
+  //    (prevents FoodTech -> FT Fashion Tech, Pharma -> PT Printing Tech, CEG -> CE).
+  // 2) Explicitly requested governed programmes in the turn omitted by Stage-1 (e.g. 'EE' in
+  //    "Civil, Electrical, Metallurgy") are merged in deterministically.
+  const priorComparisonBranchSet = new Set(
+    hasActiveComparison
+      ? (priorComparisonContext?.options.flatMap((o) => (o.branchCode ? [o.branchCode.toUpperCase()] : [])) ?? [])
+      : []
+  );
+  const priorLookupBranch =
+    plan.topicTransition !== "RESET_NEW_TOPIC" && priorPublicContext?.branch
+      ? priorPublicContext.branch.toUpperCase()
+      : undefined;
+  const isAuthorizedBranchForTurn = (code: string): boolean => {
+    const upper = code.toUpperCase();
+    if (!GOVERNED_PROGRAMME_CODES.has(upper)) return false;
+    if (turnBranchSet.size > 0) {
+      for (const tb of turnBranchSet) {
+        if (sharesGovernedProgrammeFamily(upper, tb)) return true;
+      }
+      // On comparison swaps, retain only turn-explicit branches unless also active in comparison
+      return false;
+    }
+    if (hasActiveComparison && priorComparisonBranchSet.has(upper)) return true;
+    if (priorLookupBranch && sharesGovernedProgrammeFamily(upper, priorLookupBranch) && plan.contextReference === "FOLLOW_UP_MODIFICATION") {
+      return true;
+    }
+    return false;
+  };
+  const nextBranches = reconciledBranches.filter(isAuthorizedBranchForTurn);
+  for (const tb of turnBranchSet) {
+    if (!nextBranches.some((existing) => sharesGovernedProgrammeFamily(existing, tb))) {
+      nextBranches.push(tb);
+    }
+  }
+  if (
+    nextBranches.length !== reconciledBranches.length ||
+    nextBranches.some((b, idx) => reconciledBranches[idx]?.toUpperCase() !== b.toUpperCase())
+  ) {
+    corrections.push("AUTHORITATIVE_PROGRAMME_RECONCILIATION");
+    if (hasActiveComparison && reconciledBranches.length > 0 && nextBranches.length === 0) {
+      corrections.push("PRESERVED_COMPARISON_BRANCH_IDENTITY");
+    }
+    reconciledBranches = nextBranches;
+  }
+  if (reconciledFilterBranches) {
+    const nextFilterBranches = reconciledFilterBranches.filter(isAuthorizedBranchForTurn);
+    for (const tb of turnBranchSet) {
+      if (!nextFilterBranches.some((existing) => sharesGovernedProgrammeFamily(existing, tb))) {
+        nextFilterBranches.push(tb);
+      }
+    }
+    reconciledFilterBranches = nextFilterBranches.length > 0 ? nextFilterBranches : undefined;
+  }
 
   if (hasActiveComparison) {
     const hasExplicitPolicyExplainQuestion =

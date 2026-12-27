@@ -484,7 +484,13 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
     taLabel: "EE (EEE)",
     enLabel: "EEE",
     pattern:
-      /\b(?:EEE|Electrical\s+and\s+Electronics|Electrical\s+(?:Engineering|branch(?:es)?))\b|(?<=,\s*)\bElectrical\b|\bElectrical\b(?=\s*(?:,|\/|\band\b|vs\.?|versus|பிரிவு|\bor\b))|எலக்ட்ரிக்கல்|மின்\s*பொறியியல்/i,
+      /\b(?:EEE|Electrical\s+and\s+Electronics|Electrical\s+(?:Engineering|branch(?:es)?))\b|\bElectrical\b(?!\s+(?:appliances?|wiring|fitting|fittings|safety|shock|repair|tools?|contractor|fault|socket|switch))|எலக்ட்ரிக்கல்|மின்\s*பொறியியல்/i,
+  },
+  {
+    code: "PH",
+    taLabel: "PH (மருந்தியல் தொழில்நுட்பம்)",
+    enLabel: "Pharmaceutical Technology (PH)",
+    pattern: /\bpharma(?:ceutical)?(?:\s+tech(?:nology)?|\s+engineering)?\b|மருந்து\s*உற்பத்தி|மருந்தியல்(?:\s*(?:தொழில்நுட்ப|பொறியியல்))?/i,
   },
   { code: "EE", taLabel: "EE (EEE)", enLabel: "EE", pattern: /\bEE\b/ },
   { code: "IC", taLabel: "IC (கருவியியல் மற்றும் கட்டுப்பாட்டுப் பொறியியல்)", enLabel: "Instrumentation and Control", pattern: /\b(?:instrumentation(?:\s+and\s+control)?|control\s+and\s+instrumentation)\b|கருவியியல்/i },
@@ -512,27 +518,38 @@ const BRANCH_RULES: readonly { code: string; taLabel: string; enLabel: string; p
 ];
 
 const UNIQUE_GOVERNED_EDUCATIONAL_NAMES = (() => {
-  const uniqueNames = new Map<string, Set<string>>();
+  const candidatesByPhrase = new Map<
+    string,
+    { baseNames: Set<string>; codes: { code: string; isVariant: boolean }[] }
+  >();
   for (const [code, names] of GOVERNED_PROGRAMME_NAMES) {
     for (const name of names) {
-      const stem = name.replace(/\s+(?:engineering|technology)$/i, "").trim();
-      // A lone generic word such as "Information" is not a programme mention.
-      // Single-word branch names with a safe ordinary-language form have the
-      // explicit reviewed aliases above; compound names come from the directory.
-      if (stem.length < 5 || !/\s/.test(stem)) continue;
-      const codes = uniqueNames.get(stem.toLocaleLowerCase()) ?? new Set<string>();
-      codes.add(code);
-      uniqueNames.set(stem.toLocaleLowerCase(), codes);
+      const baseName = normalizeBaseProgrammeName(name);
+      const isVariant = /\((?:SS|SELF[\s-]*SUPPORTING|TAMIL\s+MEDIUM|HONOURS)\)/i.test(name);
+      const stem = baseName.replace(/\s+(?:engineering|technology)$/i, "").trim();
+      const phrases = new Set<string>();
+      if (/\s/.test(baseName)) phrases.add(baseName.toLocaleLowerCase());
+      if (stem.length >= 5 && /\s/.test(stem)) phrases.add(stem.toLocaleLowerCase());
+      for (const phrase of phrases) {
+        const entry = candidatesByPhrase.get(phrase) ?? { baseNames: new Set<string>(), codes: [] };
+        entry.baseNames.add(baseName);
+        if (!entry.codes.some((c) => c.code === code)) {
+          entry.codes.push({ code, isVariant });
+        }
+        candidatesByPhrase.set(phrase, entry);
+      }
     }
   }
-  return [...uniqueNames]
-    .filter(([, codes]) => codes.size === 1)
+  return [...candidatesByPhrase]
+    .filter(([, entry]) => entry.baseNames.size === 1 && entry.codes.length >= 1)
     .sort((a, b) => b[0].length - a[0].length)
-    .map(([stem, codes]) => {
+    .map(([stem, entry]) => {
+      const canonical =
+        [...entry.codes].sort((a, b) => Number(a.isVariant) - Number(b.isVariant) || a.code.localeCompare(b.code))[0]!;
       const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       return {
         stem,
-        code: [...codes][0],
+        code: canonical.code,
         regex: new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "giu"),
       };
     });

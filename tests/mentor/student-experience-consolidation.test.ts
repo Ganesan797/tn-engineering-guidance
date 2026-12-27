@@ -533,7 +533,35 @@ test("Final Closure Contract 1 — Output validator handles comma-listed unavail
     community: "BC",
     language: "en",
   });
-  const payload = buildLlmContextPayload(ctx, "EXPLAIN_SELECTED_RESULT", "Compare GCT Coimbatore and CIT Coimbatore Mechanical");
+  const payload = buildLlmContextPayload(
+    ctx,
+    "EXPLAIN_SELECTED_RESULT",
+    "Compare GCT Coimbatore and CIT Coimbatore Mechanical",
+    undefined,
+    [
+      {
+        knowledgeId: "GOVERNED_COMPARISON_SNAPSHOT",
+        factFamily: "INSTITUTIONAL_COMPARISON",
+        content: "Official websites: https://www.gct.ac.in/ and https://www.cit.edu.in/",
+        sourceType: "OFFICIAL_TNEA_BROCHURE",
+        sourceId: "GOVERNED_COMPARISON",
+        effectiveYear: 2026,
+        yearClassification: "YEAR_SCOPED",
+        entityScope: "GLOBAL",
+        entityId: "comparison_snapshot",
+        governanceState: "APPROVED",
+        officialOrExplanatory: "OFFICIAL",
+        provenance: {
+          sourceName: "Governed TNEA 2026 Institutional Snapshot",
+          sourceReference: "Official website",
+          publisher: "DoTE / Approved Institutional Sources",
+          publicationDate: "2026",
+          pageOrSection: null,
+        },
+        retrievalReason: "COMPARISON_TEST_SNAPSHOT",
+      },
+    ]
+  );
 
   // Legitimate comma-list unavailability and English/Tamil advisory sentences MUST PASS
   const validOutputs = [
@@ -756,4 +784,260 @@ test("Final Closure Contract 2 — Relevance, alias normalization (F02), institu
   }
   const html = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "en" }), { m9OwnerAccess: true });
   assert.ok(html.includes("<!doctype html>") || html.includes("<html"));
+});
+
+test("Boundary Integrity Closure — Authoritative Entity Resolution purges wrong-subject LLM codes (FT/PT) and merges omitted branches/colleges (EE/CIT)", async () => {
+  // 1. N08 adversarial Stage-1 proposes valid TNEA codes FT (Fashion) & PT (Printing) for Food Tech & Pharmaceutical Tech
+  const n08Res = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-n08",
+      language: "en",
+      question: "Compare Food Technology, Pharmaceutical Technology, and Chemical Engineering on core learning and career directions.",
+    },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: makeInterpreter([
+        makePlan({
+          primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+          learnerStage: "exploring",
+          requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["FT", "PT", "CH"] },
+        }),
+      ]),
+    }
+  );
+  assert.equal(n08Res.presentation?.kind, "comparison_factors");
+  assert.match(n08Res.reply, /\bFD\b/i);
+  assert.match(n08Res.reply, /\bPH\b/i);
+  assert.match(n08Res.reply, /\bCH\b/i);
+  assert.doesNotMatch(n08Res.reply, /\bFT\b|\bPT\b|textiles|garment|Printing and Packaging/i);
+
+  // 2. N07 adversarial Stage-1 proposes FT & PT on Tamil Food Tech / Pharmaceutical Tech exploration
+  let n07CapturedBranches: string[] = [];
+  const n07Res = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-n07",
+      language: "ta",
+      question: "எனக்கு கணிதமும் வேதியியலும் பிடிக்கும்; உணவுத் தொழில்நுட்பம் அல்லது மருந்து உற்பத்தி பற்றிப் படிக்க ஆசை. எந்தப் பொறியியல் பிரிவுகளைப் பார்க்கலாம்?",
+    },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: makeInterpreter([
+        makePlan({
+          primaryIntent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
+          learnerStage: "exploring",
+          requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["FT", "PT"] },
+          recommendedResponseMode: "GROUNDED_EXPLANATION",
+        }),
+      ]),
+      explanationProvider: {
+        name: "mock",
+        async explain(input) {
+          const payload = (input as unknown as { payload?: LlmContextPayload }).payload;
+          n07CapturedBranches = (payload?.branch_overviews ?? []).map((b) => b.code);
+          return {
+            reply: "உணவுத் தொழில்நுட்பம் (FD) பிரிவில் உணவு பதப்படுத்தல் மற்றும் பாதுகாப்பு குறித்துப் படிப்பீர்கள்.",
+          };
+        },
+      },
+    }
+  );
+  assert.ok(n07CapturedBranches.includes("FD") && n07CapturedBranches.includes("PH"));
+  assert.equal(n07CapturedBranches.includes("FT"), false);
+  assert.match(n07Res.reply, /\bPH\b/);
+  assert.doesNotMatch(n07Res.reply, /\bFT\b|துணிநுட்பம்/);
+
+  // 3. F02 adversarial Stage-1 carries prior college 2615 and omits EE from Civil, Electrical, Metallurgy
+  const f02Store = new MentorSessionStore();
+  const f02Interp = makeInterpreter([
+    makePlan({
+      primaryIntent: "HISTORICAL_ADMISSION_QUERY",
+      requestedEntities: { collegeCodes: ["2615"], ambiguousCollegeAliases: [], branchCodes: [] },
+    }),
+    makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      requestedEntities: { collegeCodes: ["2615"], ambiguousCollegeAliases: [], branchCodes: ["CE", "MT"] },
+      contextReference: "FOLLOW_UP_MODIFICATION",
+    }),
+  ]);
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "boundary-f02", language: "en", question: "188 MBC? Can I get GCE Salem in any branch?" },
+    { env, sessionStore: f02Store, adaptiveInterpreter: f02Interp }
+  );
+  const f02Follow = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "boundary-f02", language: "en", question: "இதில் Civil, Electrical, Metallurgy பிரிவுகளை என்ன கற்போம் என்று ஒப்பிட்டுச் சொல்லுங்கள்." },
+    { env, sessionStore: f02Store, adaptiveInterpreter: f02Interp }
+  );
+  assert.match(f02Follow.reply, /\bCE\b/);
+  assert.match(f02Follow.reply, /\bEE\b/);
+  assert.match(f02Follow.reply, /\bMT\b/);
+
+  // 4. Q05 adversarial Stage-1 hallucinates 2006 (PSG) for CIT Coimbatore (2007) -> reconciled to 2005 vs 2007
+  const q05Res = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "boundary-q05", language: "en", question: "Compare GCT Coimbatore vs CIT Coimbatore." },
+    {
+      env,
+      sessionStore: new MentorSessionStore(),
+      adaptiveInterpreter: makeInterpreter([
+        makePlan({
+          primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+          requestedEntities: { collegeCodes: ["2005", "2006"], ambiguousCollegeAliases: ["GCT", "CIT"], branchCodes: [] },
+        }),
+      ]),
+    }
+  );
+  assert.match(q05Res.reply, /2005/);
+  assert.match(q05Res.reply, /2007/);
+  assert.doesNotMatch(q05Res.reply, /2006/);
+});
+
+test("Boundary Integrity Closure — Q06/Q07 'remain unverified' passes, Q08 Tamil inferred fee rejects, and Stage-4 retains governed evidence", async () => {
+  const ctx = resolveBoundedContext({
+    intent: "EXPLAIN_SELECTED_RESULT",
+    contextIds: ["2005~ME", "2007~ME"],
+    year: 2025,
+    round: "ROUND_1",
+    quota: "GENERAL_ACADEMIC",
+    community: "BC",
+    language: "en",
+  });
+  const payload = buildLlmContextPayload(
+    ctx,
+    "EXPLAIN_SELECTED_RESULT",
+    "Compare GCT Coimbatore and CIT Coimbatore Mechanical",
+    undefined,
+    [
+      {
+        knowledgeId: "GOVERNED_COMPARISON_SNAPSHOT",
+        factFamily: "INSTITUTIONAL_COMPARISON",
+        content: "Official websites: https://www.gct.ac.in/ and https://www.cit.edu.in/",
+        sourceType: "OFFICIAL_TNEA_BROCHURE",
+        sourceId: "GOVERNED_COMPARISON",
+        effectiveYear: 2026,
+        yearClassification: "YEAR_SCOPED",
+        entityScope: "GLOBAL",
+        entityId: "comparison_snapshot",
+        governanceState: "APPROVED",
+        officialOrExplanatory: "OFFICIAL",
+        provenance: {
+          sourceName: "Governed TNEA 2026 Institutional Snapshot",
+          sourceReference: "Official website",
+          publisher: "DoTE / Approved Institutional Sources",
+          publicationDate: "2026",
+          pageOrSection: null,
+        },
+        retrievalReason: "COMPARISON_TEST_SNAPSHOT",
+      },
+    ]
+  );
+
+  // Live captured Stage-3 phrasing on Q06 & Q07 using 'remain unverified' / 'are unverified' MUST PASS
+  const capturedValid = [
+    "Primary NIRF placement cohorts and verified fee circulars remain unverified here.",
+    "Detailed fee circulars and primary placement cohorts remain unverified here, but you can learn more at https://www.cit.edu.in/.",
+    "Official fee circulars and primary NIRF placement cohorts are unverified in our current records, though boys and girls hostels are available on campus.",
+  ];
+  for (const text of capturedValid) {
+    assert.ok(validateLlmReply(text, payload).length > 0, `Expected live captured unverified phrasing to PASS: ${text}`);
+  }
+
+  // Inferred low tuition fee from GOVERNMENT institution type on Q08 MUST STILL REJECT
+  assert.throws(
+    () =>
+      validateLlmReply(
+        "Government College of Technology, Coimbatore (2005) முழுமையான அரசு நிறுவனம் என்பதால், கல்விக் கட்டணம் குறைவாக இருக்கும்.",
+        payload
+      ),
+    UnsafeModelOutputError
+  );
+
+  // When an adversarial Stage-3 provider fails validation on Q08, fallback MUST keep governed comparison & affordability evidence
+  const q08Store = new MentorSessionStore();
+  const q08Interp = makeInterpreter([
+    makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      learnerStage: "deciding",
+      requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: [] },
+    }),
+    makePlan({
+      primaryIntent: "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION",
+      secondaryIntents: ["COLLEGE_OR_BRANCH_COMPARISON", "SCHOLARSHIP_OR_AFFORDABILITY"],
+      learnerStage: "deciding",
+      requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: [] },
+      recommendedResponseMode: "GROUNDED_EXPLANATION",
+    }),
+  ]);
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "boundary-q08-recovery", language: "en", question: "Compare GCT Coimbatore vs CIT Coimbatore." },
+    { env, sessionStore: q08Store, adaptiveInterpreter: q08Interp }
+  );
+  const q08Recovered = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-q08-recovery",
+      language: "en",
+      question: "எனக்கு family budget குறைவு. இந்த இரண்டு colleges-ல என்னென்ன விஷயங்கள் compare பண்ணி முடிவு எடுக்கணும்?",
+    },
+    {
+      env,
+      sessionStore: q08Store,
+      adaptiveInterpreter: q08Interp,
+      explanationProvider: {
+        name: "mock",
+        async explain() {
+          // Intentionally violates FEE_FACT so Stage-4 OUTPUT_VALIDATOR fires
+          return { reply: "Government College of Technology (2005) கல்விக் கட்டணம் குறைவாக இருக்கும்." };
+        },
+      },
+    }
+  );
+  assert.equal(q08Recovered.responseStatus, "FALLBACK");
+  assert.equal(q08Recovered.fallbackSource, "OUTPUT_VALIDATOR");
+  assert.equal(q08Recovered.validatorError?.category, "FEE_FACT");
+  assert.equal(q08Recovered.presentation, undefined);
+  assert.match(q08Recovered.reply, /2005/);
+  assert.match(q08Recovered.reply, /2007/);
+  assert.doesNotMatch(q08Recovered.reply, /தற்காலிகமாகக் கிடைக்கவில்லை/);
+});
+
+test("Boundary Integrity Closure — Final Pathway Applicability blocks TNEA cards, URLs, and actions across trackBCmp (Q18/U09) and fallback paths", async () => {
+  const bioStore = new MentorSessionStore();
+  const bioInterp = makeInterpreter([
+    makePlan({
+      activeTrack: "tn_awareness",
+      learnerStage: "zero_knowledge",
+      primaryIntent: "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION",
+    }),
+    makePlan({
+      activeTrack: "tn_awareness",
+      learnerStage: "exploring",
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      contextReference: "FOLLOW_UP_MODIFICATION",
+    }),
+  ]);
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "boundary-q18", language: "ta", question: "நான் Biology படிச்சிருக்கேன், Maths இல்லை. என்ன courses available?" },
+    { env, sessionStore: bioStore, adaptiveInterpreter: bioInterp }
+  );
+  const q18Res = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId: "boundary-q18",
+      language: "ta",
+      question: "Compare Allied Health Sciences, Agriculture and B.Sc. Life Sciences. What will I learn and what are the career opportunities?",
+    },
+    { env, sessionStore: bioStore, adaptiveInterpreter: bioInterp }
+  );
+  assert.equal(q18Res.presentation?.kind, "awareness_cards");
+  if (q18Res.presentation?.kind === "awareness_cards") {
+    assert.equal(q18Res.presentation.cards.some((c) => c.id === "tnea" || /tneaonline\.org/i.test(c.officialUrl ?? "")), false);
+    assert.equal(q18Res.presentation.sources.some((s) => /tneaonline\.org/i.test(s.url ?? "")), false);
+  }
+  assert.equal(
+    q18Res.suggestedActions.some((a) => /tneaonline\.org/i.test(`${a.displayLabel} ${Object.values(a.payload).join(" ")}`)),
+    false
+  );
 });
