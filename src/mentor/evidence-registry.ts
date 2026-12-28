@@ -86,7 +86,7 @@ const DOMAIN_PORTAL_SPECS: readonly {
   {
     domainId: "ARTS_SCIENCE",
     portalId: "tngasa",
-    matchRe: /\b(?:tngasa|arts\s+and\s+science|b\.?\s*sc\.?(?!\s*agri)|b\.?\s*a\.?|bba|bca|life\s+sciences?)\b|கலை\s*(?:மற்றும்|&)\s*அறிவியல்|பி\.?\s*எஸ்சி/i,
+    matchRe: /\b(?:tngasa|arts\s+(?:and|&)\s+science|(?:commerce\s*\/\s*arts|arts\s*\/\s*commerce)|b\.?\s*sc\.?(?!\s*agri)|b\.?\s*a\.?|bba|bca|life\s+sciences?)\b|கலை\s*(?:மற்றும்|&)\s*அறிவியல்|பி\.?\s*எஸ்சி/i,
   },
   {
     domainId: "POLYTECHNIC",
@@ -121,6 +121,7 @@ export function buildTrackBGroundedContext(
   language: "ta" | "en",
   options?: {
     readonly retainedPathwayIds?: readonly string[];
+    readonly resolvedPathwayIds?: readonly string[];
     readonly excludeEngineering?: boolean;
   }
 ): {
@@ -149,9 +150,9 @@ export function buildTrackBGroundedContext(
 } {
   const stream = selectTrackBStreamFromQuestion(question);
   const explicitDomains = detectTrackBPathwayDomainIds(question);
-  const mergedDomains = explicitDomains.length > 0
+  const mergedDomains = options?.resolvedPathwayIds ?? (explicitDomains.length > 0
     ? explicitDomains
-    : [...(options?.retainedPathwayIds ?? [])];
+    : options?.retainedPathwayIds ?? []);
   const records = listTrackPortalCardsForDomains("tn_awareness", mergedDomains, stream, options?.excludeEngineering);
   const portalItems = records
     .filter((r) => Boolean(r.officialUrl))

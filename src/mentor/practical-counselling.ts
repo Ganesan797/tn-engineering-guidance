@@ -26,7 +26,7 @@ import {
   retrieveGovernedHistoricalRecords,
 } from "./governed-admission-retrieval.ts";
 import { detectM9EducationalBranchCodes, detectM9ExplicitCollegeCodes } from "./m9-handoff.ts";
-import { extractRequestedKnowledgeUnitIds, getOfficialKnowledgeText, type OfficialKnowledgeId } from "./official-tnea-knowledge.ts";
+import { completeRequestedOfficialKnowledge, extractRequestedKnowledgeUnitIds, getOfficialKnowledgeText, type OfficialKnowledgeId } from "./official-tnea-knowledge.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { MentorHistoricalContext, MentorSiteAction } from "./types.ts";
 
@@ -286,12 +286,28 @@ export function tryHandlePracticalCounselling(
   priorHistoricalContext?: MentorHistoricalContext,
   activeTopic?: string
 ): PracticalCounsellingResult | null {
+  const result = selectPracticalCounselling(rawQuestion, language, priorHistoricalContext, activeTopic);
+  if (!result) return null;
+
+  const assistance = extractRequestedKnowledgeUnitIds(rawQuestion).filter((id) =>
+    id === "K07" || id === "K08" || id === "K09" || id === "K10"
+  );
+  const reply = completeRequestedOfficialKnowledge(result.reply, assistance, language);
+  return reply === result.reply ? result : { ...result, reply };
+}
+
+function selectPracticalCounselling(
+  rawQuestion: string,
+  language: SupportedLanguage,
+  priorHistoricalContext?: MentorHistoricalContext,
+  activeTopic?: string
+): PracticalCounsellingResult | null {
   const q = toNormalizedMentorText(rawQuestion);
   const ta = language === "ta";
 
   // 1a. Choice-filling count / too-few-choices strategy (also handles compound count + backup-first questions)
   const asksChoiceCountTamilOrEn =
-    /\b(?:how\s+many\s+(?:options?|choices?)|choice\s*list.{0,30}(?:how\s+many|எத்தனை))\b|(?:choice\s*list|விருப்பப்?\s*பட்டியல்).{0,24}எத்தனை/i.test(q);
+    /\b(?:how\s+many\s+(?:options?|choices?)|choice\s*list.{0,30}(?:how\s+many|எத்தனை))\b|(?:choice\s*list|விருப்பப்?\s*பட்டியல்).{0,24}எத்தனை|எத்தனை\s*விருப்பங்கள்/i.test(q);
   if (isChoiceFillingStrategyQuery(q) || asksChoiceCountTamilOrEn) {
     const backupNote = isChoiceOrderBackupTrapQuery(q)
       ? ta

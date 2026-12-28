@@ -440,3 +440,16 @@ export function extractRequestedKnowledgeUnitIds(question: string): OfficialKnow
   }
   return matched;
 }
+
+
+/** Add reviewed answers for named obligations the selected handler did not deliver. */
+export function completeRequestedOfficialKnowledge(
+  reply: string,
+  requested: readonly OfficialKnowledgeId[],
+  language: SupportedLanguage
+): string {
+  const delivered = reply.replace(/\s+/gu, " ");
+  const missing = requested.map((id) => getOfficialKnowledgeText(id, language))
+    .filter((unit) => !delivered.includes(unit.replace(/\s+/gu, " ")));
+  return [reply, ...missing].filter(Boolean).join("\n\n");
+}

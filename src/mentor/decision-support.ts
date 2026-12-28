@@ -5,6 +5,7 @@ import { getGovernedInstitutionalProfile } from "../m5/institutional-profiles-wa
 import { isClaimActiveForDisplay } from "../m5/institutional-validation.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import { buildTrackBGroundedContext, detectTrackBPathwayDomainIds } from "./evidence-registry.ts";
+import { completeRequestedOfficialKnowledge, extractRequestedKnowledgeUnitIds } from "./official-tnea-knowledge.ts";
 import { formatM9BranchLabel, detectM9ExplicitCollegeCodes } from "./m9-handoff.ts";
 import type {
   MentorComparisonOptionState,
@@ -343,6 +344,13 @@ export function buildStudentBudgetBreakdown(input: {
     },
   ];
 
+  const requestedAssistance = extractRequestedKnowledgeUnitIds(question).filter((id) =>
+    id === "K08" || id === "K09" || id === "K10"
+  );
+  const breakdown = lines.join("\n\n");
+  const reply = completeRequestedOfficialKnowledge(breakdown, requestedAssistance, language);
+  if (reply !== breakdown) lines.push(...reply.slice(breakdown.length).trim().split("\n\n"));
+
   const presentation: MentorStructuredPresentation = {
     kind: "guided_explanation",
     track: "tnea",
@@ -376,7 +384,7 @@ export function buildStudentBudgetBreakdown(input: {
   return {
     handled: true,
     kind: "BUDGET_BREAKDOWN",
-    reply: lines.join("\n\n"),
+    reply,
     presentation,
     actions,
     evidenceCategories: ["VERIFIED", "UNKNOWN"],
@@ -386,7 +394,6 @@ export function buildStudentBudgetBreakdown(input: {
 interface TrackBPathwayDef {
   readonly id: string;
   readonly portalId: string;
-  readonly matchRe: RegExp;
   readonly titleEn: string;
   readonly titleTa: string;
   readonly portalName: string;
@@ -403,7 +410,6 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   {
     id: "AGRICULTURE",
     portalId: "tnau",
-    matchRe: /(?<!\bengineering\s+)\b(?:b\.?\s*sc\.?\s+agri(?:culture)?|agri(?:culture)?|horticulture|tnau)\b|வேளாண்மை|தோட்டக்கலை/i,
     titleEn: "Agriculture & Allied Sciences (TNAU)",
     titleTa: "வேளாண்மை & தோட்டக்கலை (B.Sc. Agriculture / Horticulture — TNAU)",
     portalName: "TNAU Admissions",
@@ -418,7 +424,6 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   {
     id: "MEDICAL_ALLIED",
     portalId: "tnmedical",
-    matchRe: /\b(?:allied\s+health|paramedical|medical|mbbs|bds|ayush|nursing|optometry|physiotherapy|b\.?\s*pharm)\b|மருத்துவ|துணை\s*மருத்துவ|செவிலியர்/i,
     titleEn: "Medical, Paramedical & Allied Health Sciences (TN Medical Selection)",
     titleTa: "மருத்துவம், துணை மருத்துவம் & Allied Health Sciences (TN Medical Selection)",
     portalName: "TN Medical Selection",
@@ -433,7 +438,6 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   {
     id: "LAW",
     portalId: "tndalu",
-    matchRe: /\b(?:5[- ]?year\s+law|law|ll\.?\s*b\.?|tndalu|b\.?\s*a\.?\s*ll\.?\s*b|b\.?\s*com\.?\s*ll\.?\s*b)\b|சட்டப்?\s*படிப்பு|சட்டம்/i,
     titleEn: "Law Degrees (TNDALU — 5-Year Integrated / 3-Year LL.B.)",
     titleTa: "சட்டப் படிப்புகள் (TNDALU — 5 ஆண்டு ஒருங்கிணைந்த / 3 ஆண்டு LL.B.)",
     portalName: "TNDALU",
@@ -448,7 +452,6 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   {
     id: "COMMERCE_PRO",
     portalId: "tngasa",
-    matchRe: /\b(?:ca\s*\/\s*cma|ca\s*\/\s*cs|\bcma\b|chartered\s+account|company\s+secretary|cost\s+account|b\.?\s*com\.?(?!\s*ll))\b|(?:\bcommerce\b|வணிகவியல்)[^.;,!?]{0,28}\b(?:ca|cs|cma)\b/i,
     titleEn: "Commerce + Professional Accounting (B.Com. / CA / CMA / CS)",
     titleTa: "வணிகவியல் & தொழில்முறைக் கணக்கியல் (B.Com. + CA / CMA / CS)",
     portalName: "TNGASA Admissions",
@@ -463,7 +466,6 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   {
     id: "ARTS_SCIENCE",
     portalId: "tngasa",
-    matchRe: /\b(?:tngasa|arts\s+and\s+science|b\.?\s*sc\.?(?!\s*agri)|b\.?\s*a\.?|bba|bca)\b|கலை\s*(?:மற்றும்|&)\s*அறிவியல்|பி\.?\s*எஸ்சி/i,
     titleEn: "Arts & Science Degrees (TNGASA — B.Sc. / B.Com. / B.A. / BBA / BCA)",
     titleTa: "கலை & அறிவியல் பட்டங்கள் (TNGASA — B.Sc. / B.Com. / B.A. / BBA / BCA)",
     portalName: "TNGASA",
@@ -478,7 +480,6 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   {
     id: "POLYTECHNIC",
     portalId: "tnpoly",
-    matchRe: /\b(?:polytechnic|diploma|tndte|tnpoly)\b|பாலிடெக்னிக்|டிப்ளமோ/i,
     titleEn: "Polytechnic Diploma (TN DoTE)",
     titleTa: "பாலிடெக்னிக் டிப்ளமோ (Tamil Nadu DoTE)",
     portalName: "TN Polytechnic (DoTE)",
@@ -493,7 +494,6 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   {
     id: "ITI_SKILL",
     portalId: "skills",
-    matchRe: /\b(?:\biti\b|industrial\s+training|skill\s+courses?|trade\s+skills?|naan\s+mudhalvan|skilltraining)\b|தொழிற்பயிற்சி|திறன்\s*பயிற்சி/i,
     titleEn: "Government ITI & Skill Training Courses",
     titleTa: "அரசு தொழிற்பயிற்சி நிலையம் (ITI) & திறன் பயிற்சிகள்",
     portalName: "TN Employment & Training / Skill",
@@ -507,6 +507,11 @@ const TRACK_B_PATHWAYS: readonly TrackBPathwayDef[] = [
   },
 ];
 
+function resolveTrackBPathwayIds(question: string, retained: readonly string[] = []): readonly string[] {
+  const explicit = detectTrackBPathwayDomainIds(question);
+  return explicit.length > 0 ? explicit : retained;
+}
+
 /**
  * Deterministic bounded Track-B cross-stream comparison & verification checklist (C-T6 / C07).
  * Never invents 2026 admission dates, non-TNEA cutoffs, seat counts, or college fees;
@@ -517,6 +522,7 @@ export function buildTrackBPathwayComparison(input: {
   readonly language: SupportedLanguage;
   readonly requireExplicitDecisionCue?: boolean;
   readonly retainedPathwayIds?: readonly string[];
+  readonly resolvedPathwayIds?: readonly string[];
 }): DecisionSupportResult | null {
   const q = input.question;
   // Avoid hijacking explicit TNEA Lateral Entry diploma boundary questions or B.Sc CS vs B.E. CSE (handled by cross-degree compare)
@@ -535,11 +541,8 @@ export function buildTrackBPathwayComparison(input: {
   if (detectM9ExplicitCollegeCodes(q).length >= 2) {
     return null;
   }
-  const directMatched = TRACK_B_PATHWAYS.filter((p) => p.matchRe.test(q));
-  const matched =
-    directMatched.length > 0
-      ? directMatched
-      : TRACK_B_PATHWAYS.filter((p) => (input.retainedPathwayIds ?? []).includes(p.id));
+  const pathwayIds = input.resolvedPathwayIds ?? resolveTrackBPathwayIds(q, input.retainedPathwayIds);
+  const matched = TRACK_B_PATHWAYS.filter((pathway) => pathwayIds.includes(pathway.id));
   const hasExplicitDecisionCue =
     /\b(?:compare|versus|vs\.?|difference|differ|checklist|before\s+applying|start\s+dates?|dates?|fees?|budget|scholarships?|next\s+steps?|practical\s+lab)\b|ஒப்பி|வித்தியாசம்|வேறுபாடு|முன்\s*சரிபார்க்க|அடுத்த\s*படி|தேதி|கட்டணம்|உதவித்தொகை/i.test(
       q
@@ -550,9 +553,9 @@ export function buildTrackBPathwayComparison(input: {
   if (!asksComparisonOrDecisionChecklist) return null;
 
   const ta = input.language === "ta";
-  const selected = matched.slice(0, 4);
+  const selected = matched;
   const trackBGround = buildTrackBGroundedContext(q, input.language, {
-    retainedPathwayIds: selected.map((s) => s.id),
+    resolvedPathwayIds: pathwayIds,
     excludeEngineering: /\b(?:without\s+engineering|engineering\s+(?:venam|vendaam|vendam|illa|illama)|non[- ]engineering)\b|பொறியியல்\s*(?:வேண்டாம்|இல்லாமல்)/i.test(q),
   });
 
@@ -578,9 +581,9 @@ export function buildTrackBPathwayComparison(input: {
     ? "அடுத்த நடைமுறைச் சரிபார்ப்புப் பட்டியல் (இறுதி முடிவு உங்களுடையதே):\n1. மேலே உள்ள அதிகாரப்பூர்வத் தளங்களில் நடப்பு ஆண்டு அறிவிப்பு & விண்ணப்பத் தேதிகளைச் சரிபார்க்கவும்.\n2. +2 பாடத் தகுதி / NEET அல்லது தகுதித் தேர்வு நிபந்தனைகளை உறுதிப்படுத்தவும்.\n3. சான்றிதழ்களை (10th/12th மதிப்பெண் பட்டியல், TC, Community, தேவைப்பட்டால் வருமான/இருப்பிடச் சான்றிதழ்) தயாராக வைத்திருக்கவும்.\n4. கல்லூரி கட்டணம், விடுதி/பயணம் மற்றும் உதவித்தொகைத் தகுதியைத் தனித்தனியே ஒப்பிடுங்கள் (உதவி எண்: 14417)."
     : "Next-step verification checklist (your choice remains strictly yours):\n1. Check official admission schedules & application windows on the governed portal(s) above.\n2. Confirm Class 12 subject rules and whether any entrance/merit test (e.g., NEET) applies.\n3. Prepare original documents early (Class 10/12 marksheets, TC, Community/Income/Nativity if applicable).\n4. Verify college-specific fees, hostel/commute costs, and scholarship terms separately (helpline: 14417).";
 
-  const sections = [...pathwayBlocks, schemeNote, unknownBoundary, checklist].filter(Boolean);
+  const reply = [...pathwayBlocks, schemeNote, unknownBoundary, checklist].filter(Boolean).join("\n\n");
 
-  const actions: MentorSiteAction[] = selected.slice(0, 3).map((p) => ({
+  const actions: MentorSiteAction[] = [...new Map(selected.map((p) => [p.portalId, p])).values()].slice(0, 3).map((p) => ({
     actionKind: "OPEN_OFFICIAL_SOURCE" as const,
     canonicalIds: { guideSlug: "tnea-portal" },
     payload: { url: p.portalUrl },
@@ -592,8 +595,8 @@ export function buildTrackBPathwayComparison(input: {
   return {
     handled: true,
     kind: "TRACK_B_COMPARISON",
-    reply: sections.join("\n\n"),
-    presentation: trackBGround.presentation,
+    reply,
+    presentation: { ...trackBGround.presentation, narrative: reply },
     actions,
     evidenceCategories: ["VERIFIED", "GENERAL_GUIDANCE", "UNKNOWN"],
     suppressStaleSearch: true,
@@ -605,6 +608,7 @@ export function buildTrackBScholarshipOrPlanGuidance(input: {
   readonly language: SupportedLanguage;
   readonly subjectEligibilityContext?: "BIO_NO_MATH" | "MATHS_SCIENCE" | "COMMERCE_ARTS" | "DIPLOMA_ITI";
   readonly retainedPathwayIds?: readonly string[];
+  readonly resolvedPathwayIds?: readonly string[];
 }): DecisionSupportResult | null {
   const q = input.question.trim();
   const asksScholarshipOrBudget =
@@ -620,8 +624,7 @@ export function buildTrackBScholarshipOrPlanGuidance(input: {
     ctx === "COMMERCE_ARTS" ||
     /\b(?:without\s+engineering|engineering\s+(?:venam|vendaam|vendam|illa|illama)|non[- ]engineering)\b|பொறியியல்\s*(?:வேண்டாம்|இல்லாமல்)/i.test(q);
 
-  const explicitDomainIds = detectTrackBPathwayDomainIds(q);
-  const activeDomainIds = explicitDomainIds.length > 0 ? explicitDomainIds : [...(input.retainedPathwayIds ?? [])];
+  const activeDomainIds = input.resolvedPathwayIds ?? resolveTrackBPathwayIds(q, input.retainedPathwayIds);
   const explicitDomainPortals = activeDomainIds
     .map((id) => TRACK_B_PATHWAYS.find((p) => p.id === id))
     .filter((p): p is TrackBPathwayDef => Boolean(p))
@@ -700,8 +703,10 @@ export function buildTrackBScholarshipOrPlanGuidance(input: {
       : "Unavailable here (never invented): Current-cycle application start dates, exact entrance/mark cutoffs, seat counts, and college-specific fees — confirm these directly on the verified official portals above."
   );
 
+  const reply = blocks.join("\n\n");
   const presentation: MentorStructuredPresentation = {
     kind: "awareness_cards",
+    narrative: reply,
     track: "tn_awareness",
     title: ta ? "பொருந்தும் அதிகாரப்பூர்வ தமிழ்நாடு தளங்கள் & உதவித்தொகை வழிகாட்டி" : "Applicable Official TN Portals & Next Steps",
     summary: ta
@@ -740,7 +745,7 @@ export function buildTrackBScholarshipOrPlanGuidance(input: {
   return {
     handled: true,
     kind: "TRACK_B_COMPARISON",
-    reply: blocks.join("\n\n"),
+    reply,
     presentation,
     actions,
     evidenceCategories: ["VERIFIED", "GENERAL_GUIDANCE", "UNKNOWN"],
@@ -758,19 +763,21 @@ export function composeTrackBGuidance(input: {
   readonly language: SupportedLanguage;
   readonly subjectEligibilityContext?: "BIO_NO_MATH" | "MATHS_SCIENCE" | "COMMERCE_ARTS" | "DIPLOMA_ITI";
   readonly retainedPathwayIds?: readonly string[];
+  readonly resolvedPathwayIds?: readonly string[];
   readonly requireExplicitDecisionCue?: boolean;
 }): DecisionSupportResult | null {
+  const resolvedPathwayIds = input.resolvedPathwayIds ?? resolveTrackBPathwayIds(input.question, input.retainedPathwayIds);
   const cmpRes = buildTrackBPathwayComparison({
     question: input.question,
     language: input.language,
-    retainedPathwayIds: input.retainedPathwayIds,
+    resolvedPathwayIds,
     requireExplicitDecisionCue: input.requireExplicitDecisionCue,
   });
   const planRes = buildTrackBScholarshipOrPlanGuidance({
     question: input.question,
     language: input.language,
     subjectEligibilityContext: input.subjectEligibilityContext,
-    retainedPathwayIds: input.retainedPathwayIds,
+    resolvedPathwayIds,
   });
   if (cmpRes && planRes) {
     // Merge comparison insights with portal/scholarship blocks cleanly without duplicating checklist headers
@@ -822,6 +829,7 @@ export function composeTrackBGuidance(input: {
         ? {
             presentation: {
               ...basePres,
+              narrative: mergedReply,
               cards: [...mergedCardsMap.values()],
               sources: [...mergedSourcesMap.values()],
             },

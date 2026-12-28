@@ -203,7 +203,7 @@ test("Release C (C03 & C07) — Track switches between TNEA and TN Awareness pre
 test("Release C (C05) — Student budget breakdown uses deterministic arithmetic on known items and never substitutes ₹0 for unknowns", async () => {
   const breakdown = buildStudentBudgetBreakdown({
     question:
-      "If annual tuition at one option is ₹55,000/year and my family budget is ₹90,000/year, what is my 4-year known cost subtotal, and what stays unknown if I apply for First Graduate?",
+      "If annual tuition at one option is ₹55,000/year and my family budget is ₹90,000/year, what is my 4-year known cost subtotal, and what stays unknown if I apply for First Graduate? How do I apply for Pudhumai Penn?",
     language: "en",
     collegeCodes: ["5008"],
   });
@@ -221,7 +221,7 @@ test("Release C (C05) — Student budget breakdown uses deterministic arithmetic
       sessionId: "rc-c05-budget-session",
       language: "en",
       question:
-        "If annual tuition is ₹55,000/year and hostel & mess fees are unknown, what is my 4-year known cost subtotal under First Graduate?",
+        "If annual tuition is ₹55,000/year and hostel & mess fees are unknown, what is my 4-year known cost subtotal under First Graduate? How do I apply for Pudhumai Penn?",
     },
     { env: MOCK_ENV, sessionStore: store }
   );
@@ -229,6 +229,9 @@ test("Release C (C05) — Student budget breakdown uses deterministic arithmetic
   assert.equal(budgetResp.presentation?.kind, "guided_explanation");
   assert.match(budgetResp.reply, /₹2,20,000/);
   assert.match(budgetResp.reply, /tuition fees only/i);
+  assert.match(budgetResp.reply, /Pudhumai Penn.*application procedure/is);
+  assert.ok(budgetResp.presentation?.kind === "guided_explanation" &&
+    budgetResp.presentation.points.some((point) => /Pudhumai Penn.*application procedure/is.test(point)));
   // Explicit supplied figures must NOT persist in session state or URLs
   assert.doesNotMatch(JSON.stringify(store.m9Snapshot("rc-c05-budget-session") ?? {}), /55,?000|2,?20,?000/);
 });

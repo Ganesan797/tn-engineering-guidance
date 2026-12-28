@@ -1933,3 +1933,54 @@ test("Validator Review 3 — Q08 Tamil legitimate fee advisory passes without fa
     );
   }
 });
+
+test("PQ offline benchmark — compound counselling and named assistance retain both answers", async (t) => {
+  for (const [language, question, expected] of [
+    ["en", "How many choices should I enter, and how do I apply for Pudhumai Penn?", /Pudhumai Penn.*application procedure/is],
+    ["ta", "விருப்பப் பட்டியலில் எத்தனை விருப்பங்கள்? புதுமைப் பெண் திட்டத்திற்கு எப்படி விண்ணப்பிப்பது?", /புதுமைப் பெண்.*விண்ணப்ப நடைமுறை/s],
+  ] as const) {
+    await t.test(language, async () => {
+      const response = await explainWithMentorAsync(
+        { m9Mode: true, sessionId: `pq-compound-${language}`, language, question },
+        { env, sessionStore: new MentorSessionStore() }
+      );
+      assert.match(response.reply, /choice|விருப்ப/i);
+      assert.match(response.reply, expected);
+    });
+  }
+});
+
+test("PQ offline benchmark — pathway text, cards and actions cover the same choices", async () => {
+  const response = await explainWithMentorAsync(
+    { m9Mode: true, sessionId: "pq-pathways", language: "en", question: "Compare Commerce/Arts, Law and Polytechnic without engineering. Give an application checklist." },
+    { env, sessionStore: new MentorSessionStore(), adaptiveInterpreter: makeInterpreter([
+      makePlan({ activeTrack: "tn_awareness", primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON" }),
+    ]) }
+  );
+  assert.match(response.reply, /Arts & Science Degrees/);
+  assert.match(response.reply, /Law|Legal Studies/i);
+  assert.match(response.reply, /Polytechnic/i);
+  assert.equal(response.presentation?.kind, "awareness_cards");
+  if (response.presentation?.kind !== "awareness_cards") return;
+  assert.equal(response.presentation.narrative, response.reply);
+  for (const id of ["tngasa", "tndalu", "tnpoly"]) {
+    const card = response.presentation.cards.find((item) => item.id === id);
+    assert.ok(card?.officialUrl, id);
+    assert.ok(response.reply.includes(card.officialUrl), id);
+    assert.ok(response.suggestedActions.some((action) => action.payload.url === card.officialUrl), id);
+  }
+});
+
+test("PQ offline benchmark — length pressure reserves space for all branches without fragments", () => {
+  const reply = enforceAnswerCompleteness({
+    language: "en",
+    requestedBranchCodes: ["CS", "EC", "CH"],
+    reply: "Computer Science covers programming and systems. " +
+      "There are many projects to explore before you decide. ".repeat(25),
+  });
+  assert.equal(reply.length <= 900, true);
+  assert.match(reply, /Computer Science|CSE/i);
+  assert.match(reply, /Chemical/i);
+  assert.match(reply, /Electronics|ECE/i);
+  assert.doesNotMatch(reply, /…|\.\.\./u);
+});

@@ -1165,12 +1165,16 @@ function handleNonExplanationOrLimit(
       temporaryConversation.m9Search?.subjectEligibilityContext === "BIO_NO_MATH" ||
       temporaryConversation.m9Search?.subjectEligibilityContext === "COMMERCE_ARTS")
   );
+  const routedNamedAssistance =
+    routed.route === "INSUFFICIENT_EVIDENCE" &&
+    routed.insufficientReason === "UNSUPPORTED_FACT_DOMAIN" &&
+    extractRequestedKnowledgeUnitIds(rawQuestionForScope).some((id) => id === "K08" || id === "K09");
   const practicalCounselling =
     request.m9Mode &&
     !isActiveNonEngTrackInPreCheck &&
     routed.route !== "BLOCKED_REQUEST" &&
     routed.route !== "CANONICAL_REVIEWED" &&
-    routed.route !== "INSUFFICIENT_EVIDENCE" &&
+    (routed.route !== "INSUFFICIENT_EVIDENCE" || routedNamedAssistance) &&
     !hasReleaseCDecisionPath &&
     !isContextualQuotaSwitchFollowUp &&
     !isComparativeAffordabilityFollowUp &&
@@ -1186,7 +1190,8 @@ function handleNonExplanationOrLimit(
           temporaryConversation.m9Search?.activeTopic
         )
       : null;
-  if (practicalCounselling?.handled) {
+  if (practicalCounselling?.handled &&
+      (!routedNamedAssistance || practicalCounselling.intent !== "AFFORDABILITY_AND_SCHOLARSHIPS")) {
     const isVerified = practicalCounselling.evidenceCategories.includes("VERIFIED");
     const responseStatus: MentorResponseStatus = isVerified ? "CANONICAL" : "REVIEWED_EDUCATIONAL";
     const nextHistoricalContext =
@@ -4001,7 +4006,7 @@ async function explainWithMentorCore(
                   question: rawQuestionForScope,
                   language,
                   subjectEligibilityContext: activeEligibilityCtx,
-                  retainedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
+                  resolvedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
                 })
               : null;
           if (trackBComparisonInCompareIntent?.handled) {
@@ -4133,7 +4138,7 @@ async function explainWithMentorCore(
                   question: rawQuestionForScope,
                   language,
                   subjectEligibilityContext: activeEligibilityCtx,
-                  retainedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
+                  resolvedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
                 })
               : null;
           if (budgetBreakdown?.handled) {
@@ -4445,7 +4450,7 @@ async function explainWithMentorCore(
                   question: rawQuestionForScope,
                   language,
                   subjectEligibilityContext: activeEligibilityCtx,
-                  retainedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
+                  resolvedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
                   requireExplicitDecisionCue: hasConfiguredExplanationProvider,
                 })
               : null;
@@ -4558,7 +4563,7 @@ async function explainWithMentorCore(
                     : rawQuestionForScope,
                 language,
                 {
-                  retainedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
+                  resolvedPathwayIds: executionContract?.requestedTopicsAndPathways.trackBPathwayIds,
                   excludeEngineering: executionContract?.applicabilityConstraints.stripTneaPortalAccess,
                 }
               );
@@ -5044,7 +5049,7 @@ async function explainWithMentorCore(
         question: rawQuestionForScope,
         language,
         subjectEligibilityContext: executionContract.applicabilityConstraints.subjectEligibilityContext,
-        retainedPathwayIds: executionContract.requestedTopicsAndPathways.trackBPathwayIds,
+        resolvedPathwayIds: executionContract.requestedTopicsAndPathways.trackBPathwayIds,
       });
       if (trackBRecovery?.handled) {
         return {

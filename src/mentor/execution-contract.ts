@@ -15,7 +15,7 @@ import {
   type StudentRequestInterpretation,
 } from "./adaptive-orchestration.ts";
 import { detectTrackBPathwayDomainIds, listTrackPortalCardsForDomains } from "./evidence-registry.ts";
-import { getOfficialKnowledgeUnit, type OfficialKnowledgeId } from "./official-tnea-knowledge.ts";
+import { completeRequestedOfficialKnowledge, type OfficialKnowledgeId } from "./official-tnea-knowledge.ts";
 import { recordServerTurn } from "./session-store.ts";
 import type {
   M9SearchState,
@@ -80,6 +80,7 @@ export interface NormalizedExecutionContract {
   readonly obligations: {
     readonly mustFilterInstitutionTypes: boolean;
     readonly requestedKnowledgeIds: readonly OfficialKnowledgeId[];
+    readonly requestedAssistanceIds: readonly OfficialKnowledgeId[];
     readonly requestedBranchCodes: readonly string[];
     readonly mustIncludeShortlistReview: boolean;
     readonly mustIncludeTrackBComparison: boolean;
@@ -358,6 +359,9 @@ export function buildNormalizedExecutionContract(
     obligations: {
       mustFilterInstitutionTypes: institutionTypes.length > 0,
       requestedKnowledgeIds: params.knowledgeUnitIds,
+      requestedAssistanceIds: params.knowledgeUnitIds.filter((id) =>
+        id === "K07" || id === "K08" || id === "K09" || id === "K10"
+      ),
       requestedBranchCodes: s.requestedEntities.branchCodes,
       mustIncludeShortlistReview,
       mustIncludeTrackBComparison,
@@ -534,32 +538,25 @@ export function enforceResponseConformanceBoundary(params: {
     }
   }
 
-  // 4. Compound Knowledge Completeness: ensure secondary requested K01–K12 units aren't silently omitted
-  if (
-    !params.isNonFatalTransportFallback &&
-    contract.obligations.requestedKnowledgeIds.length >= 2 &&
-    safePresentation?.kind !== "historical_table" &&
-    safePresentation?.kind !== "comparison_factors"
-  ) {
-    const replyLower = safeReply.toLowerCase();
-    const missingUnits = contract.obligations.requestedKnowledgeIds.filter((id) => {
-      const unit = getOfficialKnowledgeUnit(id);
-      const markers = [
-        ...unit.queryAliases.map((a) => a.toLowerCase()),
-        unit.sourceUrl ? new URL(unit.sourceUrl).hostname.replace(/^www\./, "").toLowerCase() : "",
-      ].filter((m) => m.length >= 4);
-      if (id === "K10") markers.push("post-matric", "post matric", "pmss", "போஸ்ட் மெட்ரிக்");
-      if (id === "K08") markers.push("புதுமைப் பெண்", "pudhumai penn");
-      if (id === "K09") markers.push("தமிழ்ப் புதல்வன்", "tamil pudhalvan");
-      if (id === "K07") markers.push("முதல் பட்டதாரி", "first graduate");
-      return !markers.some((m) => replyLower.includes(m));
-    });
-    if (missingUnits.length > 0 && missingUnits.length < contract.obligations.requestedKnowledgeIds.length) {
-      const extraTexts = missingUnits.map((id) => {
-        const unit = getOfficialKnowledgeUnit(id);
-        return ta ? unit.ta : unit.en;
-      });
-      safeReply = `${safeReply}\n\n${extraTexts.join("\n\n")}`;
+  // A scheme name or shared portal URL cannot establish that the explanation was delivered.
+  // Track B keeps its own applicability-qualified scheme guidance.
+  if (!params.isNonFatalTransportFallback && !isTrackBAwareness && !stripTneaPortalAccess) {
+    const ids = contract.obligations.requestedKnowledgeIds;
+    const isEvidenceTable = safePresentation?.kind === "historical_table" ||
+      safePresentation?.kind === "comparison_factors";
+    const applicable = !isEvidenceTable &&
+        (ids.length >= 2 || contract.task.primaryTask === "SCHOLARSHIP_OR_AFFORDABILITY")
+      ? ids
+      : contract.obligations.requestedAssistanceIds;
+    const displayed = safePresentation?.kind === "guided_explanation"
+      ? [safePresentation.summary, ...safePresentation.points].join("\n\n")
+      : safePresentation?.narrative ?? (safePresentation ? "" : safeReply);
+    const supplemental = completeRequestedOfficialKnowledge(displayed, applicable, language);
+    safeReply = completeRequestedOfficialKnowledge(safeReply, applicable, language);
+    if (safePresentation && supplemental !== displayed) {
+      safePresentation = safePresentation.kind === "guided_explanation"
+        ? { ...safePresentation, points: [...safePresentation.points, supplemental.slice(displayed.length).trim()] }
+        : { ...safePresentation, narrative: supplemental };
     }
   }
 

@@ -1,6 +1,6 @@
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import { APPROVED_BRANCH_COPY, isReleasedBranchCopy } from "../m4/branch-copy.ts";
-import { formatBranchCareerSummary, getBranchCareerProfile } from "../m4/branch-career-enrichment.ts";
+import { getBranchCareerProfile } from "../m4/branch-career-enrichment.ts";
 import { getApprovedCollegeFields } from "../m4/approved-college-fields.ts";
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
@@ -1294,12 +1294,9 @@ export function validateLlmReply(
   }
 
   if (cleaned.length <= MAX_RESPONSE_LENGTH) return cleaned;
-  const slice = cleaned.slice(0, MAX_RESPONSE_LENGTH - 1);
-  const lastPeriod = Math.max(slice.lastIndexOf("."), slice.lastIndexOf("!"), slice.lastIndexOf("?"));
-  if (lastPeriod >= Math.floor(MAX_RESPONSE_LENGTH * 0.6)) {
-    return slice.slice(0, lastPeriod + 1);
-  }
-  return slice + "…";
+  const bounded = trimToBoundary(cleaned, MAX_RESPONSE_LENGTH);
+  if (bounded) return bounded;
+  throw new UnsafeModelOutputError("No complete sentence fits the response length limit", "OTHER_VALIDATOR_ERROR");
 }
 
 export interface EnforceAnswerCompletenessInput {
@@ -1419,7 +1416,7 @@ function buildCompactBranchBullet(
   const released = RELEASED_BRANCH_SUMMARY_MAP.get(bCode.toUpperCase());
   const career = getBranchCareerProfile(bCode);
   const rawSummary = career
-    ? formatBranchCareerSummary(career, language)
+    ? career.overview[language]
     : overview
       ? extractSubjectFirstCopy(overview.overview, language)
       : released
@@ -1428,10 +1425,8 @@ function buildCompactBranchBullet(
           ? "அதிகாரப்பூர்வ பாடத்திட்டம் மற்றும் ஆய்வக விவரங்களைக் கல்லூரி தளத்தில் சரிபார்க்கவும்."
           : "Review official core subjects, labs, and syllabus options when comparing this field.";
   const cleaned = rawSummary.replace(/\?/g, ".").replace(/\s+/g, " ").trim();
-  const snippet =
-    cleaned.length <= maxSnippetChars
-      ? cleaned
-      : `${cleaned.slice(0, Math.max(24, maxSnippetChars - 1)).replace(/\s+\S*$/, "").trim()}…`;
+  const snippet = trimToBoundary(cleaned, maxSnippetChars) ||
+    (language === "ta" ? "பாடத்திட்டத்தைச் சரிபாருங்கள்." : "Check the published syllabus.");
   const displayName = formatM9BranchLabel(bCode, language);
   return `• ${displayName}: ${snippet}`;
 }
@@ -1439,26 +1434,15 @@ function buildCompactBranchBullet(
 function trimToBoundary(text: string, maxLen: number): string {
   const raw = text.trim();
   if (raw.length <= maxLen) return raw;
-  const slice = raw.slice(0, Math.max(0, maxLen));
-  const sentenceCut = Math.max(
-    slice.lastIndexOf(". "),
-    slice.lastIndexOf(".\n"),
-    slice.lastIndexOf("! "),
-    slice.lastIndexOf("? "),
-    slice.lastIndexOf("\n")
-  );
-  if (sentenceCut >= Math.floor(maxLen * 0.4)) {
-    return slice.slice(0, sentenceCut + 1).trim();
+  const boundary = /[.!?。！？](?=\s|$)/gu;
+  let end = 0;
+  for (const match of raw.matchAll(boundary)) {
+    const next = match.index + match[0].length;
+    if (next > maxLen) break;
+    if (/\b(?:b|m|dr|mr|mrs|prof|engg|sc|tech|e)\.$/iu.test(raw.slice(0, next))) continue;
+    end = next;
   }
-  const periodCut = slice.lastIndexOf(".");
-  if (periodCut >= Math.floor(maxLen * 0.4)) {
-    return slice.slice(0, periodCut + 1).trim();
-  }
-  const wordCut = slice.lastIndexOf(" ");
-  if (wordCut >= Math.floor(maxLen * 0.5)) {
-    return `${slice.slice(0, wordCut).trim()}.`;
-  }
-  return slice.trim();
+  return raw.slice(0, end).trim();
 }
 
 /**
@@ -1470,7 +1454,7 @@ function trimToBoundary(text: string, maxLen: number): string {
 export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput): string {
   const maxLength = input.maxLength ?? MAX_RESPONSE_LENGTH;
   const { language } = input;
-  let reply = input.reply.trim();
+  const reply = input.reply.trim();
 
   const overviewByCode = new Map(
     (input.branchOverviews ?? []).map((b) => [b.code.toUpperCase(), b] as const)
@@ -1495,7 +1479,7 @@ export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput)
   const presentColleges = collegeTargets.filter((dm) => hasCollegeMention(reply, dm));
   const missingColleges = collegeTargets.filter((dm) => !hasCollegeMention(reply, dm));
 
-  if (missingBranches.length === 0 && missingColleges.length === 0) {
+  if (missingBranches.length === 0 && missingColleges.length === 0 && reply.length <= maxLength) {
     return reply;
   }
 
@@ -1509,51 +1493,23 @@ export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput)
     return `${reply}${stdBlock}`;
   }
 
-  // 2. Reserve compact structured lines for missing options by trimming verbose earlier prose cleanly
-  const compactPerMissing = Math.max(
-    44,
-    Math.min(95, Math.floor((maxLength * 0.42) / Math.max(1, missingBranches.length + missingColleges.length)) - 32)
-  );
-  const compactLines: string[] = [
-    ...missingBranches.map((c) => buildCompactBranchBullet(c, overviewByCode.get(c), language, compactPerMissing)),
-    ...missingColleges.map((dm) => {
-      const shortName = dm.college_name.split(",")[0].split("(")[0].trim().slice(0, 40);
-      return `• ${shortName} (${dm.college_code}), ${dm.district}`;
-    }),
-  ];
-  const compactBlock = `\n${compactLines.join("\n")}`;
-  const remainingForBase = maxLength - compactBlock.length;
-  if (remainingForBase >= 140) {
-    const trimmedBase = trimToBoundary(reply, remainingForBase);
-    const preservedAllPresent =
-      presentBranches.every((c) => hasBranchMention(trimmedBase, c, branchTargets, language)) &&
-      presentColleges.every((dm) => hasCollegeMention(trimmedBase, dm));
-    if (preservedAllPresent && trimmedBase.length + compactBlock.length <= maxLength) {
-      return `${trimmedBase}${compactBlock}`;
-    }
-  }
+  // Reserve a full line for each option before adding optional prose.
+  const labels = branchTargets.map((code) => formatM9BranchLabel(code, language));
+  const collegeLines = collegeTargets.map((dm) => "• " + dm.college_name + " (" + dm.college_code + "), " + dm.district);
+  const shortNote = language === "ta" ? "பாடத்திட்டத்தைச் சரிபாருங்கள்." : "Check the published syllabus.";
+  const minimumLines = [...labels.map((label) => "• " + label + ": " + shortNote), ...collegeLines];
+  const available = Math.max(0, maxLength - minimumLines.join("\n").length);
+  const perBranch = shortNote.length + Math.floor(available / Math.max(1, branchTargets.length));
+  const allOptions = [
+    ...branchTargets.map((code) => buildCompactBranchBullet(code, overviewByCode.get(code), language, perBranch)),
+    ...collegeLines,
+  ].join("\n");
+  if (allOptions.length <= maxLength) return allOptions;
 
-  // 3. Concise structured summary covering ALL requested options when prose trim cannot fit every option
-  const footer =
-    language === "ta"
-      ? "கல்லூரி-குறிப்பிட்ட பாடத்திட்டம், கட்டணம் மற்றும் 2024–2026 கட்-ஆஃப் விவரங்களை அதிகாரப்பூர்வத் தளத்தில் சரிபார்க்கவும்."
-      : "Compare official syllabi, fees, and 2024–2026 cutoffs before deciding.";
-  const totalItems = branchTargets.length + collegeTargets.length;
-  const availableBody = maxLength - footer.length - 1;
-  const perItemCap = Math.max(36, Math.floor(availableBody / Math.max(1, totalItems)) - 1);
-  const structuredLines: string[] = [
-    ...branchTargets.map((c) => {
-      const label = formatM9BranchLabel(c, language);
-      const snippetBudget = Math.max(20, perItemCap - label.length - 4);
-      const line = buildCompactBranchBullet(c, overviewByCode.get(c), language, snippetBudget);
-      return line.length <= perItemCap ? line : `${line.slice(0, Math.max(12, perItemCap - 1)).trim()}…`;
-    }),
-    ...collegeTargets.map((dm) => {
-      const shortName = dm.college_name.split(",")[0].split("(")[0].trim().slice(0, Math.max(16, perItemCap - 24));
-      const full = `• ${shortName} (${dm.college_code}), ${dm.district}`;
-      return full.length <= perItemCap ? full : full.slice(0, perItemCap).trim();
-    }),
-  ];
-  const candidate = `${structuredLines.join("\n")}\n${footer}`;
-  return candidate.length <= maxLength ? candidate : structuredLines.join("\n").slice(0, maxLength).trim();
+  // If even the identities cannot fit, explicitly ask for a smaller selection.
+  const identities = [...labels, ...collegeTargets.map((dm) => dm.college_code)].join(", ");
+  const narrow = language === "ta"
+    ? "முதலில் எந்த இரண்டு விருப்பங்களை ஒப்பிட விரும்புகிறீர்கள்?"
+    : "Which two options would you like to compare first?";
+  return identities.length + narrow.length + 3 <= maxLength ? identities + ".\n\n" + narrow : narrow;
 }

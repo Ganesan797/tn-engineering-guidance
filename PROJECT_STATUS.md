@@ -1,5 +1,11 @@
 # TN Engineering Guidance — Project Status
 
+## Product Quality Consolidation (PQ-01–PQ-03)
+
+The permanent offline benchmark is part of the canonical Mentor suite in [student-experience-consolidation.test.ts](tests/mentor/student-experience-consolidation.test.ts). It reuses the existing multilingual, continuity, governed evidence and privacy cases. Added checks cover length pressure, counselling with named scholarship questions, and consistency between pathway explanations, cards and actions. Release C budget verification also checks that the displayed answer includes requested scholarship application guidance.
+
+Independent acceptance is pending. The existing SF-01 Chrome journey fails at the pending documents offer assertion on both the pre-change baseline and this candidate. Local verification uses synthetic questions and mocked providers.
+
 ## Current state (2026-12-27 — Conversation State Integrity & Final Acceptance on `fix/student-experience-consolidation`)
 
 | Control | Verified state |
