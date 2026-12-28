@@ -1984,3 +1984,62 @@ test("PQ offline benchmark — length pressure reserves space for all branches w
   assert.match(reply, /Electronics|ECE/i);
   assert.doesNotMatch(reply, /…|\.\.\./u);
 });
+
+test("PQ final offline trace replay — captured question journeys and reconstructed provider outputs", async (t) => {
+  const history = "HISTORICAL_ADMISSION_QUERY";
+  const compare = "COLLEGE_OR_BRANCH_COMPARISON";
+  const aid = "SCHOLARSHIP_OR_AFFORDABILITY";
+  const entities = (branchCodes: string[], collegeCodes: string[] = []) =>
+    ({ branchCodes, collegeCodes, ambiguousCollegeAliases: [] });
+  const cases = [
+    { id: "Q02", previous: ["198 BC? Can I get CEG Chennai any branch?"], question: "Show me the branches based on previous-year BC historical observations.", plan: { primaryIntent: history, requestedEntities: entities(["BC"]) }, years: [2025], category: "BC" },
+    { id: "Q08", previous: ["Compare GCT Coimbatore vs CIT Coimbatore.", "Which is more suitable if I am interested in Mechanical Engineering?", "Compare their fees, hostel facilities, placements and campus life based on available information."], question: "எனக்கு family budget குறைவு. இந்த இரண்டு colleges-ல என்னென்ன விஷயங்கள் compare பண்ணி முடிவு எடுக்கணும்?", plan: { primaryIntent: compare, recommendedResponseMode: "GROUNDED_EXPLANATION" }, generated: "உங்கள் செலவுக்கு எது சிறந்தது என்பதை அறிய கல்விக் கட்டணத்தையும் விடுதிச் செலவையும் ஒப்பிட்டுச் சரிபாருங்கள்.", kind: "comparison_factors", content: /கட்டணம்|fee/i },
+    { id: "Q10", previous: ["En cutoff 165 MBC. Coimbatore or Erode la ECE options explore panna help pannunga."], question: "Show me the 2025 Round 2 historical allotment observations.", plan: { primaryIntent: history, requestedEntities: entities(["EC"]), publicFilters: { districts: ["Coimbatore", "Erode"], branchCodes: ["EC"], rounds: ["ROUND_2"] } }, years: [2025], round: /^(?:R|ROUND_?)2$/i },
+    { id: "Q15", previous: ["Compare Mechanical, EEE and Mechatronics based on what I will learn, practical work and career opportunities."], question: "Maths எனக்கு கொஞ்சம் கஷ்டம். இந்த branches எனக்கு suitable ஆகுமா?", generated: "கணிதம் கஷ்டமாக இருந்தால் (1) அடிப்படைச் சூத்திரங்களைப் பயிற்சி செய்யுங்கள். EEE, ME, MZ பிரிவுகளில் நடைமுறைப் பாடங்கள் உள்ளன.", content: /கணிதம்.*பயிற்சி/s },
+    { id: "K08", previous: ["Compare PSG College of Technology, Coimbatore (2006) vs Thiagarajar College of Engineering, Madurai (5008)."], question: "எங்கள் குடும்ப வருமானம் குறைவு; இந்த இரண்டு கல்லூரிகளிலும் 4-ஆண்டு செலவு, விடுதி மற்றும் உதவித்தொகை பற்றி என்னென்ன சரிபார்க்கணும்?", plan: { primaryIntent: aid, requestedEntities: entities([], ["2006","5008"]) }, content: /2006[\s\S]*5008|5008[\s\S]*2006/, secondary: /உதவித்தொகை/ },
+    { id: "P01", question: "My cutoff is 184 BC. Can I get Rajalakshmi Engineering College Thandalam (1211) in any branch?", plan: { primaryIntent: history, requestedEntities: entities([], ["1211"]) }, category: "BC" },
+    { id: "P02", previous: ["My cutoff is 184 BC. Can I get Rajalakshmi Engineering College Thandalam (1211) in any branch?"], question: "இதில் Computer Science, Chemical, Artificial Intelligence & Data Science பிரிவுகளில் என்ன பாடங்கள் படிப்போம், வேலை வாய்ப்பு என்ன?", plan: { requestedEntities: entities(["CS","CH","AD","CF","CA","TS"], ["1211"]), recommendedResponseMode: "GROUNDED_EXPLANATION" }, generated: ("CS: நிரலாக்கம் மற்றும் மென்பொருள் உருவாக்கம். CH: வெப்ப இயக்கவியல் மற்றும் வேதித் தொழில். AD: புள்ளியியல் மற்றும் தரவுப் பகுப்பாய்வு. ").repeat(12), content: /(?:CS|கணினி).*(?:CH|வேதி).*(?:AD|தரவு)/s, forbidden: /\b(?:CF|CA|TS)\b/ },
+    { id: "P06", previous: ["Compare SVCE Sriperumbudur (1219) vs Rajalakshmi Engineering College (1211) on verified fees, placements, hostels and accreditation."], question: "எங்கள் குடும்பப் பட்ஜெட் குறைவு; இந்த இரண்டு கல்லூரிகளிலும் 4-ஆண்டு செலவு மற்றும் Post-Matric & First Graduate உதவித்தொகைகளுக்கு எப்படி விண்ணப்பிப்பது?", plan: { primaryIntent: aid }, content: /1219[\s\S]*1211|1211[\s\S]*1219/, secondary: /Post[- ]Matric/i },
+    { id: "P07", question: "எனக்கு ரோபோட்டிக்ஸ், சென்சார்கள் மற்றும் தானியங்கி இயந்திரக் கட்டுப்பாட்டு அமைப்புகள் பிடிக்கும்; கணிதமும் படித்திருக்கிறேன். என்ன பொறியியல் பிரிவுகளைப் பார்க்கலாம்?", plan: { requestedEntities: entities(["ME","RM","MZ","EI","IC"]) }, content: /ரோபோட்டிக்ஸ்|Robotics/i, secondary: /கருவியியல்|Instrumentation/i },
+    { id: "P08", previous: ["எனக்கு ரோபோட்டிக்ஸ், சென்சார்கள் மற்றும் தானியங்கி இயந்திரக் கட்டுப்பாட்டு அமைப்புகள் பிடிக்கும்; கணிதமும் படித்திருக்கிறேன். என்ன பொறியியல் பிரிவுகளைப் பார்க்கலாம்?"], question: "Compare Electronics and Instrumentation Engineering, Instrumentation and Control Engineering, and Robotics and Automation on core subjects, lab work, and career directions.", plan: { primaryIntent: compare, requestedEntities: entities(["EI","IC","RM","RA"]) }, kind: "comparison_factors", optionCount: 3, content: /career/i },
+    { id: "P12", previous: ["Compare Arts & Science Degrees, Polytechnic Diploma, and ITI Skill Courses on daily learning and verified portals, and give me an application checklist."], question: "Budget kammi; Pudhumai Penn and Tamil Pudhalvan rendu scholarship-um indha courses-ku apply aaguma, eppadi verify pannanum?", plan: { activeTrack: "tn_awareness", primaryIntent: aid }, kind: "awareness_cards", content: /girls?|மாணவிகள/i, secondary: /boys?|மாணவர்கள/i, forbidden: /tneaonline\.org/i },
+  ];
+  for (const c of cases) {
+    await t.test(c.id, async () => {
+      const sessionId = "pq-final-" + c.id;
+      const sessionStore = new MentorSessionStore();
+      for (const question of c.previous ?? []) {
+        await explainWithMentorAsync({ m9Mode: true, sessionId, language: "en", question }, { env, sessionStore });
+      }
+      const result = await explainWithMentorAsync(
+        { m9Mode: true, sessionId, language: "en", question: c.question },
+        {
+          env, sessionStore,
+          ...(c.plan ? { adaptiveInterpreter: makeInterpreter([makePlan({
+            ...(c.previous?.length ? { contextReference: "FOLLOW_UP_MODIFICATION", topicTransition: "CONTINUE" } : {}),
+            ...c.plan,
+          })]) } : {}),
+          ...(c.generated ? { explanationProvider: { name: "mock", async explain() { return { reply: c.generated! }; } } } : {}),
+        },
+      );
+      assert.equal(result.validatorError ?? null, null);
+      if (c.kind) assert.equal(result.presentation?.kind, c.kind);
+      if (c.optionCount) {
+        assert.equal(result.presentation?.kind, "comparison_factors");
+        assert.equal(result.presentation.options.length, c.optionCount);
+      }
+      if (c.content) assert.match(result.reply, c.content);
+      if (c.secondary) assert.match(result.reply, c.secondary);
+      if (c.forbidden) assert.doesNotMatch(result.reply, c.forbidden);
+      if (c.years || c.category || c.round) {
+        assert.equal(result.presentation?.kind, "historical_table");
+        assert.ok(result.presentation.rows.length > 0);
+        if (c.years) assert.deepEqual([...new Set(result.presentation.rows.map((r) => r.year))], c.years);
+        if (c.category) assert.ok(result.presentation.rows.every((r) => r.category === c.category));
+        if (c.round) assert.ok(result.presentation.rows.every((r) => c.round!.test(r.round)));
+        assert.ok(result.presentation.sources.length > 0);
+      }
+      assert.doesNotMatch(JSON.stringify(sessionStore.m9Snapshot(sessionId)?.m9Search ?? {}), /"community"|"cutoff"/);
+    });
+  }
+});
