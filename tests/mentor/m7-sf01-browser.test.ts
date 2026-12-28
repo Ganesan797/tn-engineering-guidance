@@ -29,6 +29,11 @@ test("SF-01 real browser continues an offered question on mobile and desktop", a
       for await (const chunk of req) raw += String(chunk);
       const body = JSON.parse(raw);
       const language = body.language === "ta" ? "ta" : "en";
+      if (body.m9Mode && body.m9StateOnly) {
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ status: "ok", session: store.m9Snapshot("sf01-browser-" + language) }));
+        return;
+      }
       const result = await explainWithMentorAsync({ ...body, sessionId: `sf01-browser-${language}` }, {
         env: { MENTOR_QA_ENABLED: "1", MENTOR_QA_PROVIDER: "mock" },
         sessionStore: store,
@@ -56,7 +61,19 @@ test("SF-01 real browser continues an offered question on mobile and desktop", a
   assert.ok(address && typeof address !== "string");
   const chrome = spawn(chromePath, ["--headless=new", "--disable-gpu", `--user-data-dir=${chromeProfile}`, "--remote-debugging-port=0", "about:blank"], { stdio: ["ignore", "pipe", "pipe"] });
   let ws: WebSocket | undefined;
-  t.after(() => { ws?.close(); chrome.kill(); server.closeAllConnections(); server.close(); rmSync(chromeProfile, { recursive: true, force: true }); if (previousEnabled === undefined) delete process.env.MENTOR_QA_ENABLED; else process.env.MENTOR_QA_ENABLED = previousEnabled; });
+  t.after(async () => {
+    ws?.close();
+    if (chrome.exitCode === null && chrome.signalCode === null) {
+      const closed = once(chrome, "close");
+      chrome.kill();
+      await closed;
+    }
+    server.closeAllConnections();
+    server.close();
+    rmSync(chromeProfile, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
+    if (previousEnabled === undefined) delete process.env.MENTOR_QA_ENABLED;
+    else process.env.MENTOR_QA_ENABLED = previousEnabled;
+  });
   const wsUrl = await new Promise<string>((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error("Chrome unavailable")), 25000);
     chrome.stderr.on("data", (chunk: Buffer) => {

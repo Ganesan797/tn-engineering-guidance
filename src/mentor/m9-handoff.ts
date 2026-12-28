@@ -16,6 +16,7 @@ import {
   normalizeBaseProgrammeName,
   retrieveGovernedHistoricalRecords,
 } from "./governed-admission-retrieval.ts";
+import { detectTrackBPathwayDomainIds } from "./evidence-registry.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import { updateM9Preferences } from "./m9-preferences.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
@@ -564,7 +565,7 @@ export function detectM9EducationalBranchCodes(rawQuestion: string): string[] {
   // running broad base rules so e.g. "Computer Science and Business Systems" does not also emit "CS".
   let strippedForBaseRules = question;
   for (const { stem, code, regex } of UNIQUE_GOVERNED_EDUCATIONAL_NAMES) {
-    if (qLower.includes(stem) && firstPositiveMatch(question, regex)) {
+    if (qLower.includes(stem) && firstPositiveMatch(strippedForBaseRules, regex)) {
       found.add(code);
       strippedForBaseRules = strippedForBaseRules.replace(regex, " ");
     }
@@ -635,13 +636,13 @@ function extractCutoff(question: string): string | null {
 }
 
 function extractCommunity(question: string, hasCutoff: boolean): CommunityCategory | null {
-  const upperMatch = question.match(/\b(OC|BC|BCM|MBC|SC|SCA|ST)\b(?!\.)/);
+  const upperMatch = question.match(/\b(OC|BC|BCM|MBC|SC|SCA|ST)\b(?!\.\p{L})/u);
   if (upperMatch) return upperMatch[1] as CommunityCategory;
   if (
     hasCutoff ||
     /\b(?:community|category|quota|cutoff|cut-off|marks?)\b|வகுப்பு|பிரிவு|கட்-?ஆஃப்|மதிப்பெண்/i.test(question)
   ) {
-    const ciMatch = question.match(/\b(oc|bc|bcm|mbc|sc|sca|st)\b(?!\.)/i);
+    const ciMatch = question.match(/\b(oc|bc|bcm|mbc|sc|sca|st)\b(?!\.\p{L})/iu);
     if (ciMatch) return ciMatch[1].toUpperCase() as CommunityCategory;
   }
   return null;
@@ -762,17 +763,46 @@ function extractQuota(question: string): M9Stage3HandoffSignal["quota"] {
     : null;
 }
 
-export function detectM9Stage3Handoff(
-  rawQuestion: string,
-  preferences?: StudentPreferenceContext,
-  effectiveRequest?: M9EffectiveRequest
-): M9Stage3HandoffSignal {
+export interface M9TurnSignals {
+  readonly question: string;
+  readonly collegeCodes: readonly string[];
+  readonly programmeCodes: readonly string[];
+  readonly community: CommunityCategory | null;
+  readonly cutoff: string | null;
+  readonly quota: M9Stage3HandoffSignal["quota"];
+  readonly years: ReturnType<typeof extractRequestedYears>;
+  readonly rounds: ReturnType<typeof extractRequestedRounds> | null;
+  readonly pathwayIds: readonly string[];
+  readonly isRawSubjectMarksQuery: boolean;
+  readonly subjectMarks: M9SubjectMarks | null;
+}
+
+/** Request-scoped signals. Keep cutoff and community out of public state and provider payloads. */
+export function extractM9TurnSignals(rawQuestion: string, includePublicDimensions = true): M9TurnSignals {
   const question = toNormalizedMentorText(rawQuestion);
   const { isRawSubjectMarksQuery, subjectMarks } = parseRawSubjectMarks(question);
   const cutoff = isRawSubjectMarksQuery ? (subjectMarks?.computedCutoff ?? null) : extractCutoff(question);
   const community = extractCommunity(question, cutoff !== null);
   const quota = extractQuota(question);
-  const explicitCollegeCodes = detectM9ExplicitCollegeCodes(question);
+  const rounds = includePublicDimensions ? extractRequestedRounds(question, quota ?? "GENERAL_ACADEMIC") : null;
+  const explicitAllRounds = /\ball\s+rounds?\b|அனைத்து\s*சுற்று|எல்லா\s*சுற்று/i.test(question);
+  return {
+    question, cutoff, community, quota, isRawSubjectMarksQuery, subjectMarks,
+    collegeCodes: detectM9ExplicitCollegeCodes(question),
+    programmeCodes: !includePublicDimensions || isRawSubjectMarksQuery ? [] : detectM9EducationalBranchCodes(question),
+    years: includePublicDimensions ? extractRequestedYears(question) : { years: [], unsupportedYears: [], explicit: false },
+    rounds: rounds !== "ALL" || explicitAllRounds ? rounds : null,
+    pathwayIds: includePublicDimensions ? detectTrackBPathwayDomainIds(question) : [],
+  };
+}
+
+export function detectM9Stage3Handoff(
+  rawQuestion: string,
+  preferences?: StudentPreferenceContext,
+  effectiveRequest?: M9EffectiveRequest
+): M9Stage3HandoffSignal {
+  const { question, cutoff, community, quota, isRawSubjectMarksQuery, subjectMarks, collegeCodes: explicitCollegeCodes } =
+    extractM9TurnSignals(rawQuestion, false);
   // A named entity such as "Anna University" is not a request to filter every
   // compared institution to UNIVERSITY type. Extract category filters only
   // from text outside the explicitly named governed institutions.
@@ -863,7 +893,7 @@ function formatDistrictLabel(district: string, language: SupportedLanguage): str
 
 export function formatM9BranchLabel(branchCode: string, language: SupportedLanguage): string {
   const hit = BRANCH_RULES.find((r) => r.code === branchCode);
-  if (!hit) return branchCode;
+  if (!hit) return [...(GOVERNED_PROGRAMME_NAMES.get(branchCode.toUpperCase()) ?? [])][0] ?? branchCode;
   return language === "ta" ? hit.taLabel : hit.enLabel;
 }
 

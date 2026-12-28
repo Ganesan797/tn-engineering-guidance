@@ -1010,7 +1010,7 @@ export function buildCollegeBranchComparison(input: {
         q
       ));
   if ((allNamedColleges.length === 0 || isPureBranchStudyComparison) && multiBranchList.length >= 3 && (!priorContext || isPureBranchStudyComparison)) {
-    const shownBranches = multiBranchList.slice(0, 4);
+    const shownBranches = multiBranchList;
     const branchLines = shownBranches.map((code) => {
       const entry = RELEASED_BRANCH_MAP.get(code.toUpperCase());
       const label = formatM9BranchLabel(code, language);
@@ -1034,7 +1034,8 @@ export function buildCollegeBranchComparison(input: {
     });
     const reply = ta
       ? `1. ஒப்பிடப்படும் பிரிவுகள் (${shownBranches.map((b) => formatM9BranchLabel(b, language)).join(" · ")}):\n${branchLines.join("\n")}\n\n2. முடிவு செய்ய உதவும் காரணிகள் (பொதுக் கல்வி வழிகாட்டல் — கல்லூரி-குறிப்பிட்ட விவரங்களைத் தனியாகச் சரிபார்க்கவும்):\n• தினசரிப் படிப்பு & ஆர்வம்: ஒவ்வொரு பிரிவின் அடிப்படைப் பாடங்கள், ஆய்வகச் செய்முறைகள் மற்றும் திட்டப்பணிகள் உங்கள் ஆர்வத்துடன் எவ்வளவு பொருந்துகின்றன என்பதை ஒப்பிடுங்கள்.\n• நடைமுறைச் சரிபார்ப்பு: இந்தப் பிரிவுகளை வழங்கும் கல்லூரிகளின் அதிகாரப்பூர்வ பாடத்திட்டம், ஆய்வக வசதிகள், கட்டணம் மற்றும் முந்தைய 2024–2026 ஒதுக்கீட்டுப் பதிவுகளை tneaonline.org மற்றும் கல்லூரி இணையதளங்களில் சரிபார்த்து நீங்களே முடிவு செய்யுங்கள்.`
-      : `1. Branches compared (${shownBranches.map((b) => formatM9BranchLabel(b, language)).join(" · ")}):\n${branchLines.join("\n")}\n\n2. Practical factors to compare (general educational guidance — verify college-specific details separately):\n• Daily learning & interest: Compare which core subjects, lab work, and hands-on projects match how you enjoy studying.\n• Next verification steps: Check each college's official syllabus, laboratory facilities, total 4-year fees, and governed 2024–2026 historical allotment observations on tneaonline.org before deciding your own preference order.`;
+      : `1. Branches compared (${shownBranches.map((b) => formatM9BranchLabel(b, language)).join(" · ")}):\n${branchLines.join("\n")}\n\n2. Practical factors to compare (general educational guidance — verify college-specific details separately):\n• Daily learning & interest: Compare which core subjects, lab work, and hands-on projects match how you enjoy studying.
+• Career directions: Check the published programme outcomes and ask what graduates do in practice. Compare project portfolios and any additional skills or qualifications those roles require.\n• Next verification steps: Check each college's official syllabus, laboratory facilities, total 4-year fees, and governed 2024–2026 historical allotment observations on tneaonline.org before deciding your own preference order.`;
     const branchPresentation = buildComparisonPresentation(
       shownBranches.map((b) => ({ branchCode: b })),
       language

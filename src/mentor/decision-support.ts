@@ -57,7 +57,7 @@ export function isExplicitBudgetBreakdownQuery(question: string): boolean {
     /\b(?:known\s+cost|subtotal|4[- ]?year\s+(?:cost|total|estimate)|annual\s+(?:cost|budget)|how\s+should\s+i\s+budget|what\s+stays\s+unknown|calculate\s+(?:my\s+)?budget)\b/i.test(
       q
     );
-  return hasNumericAmount || asksBreakdown;
+  return hasNumericAmount || asksBreakdown || /4[-– ]ஆண்டு\s*(?:மொத்தச்?\s*)?செலவு|மொத்தச்\s*செலவு/i.test(q);
 }
 
 function extractExplicitCostItems(question: string): {
@@ -183,12 +183,9 @@ export function buildStudentBudgetBreakdown(input: {
   const { items: suppliedItems, budgetCeilingAnnual } = extractExplicitCostItems(question);
   const allItems: ParsedCostItem[] = [...suppliedItems];
 
-  const targetColleges = [
-    ...new Set([
-      ...(input.collegeCodes ?? []),
-      ...(input.priorComparisonOptions ?? []).flatMap((o) => (o.collegeCode ? [o.collegeCode] : [])),
-    ]),
-  ].filter((c) => COHORT_300_METADATA[c] !== undefined);
+  const targetColleges = [...new Set(input.collegeCodes?.length ? input.collegeCodes
+    : (input.priorComparisonOptions ?? []).flatMap((option) => option.collegeCode ? [option.collegeCode] : []))]
+    .filter((code) => COHORT_300_METADATA[code] && !HISTORICAL_OBSERVATIONS.isCollegeHeld(code));
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const collegeVerificationNotes: string[] = [];
@@ -703,7 +700,8 @@ export function buildTrackBScholarshipOrPlanGuidance(input: {
       : "Unavailable here (never invented): Current-cycle application start dates, exact entrance/mark cutoffs, seat counts, and college-specific fees — confirm these directly on the verified official portals above."
   );
 
-  const reply = blocks.join("\n\n");
+  const stateSchemes = extractRequestedKnowledgeUnitIds(q).filter((id) => id === "K08" || id === "K09");
+  const reply = completeRequestedOfficialKnowledge(blocks.join("\n\n"), stateSchemes, input.language);
   const presentation: MentorStructuredPresentation = {
     kind: "awareness_cards",
     narrative: reply,

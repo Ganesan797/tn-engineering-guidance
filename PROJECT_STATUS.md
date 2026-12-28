@@ -4,7 +4,7 @@
 
 The permanent offline benchmark is part of the canonical Mentor suite in [student-experience-consolidation.test.ts](tests/mentor/student-experience-consolidation.test.ts). It reuses the existing multilingual, continuity, governed evidence and privacy cases. Added checks cover length pressure, counselling with named scholarship questions, and consistency between pathway explanations, cards and actions. Release C budget verification also checks that the displayed answer includes requested scholarship application guidance.
 
-Independent acceptance is pending. The existing SF-01 Chrome journey fails at the pending documents offer assertion on both the pre-change baseline and this candidate. Local verification uses synthetic questions and mocked providers.
+Independent acceptance is pending. The PQ Final trace suite reproduces 11 reported defects on runtime baseline `13143e16` and passes all 11 on the correction. It preserves the captured student question sequences and reconstructs interpreter or generator outputs where the raw responses were unavailable. The shared boundaries now retain explicit historical filters, protect requested programme identities, preserve comparative budget and welfare obligations, and distinguish list ordinals and neutral verification advice from factual claims. The separate SF-01 browser harness now handles state-only bootstrap requests without consuming the pending offer. No live provider calls were made.
 
 ## Current state (2026-12-27 — Conversation State Integrity & Final Acceptance on `fix/student-experience-consolidation`)
 

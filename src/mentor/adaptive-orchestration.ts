@@ -1,5 +1,6 @@
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
+import { EVIDENCE_HELD_CODES } from "../m4/branch-copy.ts";
 import { normalizeBaseProgrammeName } from "./governed-admission-retrieval.ts";
 import {
   detectM9EducationalBranchCodes,
@@ -7,6 +8,8 @@ import {
   detectM9ExplicitProgrammeCodes,
   detectM9NamedCollegeCodes,
   detectM9Stage3Handoff,
+  extractM9TurnSignals,
+  type M9TurnSignals,
 } from "./m9-handoff.ts";
 import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 import type { MentorComparisonContext } from "./types.ts";
@@ -922,12 +925,11 @@ export function sharesGovernedProgrammeFamily(codeA: string, codeB: string): boo
 
 function extractTurnMentionedBranches(
   normQuestion: string,
-  turnCollegeCodes: readonly string[]
+  turnCollegeCodes: readonly string[],
+  signals: M9TurnSignals
 ): Set<string> {
-  const found = new Set([
-    ...detectM9EducationalBranchCodes(normQuestion).map((c) => c.toUpperCase()),
-    ...detectM9ExplicitProgrammeCodes(normQuestion).map((c) => c.toUpperCase()),
-  ]);
+  if (signals.isRawSubjectMarksQuery) return new Set();
+  const found = new Set(signals.programmeCodes);
   const scopedSet = new Set(turnCollegeCodes);
   const offered = new Set<string>();
   for (const off of HISTORICAL_OBSERVATIONS.getAllGovernedOfferings()) {
@@ -939,7 +941,7 @@ function extractTurnMentionedBranches(
   let m: RegExpExecArray | null;
   while ((m = tokenRe.exec(normQuestion)) !== null) {
     const code = m[1]!;
-    if (offered.has(code) && (!RECONCILE_COMMON_2LETTER_WORDS.has(code) || m[0].includes(code))) {
+    if (offered.has(code) && !SENSITIVE_PUBLIC_ENTITY_TOKENS.has(code) && !RECONCILE_COMMON_2LETTER_WORDS.has(code)) {
       found.add(code);
     }
   }
@@ -1050,7 +1052,8 @@ export function reconcileAdaptivePlanWithTurn(params: {
     Boolean(priorComparisonContext && priorComparisonContext.options.length >= 2) &&
     effectiveTopicTransition !== "RESET_NEW_TOPIC";
 
-  const turnExplicitColleges = detectM9ExplicitCollegeCodes(normQ);
+  const signals = extractM9TurnSignals(normQ);
+  const turnExplicitColleges = signals.collegeCodes;
   const turnNamedColleges = detectM9NamedCollegeCodes(normQ);
   const turnCollegeSet = new Set([...turnExplicitColleges, ...turnNamedColleges]);
   const priorColleges = new Set(
@@ -1059,7 +1062,7 @@ export function reconcileAdaptivePlanWithTurn(params: {
   const turnBranchSet = extractTurnMentionedBranches(normQ, [
     ...turnCollegeSet,
     ...(hasActiveComparison ? [...priorColleges] : []),
-  ]);
+  ], signals);
 
   let reconciledColleges = [...plan.requestedEntities.collegeCodes];
   let reconciledBranches = [...plan.requestedEntities.branchCodes];
@@ -1112,23 +1115,14 @@ export function reconcileAdaptivePlanWithTurn(params: {
     plan.topicTransition !== "RESET_NEW_TOPIC" && priorPublicContext?.branch
       ? priorPublicContext.branch.toUpperCase()
       : undefined;
-  const everyTurnBranchCoveredByLlm =
-    turnBranchSet.size > 0 &&
-    [...turnBranchSet].every((tb) =>
-      reconciledBranches.some((rb) => sharesGovernedProgrammeFamily(rb, tb))
-    );
-  const allowOpenExplorationRelatedBranches =
-    reconciledPrimaryIntent === "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION" &&
-    everyTurnBranchCoveredByLlm &&
-    !hasActiveComparison;
   const isAuthorizedBranchForTurn = (code: string): boolean => {
     const upper = code.toUpperCase();
-    if (!GOVERNED_PROGRAMME_CODES.has(upper)) return false;
+    if (!GOVERNED_PROGRAMME_CODES.has(upper) || (EVIDENCE_HELD_CODES.has(upper) && !turnBranchSet.has(upper))) return false;
     if (turnBranchSet.size > 0) {
       for (const tb of turnBranchSet) {
-        if (sharesGovernedProgrammeFamily(upper, tb)) return true;
+        if (upper === tb || (sharesGovernedProgrammeFamily(upper, tb) && /\b(?:ss|self[- ]supporting|regular|aided)\b/i.test(normQ))) return true;
       }
-      return allowOpenExplorationRelatedBranches;
+      return false;
     }
     if (hasActiveComparison && priorComparisonBranchSet.has(upper)) return true;
     if (priorLookupBranch && sharesGovernedProgrammeFamily(upper, priorLookupBranch) && plan.contextReference === "FOLLOW_UP_MODIFICATION") {
@@ -1136,7 +1130,14 @@ export function reconcileAdaptivePlanWithTurn(params: {
     }
     return false;
   };
-  const nextBranches = reconciledBranches.filter(isAuthorizedBranchForTurn);
+  const openInterestDiscovery =
+    (turnBranchSet.size === 0 || (turnBranchSet.size === 1 && /\b(?:show|find|browse|list)\s+(?:me\s+)?colleges\b/i.test(normQ))) &&
+    reconciledPrimaryIntent === "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION" &&
+    !hasActiveComparison;
+  const nextBranches = reconciledBranches.filter((code) =>
+    isAuthorizedBranchForTurn(code) ||
+    (openInterestDiscovery && GOVERNED_PROGRAMME_CODES.has(code) && !EVIDENCE_HELD_CODES.has(code))
+  );
   for (const tb of turnBranchSet) {
     if (!nextBranches.some((existing) => sharesGovernedProgrammeFamily(existing, tb))) {
       nextBranches.push(tb);
@@ -1296,6 +1297,7 @@ export function reconcileAdaptivePlanWithTurn(params: {
     corrections.push("PRESERVED_COMPOUND_INSTITUTION_TYPES");
   }
 
+  const explicitYears = signals.years;
   return {
     reconciled: {
       ...plan,
@@ -1310,6 +1312,9 @@ export function reconcileAdaptivePlanWithTurn(params: {
       },
       publicFilters: {
         ...plan.publicFilters,
+        ...(explicitYears.explicit ? { years: explicitYears.years, unsupportedYears: explicitYears.unsupportedYears } : {}),
+        ...(signals.rounds ? { rounds: signals.rounds } : {}),
+        ...(signals.quota && reconciledPrimaryIntent === "HISTORICAL_ADMISSION_QUERY" ? { quota: signals.quota } : {}),
         ...(mergedInstTypes.length === 1 ? { institutionType: mergedInstTypes[0] } : {}),
         ...(mergedInstTypes.length > 0 ? { institutionTypes: mergedInstTypes } : {}),
         ...(reconciledFilterBranches ? { branchCodes: reconciledFilterBranches } : { branchCodes: undefined }),

@@ -1290,7 +1290,7 @@ function handleNonExplanationOrLimit(
   const hasConfiguredExplanationProvider = Boolean(
     options.explanationProvider || options.provider || mentorMode !== "MOCK_ONLY"
   );
-  if (m10Scope && !(m10Scope === "COLLEGE_BRANCH_TRADEOFF" && hasConfiguredExplanationProvider)) {
+  if (m10Scope && !(m10Scope === "COLLEGE_BRANCH_TRADEOFF" && (hasConfiguredExplanationProvider || options.adaptiveInterpreter))) {
     const governedMetric = m10Scope === "RANK_METRIC" || m10Scope === "HISTORICAL_MEANING" || m10Scope === "CHOICE_ORDER";
     let reply = buildM10GuidanceReply(
       m10Scope,
@@ -3377,7 +3377,18 @@ async function explainWithMentorCore(
         ];
         const districtWasReplaced = executionContract.discoveryScopeAndFilters.districtWasReplaced;
         interpDistrictReplaced = districtWasReplaced && s.requestedEntities.collegeCodes.length === 0;
-        const effectiveInterpretedCollegeCodes = [...executionContract.entities.effectiveTargetColleges];
+        const affinityTopic = effectivePrimaryIntent === "SCHOLARSHIP_OR_AFFORDABILITY" ||
+          effectivePrimaryIntent === "COLLEGE_OR_BRANCH_COMPARISON";
+        const refersToPriorColleges = /\b(?:both|these|those|their|them|same)\b|இந்த\s*இரண்டு|அந்த\s*இரண்டு|இரண்டிலும்/i.test(rawQuestionForScope);
+        const retainedCollegeTargets = affinityTopic && refersToPriorColleges &&
+          s.topicTransition !== "RESET_NEW_TOPIC" && interpretedDistricts.length === 0
+          ? temporaryConversation.m9Search?.lastCollegeCodes ?? []
+          : [];
+        const effectiveInterpretedCollegeCodes = [...new Set(
+          executionContract.entities.effectiveTargetColleges.length > 0
+            ? executionContract.entities.effectiveTargetColleges
+            : retainedCollegeTargets
+        )].filter((code) => !HISTORICAL_OBSERVATIONS.isCollegeHeld(code));
         interpResolvedCollegeCodes = effectiveInterpretedCollegeCodes;
         const interpretedDirectoryMatches = effectiveInterpretedCollegeCodes.flatMap((code) => {
           const meta = COHORT_300_METADATA[code];
@@ -3805,7 +3816,8 @@ async function explainWithMentorCore(
           const targetCollegesFromInterpOrCmp =
             effectiveInterpretedCollegeCodes.length > 0
               ? effectiveInterpretedCollegeCodes
-              : fallbackComparisonColleges;
+              : fallbackComparisonColleges.length > 0 ? fallbackComparisonColleges
+                : priorPublicContext?.activeEntities ?? [];
           const hasHistoricalTarget = Boolean(
             effBranch ||
             targetCollegesFromInterpOrCmp.length > 0 ||
@@ -4070,11 +4082,13 @@ async function explainWithMentorCore(
             forceComparison: true,
           });
           if (cmpFromInterp.handled) {
-            const cmpReply = isComparativeAffordabilityFollowUp && !cmpFromInterp.clarificationRequired
+            const compareCosts = isComparativeAffordabilityFollowUp ||
+              (refersToPriorColleges && /\b(?:budget|fees?|costs?|affordability)\b|பட்ஜெட்|செலவு|கட்டண/i.test(rawQuestionForScope));
+            const cmpReply = compareCosts && !cmpFromInterp.clarificationRequired
               ? buildComparativeAffordabilityReply(cmpFromInterp.updatedContext?.options ?? activeComparisonContext?.options ?? [], language)
               : cmpFromInterp.reply;
             interpResolvedDirectReply = cmpReply;
-            interpPresentation = isComparativeAffordabilityFollowUp
+            interpPresentation = compareCosts
               ? buildAffordabilityPresentation(cmpFromInterp.presentation, language)
               : cmpFromInterp.presentation;
             interpResolvedAsComparison = true;
@@ -4130,7 +4144,7 @@ async function explainWithMentorCore(
             question: rawQuestionForScope,
             language,
             collegeCodes: effectiveInterpretedCollegeCodes,
-            priorComparisonOptions: activeComparisonContext?.options,
+            priorComparisonOptions: activeComparisonContext?.options ?? temporaryConversation.m9Search?.comparisonContext?.options,
           });
           const trackBPolicyOrAffordability =
             !budgetBreakdown && (lockedToNonEngineeringTrack || s.activeTrack === "tn_awareness" || interpTrackBCrossStream)
@@ -4772,7 +4786,12 @@ async function explainWithMentorCore(
               asksForOutcomes: /placement|salary|internships?|labs?/i.test(rawQuestionForScope),
             });
             interpSelectedTools.push(fallbackGuided ? "governed_directory_and_branch" : "m10_governed_guidance");
-            interpResolvedDirectReply = fallbackGuided?.reply ?? buildM10GuidanceReply("COLLEGE_BRANCH_TRADEOFF", language, s.requestedEntities.branchCodes[0], rawQuestionForScope);
+            const interestOptions = !fallbackGuided && s.primaryIntent === "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION" &&
+              s.requestedEntities.branchCodes.length >= 2 && effectiveInterpretedCollegeCodes.length === 0
+              ? buildCollegeBranchComparison({ question: rawQuestionForScope, language, resolvedBranchCodes: s.requestedEntities.branchCodes, forceComparison: true })
+              : null;
+            if (interestOptions?.handled) interpPresentation = interestOptions.presentation;
+            interpResolvedDirectReply = fallbackGuided?.reply ?? interestOptions?.reply ?? buildM10GuidanceReply("COLLEGE_BRANCH_TRADEOFF", language, s.requestedEntities.branchCodes[0], rawQuestionForScope);
             interpStatusOverride = fallbackGuided ? "DETERMINISTIC" : "REVIEWED_EDUCATIONAL";
             activeAnswerPolicy = fallbackGuided ? "UNKNOWN_VERIFICATION_REQUIRED" : "REVIEWED_EDUCATIONAL";
           }
@@ -5114,8 +5133,8 @@ async function explainWithMentorCore(
         const branchSummaryLines = (llmPayload.branch_overviews ?? [])
           .slice(0, 3)
           .map((b) => {
-            const snippet = b.overview.split(/\n+/).slice(1, 3).join(" ").trim();
-            return `• ${b.title}: ${snippet.slice(0, 220)}`;
+            const snippet = b.overview.split(/\n+/).filter(Boolean).join(" ").trim();
+            return `• ${formatM9BranchLabel(b.code, language)}: ${snippet}`;
           });
         return {
           reply: `${branchSummaryLines.join("\n")}\n\n${language === "ta" ? "கல்லூரி-குறிப்பிட்ட கட்டணம், ஆய்வக வசதி மற்றும் 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவை அதிகாரப்பூர்வத் தளத்தில் சரிபார்க்கவும்." : "Verify college-specific fees, laboratory facilities, and 2024–2026 historical observations on official portals before deciding."}`,

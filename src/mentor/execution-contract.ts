@@ -14,7 +14,8 @@ import {
   type LearnerStage,
   type StudentRequestInterpretation,
 } from "./adaptive-orchestration.ts";
-import { detectTrackBPathwayDomainIds, listTrackPortalCardsForDomains } from "./evidence-registry.ts";
+import { extractM9TurnSignals } from "./m9-handoff.ts";
+import { listTrackPortalCardsForDomains } from "./evidence-registry.ts";
 import { completeRequestedOfficialKnowledge, type OfficialKnowledgeId } from "./official-tnea-knowledge.ts";
 import { recordServerTurn } from "./session-store.ts";
 import type {
@@ -223,7 +224,7 @@ export function buildNormalizedExecutionContract(
       ? "tn_awareness"
       : "tnea";
 
-  const turnTrackB = detectTrackBPathwayDomainIds(params.rawQuestion);
+  const turnTrackB = extractM9TurnSignals(params.rawQuestion).pathwayIds;
   const retainedTrackB = isReset || activeTrack !== "tn_awareness"
     ? []
     : [...(params.priorTrackBPathways ?? [])];
@@ -274,8 +275,8 @@ export function buildNormalizedExecutionContract(
 
   const latestYear = params.availableYears.length > 0 ? Math.max(...params.availableYears) : 2026;
   const years =
-    s.publicFilters.years && s.publicFilters.years.length > 0
-      ? [...s.publicFilters.years]
+    (s.publicFilters.years?.length ?? 0) > 0 || (s.publicFilters.unsupportedYears?.length ?? 0) > 0
+      ? [...(s.publicFilters.years ?? [])]
       : params.asksPreviousYear
         ? [latestYear]
         : !isReset && (params.priorHistoricalContext?.years?.length ?? 0) > 0

@@ -443,7 +443,10 @@ export function validateLlmReply(
       "OTHER_VALIDATOR_ERROR"
     );
   }
-  if (UNSAFE_OUTPUT_PATTERNS.some((re) => re.test(cleaned))) {
+  const predictionText = cleaned.replace(
+    /எது\s+(?:உங்களுக்கு\s+)?சிறந்தது(?=\s+என்பதை\s+அறிய)/giu, ""
+  );
+  if (UNSAFE_OUTPUT_PATTERNS.some((re) => re.test(predictionText))) {
     const hasGroundedOrNamedColleges =
       (payload?.selected_offerings?.length ?? 0) > 0 ||
       (payload?.directory_matches?.length ?? 0) > 0 ||
@@ -984,6 +987,10 @@ export function validateLlmReply(
     let codeMatch: RegExpExecArray | null;
     while ((codeMatch = explicitCodeRegex.exec(cleaned)) !== null) {
       const num = codeMatch[1];
+      const isInlineListOrdinal = codeMatch[0] === "(" + num && /^[1-9]$/.test(num) &&
+        /^\)\s+(?=[\p{L}])/u.test(cleaned.slice(explicitCodeRegex.lastIndex));
+      const listPrefix = cleaned.slice(0, codeMatch.index).trimEnd();
+      if (isInlineListOrdinal && (!listPrefix || /[:.!?]$|(?:steps?|படிகள்|இருந்தால்)$/iu.test(listPrefix))) continue;
       if (governedYears.has(num) || num === "200") continue;
       const normalized = String(parseInt(num, 10));
       if (!allowedCodes.has(num) && !allowedCodes.has(normalized)) {

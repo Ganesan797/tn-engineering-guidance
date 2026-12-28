@@ -279,6 +279,10 @@ export function extractRequestedYears(
 
   const explicit = found.size > 0 || unsupported.size > 0;
   if (!explicit) {
+    if (/\b(?:previous|last)[- ]year\b(?!s)|கடந்த\s*ஆண்டு(?!கள்|களில்)|முந்தைய\s*ஆண்டு(?!கள்|களில்)/i.test(question)) {
+      const previous = Math.max(...availableYears) - 1;
+      if (availSet.has(previous)) return { years: [previous], unsupportedYears: [], explicit: true };
+    }
     if (/\b(?:trend|multi[- ]?year|past\s+years?|previous\s+years?|last\s+(?:3|three)\s+years?)\b|மாற்றம்|முந்தைய\s*ஆண்டு(?:கள்|களில்)/i.test(question)) {
       return { years: [...availableYears].sort((a, b) => a - b), unsupportedYears: [], explicit: false };
     }
