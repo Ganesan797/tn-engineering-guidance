@@ -102,6 +102,7 @@ export interface NormalizedExecutionContract {
     readonly mustIncludeShortlistReview: boolean;
     readonly mustIncludeTrackBComparison: boolean;
     readonly mustIncludeTrackBPlanOrScholarship: boolean;
+    readonly mustDiscloseUnverifiedSchedule: boolean;
     readonly preferredRecoveryMode: PreferredRecoveryMode;
   };
 }
@@ -341,6 +342,7 @@ export function buildNormalizedExecutionContract(
         );
 
   const asksHostelOrMess = /\b(?:hostel|mess)\b|விடுதி|உணவு/i.test(params.rawQuestion);
+  const asksSpecificSchedule = /\b(?:counselling|counseling|allotment)\b.{0,48}\b(?:schedule|date|deadline|when|round\s+dates?)\b|\b(?:schedule|date|deadline)\b.{0,48}\b(?:counselling|counseling|allotment|round)\b|கலந்தாய்வு.{0,48}(?:தேதி|அட்டவணை|எப்போது)|(?:தேதி|அட்டவணை).{0,48}கலந்தாய்வு/i.test(params.rawQuestion);
   const requestedIntents = new Set([s.primaryIntent, ...s.secondaryIntents]);
   const hasHistoricalIntent =
     requestedIntents.has("HISTORICAL_ADMISSION_QUERY") ||
@@ -450,6 +452,7 @@ export function buildNormalizedExecutionContract(
       mustIncludeShortlistReview,
       mustIncludeTrackBComparison,
       mustIncludeTrackBPlanOrScholarship,
+      mustDiscloseUnverifiedSchedule: asksSpecificSchedule,
       preferredRecoveryMode,
     },
   };
@@ -493,6 +496,20 @@ export function enforceResponseConformanceBoundary(params: {
     safeReply = `${safeReply.trim()}\n\n${ta
       ? `ஒரு தேடலில் அதிகபட்சம் ${MAX_REQUESTED_PROGRAMMES} பிரிவுகளை மட்டுமே சரிபார்க்க முடியும்; மேலும் ${omitted} கேட்ட ${omitted === 1 ? "பிரிவு" : "பிரிவுகள்"} இந்த முடிவில் சேர்க்கப்படவில்லை. மீதமுள்ளவற்றைத் தனி தேடலாகக் கேளுங்கள்.`
       : `One lookup can verify up to ${MAX_REQUESTED_PROGRAMMES} programmes; ${omitted} additional requested ${omitted === 1 ? "programme was" : "programmes were"} not included. Ask for the remaining programme(s) in a separate lookup.`}`;
+  }
+
+  // The governed store does not publish future counselling schedules. Keep that
+  // limitation visible when a schedule date is requested but the candidate answer
+  // does not already contain an explicit verified date or limitation.
+  if (contract.obligations.mustDiscloseUnverifiedSchedule) {
+    const hasExplicitScheduleDate = /\b20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:,?\s+20\d{2})?\b|\b(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{1,2}(?:,?\s+20\d{2})?\b/i.test(safeReply);
+    const alreadyDisclosedUnknown = /(?:cannot|can't|not|unverified|unavailable|unable to)\s+(?:verify|confirm|provide|find).{0,60}(?:schedule|date|deadline)|(?:schedule|date|deadline).{0,60}(?:not verified|unverified|not available|unknown)|சரிபார்க்க முடியாது.{0,60}(?:தேதி|அட்டவணை)/i.test(safeReply);
+    if (!hasExplicitScheduleDate && !alreadyDisclosedUnknown) {
+      const requestedScheduleYear = params.rawQuestion.match(/\b20\d{2}\b/)?.[0];
+      safeReply = `${safeReply.trim()}\n\n${ta
+        ? `${requestedScheduleYear ? `${requestedScheduleYear}-ஆம் ஆண்டுக்கான ` : ""}கலந்தாய்வு தேதிக்கான தற்போதைய அதிகாரப்பூர்வ அட்டவணை இங்கு சரிபார்க்கப்படவில்லை; வெளியிடப்பட்ட தேதியை TNEA அதிகாரப்பூர்வத் தளத்தில் உறுதிப்படுத்தவும்.`
+        : `The ${requestedScheduleYear ? `${requestedScheduleYear} ` : "current official "}counselling schedule date is not verified here; confirm the published date on the official TNEA portal.`}`;
+    }
   }
 
   // 1. Structured Historical Filter Fidelity: never let non-conforming college types appear when filtered

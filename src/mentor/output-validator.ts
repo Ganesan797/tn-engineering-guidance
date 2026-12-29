@@ -1318,6 +1318,27 @@ export function validateLlmReply(
 
   if (cleaned.length <= responseLimit) return cleaned;
   const bounded = trimToBoundary(cleaned, responseLimit);
+  const numberedItems = [...rawText.matchAll(/(?:^|\r?\n)\s*(\d+)[.)]\s+/g)];
+  const finalNumberedItem = numberedItems.at(-1);
+  if (finalNumberedItem) {
+    const rawMarkerOffset = finalNumberedItem[0].search(/\d/);
+    const finalItemStart = (finalNumberedItem.index ?? 0) + rawMarkerOffset;
+    const finalItemText = rawText.slice(finalItemStart).replace(/\s+/g, " ").trim();
+    if (!bounded || !bounded.includes(finalItemText)) {
+      throw new UnsafeModelOutputError(
+        "Response length limit would remove the final numbered item; recover from the governed request instead",
+        "OTHER_VALIDATOR_ERROR"
+      );
+    }
+    // The marker and the entire final item must remain. A complete sentence
+    // from an earlier item is not a complete answer to a multi-item request.
+    if (bounded.length < finalItemStart || !bounded.includes(finalItemText)) {
+      throw new UnsafeModelOutputError(
+        "Response length limit would leave an incomplete numbered list",
+        "OTHER_VALIDATOR_ERROR"
+      );
+    }
+  }
   if (bounded) return bounded;
   throw new UnsafeModelOutputError("No complete sentence fits the response length limit", "OTHER_VALIDATOR_ERROR");
 }
