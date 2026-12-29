@@ -122,6 +122,7 @@ import {
   MAX_CONVERSATION_TURNS,
   MAX_QUESTION_LENGTH,
   MAX_RESPONSE_LENGTH,
+  MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH,
   type ExplanationSource,
   type GovernedPracticalFact,
   type GovernedRetrievalGroundingItem,
@@ -187,6 +188,52 @@ function attachComparisonNarrative(
   return presentation?.kind === "comparison_factors"
     ? { ...presentation, narrative: reply }
     : presentation;
+}
+
+function buildBoundedComparisonRecoveryReply(
+  presentation: MentorStructuredPresentation | undefined,
+  language: "ta" | "en",
+): string | undefined {
+  if (presentation?.kind !== "comparison_factors") return undefined;
+  const max = MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH;
+  const details = language === "ta"
+    ? "விரிவான ஆதார நிலைகள் மற்றும் மூல இணைப்புகள் கீழே உள்ள ஒப்பீட்டு அட்டவணையில் உள்ளன."
+    : "The full evidence statuses and source links are in the comparison table below.";
+  const lines: string[] = [presentation.summary];
+  for (const option of presentation.options) {
+    lines.push(`• ${option.label}${option.badge ? ` — ${option.badge}` : ""}`);
+  }
+  const verified = presentation.factors
+    .map((factor) => {
+      const values = factor.values.filter((value) => value.status === "verified");
+      return values.length > 0
+        ? `• ${factor.factor}: ${values.map((value) => value.text).join(" | ")}`
+        : "";
+    })
+    .filter(Boolean)
+    .slice(0, 3);
+  if (verified.length > 0) {
+    lines.push(language === "ta" ? "சரிபார்க்கப்பட்ட வேறுபாடுகள்:" : "Verified distinctions:", ...verified);
+  }
+  const unknowns = [...new Set([
+    ...(presentation.unknowns ?? []),
+    ...presentation.factors.flatMap((factor) => factor.values
+      .filter((value) => value.status === "unknown" || value.status === "held" || value.status === "expired")
+      .map((value) => `${factor.factor}: ${value.text}`)),
+  ])].slice(0, 4);
+  if (unknowns.length > 0) {
+    lines.push(language === "ta" ? "இங்கு உறுதிப்படுத்தப்படாதவை:" : "Not verified here:", ...unknowns.map((item) => `• ${item}`));
+  }
+  if (presentation.caveat) lines.push(presentation.caveat);
+  if (presentation.tradeOffs?.length) lines.push(...presentation.tradeOffs.map((item) => `• ${item}`));
+  if (presentation.nextStep) lines.push(`${language === "ta" ? "அடுத்த படி:" : "Next step:"} ${presentation.nextStep}`);
+  lines.push(details);
+  let reply = "";
+  for (const line of lines) {
+    const candidate = reply ? `${reply}\n${line}` : line;
+    if (candidate.length <= max) reply = candidate;
+  }
+  return reply || (presentation.summary.length <= max ? presentation.summary : undefined);
 }
 
 function isHistoricalContextModification(question: string, active: MentorHistoricalContext | undefined): boolean {
@@ -5491,6 +5538,14 @@ async function explainWithMentorCore(
     const groundedApprovedSnippets = selectedKnowledgeAnswer
       ? (llmPayload.branch_overviews ?? []).map((overview) => overview.overview)
       : [];
+    const hasBoundedGroundedComparison =
+      interpPresentation?.kind === "comparison_factors" ||
+      (interpSelectedTools.includes("grounded_llm_explanation") &&
+        interpResolvedCollegeCodes.length >= 2);
+    const validatedExplanationLength =
+      activeAnswerPolicy === "LLM_GROUNDED_EXPLANATION" && hasBoundedGroundedComparison
+        ? MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH
+        : MAX_RESPONSE_LENGTH;
     const explicitMultiQuestionRequest =
       /\b(?:comparison\s+questions?|questions?\s+to\s+ask|what\s+questions|give\s+me\s+\d*\s*questions)\b|கேள்வி(?:கள்)?\s*(?:கொடு|சொல்லு|கேட்க)/i.test(
         minimizedQuestion
@@ -5510,14 +5565,16 @@ async function explainWithMentorCore(
                 result.reply,
                 validationPayload,
                 groundedApprovedSnippets,
-                [...(directorySearchPreview?.groundedNumbers ?? []), ...interpGroundedNumbers]
+                [...(directorySearchPreview?.groundedNumbers ?? []), ...interpGroundedNumbers],
+                validatedExplanationLength
               )
             : result.reply.trim())
         : validateLlmReply(
             result.reply,
             validationPayload,
             groundedApprovedSnippets,
-            [...(directorySearchPreview?.groundedNumbers ?? []), ...interpGroundedNumbers]
+            [...(directorySearchPreview?.groundedNumbers ?? []), ...interpGroundedNumbers],
+            validatedExplanationLength
           );
       // Preserve clean line breaks for deterministic college-preview / governed replies after passing strict validation.
       reply =
@@ -5580,7 +5637,7 @@ async function explainWithMentorCore(
             requestedBranchCodes: explicitTurnBranches,
             branchOverviews: llmPayload.branch_overviews,
             directoryMatches: llmPayload.directory_matches,
-            maxLength: MAX_RESPONSE_LENGTH,
+            maxLength: validatedExplanationLength,
           });
         }
       }
@@ -5902,21 +5959,69 @@ async function explainWithMentorCore(
       err instanceof UnsafeModelOutputError
         ? { category: err.category, detail: err.detail ?? err.message }
         : null;
-    const recoveredOuterFallback =
-      useAuthoritativeAdaptive && err instanceof UnsafeModelOutputError
-        ? recoverGovernedFallbackReply(interpRecoveredComparisonResult)
-        : null;
+    let recoveredOuterFallback = useAuthoritativeAdaptive
+      ? recoverGovernedFallbackReply(interpRecoveredComparisonResult)
+      : null;
+    const recoveryCollegeCodes = [...new Set([
+      ...interpResolvedCollegeCodes,
+      ...(m9Handoff?.explicitCollegeCodes ?? []),
+    ])];
+    const recoveryComparisonContext = interpUpdatedComparisonContext ?? activeComparisonContext;
+    const recoveryBranchCodes = [...new Set([
+      ...requestedM9Branches,
+      ...interpReconciledBranchCodes,
+      ...(recoveryComparisonContext?.options ?? []).flatMap((option) => option.branchCode ? [option.branchCode] : []),
+    ])];
+    if (
+      useAuthoritativeAdaptive &&
+      (recoveryCollegeCodes.length >= 2 || recoveryBranchCodes.length >= 2) &&
+      !recoveredOuterFallback?.presentation
+    ) {
+      const comparisonRecovery = buildCollegeBranchComparison({
+        question: rawQuestionForScope,
+        language,
+        priorContext: recoveryComparisonContext,
+        resolvedCollegeCodes: recoveryCollegeCodes,
+        resolvedBranchCodes: recoveryBranchCodes,
+        comparisonContextScope: recoveryComparisonContext ? "ALL_ACTIVE_OPTIONS" : "UNSPECIFIED",
+        includeInstitutionalSnapshots: true,
+        forceComparison: true,
+      });
+      if (comparisonRecovery.handled && !comparisonRecovery.clarificationRequired) {
+        const compactComparisonReply = buildBoundedComparisonRecoveryReply(comparisonRecovery.presentation, language);
+        recoveredOuterFallback = {
+          reply: compactComparisonReply ?? comparisonRecovery.reply,
+          presentation: comparisonRecovery.presentation,
+          actions: [
+            ...(recoveredOuterFallback?.actions ?? []),
+            ...(comparisonRecovery.actions ?? []),
+          ],
+        };
+      }
+    }
+    if (recoveredOuterFallback?.presentation) {
+      const compactReply = buildBoundedComparisonRecoveryReply(recoveredOuterFallback.presentation, language);
+      if (compactReply) recoveredOuterFallback = { ...recoveredOuterFallback, reply: compactReply };
+    }
     const rawOuterFallback =
       recoveredOuterFallback?.reply ??
-      (request.m9Mode && !selectedKnowledgeAnswer
-        ? language === "ta"
-          ? "தற்போது AI விளக்கச் சேவை தற்காலிகமாகக் கிடைக்கவில்லை (அதிக கோரிக்கை அல்லது இணைப்புத் தாமதம்). சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்; அதிகாரப்பூர்வ TNEA விதிகள், கல்லூரிப் பட்டியல் மற்றும் கலந்தாய்வுத் தகவல்களுக்கு tneaonline.org தளத்தைப் பார்க்கவும்."
-          : "Live AI explanation is temporarily unavailable right now (service busy or timeout). Please try again shortly, or use the Colleges / Choice Planner tabs and tneaonline.org for verified TNEA information."
-        : vettedFallbackReply());
-    const rawOuterActions = buildSafeMentorActions(governedWorkspace, language, {
+      (request.m9Mode && useAuthoritativeAdaptive
+        ? vettedFallbackReply()
+        : request.m9Mode && !selectedKnowledgeAnswer
+          ? language === "ta"
+            ? "தற்போது AI விளக்கச் சேவை தற்காலிகமாகக் கிடைக்கவில்லை (அதிக கோரிக்கை அல்லது இணைப்புத் தாமதம்). சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்; அதிகாரப்பூர்வ TNEA விதிகள், கல்லூரிப் பட்டியல் மற்றும் கலந்தாய்வுத் தகவல்களுக்கு tneaonline.org தளத்தைப் பார்க்கவும்."
+            : "Live AI explanation is temporarily unavailable right now (service busy or timeout). Please try again shortly, or use the Colleges / Choice Planner tabs and tneaonline.org for verified TNEA information."
+          : vettedFallbackReply());
+    const rawOuterActions = [
+      ...buildSafeMentorActions(governedWorkspace, language, {
       includeOfficialGuidance: true,
       includeReset: temporaryConversation.turnCount >= 1,
-    });
+      }),
+      ...interpComparisonActions,
+      ...(recoveredOuterFallback?.actions ?? []),
+    ].filter((action, index, all) => all.findIndex((candidate) =>
+      candidate.actionKind === action.actionKind && JSON.stringify(candidate.payload) === JSON.stringify(action.payload)
+    ) === index);
     const rawOuterEscalation: OfficialEscalation = {
       reason: "PROVIDER_FAILURE",
       officialSourceType: "TNEA_PORTAL",
@@ -5928,7 +6033,7 @@ async function explainWithMentorCore(
     };
     const boundedOuterFallback = enforceFinalPathwayApplicabilityBoundary({
       replyText: rawOuterFallback,
-      presentationData: undefined,
+      presentationData: recoveredOuterFallback?.presentation ?? interpPresentation,
       actionsData: rawOuterActions,
       escalationData: rawOuterEscalation,
       isNonFatalTransportFallback: !(err instanceof UnsafeModelOutputError),
@@ -5976,9 +6081,9 @@ async function explainWithMentorCore(
       responseStatus: "FALLBACK",
       mentorMode: providerMode,
       providerMode,
-      explanationSource: "MOCK_PROVIDER",
-      provider: "mock",
-      route: "AI_EXPLANATION_MOCK",
+      explanationSource: recoveredOuterFallback ? "DETERMINISTIC" : "MOCK_PROVIDER",
+      provider: recoveredOuterFallback ? "none" : "mock",
+      route: recoveredOuterFallback ? "DETERMINISTIC" : "AI_EXPLANATION_MOCK",
       contextOutcome: context.context_outcome,
       language,
       disclosure,
@@ -6002,6 +6107,7 @@ async function explainWithMentorCore(
         : {}),
       ...(boundedOuterFallback.safeEscalation ? { officialEscalation: boundedOuterFallback.safeEscalation } : {}),
       conversationState: nextConv,
+      ...(boundedOuterFallback.safePresentation ? { presentation: boundedOuterFallback.safePresentation } : {}),
       groundingPacket,
       fallbackSource,
       validatorError,

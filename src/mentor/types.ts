@@ -690,4 +690,6 @@ export interface MentorConfig {
 export const MAX_QUESTION_LENGTH = 280;
 export const MAX_CONTEXT_IDS = 6;
 export const MAX_RESPONSE_LENGTH = 900;
+/** Explicit ceiling for a fully validated grounded comparison explanation. */
+export const MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH = 1800;
 export const MAX_MENTOR_BODY_BYTES = 8192;

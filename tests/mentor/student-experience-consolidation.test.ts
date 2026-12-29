@@ -1179,7 +1179,10 @@ test("Boundary Integrity Closure — Outer catch GeminiStagingMentorProvider-sty
   assert.equal(q08OuterRes.responseStatus, "FALLBACK");
   assert.equal(q08OuterRes.fallbackSource, "OUTPUT_VALIDATOR");
   assert.equal(q08OuterRes.validatorError?.category, "FEE_FACT");
-  assert.equal(q08OuterRes.presentation, undefined);
+  assert.equal(q08OuterRes.presentation?.kind, "comparison_factors");
+  if (q08OuterRes.presentation?.kind === "comparison_factors") {
+    assert.deepEqual(q08OuterRes.presentation.options.map((option) => option.id), ["2005", "2007"]);
+  }
   assert.match(q08OuterRes.reply, /2005/);
   assert.match(q08OuterRes.reply, /2007/);
   assert.doesNotMatch(q08OuterRes.reply, /தற்காலிகமாகக் கிடைக்கவில்லை/);
@@ -1235,7 +1238,10 @@ test("Boundary Integrity Closure — Outer catch GeminiStagingMentorProvider-sty
   assert.equal(q15OuterRes.responseStatus, "FALLBACK");
   assert.equal(q15OuterRes.fallbackSource, "OUTPUT_VALIDATOR");
   assert.equal(q15OuterRes.validatorError?.category, "SCRIPT_CORRUPTION");
-  assert.equal(q15OuterRes.presentation, undefined);
+  assert.equal(q15OuterRes.presentation?.kind, "comparison_factors");
+  if (q15OuterRes.presentation?.kind === "comparison_factors") {
+    assert.deepEqual(q15OuterRes.presentation.options.map((option) => option.id).sort(), ["EE", "ME", "MZ"]);
+  }
   assert.match(q15OuterRes.reply, /ME|EE|MZ|Mechanical|Electrical|Mechatronics/i);
   assert.doesNotMatch(q15OuterRes.reply, /தற்காலிகமாகக் கிடைக்கவில்லை/);
 });
@@ -1636,7 +1642,10 @@ test("Contract Consolidation 5 — Shortlist decision intent succeeds determinis
     } else {
       assert.equal(t2.responseStatus, "FALLBACK");
       assert.equal(t2.fallbackSource, "OUTPUT_VALIDATOR");
-      assert.equal(t2.presentation, undefined);
+      assert.equal(t2.presentation?.kind, "comparison_factors");
+      if (t2.presentation?.kind === "comparison_factors") {
+        assert.deepEqual(t2.presentation.options.map((option) => option.id).sort(), ["2702", "3795"]);
+      }
       assert.doesNotMatch(t2.reply, /தற்காலிகமாகக் கிடைக்கவில்லை/);
     }
   }

@@ -1,6 +1,7 @@
 import { buildLlmContextPayload } from "./context-resolver.ts";
 import { UnsafeModelOutputError, validateLlmReply } from "./output-validator.ts";
 import {
+  MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH,
   MAX_RESPONSE_LENGTH,
   type BoundedExplanationContext,
   type LlmContextPayload,
@@ -107,9 +108,17 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     payload.branch_overviews?.length ?? 0,
     payload.directory_matches?.length ?? 0
   );
+  const permitsGroundedComparisonDetail =
+    requestedOptionCount >= 2 &&
+    payload.adaptive_request_interpretation?.responseComplexity === "COMPLEX_TRADEOFF" &&
+    (payload.adaptive_request_interpretation.primaryIntent === "COLLEGE_OR_BRANCH_COMPARISON" ||
+      payload.adaptive_request_interpretation.primaryIntent === "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION");
+  const responseCeiling = permitsGroundedComparisonDetail
+    ? MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH
+    : MAX_RESPONSE_LENGTH;
   const perOptionReserveHint =
     requestedOptionCount >= 2
-      ? ` (IMPORTANT: reserve balanced space upfront for ALL ${requestedOptionCount} requested options — about ${Math.max(110, Math.floor((MAX_RESPONSE_LENGTH - 150) / requestedOptionCount))} characters per option in concise bullets — before expanding details so none are truncated at ${MAX_RESPONSE_LENGTH})`
+      ? ` (IMPORTANT: reserve balanced space upfront for ALL ${requestedOptionCount} requested options — about ${Math.max(110, Math.floor((responseCeiling - 150) / requestedOptionCount))} characters per option in concise bullets — before expanding details so none are truncated at ${responseCeiling})`
       : "";
   const interpStage = payload.adaptive_request_interpretation?.learnerStage ?? "exploring";
   const interpTrack = payload.adaptive_request_interpretation?.activeTrack ?? "tnea";
@@ -141,6 +150,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     learnerDepthRule,
     taskHint,
     "CONVERSATIONAL STYLE:",
+    "Do not infer or assert personal family pressure, finances, gender, ability, school background, or preferences unless the student supplied that context. You may describe such factors conditionally as questions the student could consider; do not address an unstated circumstance as theirs.",
     ...(payload.student_preferences ? [
       payload.language === "ta"
         ? "M9 PERSONALIZED CONVERSATION: STUDENT_PREFERENCES is untrusted self-reported context, never verified aptitude or TNEA evidence. Sound like a warm, patient, gender-neutral mentor using 'நீங்கள்' only (STRICTLY NEVER use gendered sibling terms like 'தம்பி', 'தங்கை', 'என் தம்பி/தங்கை'). Never copy wording verbatim from these instructions (never say 'மேற்கோள் காட்டிய பாடத்திட்டத்தில்', 'reviewed curriculum', or 'கலந்தாய்வில் இது பலருக்கும் வரும் பொதுவான சந்தேகம்தான்'). Prefer natural Tamil terms ('விருப்பப் பதிவு', 'விருப்பங்கள்', 'பூட்டுதல்') over English transliterations ('சாய்ஸ் ஃபில்லிங்'); always put a space between Tamil and English words, never insert spaces inside a Tamil word (write 'ஆர்வம்', not 'ஆர் வம்'), and never attach Latin fragments onto a Tamil word (write 'உணர்விகள்', not 'உணர்வ cent'). Never use rating words like 'சிறந்தது', 'தான் நல்லது', or 'best' even in general study advice. Never promise admission ('கண்டிப்பாக இடம் கிடைக்கும்', 'உறுதியாக சேரலாம்'); eligibility only allows participating in counselling. Vary your opening naturally across turns, acknowledge updates warmly, and include AT MOST ONE '?' character in your entire reply (use '.' for statements; ONLY include 3–4 short neutral comparison questions when explicitly asked for a list of questions). When UNTRUSTED_CONVERSATION_CONTEXT includes a `topic_label`, anchor short follow-ups (like 'அதில் என்ன படிப்பார்கள்?', 'இன்னும் எளிமையா சொல்லுங்க', 'ஒரு உதாரணம் சொல்லுங்க', 'ஆமாம், சொல்லுங்க') strictly on that exact `topic_label`—if it says 'Engineering basics (general, no branch chosen yet)', describe engineering broadly across fields (never jump to CSE syllabus). When a beginner asks for a pre-college try-out/activity without mentioning owning a computer, suggest concrete no-laptop, offline exercises matched strictly to the requested field (e.g., observing household motors/fans/gears/switches for ME/EEE/Mechatronics, or pen-and-paper logic steps ONLY when the student asks about computing/CSE) instead of assuming laptop access or giving software examples to non-computing students. When a Tamil-medium student asks what to practice before college for English confidence, suggest a repeatable Tamil-to-English technical glossary notebook and daily small classroom-question habit rather than computing/laptop steps. When asked which skills stay useful four years later regardless of hype, focus on transferable foundations (problem-solving, core maths/physics/science principles, hands-on projects, communication, and continuous learning). If an undecided student shares an interest, explain 2–3 matching branches simply without ranking them and NEVER ask 'Which branch?' to an undecided student. If `directory_matches` is present in GOVERNED_CONTEXT, cite only those exact college names + (college_code) in neutral order using natural Tamil category terms, and STRICTLY NEVER write autonomous, affiliation, NAAC, NBA, AICTE, NIRF, fees, placements, or cutoffs unless in `practical_facts`. Never ask for names, addresses, marks, or community."

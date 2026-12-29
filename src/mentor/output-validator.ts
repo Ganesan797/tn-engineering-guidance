@@ -8,6 +8,7 @@ import { detectRequestedBranchCodes } from "./context-resolver.ts";
 import { GOVERNED_PORTAL_HOSTS } from "./evidence-registry.ts";
 import { formatM9BranchLabel } from "./m9-handoff.ts";
 import {
+  MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH,
   MAX_RESPONSE_LENGTH,
   type GovernedPracticalFact,
   type LlmContextPayload,
@@ -426,8 +427,12 @@ export function validateLlmReply(
   rawText: string,
   payload?: LlmContextPayload,
   groundedEvidenceSnippets: readonly string[] = [],
-  extraAllowedNumbers: readonly number[] = []
+  extraAllowedNumbers: readonly number[] = [],
+  maxLength: number = MAX_RESPONSE_LENGTH,
 ): string {
+  const responseLimit = Number.isFinite(maxLength)
+    ? Math.max(0, Math.min(maxLength, MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH))
+    : MAX_RESPONSE_LENGTH;
   const cleaned = rawText
     .replace(/:\s*\r?\n+(?=\s*(?:•|\*|-))/g, ":. ")
     .replace(/\r?\n+(?=\s*(?:•|\*|-|\d+[.)])\s)/g, ". ")
@@ -436,6 +441,17 @@ export function validateLlmReply(
     .trim();
   if (!cleaned) {
     throw new UnsafeModelOutputError("Empty model reply", "OTHER_VALIDATOR_ERROR");
+  }
+  const questionText = payload?.student_question ?? "";
+  const responseAssumesPersonalFamilyContext =
+    /\b(?:your parents? (?:are|is) pressuring you|your family (?:expects?|is pressuring you)|you should ask your family|discuss this with your family|explore this together with your family|balancing (?:your )?personal curiosity with family expectations|your guardian (?:expects?|is pressuring you))\b|உங்கள் பெற்றோர்.{0,24}(?:அழுத்தம்|எதிர்பார்க்கிறார்கள்)|குடும்பத்தினர்.{0,24}எதிர்பார்க்கிறார்கள்/iu.test(cleaned);
+  const questionProvidesFamilyContext =
+    /\b(?:family|parent|parents|guardian|parental)\b|குடும்பம்|பெற்றோர்/iu.test(questionText);
+  if (responseAssumesPersonalFamilyContext && !questionProvidesFamilyContext) {
+    throw new UnsafeModelOutputError(
+      "Generated reply assumed unprovided personal family context",
+      "OTHER_VALIDATOR_ERROR"
+    );
   }
   if (MIXED_TAMIL_LATIN_CORRUPTION_RE.test(cleaned)) {
     throw new UnsafeModelOutputError(
@@ -1300,8 +1316,8 @@ export function validateLlmReply(
     }
   }
 
-  if (cleaned.length <= MAX_RESPONSE_LENGTH) return cleaned;
-  const bounded = trimToBoundary(cleaned, MAX_RESPONSE_LENGTH);
+  if (cleaned.length <= responseLimit) return cleaned;
+  const bounded = trimToBoundary(cleaned, responseLimit);
   if (bounded) return bounded;
   throw new UnsafeModelOutputError("No complete sentence fits the response length limit", "OTHER_VALIDATOR_ERROR");
 }
