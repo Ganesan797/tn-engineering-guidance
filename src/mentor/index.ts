@@ -3123,6 +3123,7 @@ async function explainWithMentorCore(
   let interpTrackBCrossStream = false;
   let interpReconciledBranchCodes: readonly string[] = [];
   let executionContract: NormalizedExecutionContract | null = null;
+  let contractOperationsExecuted = false;
   const interpSelectedTools: string[] = [];
 
   if (
@@ -3444,6 +3445,83 @@ async function explainWithMentorCore(
           Object.assign(llmPayload, { directory_matches: [...directoryMatchesByCode.values()] });
           validationPayload = { ...llmPayload, directory_matches: [...directoryMatchesByCode.values()] };
         }
+        // A compound comparison is executed from the normalized contract once, rather
+        // than letting historical, comparison and affordability handlers compete.
+        const requiredOperations = executionContract.execution.requiredOperations;
+        const hasContractCompoundComparison =
+          requiredOperations.includes("HISTORICAL_RETRIEVAL") &&
+          requiredOperations.includes("COLLEGE_PROGRAMME_COMPARISON") &&
+          effectiveInterpretedCollegeCodes.length >= 2 &&
+          executionContract.execution.publicContext.historical !== "CLEAR" &&
+          executionContract.execution.publicContext.comparison !== "CLEAR";
+        if (hasContractCompoundComparison) {
+          const options = temporaryConversation.m9Search?.comparisonContext?.options ?? [];
+          const comparison = buildCollegeBranchComparison({
+            question: rawQuestionForScope,
+            language,
+            priorContext: temporaryConversation.m9Search?.comparisonContext,
+            resolvedCollegeCodes: effectiveInterpretedCollegeCodes,
+            resolvedBranchCodes: s.requestedEntities.branchCodes,
+            comparisonContextScope: s.comparisonContextScope,
+            forceComparison: true,
+            includeInstitutionalSnapshots: false,
+          });
+          if (comparison.handled && !comparison.clarificationRequired) {
+            const programmeCodes = [...new Set(
+              s.requestedEntities.branchCodes.length > 0
+                ? s.requestedEntities.branchCodes
+                : (comparison.updatedContext?.options ?? options)
+                    .map((option) => option.branchCode)
+                    .filter((code): code is string => Boolean(code))
+            )];
+            const historicalQuery: GovernedHistoricalQuery = {
+              collegeCodes: effectiveInterpretedCollegeCodes,
+              programmeCodes,
+              years: [...executionContract.discoveryScopeAndFilters.years],
+              unsupportedYears: [...executionContract.discoveryScopeAndFilters.unsupportedYears],
+              rounds: executionContract.discoveryScopeAndFilters.rounds,
+              quota: executionContract.discoveryScopeAndFilters.quota,
+              communities: m9Handoff?.community ? [m9Handoff.community] : [],
+              communityExplicit: Boolean(m9Handoff?.community),
+              language,
+            };
+            const historical = retrieveGovernedHistoricalRecords(historicalQuery, HISTORICAL_OBSERVATIONS);
+            const pieces = [
+              comparison.reply,
+              formatGovernedHistoricalReply(historical, historicalQuery),
+            ];
+            if (requiredOperations.includes("AFFORDABILITY_GUIDANCE")) {
+              pieces.push(buildComparativeAffordabilityReply(
+                comparison.updatedContext?.options ?? options,
+                language,
+              ));
+            }
+            interpResolvedDirectReply = pieces.filter(Boolean).join("\n\n");
+            interpPresentation = comparison.presentation;
+            interpResolvedAsComparison = true;
+            interpResolvedAsHistorical = true;
+            interpUpdatedComparisonContext = comparison.updatedContext ?? undefined;
+            interpUpdatedHistoricalContext = {
+              collegeCodes: effectiveInterpretedCollegeCodes,
+              ...(programmeCodes.length === 1 ? { branch: programmeCodes[0] } : {}),
+              quota: historicalQuery.quota,
+              years: historicalQuery.years,
+              rounds: historicalQuery.rounds,
+            };
+            interpSelectedTools.push(
+              "execution_contract",
+              "governed_historical_retrieval",
+              "college_branch_comparison",
+              ...(requiredOperations.includes("AFFORDABILITY_GUIDANCE") ? ["comparative_affordability"] : []),
+            );
+            interpStatusOverride = "DETERMINISTIC";
+            activeAnswerPolicy = "GOVERNED_DETERMINISTIC";
+            interpExplanationSourceOverride = "DETERMINISTIC";
+            interpEvidenceCategoriesOverride = ["VERIFIED", "GENERAL_GUIDANCE", "UNKNOWN"];
+            interpTelemetry = { ...interpTelemetry, contribution: "DROVE_GOVERNED_HISTORICAL_RETRIEVAL" };
+            contractOperationsExecuted = true;
+          }
+        }
         const hasActiveBranchComparisonFollowUp =
           s.requestedEntities.branchCodes.length === 0 &&
           s.topicTransition !== "RESET_NEW_TOPIC" &&
@@ -3578,7 +3656,9 @@ async function explainWithMentorCore(
                 learnerStage: "zero_knowledge",
               })
             : null;
-        if (interpResolvedAsClarification) {
+        if (contractOperationsExecuted) {
+          // The contract already executed every required operation for this turn.
+        } else if (interpResolvedAsClarification) {
           // A scope ambiguity from the validated interpretation takes precedence
           // over historical retrieval for this turn.
         } else if (bioNoMathOrientation) {

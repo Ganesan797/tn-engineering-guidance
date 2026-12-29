@@ -39,7 +39,20 @@ export type PreferredRecoveryMode =
   | "PRACTICAL_OR_BRANCH"
   | "NEUTRAL_TRANSPORT_FALLBACK";
 
+export type ContractOperation =
+  | "HISTORICAL_RETRIEVAL"
+  | "COLLEGE_PROGRAMME_COMPARISON"
+  | "AFFORDABILITY_GUIDANCE";
+
 export interface NormalizedExecutionContract {
+  /** The ordered, validated work to perform for this turn. */
+  readonly execution: {
+    readonly requiredOperations: readonly ContractOperation[];
+    readonly publicContext: {
+      readonly historical: "SET" | "REPLACE" | "KEEP" | "CLEAR";
+      readonly comparison: "SET" | "REPLACE" | "KEEP" | "CLEAR";
+    };
+  };
   readonly task: {
     readonly primaryTask: string;
     readonly secondaryTasks: readonly string[];
@@ -298,6 +311,23 @@ export function buildNormalizedExecutionContract(
         );
 
   const asksHostelOrMess = /\b(?:hostel|mess)\b|விடுதி|உணவு/i.test(params.rawQuestion);
+  const requestedIntents = new Set([s.primaryIntent, ...s.secondaryIntents]);
+  const hasHistoricalIntent =
+    requestedIntents.has("HISTORICAL_ADMISSION_QUERY") ||
+    s.requiredEvidenceTypes.includes("GOVERNED_HISTORICAL_DATA");
+  const hasAffordabilityIntent =
+    requestedIntents.has("SCHOLARSHIP_OR_AFFORDABILITY") ||
+    /\b(?:fee|fees|tuition|hostel|mess|cost|affordability|scholarship|concession|budget)\b|கட்டணம்|விடுதி|செலவு|உதவித்தொகை/i.test(params.rawQuestion);
+  const hasComparisonIntent =
+    requestedIntents.has("COLLEGE_OR_BRANCH_COMPARISON") ||
+    Boolean(params.comparisonRequested) ||
+    (hasAffordabilityIntent && comparisonColleges.length >= 2);
+  const requiredOperations: ContractOperation[] = [];
+  if (hasHistoricalIntent) requiredOperations.push("HISTORICAL_RETRIEVAL");
+  if (hasComparisonIntent) requiredOperations.push("COLLEGE_PROGRAMME_COMPARISON");
+  if (hasAffordabilityIntent && (hasComparisonIntent || requestedIntents.has("PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION"))) {
+    requiredOperations.push("AFFORDABILITY_GUIDANCE");
+  }
   const mustIncludeTrackBComparison = Boolean(
     activeTrack === "tn_awareness" &&
       trackBPathwayIds.length >= 2 &&
@@ -319,6 +349,21 @@ export function buildNormalizedExecutionContract(
           : "PRACTICAL_OR_BRANCH";
 
   return {
+    execution: {
+      requiredOperations,
+      publicContext: {
+        historical: isReset
+          ? "CLEAR"
+          : hasHistoricalIntent
+            ? params.priorHistoricalContext ? "REPLACE" : "SET"
+            : "KEEP",
+        comparison: isReset
+          ? "CLEAR"
+          : hasComparisonIntent
+            ? (comparisonColleges.length > 0 ? "REPLACE" : "SET")
+            : "KEEP",
+      },
+    },
     task: {
       primaryTask: s.primaryIntent,
       secondaryTasks: s.secondaryIntents,
