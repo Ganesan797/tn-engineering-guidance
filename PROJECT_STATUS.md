@@ -1,5 +1,15 @@
 # TN Engineering Guidance — Project Status
 
+## Active candidate — SE-01 TNEA Student Experience Readiness
+
+**Baseline:** `89c909a4e687d4ebb540b1cfba89efad2bea95fd` on `fix/student-experience-consolidation`. This is a local candidate; `main`, the deployed Render pilot, publication status and access settings are unchanged.
+
+**Engineering changes:** Shared comparative-affordability follow-ups now preserve the active governed college comparison and answer compound requested scholarship obligations in the same response. Length-pressure completeness retains the complete opening explanation when space allows while preserving content for each explicitly requested option. Eligibility context is verified across unrelated follow-up, explicit correction and reset; existing mechanisms passed without additional runtime changes.
+
+**Metric evidence:** SE1–SE9 per-metric historical baseline scores are `UNMEASURED`: the private PQ-05 report and live capture are not present in this workspace. The available owner summary reports Q01–Q16 `14/16` full (Q06/Q08 partial), mixed 20-turn `18/20`, and a separate fresh mixed 12-turn pack `8/12` full plus `4/12` partial. These aggregates do not permit metric attribution. Focused synthetic contract checks do not establish student-comprehension or live quality improvement. See the [SE-01 V2 plan and execution record](docs/planning/tn_guidance_tnea_student_experience_milestone_plan_v2.md).
+
+**Acceptance:** Engineering checks are complete: targeted SE-01 tests `3/3`; normal-clone per-file canonical inventory `74/74 files`, `705/705 tests`; typecheck, docs (`278` local links, `0` credential patterns), and diff checks pass. The monolithic npm runner did not close after intermittent server startup timeouts, although affected server tests passed when rerun individually. The existing real-Chrome responsive audit passed; the separate SF-01 offer-flow Chrome harness was blocked by a local Chrome Crashpad startup error. Independent TNEA acceptance and student validation remain pending. No broader Track B acceptance is claimed. No paid provider calls were made; no merge, push, deployment, publication, or access change is authorized.
+
 ## Product Quality Consolidation (PQ-01–PQ-03)
 
 The permanent offline benchmark is part of the canonical Mentor suite in [student-experience-consolidation.test.ts](tests/mentor/student-experience-consolidation.test.ts). It reuses the existing multilingual, continuity, governed evidence and privacy cases. Added checks cover length pressure, counselling with named scholarship questions, and consistency between pathway explanations, cards and actions. Release C budget verification also checks that the displayed answer includes requested scholarship application guidance.

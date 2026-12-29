@@ -1985,6 +1985,102 @@ test("PQ offline benchmark — length pressure reserves space for all branches w
   assert.doesNotMatch(reply, /…|\.\.\./u);
 });
 
+test("SE-01 W3 regression — length recovery retains a complete comparison lead and every requested branch", () => {
+  const lead = "The practical comparison is about different engineering work, not a ranking.";
+  const longReply = `${lead} Civil Engineering studies structures and transport systems. Electrical Engineering studies circuits and power systems. Chemical Engineering studies process design. ${"Optional background detail. ".repeat(60)}`;
+  const reply = enforceAnswerCompleteness({
+    language: "en",
+    requestedBranchCodes: ["CE", "EE", "CH"],
+    reply: longReply,
+    maxLength: 900,
+  });
+  assert.ok(reply.length <= 900);
+  assert.match(reply, /Civil Engineering/i);
+  assert.match(reply, /EEE|Electrical Engineering/i);
+  assert.match(reply, /Chemical\s*\(CH\)/i);
+  assert.match(reply, /The practical comparison is about different engineering work, not a ranking\./);
+  assert.doesNotMatch(reply, /Optional background detail\.\s*Optional background detail/);
+  assert.doesNotMatch(reply, /(?:…|\.\.\.)\s*$/u);
+});
+
+test("SE-01 W2 regression — eligibility state changes only when the student explicitly reports a correction", async () => {
+  const store = new MentorSessionStore();
+  const sessionId = "se-eligibility-integrity";
+  const initial = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "I studied Biology in Class 12 without Maths. What does that mean for TNEA eligibility?" },
+    { env, sessionStore: store, adaptiveInterpreter: makeInterpreter([makePlan({ activeTrack: "tn_awareness", learnerStage: "deciding" })]) }
+  );
+  assert.equal(initial.conversationState?.m9Search?.subjectEligibilityContext, "BIO_NO_MATH");
+  const followUp = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "ta", question: "ECE-ல் கணிதம் எவ்வளவு பயன்படும்?" },
+    { env, sessionStore: store, adaptiveInterpreter: makeInterpreter([makePlan({ activeTrack: "tn_awareness", learnerStage: "exploring" })]) }
+  );
+  assert.equal(followUp.conversationState?.m9Search?.subjectEligibilityContext, "BIO_NO_MATH");
+  assert.doesNotMatch(followUp.reply, /tneaonline\.org/i);
+  const corrected = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "Correction: I did study Maths with Biology in Class 12; I meant Bio-Maths." },
+    { env, sessionStore: store, adaptiveInterpreter: makeInterpreter([makePlan({ activeTrack: "tnea", learnerStage: "deciding" })]) }
+  );
+  assert.equal(corrected.conversationState?.m9Search?.subjectEligibilityContext, "MATHS_SCIENCE");
+  const reset = await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "New topic: what do students study in ECE?", resetTopic: true },
+    { env, sessionStore: store, adaptiveInterpreter: makeInterpreter([makePlan({
+      activeTrack: "tnea",
+      learnerStage: "exploring",
+      topicTransition: "RESET_NEW_TOPIC",
+      requestedEntities: { collegeCodes: [], ambiguousCollegeAliases: [], branchCodes: ["EC"] },
+    })]) }
+  );
+  assert.equal(reset.conversationState?.m9Search?.subjectEligibilityContext, undefined);
+});
+
+test("SE-01 W1/W3 regression — comparative affordability fulfills both named scholarship obligations", async () => {
+  const store = new MentorSessionStore();
+  const sessionId = "se-compound-budget-obligations";
+  let generationCalls = 0;
+  await explainWithMentorAsync(
+    { m9Mode: true, sessionId, language: "en", question: "Compare GCT Coimbatore (2005) and CIT Coimbatore (2007)." },
+    { env, sessionStore: store, adaptiveInterpreter: makeInterpreter([makePlan({
+      primaryIntent: "COLLEGE_OR_BRANCH_COMPARISON",
+      requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: [] },
+      recommendedResponseMode: "GROUNDED_EXPLANATION",
+    })]) }
+  );
+  const response = await explainWithMentorAsync(
+    {
+      m9Mode: true,
+      sessionId,
+      language: "en",
+      question: "For both colleges, compare 4-year costs and hostel expenses, and explain how to check First Graduate and Post-Matric scholarship eligibility.",
+    },
+    {
+      env,
+      sessionStore: store,
+      adaptiveInterpreter: makeInterpreter([makePlan({
+        primaryIntent: "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION",
+        secondaryIntents: ["COLLEGE_OR_BRANCH_COMPARISON", "SCHOLARSHIP_OR_AFFORDABILITY"],
+        requestedEntities: { collegeCodes: ["2005", "2007"], ambiguousCollegeAliases: [], branchCodes: [] },
+        recommendedResponseMode: "GROUNDED_EXPLANATION",
+      })]),
+      explanationProvider: { name: "mock", async explain() { generationCalls += 1; return { reply: "Check each current fee schedule and ask the college about available support." }; } },
+    }
+  );
+  assert.match(response.reply, /2005/);
+  assert.match(response.reply, /2007/);
+  assert.match(response.reply, /First Graduate/i);
+  assert.match(response.reply, /Post[- ]?Matric/i);
+  assert.match(response.reply, /does not contain.*fee|cannot give an exact|not available|check.*official/i);
+  assert.equal(generationCalls, 0, "An adequately governed college comparison should use the deterministic affordability path");
+  assert.equal(response.answerPolicy, "GOVERNED_DETERMINISTIC");
+  assert.equal(response.explanationSource, "DETERMINISTIC");
+  assert.equal(response.presentation?.kind, "comparison_factors");
+  if (response.presentation?.kind === "comparison_factors") {
+    assert.match(response.presentation.narrative ?? response.presentation.summary, /First Graduate/i);
+    assert.match(response.presentation.narrative ?? response.presentation.summary, /Post[- ]?Matric/i);
+  }
+  assert.doesNotMatch(response.reply, /(?:2005|2007)\s+(?:fees?|cost)\s+(?:are|is)\s+(?:lower|higher)|guaranteed admission/i);
+});
+
 test("PQ final offline trace replay — captured question journeys and reconstructed provider outputs", async (t) => {
   const history = "HISTORICAL_ADMISSION_QUERY";
   const compare = "COLLEGE_OR_BRANCH_COMPARISON";

@@ -678,6 +678,17 @@ function buildAffordabilityPresentation(base: MentorStructuredPresentation | und
   };
 }
 
+/** A comparative affordability request names the comparison scope, then asks about cost. */
+function isComparativeAffordabilityRequest(
+  question: string,
+  activeComparisonContext: MentorComparisonContext | undefined,
+): boolean {
+  if ((activeComparisonContext?.options.length ?? 0) < 2) return false;
+  const comparativeCost =
+    /\b(?:which\s+(?:one|is)\s+(?:more\s+)?(?:affordable|cheaper)|which\s+is\s+cheaper|more\s+affordable|fee\s+difference|compare\s+(?:the\s+)?(?:fees|costs)|(?:cost|expense|tuition|hostel|fee)s?\s+(?:difference|between|for\s+(?:them|these|each))|(?:them|these)\s+(?:cost|expense|fee)|(?:compare|comparison|versus|vs\.?).{0,72}(?:fees?|costs?|expenses?|tuition|hostel|mess|budget|affordability)|(?:fees?|costs?|expenses?|tuition|hostel|mess|budget|affordability).{0,72}(?:both|each|these|those)\s+(?:colleges?|options?))\b|எது\s*(?:குறைந்த\s*செலவு|மலிவு)|(?:செலவு|கட்டண|விடுதி).{0,24}(?:வேறுபாடு|குறை|மலிவு|எது|எவ்வளவு)|(?:selavu|kattana|hostel|expense|fee|cost).{0,36}(?:difference|edhu|yaaruku|kammi|kurai|evlo|compare|cheaper|affordable)/i;
+  return comparativeCost.test(question);
+}
+
 function buildM9EffectivePayload(
   request: MentorRequest,
   separated: SeparatedMentorContext
@@ -1029,9 +1040,9 @@ function handleNonExplanationOrLimit(
   const hasHistoricalDimensionFollowUp = Boolean(
     request.m9Mode && isHistoricalContextModification(rawQuestionForScope, activeHistorical)
   );
-  const isComparativeAffordabilityFollowUp =
-    Boolean(request.m9Mode && activeComparisonContext?.options && activeComparisonContext.options.length >= 2) &&
-    /(?:which\s+(?:one|is)\s+(?:more\s+)?(?:affordable|cheaper)|which\s+is\s+cheaper|more\s+affordable|fee\s+difference|compare\s+(?:the\s+)?(?:fees|costs)|(?:cost|expense|tuition|hostel|fee)s?\s+(?:difference|between|for\s+(?:them|these|each))|(?:them|these)\s+(?:cost|expense|fee)|எது\s*(?:குறைந்த\s*செலவு|மலிவு)|(?:செலவு|கட்டண|விடுதி).{0,24}(?:வேறுபாடு|குறை|மலிவு|எது|எவ்வளவு)|(?:selavu|kattana|hostel|expense|fee|cost).{0,36}(?:difference|edhu|yaaruku|kammi|kurai|evlo|compare|cheaper|affordable))/i.test(rawQuestionForScope);
+  const isComparativeAffordabilityFollowUp = Boolean(
+    request.m9Mode && isComparativeAffordabilityRequest(rawQuestionForScope, activeComparisonContext)
+  );
   const hasContextualHistoricalBranchFollowUp =
     Boolean(
       request.m9Mode &&
@@ -1933,9 +1944,9 @@ async function explainWithMentorCore(
     (requiresAdaptiveComparisonScope(rawQuestionForScope, activeComparisonContext) ||
       detectM9Stage3Handoff(rawQuestionForScope).isCutoffOrCommunityQuery)
   );
-  const isComparativeAffordabilityFollowUp =
-    Boolean(request.m9Mode && activeComparisonContext?.options && activeComparisonContext.options.length >= 2) &&
-    /(?:which\s+(?:one|is)\s+(?:more\s+)?(?:affordable|cheaper)|which\s+is\s+cheaper|more\s+affordable|fee\s+difference|compare\s+(?:the\s+)?(?:fees|costs)|(?:cost|expense|tuition|hostel|fee)s?\s+(?:difference|between|for\s+(?:them|these|each))|(?:them|these)\s+(?:cost|expense|fee)|எது\s*(?:குறைந்த\s*செலவு|மலிவு)|(?:செலவு|கட்டண|விடுதி).{0,24}(?:வேறுபாடு|குறை|மலிவு|எது|எவ்வளவு)|(?:selavu|kattana|hostel|expense|fee|cost).{0,36}(?:difference|edhu|yaaruku|kammi|kurai|evlo|compare|cheaper|affordable))/i.test(rawQuestionForScope);
+  const isComparativeAffordabilityFollowUp = Boolean(
+    request.m9Mode && isComparativeAffordabilityRequest(rawQuestionForScope, activeComparisonContext)
+  );
   const isPersonalHostelPreferenceQuestion =
     request.m9Mode &&
     !hasSpecificUnresolvedCollegeReference(rawQuestionForScope, detectM9ExplicitCollegeCodes(rawQuestionForScope)) &&
@@ -3300,6 +3311,10 @@ async function explainWithMentorCore(
                 (s.publicFilters.years?.length ?? 0) > 0 ||
                 s.requestedEntities.branchCodes.length > 0 ||
                 /\b(?:7\.?5%|quota|round\s*[123]|202[4-6])\b/i.test(rawQuestionForScope))));
+        const contextualComparisonAffordability = isComparativeAffordabilityRequest(
+          rawQuestionForScope,
+          temporaryConversation.m9Search?.comparisonContext,
+        );
         const effectivePrimaryIntent = spuriousPrivacyReentry
           ? ((activeComparisonOptsCount >= 2 ||
              s.requestedEntities.branchCodes.length > 0 ||
@@ -3308,6 +3323,10 @@ async function explainWithMentorCore(
               : "COLLEGE_OR_BRANCH_COMPARISON" as const)
           : spuriousBlockedHistoricalSwitch
             ? "HISTORICAL_ADMISSION_QUERY" as const
+            : contextualComparisonAffordability &&
+                (s.primaryIntent === "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION" ||
+                  s.primaryIntent === "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION")
+              ? "COLLEGE_OR_BRANCH_COMPARISON" as const
             : s.primaryIntent;
         interpValidatedIntent = effectivePrimaryIntent;
         const sameTwoComparisonOptionsFollowUp =

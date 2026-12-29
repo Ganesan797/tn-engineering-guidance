@@ -1,5 +1,14 @@
 # Current execution plan
 
+## Active candidate — SE-01 TNEA Student Experience Readiness
+
+- **Baseline:** `89c909a4e687d4ebb540b1cfba89efad2bea95fd`; branch `fix/student-experience-consolidation`. Candidate is local only; main and the deployed pilot are not changed.
+- **Scope:** W0–W3 implementation/engineering verification for TNEA experience only. The V2 acceptance plan is [here](tn_guidance_tnea_student_experience_milestone_plan_v2.md). Track B stays available and regression-protected but is not certified by this gate.
+- **Confirmed corrections in this pass:** comparative affordability follow-ups remain bound to the active governed comparison and preserve requested scholarship obligations; length-pressure completeness keeps a complete explanatory lead when possible while reserving content for each explicit option. Eligibility correction/reset behavior is covered by an end-to-end session test and did not require another runtime change.
+- **Evidence limit:** owner summary has Q01–Q16 `14/16` full with Q06/Q08 partial, mixed Q01–Q20 `18/20`, and a separate fresh mixed pack `8/12` full plus `4/12` partial. The private per-turn report/capture is unavailable, so SE1–SE9 historic per-metric counts and any live quality delta are `UNMEASURED`. Synthetic offline tests are not substitutes for student evaluation.
+- **Verification:** focused SE-01 regressions `3/3 PASS`; strict TypeScript check PASS; docs check PASS (`5` living docs, `278` links, `0` credential patterns); `git diff --check` PASS. In a normal Git clone, all `74` exact `package.json` test entries passed when run serially per file: `705/705`, `0` failed, `0` skipped. The single-process `npm test -- --test-concurrency=1` runner timed out in existing HTTP server-start tests and did not produce its final summary; each affected test file passed in isolation. Existing real-Chrome responsive audit passed `3/3` at its covered viewports; the separate SF-01 offer-specific browser harness could not start Chrome because the local crash handler failed (`crash server failed to launch`) and timed out. No runtime browser/UI files changed. Privacy, M8/M9 and Track-B contracts are included in the passing canonical inventory. No live paid API calls, merge, push, deploy, or access changes were made.
+- **Next gate:** independent TNEA acceptance using a separately frozen holdout; no broader Track B acceptance claim.
+
 ## Active candidate gate — Conversation State Integrity & Final Acceptance (2026-12-27)
 
 - **Candidate & Branch:** `fix/student-experience-consolidation` runtime `94d32b0e04e5e59c4de5b3b212e6581bf568b37f` (extending `20a3d0f2` / `6087ac2`; `main` & `origin/main` unchanged at `1084d5dc`; unmerged, unpushed, undeployed).

@@ -1500,7 +1500,10 @@ export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput)
     return `${reply}${stdBlock}`;
   }
 
-  // Reserve a full line for each option before adding optional prose.
+  // Reserve meaningful, sentence-complete content for every explicit option
+  // first, then keep complete opening prose when the response budget permits.
+  // Previously the length-pressure path returned `allOptions` alone and
+  // discarded the student's comparison question's useful lead or explanation.
   const labels = branchTargets.map((code) => formatM9BranchLabel(code, language));
   const collegeLines = collegeTargets.map((dm) => "• " + dm.college_name + " (" + dm.college_code + "), " + dm.district);
   const shortNote = language === "ta" ? "பாடத்திட்டத்தைச் சரிபாருங்கள்." : "Check the published syllabus.";
@@ -1511,7 +1514,11 @@ export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput)
     ...branchTargets.map((code) => buildCompactBranchBullet(code, overviewByCode.get(code), language, perBranch)),
     ...collegeLines,
   ].join("\n");
-  if (allOptions.length <= maxLength) return allOptions;
+  if (allOptions.length <= maxLength) {
+    const leadBudget = Math.max(0, maxLength - allOptions.length - 2);
+    const completeLead = trimToBoundary(reply, leadBudget);
+    return completeLead ? `${completeLead}\n\n${allOptions}` : allOptions;
+  }
 
   // If even the identities cannot fit, explicitly ask for a smaller selection.
   const identities = [...labels, ...collegeTargets.map((dm) => dm.college_code)].join(", ");

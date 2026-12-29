@@ -1,6 +1,6 @@
 # Project technical handbook V1
 
-**Baseline:** Candidate branch `fix/ab-consolidation-generalization` at `bf4896a943f9f86f650a2d346edf4d44da19c925` (Release C runtime; unmerged; prior `origin/main` operational baseline `46be59ee99b800ae03e96b85db22c4ce8bfc3190` retained for comparison)
+**Inventory baseline:** Candidate branch `fix/ab-consolidation-generalization` at `bf4896a943f9f86f650a2d346edf4d44da19c925` (Release C source inventory; historical, not the current main or deployed SHA). Current source/deployment state is tracked separately in [Project Status](../../PROJECT_STATUS.md); the SE-01 candidate is local and does not change runtime service configuration.
 
 **Last reviewed:** 2026-12-27 (Release C living documentation reconciliation)
 

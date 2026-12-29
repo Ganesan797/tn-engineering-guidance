@@ -10,7 +10,7 @@
 | [Technical handbook](operations/technical_handbook.md) | Runtime, service configuration, quotas, monitoring or recovery procedures change. Mark account settings pending until checked. |
 | [Annual TNEA update runbook](operations/annual_update_runbook.md) | The controlled official-source, year transition, validation or release procedure changes. |
 
-Keep these five current for their respective subjects. Do not rewrite frozen contracts or remove historical decisions to make a summary shorter. The [current execution plan](planning/current_execution_plan.md) and [Project Status](../PROJECT_STATUS.md) record task sequencing, verified SHAs, Mission V2.1 boundaries, and owner gates (including candidate Release C & P02-T11 acceptance status on `fix/ab-consolidation-generalization`).
+Keep these five current for their respective subjects. Do not rewrite frozen contracts or remove historical decisions to make a summary shorter. The [current execution plan](planning/current_execution_plan.md) and [Project Status](../PROJECT_STATUS.md) record task sequencing, verified SHAs, Mission V2.1 boundaries, and owner gates. The active TNEA student-experience scope and metrics are in the [SE-01 milestone plan V2](planning/tn_guidance_tnea_student_experience_milestone_plan_v2.md); its execution record separates synthetic engineering checks from unavailable private/live student evidence.
 
 ## Authority and preserved evidence
 
