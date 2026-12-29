@@ -81,6 +81,8 @@ export interface MentorHistoricalContext {
   /** Compound governed institution-type filters (e.g., ["GOVERNMENT", "AIDED"]). */
   readonly institutionTypes?: readonly string[];
   readonly branch?: string;
+  /** Canonical governed programmes retained for multi-programme historical follow-ups. */
+  readonly branchCodes?: readonly string[];
   readonly quota?: "GENERAL_ACADEMIC" | "GOVT_SCHOOL_7_5";
   readonly years?: readonly number[];
   readonly rounds?: readonly string[] | "ALL";

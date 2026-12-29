@@ -8,7 +8,7 @@ import { getGovernedInstitutionalProfile, getSourceGapNotes } from "../m5/instit
 import { isClaimActiveForDisplay, isClaimExpired } from "../m5/institutional-validation.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import type { AllotmentRound, CommunityCategory, QuotaStream } from "../m5/types.ts";
-import type { ComparisonContextScope } from "./adaptive-orchestration.ts";
+import { MAX_REQUESTED_PROGRAMMES, type ComparisonContextScope } from "./adaptive-orchestration.ts";
 import {
   describeProgrammeVariant,
   extractExplicitVariantProgrammeCodes,
@@ -860,10 +860,9 @@ export function buildCollegeBranchComparison(input: {
       const off = repository.getAllGovernedOfferings().find((o) => o.programmeCode.toUpperCase() === code);
       return Boolean(off && turnBranchBaseFamilies.has(normalizeBaseProgrammeName(off.programmeName)));
     });
-  const allBranches = [...new Set([
-    ...turnExplicitBranches,
-    ...validatedResolvedBranches,
-  ])];
+  const allBranches = input.resolvedBranchCodes !== undefined
+    ? [...new Set(validatedResolvedBranches)].slice(0, MAX_REQUESTED_PROGRAMMES)
+    : [...new Set(turnExplicitBranches)].slice(0, MAX_REQUESTED_PROGRAMMES);
   const isExplicitSwapCue =
     /\b(?:instead\s+of|replace|swap|change|switch|badhila|maathi|mathi)\b|பதிலாக|மாற்றி|பதில்|மாற்று/i.test(q);
   const isFreshBranchOnlyCompare =

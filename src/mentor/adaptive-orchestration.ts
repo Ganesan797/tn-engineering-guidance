@@ -70,6 +70,8 @@ export const ADMISSION_ROUNDS = ["ROUND_1", "ROUND_2", "ROUND_3"] as const;
 export type AdmissionRound = (typeof ADMISSION_ROUNDS)[number];
 export const ADMISSION_QUOTAS = ["GENERAL_ACADEMIC", "GOVT_SCHOOL_7_5"] as const;
 export type AdmissionQuota = (typeof ADMISSION_QUOTAS)[number];
+/** Maximum distinct programme identities in one governed retrieval/comparison request. */
+export const MAX_REQUESTED_PROGRAMMES = 4;
 
 export interface PublicAdmissionFilters {
   readonly district?: string;
@@ -92,6 +94,8 @@ export interface StudentRequestInterpretation {
     readonly collegeCodes: readonly string[];
     readonly ambiguousCollegeAliases: readonly string[];
     readonly branchCodes: readonly string[];
+    /** Count of additional valid current-turn programmes omitted by the per-request bound. */
+    readonly branchLimitExceeded?: number;
   };
   readonly publicFilters: PublicAdmissionFilters;
   readonly contextReference: ContextReference;
@@ -117,6 +121,7 @@ export interface PriorPublicContext {
   readonly district?: string;
   readonly districts?: readonly string[];
   readonly branch?: string;
+  readonly branchCodes?: readonly string[];
   readonly institutionType?: string;
   readonly institutionTypes?: readonly string[];
   readonly quota?: string;
@@ -379,6 +384,7 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
     district?: string;
     districts?: string[];
     branch?: string;
+    branchCodes?: string[];
     institutionType?: string;
     institutionTypes?: string[];
     quota?: string;
@@ -426,6 +432,15 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
     if (districts.length > 0) safeContext.districts = districts;
   }
   if (typeof input.branch === "string" && /^[A-Z]{2,3}$/i.test(input.branch.trim()) && !SENSITIVE_PUBLIC_ENTITY_TOKENS.has(input.branch.trim().toUpperCase())) safeContext.branch = input.branch.trim().toUpperCase();
+  if (Array.isArray(input.branchCodes)) {
+    const branchCodes = [...new Set(
+      input.branchCodes
+        .filter((code): code is string => typeof code === "string")
+        .map((code) => code.trim().toUpperCase())
+        .filter((code) => GOVERNED_PROGRAMME_CODES.has(code) && !SENSITIVE_PUBLIC_ENTITY_TOKENS.has(code))
+    )];
+    if (branchCodes.length > 0) safeContext.branchCodes = branchCodes;
+  }
   if (typeof input.institutionType === "string" && VALID_INST_TYPES.has(input.institutionType.trim().toUpperCase())) safeContext.institutionType = input.institutionType.trim().toUpperCase();
   if (Array.isArray(input.institutionTypes)) {
     const instTypes = [...new Set(input.institutionTypes.filter((t): t is string => typeof t === "string").map((t) => t.trim().toUpperCase()).filter((t) => VALID_INST_TYPES.has(t)))];
@@ -726,7 +741,9 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     if (unique.length === 1) branchCodes.push(unique[0]!);
     else rejections.push(`${unique.length > 1 ? "AMBIGUOUS_PROGRAMME_IDENTITY" : "UNSUPPORTED_PROGRAMME_IDENTITY"}:${value}`);
   }
-  const canonicalBranchCodes = [...new Set(branchCodes)];
+  const allCanonicalBranchCodes = [...new Set(branchCodes)];
+  const branchLimitExceeded = Math.max(0, allCanonicalBranchCodes.length - MAX_REQUESTED_PROGRAMMES);
+  const canonicalBranchCodes = allCanonicalBranchCodes.slice(0, MAX_REQUESTED_PROGRAMMES);
 
   let institutionType: PublicAdmissionFilters["institutionType"];
   if (typeof pf.institutionType === "string" && pf.institutionType.trim()) {
@@ -848,7 +865,12 @@ export function validateAndSanitizeInterpretation(raw: unknown, question = ""): 
     learnerStage,
     primaryIntent,
     secondaryIntents,
-    requestedEntities: { collegeCodes: [...new Set(collegeCodes)], ambiguousCollegeAliases: normalizedAmbiguousAliases, branchCodes: canonicalBranchCodes },
+    requestedEntities: {
+      collegeCodes: [...new Set(collegeCodes)],
+      ambiguousCollegeAliases: normalizedAmbiguousAliases,
+      branchCodes: canonicalBranchCodes,
+      ...(branchLimitExceeded > 0 ? { branchLimitExceeded } : {}),
+    },
     publicFilters: {
       ...(district ? { district } : {}),
       ...(districtsList.length > 0 ? { districts: districtsList } : {}),

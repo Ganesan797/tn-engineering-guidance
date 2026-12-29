@@ -10,6 +10,7 @@ import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import type { SupportedLanguage } from "../m5/bilingual-copy.ts";
 import {
   scrubSensitiveInputsForLlm,
+  MAX_REQUESTED_PROGRAMMES,
   type ActiveGuidanceTrack,
   type LearnerStage,
   type StudentRequestInterpretation,
@@ -66,6 +67,7 @@ export interface NormalizedExecutionContract {
     readonly cachedDiscoveryColleges: readonly string[];
     readonly effectiveTargetColleges: readonly string[];
     readonly explicitBranchCodes: readonly string[];
+    readonly effectiveBranchCodes: readonly string[];
     readonly ambiguousCollegeAliases: readonly string[];
     readonly hasUnresolvedInstitution: boolean;
   };
@@ -96,6 +98,7 @@ export interface NormalizedExecutionContract {
     readonly requestedKnowledgeIds: readonly OfficialKnowledgeId[];
     readonly requestedAssistanceIds: readonly OfficialKnowledgeId[];
     readonly requestedBranchCodes: readonly string[];
+    readonly omittedRequestedProgrammeCount: number;
     readonly mustIncludeShortlistReview: boolean;
     readonly mustIncludeTrackBComparison: boolean;
     readonly mustIncludeTrackBPlanOrScholarship: boolean;
@@ -232,6 +235,36 @@ export function buildNormalizedExecutionContract(
       ? params.explicitTurnColleges
       : inheritedSelectedColleges;
 
+  const allExplicitBranchCodes = [...new Set([
+    ...s.requestedEntities.branchCodes,
+    ...(s.publicFilters.branchCodes ?? []),
+    ...extractM9TurnSignals(params.rawQuestion).programmeCodes,
+  ])];
+  const omittedRequestedProgrammeCount = Math.max(
+    s.requestedEntities.branchLimitExceeded ?? 0,
+    allExplicitBranchCodes.length - MAX_REQUESTED_PROGRAMMES,
+  );
+  const explicitBranchCodes = allExplicitBranchCodes.slice(0, MAX_REQUESTED_PROGRAMMES);
+  const priorBranchCodes = isReset
+    ? []
+    : [...new Set([
+        ...(params.priorHistoricalContext?.branchCodes ?? []),
+        ...(params.priorHistoricalContext?.branch ? [params.priorHistoricalContext.branch] : []),
+      ])];
+  const priorComparisonBranchCodes = isReset
+    ? []
+    : [...new Set((params.priorComparisonOptions ?? [])
+        .map((option) => option.branchCode)
+        .filter((code): code is string => Boolean(code && /^[A-Z0-9]{2,4}$/.test(code))))];
+  const effectiveBranchCodes = explicitBranchCodes.length > 0
+    ? explicitBranchCodes
+    : (s.primaryIntent === "HISTORICAL_ADMISSION_QUERY" ||
+        s.primaryIntent === "MISSING_HISTORICAL_RECORD_EXPLANATION" ||
+        s.primaryIntent === "COLLEGE_OR_BRANCH_COMPARISON" ||
+        (s.contextReference === "FOLLOW_UP_MODIFICATION" && priorComparisonBranchCodes.length > 0))
+      ? [...new Set([...priorBranchCodes, ...priorComparisonBranchCodes])].slice(0, MAX_REQUESTED_PROGRAMMES)
+      : [];
+
   const activeTrack: ActiveGuidanceTrack =
     params.lockedToNonEngineeringTrack || params.interpTrackBCrossStream || s.activeTrack === "tn_awareness"
       ? "tn_awareness"
@@ -276,10 +309,7 @@ export function buildNormalizedExecutionContract(
       params.rawQuestion
     );
 
-  const branchFilter =
-    s.requestedEntities.branchCodes[0] ??
-    s.publicFilters.branchCodes?.[0] ??
-    (isReset ? undefined : params.priorHistoricalContext?.branch);
+  const branchFilter = effectiveBranchCodes[0];
 
   const quota: "GENERAL_ACADEMIC" | "GOVT_SCHOOL_7_5" =
     s.publicFilters.quota ??
@@ -321,7 +351,13 @@ export function buildNormalizedExecutionContract(
   const hasComparisonIntent =
     requestedIntents.has("COLLEGE_OR_BRANCH_COMPARISON") ||
     Boolean(params.comparisonRequested) ||
-    (hasAffordabilityIntent && comparisonColleges.length >= 2);
+    (hasAffordabilityIntent && comparisonColleges.length >= 2) ||
+    (!isReset && comparisonColleges.length >= 2 &&
+      s.contextReference === "FOLLOW_UP_MODIFICATION" &&
+      (Boolean(s.publicFilters.quota) ||
+        (s.publicFilters.years?.length ?? 0) > 0 ||
+        (s.publicFilters.rounds !== undefined) ||
+        (s.publicFilters.branchCodes?.length ?? 0) > 0));
   const requiredOperations: ContractOperation[] = [];
   if (hasHistoricalIntent) requiredOperations.push("HISTORICAL_RETRIEVAL");
   if (hasComparisonIntent) requiredOperations.push("COLLEGE_PROGRAMME_COMPARISON");
@@ -377,6 +413,7 @@ export function buildNormalizedExecutionContract(
       cachedDiscoveryColleges,
       effectiveTargetColleges,
       explicitBranchCodes: s.requestedEntities.branchCodes,
+      effectiveBranchCodes,
       ambiguousCollegeAliases: s.requestedEntities.ambiguousCollegeAliases,
       hasUnresolvedInstitution: params.hasUnresolvedInstitution,
     },
@@ -408,7 +445,8 @@ export function buildNormalizedExecutionContract(
       requestedAssistanceIds: params.knowledgeUnitIds.filter((id) =>
         id === "K07" || id === "K08" || id === "K09" || id === "K10"
       ),
-      requestedBranchCodes: s.requestedEntities.branchCodes,
+      requestedBranchCodes: effectiveBranchCodes,
+      omittedRequestedProgrammeCount,
       mustIncludeShortlistReview,
       mustIncludeTrackBComparison,
       mustIncludeTrackBPlanOrScholarship,
@@ -448,6 +486,13 @@ export function enforceResponseConformanceBoundary(params: {
 
   if (!contract) {
     return { safeReply, safePresentation, safeActions, safeEscalation };
+  }
+
+  if (contract.obligations.omittedRequestedProgrammeCount > 0) {
+    const omitted = contract.obligations.omittedRequestedProgrammeCount;
+    safeReply = `${safeReply.trim()}\n\n${ta
+      ? `ஒரு தேடலில் அதிகபட்சம் ${MAX_REQUESTED_PROGRAMMES} பிரிவுகளை மட்டுமே சரிபார்க்க முடியும்; மேலும் ${omitted} கேட்ட ${omitted === 1 ? "பிரிவு" : "பிரிவுகள்"} இந்த முடிவில் சேர்க்கப்படவில்லை. மீதமுள்ளவற்றைத் தனி தேடலாகக் கேளுங்கள்.`
+      : `One lookup can verify up to ${MAX_REQUESTED_PROGRAMMES} programmes; ${omitted} additional requested ${omitted === 1 ? "programme was" : "programmes were"} not included. Ask for the remaining programme(s) in a separate lookup.`}`;
   }
 
   // 1. Structured Historical Filter Fidelity: never let non-conforming college types appear when filtered
@@ -663,6 +708,7 @@ function pickPublicHistoricalContext(
     ...(ctx.institutionType ? { institutionType: ctx.institutionType } : {}),
     ...(ctx.institutionTypes?.length ? { institutionTypes: [...ctx.institutionTypes] } : {}),
     ...(ctx.branch ? { branch: ctx.branch } : {}),
+    ...(ctx.branchCodes?.length ? { branchCodes: [...ctx.branchCodes] } : {}),
     ...(ctx.quota ? { quota: ctx.quota } : {}),
     ...(ctx.years?.length ? { years: [...ctx.years] } : {}),
     ...(ctx.rounds ? { rounds: ctx.rounds === "ALL" ? "ALL" : [...ctx.rounds] } : {}),

@@ -1232,6 +1232,9 @@ export function buildM9CutoffHandoffReply(
   const trimmedQ = question.trim();
   if (trimmedQ && !signal.isRawSubjectMarksQuery) {
     const yearParse = extractRequestedYears(trimmedQ);
+    // Reuse the shared governed programme recognizer so deterministic retrieval
+    // retains every programme explicitly requested in this turn.
+    const requestedProgrammeCodes = [...new Set(extractM9TurnSignals(trimmedQ).programmeCodes)];
     const hasExplicitFutureOnly = yearParse.unsupportedYears.length > 0 && yearParse.years.length === 0;
     const namedColleges = [...new Set([...signal.explicitCollegeCodes, ...detectM9ExplicitCollegeCodes(trimmedQ)])];
     const hasHeldCollege = namedColleges.some((c) => HISTORICAL_OBSERVATIONS.isCollegeHeld(c));
@@ -1249,14 +1252,16 @@ export function buildM9CutoffHandoffReply(
               matchesCollegeDistrictFilter(meta, d) &&
               (!signal.type || matchesCollegeTypeFilter({ code, type: meta.type }, meta.type, signal.type, d))
           ) &&
-          OFFERINGS_BY_COLLEGE.get(code)?.has(signal.branch!)
+          (requestedProgrammeCodes.length > 0
+            ? requestedProgrammeCodes.some((programme) => OFFERINGS_BY_COLLEGE.get(code)?.has(programme))
+            : OFFERINGS_BY_COLLEGE.get(code)?.has(signal.branch!))
         )
         .map(([code]) => code)
         .sort((a, b) => Number(a) - Number(b));
       const rounds = extractRequestedRounds(trimmedQ, signal.quota ?? "GENERAL_ACADEMIC");
       const query = {
         collegeCodes: districtCollegeCodes,
-        programmeCodes: [signal.branch!],
+        programmeCodes: requestedProgrammeCodes.length > 0 ? requestedProgrammeCodes : [signal.branch!],
         years: yearParse.years,
         unsupportedYears: yearParse.unsupportedYears,
         rounds,
@@ -1269,7 +1274,8 @@ export function buildM9CutoffHandoffReply(
         ...(districtCollegeCodes.length ? { collegeCodes: districtCollegeCodes } : {}),
         ...(districts.length === 1 ? { district } : { districts }),
         ...(signal.type ? { institutionType: signal.type } : {}),
-        branch: signal.branch!,
+        ...(signal.branch ? { branch: signal.branch } : {}),
+        branchCodes: query.programmeCodes,
         quota: query.quota,
         years: yearParse.years,
         rounds: rounds === "ALL" ? "ALL" : [...rounds],
@@ -1309,7 +1315,7 @@ export function buildM9CutoffHandoffReply(
       const quota: QuotaStream = signal.quota ?? "GENERAL_ACADEMIC";
       const rounds = extractRequestedRounds(trimmedQ, quota);
       const communities = signal.community ? [signal.community] : [];
-      const progCodes = new Set<string>();
+      const progCodes = new Set<string>(requestedProgrammeCodes);
       let ambiguousVariantNote = false;
       for (const cCode of namedColleges) {
         const res = extractExplicitVariantProgrammeCodes(trimmedQ, cCode, signal.branch);
@@ -1354,6 +1360,7 @@ export function buildM9CutoffHandoffReply(
         ...(signal.districts[0] ? { district: signal.districts[0] } : {}),
         ...(signal.type ? { institutionType: signal.type } : {}),
         ...(progCodes.size === 1 ? { branch: [...progCodes][0] } : {}),
+        branchCodes: [...progCodes],
         quota,
         years: yearParse.years,
         rounds: rounds === "ALL" ? "ALL" : [...rounds],
