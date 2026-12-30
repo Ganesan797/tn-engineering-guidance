@@ -88,6 +88,12 @@ export interface GovernedHistoricalRetrievalResult {
   readonly records: readonly GovernedHistoricalRecord[];
   readonly heldNotices: readonly HeldRecordNotice[];
   readonly missingCombinations: readonly string[];
+  /** Requested college/programme pairs absent from governed offering records; distinct from missing history. */
+  readonly unverifiedCombinations?: readonly {
+    readonly collegeCode: string;
+    readonly programmeCode: string;
+    readonly availableProgrammeCodes: readonly string[];
+  }[];
   readonly unsupportedYears: readonly number[];
   readonly clarificationRequired?: string;
   readonly exactGroundedNumbers: readonly number[];
@@ -388,7 +394,13 @@ export function retrieveGovernedHistoricalRecords(
   const heldNotices: HeldRecordNotice[] = [];
   const records: GovernedHistoricalRecord[] = [];
   const missingCombinations: string[] = [];
+  const unverifiedCombinations: {
+    collegeCode: string;
+    programmeCode: string;
+    availableProgrammeCodes: readonly string[];
+  }[] = [];
   const groundedNumbers = new Set<number>();
+  const governedOfferings = repository.getAllGovernedOfferings();
 
   // 1. Unsupported future-year fail-closed check when NO valid historical years were requested
   if (query.unsupportedYears.length > 0 && query.years.length === 0) {
@@ -425,7 +437,14 @@ export function retrieveGovernedHistoricalRecords(
     for (const programmeCode of query.programmeCodes) {
       const offering: GovernedOffering | undefined = repository.getGovernedOffering(collegeCode, programmeCode);
       if (!offering) {
-        missingCombinations.push(`${collegeCode}~${programmeCode} (not listed in governed offerings)`);
+        unverifiedCombinations.push({
+          collegeCode,
+          programmeCode,
+          availableProgrammeCodes: governedOfferings
+            .filter((candidate) => candidate.collegeCode === collegeCode)
+            .map((candidate) => candidate.programmeCode)
+            .sort(),
+        });
         continue;
       }
 
@@ -495,6 +514,7 @@ export function retrieveGovernedHistoricalRecords(
       records: [],
       heldNotices,
       missingCombinations,
+      unverifiedCombinations,
       unsupportedYears: [...query.unsupportedYears],
       exactGroundedNumbers: [],
     };
@@ -506,6 +526,7 @@ export function retrieveGovernedHistoricalRecords(
       records: [],
       heldNotices,
       missingCombinations,
+      unverifiedCombinations,
       unsupportedYears: [...query.unsupportedYears],
       exactGroundedNumbers: [],
     };
@@ -516,6 +537,7 @@ export function retrieveGovernedHistoricalRecords(
     records,
     heldNotices,
     missingCombinations,
+    unverifiedCombinations,
     unsupportedYears: [...query.unsupportedYears],
     exactGroundedNumbers: [...groundedNumbers],
   };
@@ -621,6 +643,26 @@ export function formatMissingCombinationsForStudents(
   return out;
 }
 
+function formatUnverifiedOfferingsForStudents(
+  combinations: NonNullable<GovernedHistoricalRetrievalResult["unverifiedCombinations"]>,
+  language: SupportedLanguage,
+): string[] {
+  const ta = language === "ta";
+  return combinations.map(({ collegeCode, programmeCode, availableProgrammeCodes }) => {
+    const college = formatCollegeShortDisplay(collegeCode);
+    const offered = availableProgrammeCodes.slice(0, 10);
+    const more = availableProgrammeCodes.length > offered.length
+      ? (ta ? ` (+${availableProgrammeCodes.length - offered.length} மேலும்)` : ` (+${availableProgrammeCodes.length - offered.length} more)`)
+      : "";
+    const listed = offered.length > 0
+      ? (ta ? ` பதிவுகளில் உள்ள குறியீடுகள்: ${offered.join(", ")}${more}.` : ` Codes listed for this college: ${offered.join(", ")}${more}.`)
+      : (ta ? " இந்தக் கல்லூரிக்கான படிப்புக் குறியீடுகள் இங்கு இல்லை." : " No programme codes for this college are listed in the current governed records.");
+    return ta
+      ? `${college} — ${programmeCode} இணைப்பை தற்போதைய ஆளுகைப் படிப்புப் பதிவுகளில் சரிபார்க்க முடியவில்லை; இது அந்தப் படிப்பு இல்லை என்று உறுதிப்படுத்துவதல்ல. எந்த ஆளுகைப் படிப்பைக் குறிக்கிறீர்கள்?${listed}`
+      : `${college} — ${programmeCode} is not verified as an offering in the current governed programme records; this does not establish that the programme is unavailable. Which governed programme did you mean?${listed}`;
+  });
+}
+
 export function buildGovernedHistoricalPresentation(
   result: GovernedHistoricalRetrievalResult,
   query: GovernedHistoricalQuery
@@ -683,7 +725,10 @@ export function buildGovernedHistoricalPresentation(
     totalColleges: colleges.size,
     totalProgrammes: programmes.size,
     caveat: ta ? "பெறப்பட்ட குறைந்தபட்ச மதிப்பெண்; அதிகாரப்பூர்வ closing cutoff அல்லது சேர்க்கை உத்தரவாதம் அல்ல." : "Derived provisional allotment minimum mark; not an official closing cutoff or admission guarantee.",
-    unknowns: formatMissingCombinationsForStudents(result.missingCombinations, query.language),
+    unknowns: [
+      ...formatUnverifiedOfferingsForStudents(result.unverifiedCombinations ?? [], query.language),
+      ...formatMissingCombinationsForStudents(result.missingCombinations, query.language),
+    ],
     nextStep: ta ? "அதிகாரப்பூர்வ TNEA அறிவிப்பையும் பிற சுற்றுகளையும் சரிபார்க்கவும்." : "Check official TNEA notices and other rounds.",
     sources: [...sources.values()], rows,
   };
@@ -722,6 +767,14 @@ export function formatGovernedHistoricalReply(
   }
 
   if (result.status === "NO_HISTORICAL_DATA") {
+    const unverifiedNotes = formatUnverifiedOfferingsForStudents(result.unverifiedCombinations ?? [], query.language);
+    if (unverifiedNotes.length > 0) {
+      const verifiedPairsWithoutHistory = result.missingCombinations.filter(
+        (item) => !/\(not listed in governed offerings\)$/i.test(item),
+      );
+      const historyNotes = formatMissingCombinationsForStudents(verifiedPairsWithoutHistory, query.language);
+      return [...unverifiedNotes, ...historyNotes].join("\n");
+    }
     const quotaLabel = formatQuotaLabel(query.quota, query.language);
     const requestedInstitutions = query.collegeCodes.map((code) => {
       const meta = COHORT_300_METADATA[code];
@@ -807,6 +860,9 @@ export function formatGovernedHistoricalReply(
         ? "சில ஆண்டு/சுற்று/பிரிவு தொகுப்புகளுக்கு சரிபார்க்கப்பட்ட ஆளுகைப் பதிவு எங்களிடம் இல்லை — இதனால் அங்கு ஒதுக்கீடு நடக்கவில்லை என்றோ சேர்க்கை சாத்தியமில்லை என்றோ முடிவு செய்ய முடியாது."
         : "We do not have a verified approved historical observation for some requested year/round/category buckets — this does not establish that no allotment occurred or that admission was impossible."
     );
+  }
+  if ((result.unverifiedCombinations?.length ?? 0) > 0) {
+    extraNotes.push(...formatUnverifiedOfferingsForStudents(result.unverifiedCombinations ?? [], query.language));
   }
   if (query.quota === "GOVT_SCHOOL_7_5") {
     extraNotes.push(

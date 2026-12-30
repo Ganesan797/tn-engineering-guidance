@@ -1,5 +1,11 @@
 # TN Engineering Guidance — Project Status
 
+## Latest local engineering checkpoint — SE-01-S4B
+
+**Candidate branch:** `fix/se01-s4b-offering-validation`, based on `75987f9cb00667ea50d4aecb4c64baa2fa7c9065`. The candidate remains local and unmerged, unpushed, and undeployed. The shared governed historical retrieval boundary now reports a college/programme pair absent from governed offerings as unverified, separately from a verified offering with missing historical observations. Valid combinations in mixed programme requests remain retrievable; no institution-specific rule or dataset change was introduced.
+
+**Offline engineering evidence:** the complete package-registered inventory passed in isolated per-file serial execution under `offline-provider-guard.mjs`: **80/80 files, 726/726 tests, 0 failed, 0 skipped, 0 timed out**. The exact canonical run summary is in local untracked diagnostics and is excluded from the checkpoint. Strict TypeScript and documentation checks passed. This is engineering evidence only; no live-provider or student acceptance was run, and it does not change the pending owner/student acceptance status.
+
 ## Active candidate — SE-01 TNEA Student Experience Readiness
 
 **Baseline:** `89c909a4e687d4ebb540b1cfba89efad2bea95fd` on `fix/student-experience-consolidation`. This is a local candidate; `main`, the deployed Render pilot, publication status and access settings are unchanged.

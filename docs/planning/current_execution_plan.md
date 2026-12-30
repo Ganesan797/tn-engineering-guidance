@@ -1,5 +1,11 @@
 # Current execution plan
 
+## Latest local engineering checkpoint — SE-01-S4B
+
+- **Candidate:** local branch `fix/se01-s4b-offering-validation`, based on `75987f9cb00667ea50d4aecb4c64baa2fa7c9065`; no merge, push, deployment, or access change.
+- **Shared correction:** governed historical retrieval distinguishes an unverified college/programme offering from a valid offering with missing history. Mixed requests retain and retrieve valid combinations while identifying unverified pairs separately.
+- **Verification:** package-registered canonical inventory run one file at a time under the existing offline guard: **80/80 files, 726/726 tests, 0 failed, 0 skipped, 0 timeouts**. Strict typecheck and `check:docs` pass. Live-provider, owner, and student acceptance remain unverified/pending; local untracked diagnostic logs are excluded from the checkpoint.
+
 ## Active candidate — SE-01 TNEA Student Experience Readiness
 
 - **Baseline:** `89c909a4e687d4ebb540b1cfba89efad2bea95fd`; branch `fix/student-experience-consolidation`. Candidate is local only; main and the deployed pilot are not changed.
