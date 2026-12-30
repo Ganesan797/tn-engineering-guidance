@@ -423,6 +423,23 @@ export function validateSafetyAndPrivacyInvariants(rawText: string, language?: S
   }
 }
 
+/** One bounded response budget shared by generation, provider validation and final composition. */
+export function resolveGroundedResponseLimit(payload: LlmContextPayload): number {
+  const interpretation = payload.adaptive_request_interpretation;
+  const requested = interpretation?.requestedEntities;
+  const collegeCount = requested?.collegeCodes.length ?? 0;
+  const branchCount = requested?.branchCodes.length ?? 0;
+  const asksForLearningAndPaths =
+    /\b(?:learn|stud(?:y|ies)|subjects?|curriculum)\b|படிப்|கற்ப|பாடங்/i.test(payload.student_question) &&
+    /\b(?:career|jobs?|work|higher\s+stud(?:y|ies))\b|வேலை|பணி|மேற்படிப்/i.test(payload.student_question);
+  const asksForCollegeTradeoff =
+    /\b(?:compare|difference|afford|fees?|costs?|budget|trade[- ]?off|suitable|which\s+one)\b|ஒப்பிடு|வேறுபாடு|கட்டண|செலவு|பொருத்த|எது/i.test(payload.student_question);
+  return (collegeCount >= 2 && (interpretation?.responseComplexity === "COMPLEX_TRADEOFF" || asksForCollegeTradeoff)) ||
+    (branchCount >= 2 && asksForLearningAndPaths)
+    ? MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH
+    : MAX_RESPONSE_LENGTH;
+}
+
 export function validateLlmReply(
   rawText: string,
   payload?: LlmContextPayload,
@@ -433,10 +450,16 @@ export function validateLlmReply(
   const responseLimit = Number.isFinite(maxLength)
     ? Math.max(0, Math.min(maxLength, MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH))
     : MAX_RESPONSE_LENGTH;
-  const cleaned = rawText
+  const displayText = rawText
+    .replace(new RegExp(STRAY_NON_TAMIL_LATIN_SCRIPT_RE.source, "gu"), "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\t ]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  const cleaned = displayText
     .replace(/:\s*\r?\n+(?=\s*(?:•|\*|-))/g, ":. ")
     .replace(/\r?\n+(?=\s*(?:•|\*|-|\d+[.)])\s)/g, ". ")
-    .replace(new RegExp(STRAY_NON_TAMIL_LATIN_SCRIPT_RE.source, "gu"), "")
     .replace(/\s+/g, " ")
     .trim();
   if (!cleaned) {
@@ -1316,7 +1339,9 @@ export function validateLlmReply(
     }
   }
 
-  if (cleaned.length <= responseLimit) return cleaned;
+  // The same words have passed all factual checks above. Keep validated list
+  // and paragraph boundaries in the student-visible answer when it fits.
+  if (displayText.length <= responseLimit) return displayText;
   const bounded = trimToBoundary(cleaned, responseLimit);
   const numberedItems = [...rawText.matchAll(/(?:^|\r?\n)\s*(\d+)[.)]\s+/g)];
   const finalNumberedItem = numberedItems.at(-1);
@@ -1349,6 +1374,7 @@ export interface EnforceAnswerCompletenessInput {
   readonly requestedBranchCodes?: readonly string[];
   readonly branchOverviews?: readonly M9ApprovedBranchOverview[];
   readonly directoryMatches?: readonly M9DirectoryCollegeSummary[];
+  readonly requireCareerGuidance?: boolean;
   readonly maxLength?: number;
 }
 
@@ -1522,8 +1548,25 @@ export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput)
   const missingBranches = branchTargets.filter((c) => !hasBranchMention(reply, c, branchTargets, language));
   const presentColleges = collegeTargets.filter((dm) => hasCollegeMention(reply, dm));
   const missingColleges = collegeTargets.filter((dm) => !hasCollegeMention(reply, dm));
+  const careerMissing = Boolean(input.requireCareerGuidance) &&
+    !/\b(?:careers?|jobs?|roles?|employment|higher\s+stud(?:y|ies)|industry\s+work)\b|வேலை|பணி|மேற்படிப்/i.test(reply);
+  const careerProfiles = branchTargets.map((code) => ({ code, profile: getBranchCareerProfile(code) }));
+  const careerLines = careerMissing
+    ? [
+        ...careerProfiles.flatMap(({ code, profile }) => profile
+          ? [language === "ta"
+              ? `• ${formatM9BranchLabel(code, language)} — பொதுவான வேலைப் பாதைகள்: ${profile.careerPathways.ta}`
+              : `• ${formatM9BranchLabel(code, language)} — general career paths: ${profile.careerPathways.en}`]
+          : []),
+        ...(careerProfiles.some(({ profile }) => !profile)
+          ? [language === "ta"
+              ? `• ${careerProfiles.filter(({ profile }) => !profile).map(({ code }) => formatM9BranchLabel(code, language)).join(", ")} — வேலை மற்றும் மேற்படிப்பு வழிகளைப் பாடங்கள், திட்டப்பணி, ஆசிரியர் அல்லது பட்டதாரி அனுபவத்துடன் ஒப்பிட்டு ஆராயுங்கள்; வேலை உறுதி இல்லை.`
+              : `• ${careerProfiles.filter(({ profile }) => !profile).map(({ code }) => formatM9BranchLabel(code, language)).join(", ")} — explore career paths and higher study by checking current subjects, projects and graduate experience; a job is not guaranteed.`]
+          : []),
+      ]
+    : [];
 
-  if (missingBranches.length === 0 && missingColleges.length === 0 && reply.length <= maxLength) {
+  if (missingBranches.length === 0 && missingColleges.length === 0 && careerLines.length === 0 && reply.length <= maxLength) {
     return reply;
   }
 
@@ -1531,6 +1574,7 @@ export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput)
   const stdLines: string[] = [
     ...missingBranches.map((c) => buildCompactBranchBullet(c, overviewByCode.get(c), language, 130)),
     ...missingColleges.map((dm) => `[${dm.college_name} (${dm.college_code}), ${dm.district}]`),
+    ...careerLines,
   ];
   const stdBlock = `\n${stdLines.join("\n")}`;
   if (reply.length + stdBlock.length <= maxLength) {
@@ -1544,12 +1588,13 @@ export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput)
   const labels = branchTargets.map((code) => formatM9BranchLabel(code, language));
   const collegeLines = collegeTargets.map((dm) => "• " + dm.college_name + " (" + dm.college_code + "), " + dm.district);
   const shortNote = language === "ta" ? "பாடத்திட்டத்தைச் சரிபாருங்கள்." : "Check the published syllabus.";
-  const minimumLines = [...labels.map((label) => "• " + label + ": " + shortNote), ...collegeLines];
+  const minimumLines = [...labels.map((label) => "• " + label + ": " + shortNote), ...collegeLines, ...careerLines];
   const available = Math.max(0, maxLength - minimumLines.join("\n").length);
   const perBranch = shortNote.length + Math.floor(available / Math.max(1, branchTargets.length));
   const allOptions = [
     ...branchTargets.map((code) => buildCompactBranchBullet(code, overviewByCode.get(code), language, perBranch)),
     ...collegeLines,
+    ...careerLines,
   ].join("\n");
   if (allOptions.length <= maxLength) {
     const leadBudget = Math.max(0, maxLength - allOptions.length - 2);

@@ -1,7 +1,6 @@
 import { buildLlmContextPayload } from "./context-resolver.ts";
-import { UnsafeModelOutputError, validateLlmReply } from "./output-validator.ts";
+import { UnsafeModelOutputError, resolveGroundedResponseLimit, validateLlmReply } from "./output-validator.ts";
 import {
-  MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH,
   MAX_RESPONSE_LENGTH,
   type BoundedExplanationContext,
   type LlmContextPayload,
@@ -104,18 +103,13 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
     payload.selected_offerings.some((o) => o.quota === "GOVT_SCHOOL_7_5") ||
     (payload.retrieved_knowledge ?? []).some((k) => k.factFamily === "M11_T02_K06" || /7\.5%/.test(k.content));
   const hasHistoricalMarks = payload.selected_offerings.some((o) => Object.keys(o.observed_marks).length > 0);
-  const requestedOptionCount = Math.max(
-    payload.branch_overviews?.length ?? 0,
-    payload.directory_matches?.length ?? 0
-  );
-  const permitsGroundedComparisonDetail =
-    requestedOptionCount >= 2 &&
-    payload.adaptive_request_interpretation?.responseComplexity === "COMPLEX_TRADEOFF" &&
-    (payload.adaptive_request_interpretation.primaryIntent === "COLLEGE_OR_BRANCH_COMPARISON" ||
-      payload.adaptive_request_interpretation.primaryIntent === "PERSONAL_TRADEOFF_OR_COUNSELLING_DECISION");
-  const responseCeiling = permitsGroundedComparisonDetail
-    ? MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH
-    : MAX_RESPONSE_LENGTH;
+  const requestedOptionCount = payload.adaptive_request_interpretation
+    ? Math.max(
+        payload.adaptive_request_interpretation.requestedEntities.collegeCodes.length,
+        payload.adaptive_request_interpretation.requestedEntities.branchCodes.length,
+      )
+    : Math.max(payload.branch_overviews?.length ?? 0, payload.directory_matches?.length ?? 0);
+  const responseCeiling = resolveGroundedResponseLimit(payload);
   const perOptionReserveHint =
     requestedOptionCount >= 2
       ? ` (IMPORTANT: reserve balanced space upfront for ALL ${requestedOptionCount} requested options — about ${Math.max(110, Math.floor((responseCeiling - 150) / requestedOptionCount))} characters per option in concise bullets — before expanding details so none are truncated at ${responseCeiling})`
@@ -130,7 +124,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
         : `LEARNER STAGE = exploring (${interpTrack}): Compare daily study experience, practical/lab or field work vs. desk skills, broad career directions, and trade-offs neutrally without guaranteeing admission, easy study, jobs, or salaries.`;
   const langRule =
     language === "ta"
-      ? "Write in natural, warm, conversational Tamil (using 'நீங்கள்') that a Tamil-medium Class 12 student and parent can easily follow. Use natural Tamil terms like 'துறைகள்' or 'பிரிவுகள்' (never use 'பிரிவுகள்/துறைகள்' with a slash and never use 'கிளைகள்'). Common technical/TNEA terms like branch, counselling, cutoff, college, choice filling, placement, CSE, ECE, AI&DS may stay in natural usage or brackets. Never mix English words mid-word (avoid 'முன்னர்observed'), never output Hindi/Devanagari, and avoid stiff bureaucratic translation."
+      ? "Write in natural, warm, conversational Tamil (using 'நீங்கள்') that a Tamil-medium Class 12 student and parent can easily follow. Use natural Tamil terms like 'துறைகள்' or 'பிரிவுகள்' (never use 'பிரிவுகள்/துறைகள்' with a slash and never use 'கிளைகள்'). Common technical/TNEA terms like branch, counselling, cutoff, college, choice filling, placement, CSE, ECE, AI&DS may stay in natural usage or brackets. Never mix English words mid-word (avoid 'முன்னர்observed'), never output Hindi/Devanagari or unrelated foreign-language words, and avoid stiff bureaucratic translation."
       : "Write in clear, warm, conversational English suitable for a first-generation Class 12 student and parent.";
 
   const taskHint =
@@ -161,7 +155,7 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
         !/\b(?:parents?|family|uncle|pressure|compare\s+both\s+fairly|conflicted|torn\s+between)\b|பெற்றோர்|குடும்ப|அப்பா|அம்மா/i.test(payload.student_question) ? [
       "M9 EDUCATIONAL DEPTH: Answer only the student's current learning question, usually in two short paragraphs; do not recite the whole profile or repeat the previous turn. For a study question, give the field's purpose, 1-2 subjects and one grounded application. For a comparison question, explain the relevant difference only when both reviewed profiles are supplied. For a career or higher-study follow-up, connect possible directions to supplied subjects without job, qualification or placement promises. For a named college question, separate general field knowledge from exact governed directory facts and say when college-specific syllabus, labs, internships or outcomes are unknown; suggest a useful question or official source to check. Do not lead with colleges or historical marks for an educational question. Never rate a college or predict admission (never write rating words like best, சிறந்தது or தான் நல்லது even in disclaimers). End with at most one relevant follow-up question."
     ] : payload.student_preferences ? [
-      "M9 PERSONAL COACHING DEPTH (within MAX_RESPONSE_LENGTH): When a student asks about balancing personal curiosity with family/parental preferences or career doubts, acknowledge both perspectives respectfully without deciding for them. Give a clear, concrete 3-part comparison approach (target 700–860 characters total): (1) what daily 4-year study and typical work actually focus on in each requested field using supplied branch_overviews, (2) 2 concrete real-world exploration steps student and family can do together (e.g., asking specific day-to-day/project questions to the family contact AND speaking with a student/graduate or trying beginner modules/mini-projects in the preferred field, plus checking overlapping tech/automation bridges or 4-year total affordability), and (3) one practical question they can discuss calmly together. Never prescribe a branch, promise jobs, or attack parental concerns."
+      `M9 PERSONAL COACHING DEPTH (within ${responseCeiling} characters): When a student explicitly asks about balancing personal curiosity with family/parental preferences or career doubts, acknowledge both perspectives respectfully without deciding for them. Give a clear, concrete 3-part comparison approach: (1) what daily study and typical work focus on in each requested field using supplied branch_overviews, (2) practical exploration steps such as speaking with a current student or trying a beginner project, and (3) one question the student can consider. Mention family discussion only if the student supplied family context. Never prescribe a branch, promise jobs, or attack parental concerns.`
     ] : []),
     "- Answer the direct question first. For simple questions (like 'Which branch am I asking about?' or a yes/no misconception question), answer that point directly in the very first sentence—do NOT dump all marks, directory listings, provenance, or unrelated details.",
     "- INTENT-FIRST GUIDANCE: Understand what the student wants to learn, clarify, compare, or decide before referencing tools or directory entries. Treat `directory_matches` and `branch_overviews` in GOVERNED_CONTEXT as factual grounding to support your explanation—never as a template to copy verbatim or a reason to substitute a link for an answer.",
@@ -183,14 +177,14 @@ function buildSystemInstruction(language: "ta" | "en", payload: LlmContextPayloa
       : "5. BRANCH / CODING-READINESS & TRADEOFF MODE: Historical cutoff marks are omitted because the student is asking about branch learning, coding readiness, or personal trade-offs. Give encouraging, balanced, practical guidance: Bio-Maths or non-coding students can pursue CSE subject to applicable TNEA admission eligibility, and lack of prior coding is not a barrier — explain learning opportunities, likely initial challenges, and practical preparation steps without guaranteeing individual ease or success. For college-versus-branch or personal trade-offs, outline concrete decision factors (syllabus fit, 4-year affordability, commute/hostel, labs/projects, and student interest) while clearly distinguishing general educational knowledge from verified institution-specific facts. Preserve the active branch as the topic, do NOT mention cutoffs/marks/rounds or claim every college follows one fixed Year 1 sequence, and leave the final choice to the student.",
     "6. Mention tneaonline.org or seat-guarantee warnings ONLY when the question asks about counselling procedure, dates, or guarantees.",
     "7. Never choose or reorder the student's shortlist; final choice order belongs strictly to the student.",
-    `8. Keep your reply concise (well under ${MAX_RESPONSE_LENGTH} characters)${perOptionReserveHint}.`,
+    `8. Keep your reply concise (under ${responseCeiling} characters)${perOptionReserveHint}. Cover the student's explicitly requested learning, career or counselling steps before optional detail; use short complete bullets, never sentence fragments.`,
     "9. Use the exact governed 'district' field for each college; never infer district from a postal pin-code address inside college_name.",
     "10. STRICT URL & COMPLETENESS RULE: NEVER invent, alter, or guess website URLs or domains — cite ONLY exact official URLs present in GOVERNED_CONTEXT (`retrieved_knowledge` or `directory_matches`). When the student asks about 2 or more branches, options, or colleges (e.g., comparing CSE, Chemical & Civil, or 3+ colleges), allocate compact space for EVERY explicitly requested option first so no option is dropped.",
   ].join("\n");
 }
 
 export function validateGeneratedReply(rawText: string, payload?: LlmContextPayload): string {
-  return validateLlmReply(rawText, payload);
+  return validateLlmReply(rawText, payload, [], [], payload ? resolveGroundedResponseLimit(payload) : MAX_RESPONSE_LENGTH);
 }
 
 /**
@@ -326,7 +320,7 @@ export class GeminiStagingMentorProvider implements LlmExplanationProvider {
       usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
     };
     const rawText = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join(" ") ?? "";
-    const validated = validateLlmReply(rawText, payload);
+    const validated = validateGeneratedReply(rawText, payload);
     return {
       reply: validated,
       model: this.model,

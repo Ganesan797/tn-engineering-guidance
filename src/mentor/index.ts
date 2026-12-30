@@ -106,6 +106,7 @@ import {
   validateLlmReply,
   validateSafetyAndPrivacyInvariants,
   enforceAnswerCompleteness,
+  resolveGroundedResponseLimit,
 } from "./output-validator.ts";
 import {
   getAiIdentityDisclosure,
@@ -5672,14 +5673,7 @@ async function explainWithMentorCore(
     const groundedApprovedSnippets = selectedKnowledgeAnswer
       ? (llmPayload.branch_overviews ?? []).map((overview) => overview.overview)
       : [];
-    const hasBoundedGroundedComparison =
-      interpPresentation?.kind === "comparison_factors" ||
-      (interpSelectedTools.includes("grounded_llm_explanation") &&
-        interpResolvedCollegeCodes.length >= 2);
-    const validatedExplanationLength =
-      activeAnswerPolicy === "LLM_GROUNDED_EXPLANATION" && hasBoundedGroundedComparison
-        ? MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH
-        : MAX_RESPONSE_LENGTH;
+    const validatedExplanationLength = resolveGroundedResponseLimit(llmPayload);
     const explicitMultiQuestionRequest =
       /\b(?:comparison\s+questions?|questions?\s+to\s+ask|what\s+questions|give\s+me\s+\d*\s*questions)\b|கேள்வி(?:கள்)?\s*(?:கொடு|சொல்லு|கேட்க)/i.test(
         minimizedQuestion
@@ -5770,9 +5764,20 @@ async function explainWithMentorCore(
             language,
             requestedBranchCodes: explicitTurnBranches,
             branchOverviews: llmPayload.branch_overviews,
-            directoryMatches: llmPayload.directory_matches,
+            directoryMatches: llmPayload.directory_matches?.filter((college) =>
+              executionContract?.entities.explicitTurnColleges.includes(college.college_code) ??
+              detectM9ExplicitCollegeCodes(rawQuestionForScope).includes(college.college_code)),
+            requireCareerGuidance:
+              /\b(?:careers?|jobs?|work|higher\s+stud(?:y|ies))\b|வேலை|பணி|மேற்படிப்/i.test(rawQuestionForScope),
             maxLength: validatedExplanationLength,
           });
+          if (!isDeterministicOrReviewed) {
+            reply = validateLlmReply(
+              reply, validationPayload, groundedApprovedSnippets,
+              [...(directorySearchPreview?.groundedNumbers ?? []), ...interpGroundedNumbers],
+              validatedExplanationLength
+            );
+          }
         }
       }
     } catch (valErr) {
