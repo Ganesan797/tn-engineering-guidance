@@ -68,6 +68,7 @@ import {
   commitTurnConversationState,
   enforceResponseConformanceBoundary,
   institutionMatchesTypes,
+  requestsCounsellingSchedule,
   type NormalizedExecutionContract,
 } from "./execution-contract.ts";
 import { completeRequestedOfficialKnowledge, extractRequestedKnowledgeUnitIds, getOfficialKnowledgeText } from "./official-tnea-knowledge.ts";
@@ -2058,8 +2059,10 @@ async function explainWithMentorCore(
     Boolean(request.m9Mode && activeHistorical?.branch && activeHistorical.collegeCodes?.length) &&
     /(?:same\s+(?:info|information|data)|under\s+(?:the\s+)?7\.5\s*%?|what\s+about\s+(?:the\s+)?7\.5|7\.5\s*%?\s*(?:quota|ல|ல்)|அதே.*(?:தரவு|விவரம்)|7\.5.*(?:ஒதுக்கீடு|கட்-?ஆஃப்))/i.test(minimizedQuestion) &&
     !/(?:who\s+is\s+eligible|eligibility|eligible|தகுதியானவர்|தகுதி\s*என்ன)/i.test(minimizedQuestion);
+  const hasSeparateHistoricalObligations = requestsCounsellingSchedule(rawQuestionForScope) ||
+    extractRequestedKnowledgeUnitIds(rawQuestionForScope).some((id) => id !== "K03");
   const isUnambiguousContextualHistoricalFollowUp = Boolean(
-    useAuthoritativeAdaptive &&
+    useAuthoritativeAdaptive && !hasSeparateHistoricalObligations &&
     activeHistorical?.collegeCodes?.length &&
     activeHistorical.branch &&
     !comparisonOwnsFollowUp &&
@@ -2071,7 +2074,7 @@ async function explainWithMentorCore(
     ((!useAuthoritativeAdaptive &&
       (contextualQuotaSwitch || hasContextualHistoricalBranchFollowUp || hasHistoricalDimensionFollowUp) &&
       !comparisonOwnsFollowUp) ||
-      isUnambiguousContextualHistoricalFollowUp) &&
+      isUnambiguousContextualHistoricalFollowUp) && !hasSeparateHistoricalObligations &&
     activeHistorical
   ) {
     const currentTurn = extractM9TurnSignals(rawQuestionForScope);
@@ -3344,8 +3347,12 @@ async function explainWithMentorCore(
           !/\b(?:mbbs|bds|neet|paramedical|allied\s+health|nursing|b\.?\s*pharm|agriculture|horticulture|law|llb|tngasa|tndalu|tnpoly|tnau|tnmedical|polytechnic|diploma|iti)\b|துணை\s*மருத்துவ|வேளாண்|சட்டம்|பாலிடெக்னிக்|டிப்ளமோ|ஐடிஐ/i.test(
             rawQuestionForScope
           );
+        const explicitNonEngineeringChoice = /\b(?:without\s+engineering|engineering\s+(?:venam|vendaam|vendam|illa|illama)|non[- ]engineering)\b|பொறியியல்\s*(?:வேண்டாம்|இல்லாமல்)/i.test(rawQuestionForScope);
+        const explicitTneaTask = !explicitNonEngineeringChoice && (explicitGovernedCollegeReference ||
+          (s.activeTrack === "tnea" && s.requestedEntities.branchCodes.length > 0 &&
+            (s.primaryIntent === "COLLEGE_OR_BRANCH_COMPARISON" || s.primaryIntent === "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION")));
         const hasExplicitTrackBStreamCue =
-          !explicitEngineeringBranchFocus &&
+          !explicitEngineeringBranchFocus && !explicitTneaTask &&
           /\b(?:10th|12th|class\s*(?:10|12)|after\s+school|without\s+(?:engineering|maths?)|non[- ]engineering|agriculture|horticulture|law|llb|medical|neet|paramedical|allied|polytechnic|diploma|iti|skill|arts|commerce|tngasa|tndalu|tnpoly|tnau|tnmedical|dote|b\.?\s*pharm|nursing|life\s+sciences?)\b|10[\s-]*(?:ம்|ஆம்)\s*வகுப்பு|12[\s-]*(?:ம்|ஆம்)\s*வகுப்பு|வேளாண்|தோட்டக்கலை|சட்டம்|மருத்துவ|பாலிடெக்னிக்|டிப்ளமோ|ஐடிஐ|திறன்|கலை|வணிகவியல்|துணை\s*மருத்துவ|கணிதம்\s*(?:இல்லை|இல்லாமல்)/i.test(
             rawQuestionForScope
           );
@@ -3354,7 +3361,7 @@ async function explainWithMentorCore(
           !hasExplicitTrackBStreamCue &&
           (/\b(?:physics|chemistry|maths|mathematics|computer|branch|engineering|mech|eee|ece|civil|biology|biomedical|biotech)\b|இயற்பியல்|வேதியியல்|கணிதம்|கம்ப்யூட்டர்|பொறியியல்|பிரிவு|உயிரியல்/i.test(rawQuestionForScope));
         interpTrackBCrossStream =
-          lockedToNonEngineeringTrack ||
+          lockedToNonEngineeringTrack || explicitNonEngineeringChoice ||
           hasExplicitTrackBStreamCue ||
           (s.activeTrack === "tn_awareness" && !isPhysicsOrBranchInterestWithinTnea && !explicitGovernedCollegeReference) ||
           (s.primaryIntent === "LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS" && !isPhysicsOrBranchInterestWithinTnea);
@@ -4377,6 +4384,10 @@ async function explainWithMentorCore(
           }
           }
         } else if (effectivePrimaryIntent === "OFFICIAL_PROCEDURE_OR_ELIGIBILITY" || effectivePrimaryIntent === "SCHOLARSHIP_OR_AFFORDABILITY") {
+          const contractCostComparison = executionContract.task.activeTrack === "tnea" &&
+            requiredOperations.includes("AFFORDABILITY_GUIDANCE") &&
+            requiredOperations.includes("COLLEGE_PROGRAMME_COMPARISON") &&
+            effectiveInterpretedCollegeCodes.length >= 2;
           const budgetBreakdown = buildStudentBudgetBreakdown({
             question: rawQuestionForScope,
             language,
@@ -4432,18 +4443,23 @@ async function explainWithMentorCore(
                 historicalContext: undefined,
               },
             };
-          } else if (isComparativeAffordabilityFollowUp && activeComparisonContext?.options && activeComparisonContext.options.length >= 2) {
+          } else if (contractCostComparison || (isComparativeAffordabilityFollowUp && (activeComparisonContext?.options.length ?? 0) >= 2)) {
             interpSelectedTools.push("comparative_affordability");
+            const costOptions: readonly MentorComparisonOptionState[] = contractCostComparison
+              ? effectiveInterpretedCollegeCodes.map((collegeCode) =>
+                  activeComparisonContext?.options.find((option) => option.collegeCode === collegeCode) ?? { collegeCode })
+              : activeComparisonContext!.options;
             const cmpAff = buildCollegeBranchComparison({
               question: "fee difference between them",
               language,
               priorContext: activeComparisonContext,
-              resolvedCollegeCodes: activeComparisonContext.options.flatMap((o) => o.collegeCode ? [o.collegeCode] : []),
-              resolvedBranchCodes: activeComparisonContext.options.flatMap((o) => o.branchCode ? [o.branchCode] : []),
+              resolvedCollegeCodes: costOptions.flatMap((o) => o.collegeCode ? [o.collegeCode] : []),
+              resolvedBranchCodes: costOptions.flatMap((o) => o.branchCode ? [o.branchCode] : []),
               comparisonContextScope: effectiveScope,
               includeInstitutionalSnapshots: false,
             });
-            interpResolvedDirectReply = buildComparativeAffordabilityReply(activeComparisonContext.options, language);
+            interpResolvedDirectReply = buildComparativeAffordabilityReply(costOptions, language);
+            if (cmpAff.handled) interpUpdatedComparisonContext = cmpAff.updatedContext ?? undefined;
             interpPresentation = cmpAff.handled ? buildAffordabilityPresentation(cmpAff.presentation, language) : undefined;
             interpResolvedAsComparison = true;
             interpStatusOverride = "DETERMINISTIC";

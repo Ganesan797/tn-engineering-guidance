@@ -322,6 +322,7 @@ export function hasUnresolvedNamedInstitutionReference(
     if (/^\s*7\.?5\s*%|\b(?:round|quota|cut[- ]?off|allotment|normalization|calculation)\b/i.test(candidate)) continue;
     if (/^(?:a|an|the|this|that|my|any|all|nearby)\s+(?:college|colleges|institute|university|campus|hostel|branch|course|programme|program|student|fees?|tuition|admission|cut[- ]?off|allotment|school|schools|govt\.?\s*school|government\s*school|aided\s*school|private\s*school|high\s*school|higher\s*secondary)$/i.test(candidate)) continue;
     if (/\b(?:school|schools|matriculation|cbse|icse|state\s+board|higher\s+secondary)\b/i.test(normalized)) continue;
+    if (/^(?:subjects?|lab(?:oratory)?\s+work|practical\s+(?:work|training|exposure)|career\s+(?:paths?|directions?|options?)|projects?|curriculum|syllabus)(?:\s*(?:,|and|or)\s*(?:subjects?|lab(?:oratory)?\s+work|practical\s+(?:work|training|exposure)|career\s+(?:paths?|directions?|options?)|projects?|curriculum|syllabus))*[.!?]*$/i.test(candidate)) continue;
     if (detectM9Stage3Handoff(candidate).districts.length > 0) continue;
     if (detectM9EducationalBranchCodes(candidate).length > 0) continue;
     if (detectM9ExplicitProgrammeCodes(candidate).length > 0) continue;

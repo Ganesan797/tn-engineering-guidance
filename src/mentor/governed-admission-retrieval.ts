@@ -572,7 +572,8 @@ function formatCollegeShortDisplay(collegeCode: string): string {
 /** Formats raw composite missing-record keys into student-friendly bilingual notices. */
 export function formatMissingCombinationsForStudents(
   missingCombinations: readonly string[],
-  language: SupportedLanguage
+  language: SupportedLanguage,
+  rounds?: GovernedHistoricalQuery["rounds"]
 ): string[] {
   if (missingCombinations.length === 0) return [];
   const ta = language === "ta";
@@ -614,14 +615,15 @@ export function formatMissingCombinationsForStudents(
     );
   }
 
+  const roundScope = rounds === "ALL" ? "R1–R3" : rounds?.map(formatRoundTag).join(", ");
   if (absentBuckets.length > 0 && absentBuckets.length <= 3) {
     for (const b of absentBuckets) {
       const qLabel = formatQuotaHumanLabel(b.quota, language);
       const colLabel = formatCollegeShortDisplay(b.collegeCode);
       out.push(
         ta
-          ? `${colLabel} — ${b.programmeCode} (${b.year} · ${qLabel} · ${b.community}) பிரிவுக்கு இந்தத் தரவில் சரிபார்க்கப்பட்ட ஒதுக்கீட்டுப் பதிவு இல்லை; இதனால் சேர்க்கை சாத்தியமில்லை என்று அர்த்தமல்ல.`
-          : `No verified allotment observation in this dataset for ${colLabel} — ${b.programmeCode} (${b.year}, ${qLabel}, ${b.community}); this does not indicate zero allotments or impossible admission.`
+          ? `${colLabel} — ${b.programmeCode} (${b.year}${roundScope ? ` · ${roundScope}` : ""} · ${qLabel} · ${b.community}) பிரிவுக்கு இந்தத் தரவில் சரிபார்க்கப்பட்ட ஒதுக்கீட்டுப் பதிவு இல்லை; இதனால் சேர்க்கை சாத்தியமில்லை என்று அர்த்தமல்ல.`
+          : `No verified allotment observation in this dataset for ${colLabel} — ${b.programmeCode} (${b.year}${roundScope ? `, ${roundScope}` : ""}, ${qLabel}, ${b.community}); this does not indicate zero allotments or impossible admission.`
       );
     }
   } else if (absentBuckets.length > 3) {
@@ -727,7 +729,7 @@ export function buildGovernedHistoricalPresentation(
     caveat: ta ? "பெறப்பட்ட குறைந்தபட்ச மதிப்பெண்; அதிகாரப்பூர்வ closing cutoff அல்லது சேர்க்கை உத்தரவாதம் அல்ல." : "Derived provisional allotment minimum mark; not an official closing cutoff or admission guarantee.",
     unknowns: [
       ...formatUnverifiedOfferingsForStudents(result.unverifiedCombinations ?? [], query.language),
-      ...formatMissingCombinationsForStudents(result.missingCombinations, query.language),
+      ...formatMissingCombinationsForStudents(result.missingCombinations, query.language, query.rounds),
     ],
     nextStep: ta ? "அதிகாரப்பூர்வ TNEA அறிவிப்பையும் பிற சுற்றுகளையும் சரிபார்க்கவும்." : "Check official TNEA notices and other rounds.",
     sources: [...sources.values()], rows,
@@ -772,7 +774,7 @@ export function formatGovernedHistoricalReply(
       const verifiedPairsWithoutHistory = result.missingCombinations.filter(
         (item) => !/\(not listed in governed offerings\)$/i.test(item),
       );
-      const historyNotes = formatMissingCombinationsForStudents(verifiedPairsWithoutHistory, query.language);
+      const historyNotes = formatMissingCombinationsForStudents(verifiedPairsWithoutHistory, query.language, query.rounds);
       return [...unverifiedNotes, ...historyNotes].join("\n");
     }
     const quotaLabel = formatQuotaLabel(query.quota, query.language);
@@ -855,11 +857,7 @@ export function formatGovernedHistoricalReply(
     );
   }
   if (result.missingCombinations.length > 0 && result.records.length > 0) {
-    extraNotes.push(
-      ta
-        ? "சில ஆண்டு/சுற்று/பிரிவு தொகுப்புகளுக்கு சரிபார்க்கப்பட்ட ஆளுகைப் பதிவு எங்களிடம் இல்லை — இதனால் அங்கு ஒதுக்கீடு நடக்கவில்லை என்றோ சேர்க்கை சாத்தியமில்லை என்றோ முடிவு செய்ய முடியாது."
-        : "We do not have a verified approved historical observation for some requested year/round/category buckets — this does not establish that no allotment occurred or that admission was impossible."
-    );
+    extraNotes.push(...formatMissingCombinationsForStudents(result.missingCombinations, query.language, query.rounds));
   }
   if ((result.unverifiedCombinations?.length ?? 0) > 0) {
     extraNotes.push(...formatUnverifiedOfferingsForStudents(result.unverifiedCombinations ?? [], query.language));

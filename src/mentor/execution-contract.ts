@@ -143,6 +143,10 @@ export interface BuildExecutionContractParams {
   readonly asksPreviousYear?: boolean;
 }
 
+export function requestsCounsellingSchedule(question: string): boolean {
+  return /\b(?:counselling|counseling|allotment)\b.{0,48}\b(?:schedules?|dates?|deadlines?|when|round\s+dates?)\b|\b(?:schedules?|dates?|deadlines?)\b.{0,48}\b(?:counselling|counseling|allotment|round)\b|கலந்தாய்வு.{0,48}(?:தேதி|அட்டவணை|எப்போது)|(?:தேதி|அட்டவணை).{0,48}கலந்தாய்வு/i.test(question);
+}
+
 export function buildNormalizedExecutionContract(
   params: BuildExecutionContractParams
 ): NormalizedExecutionContract {
@@ -342,7 +346,7 @@ export function buildNormalizedExecutionContract(
         );
 
   const asksHostelOrMess = /\b(?:hostel|mess)\b|விடுதி|உணவு/i.test(params.rawQuestion);
-  const asksSpecificSchedule = /\b(?:counselling|counseling|allotment)\b.{0,48}\b(?:schedule|date|deadline|when|round\s+dates?)\b|\b(?:schedule|date|deadline)\b.{0,48}\b(?:counselling|counseling|allotment|round)\b|கலந்தாய்வு.{0,48}(?:தேதி|அட்டவணை|எப்போது)|(?:தேதி|அட்டவணை).{0,48}கலந்தாய்வு/i.test(params.rawQuestion);
+  const asksSpecificSchedule = requestsCounsellingSchedule(params.rawQuestion);
   const requestedIntents = new Set([s.primaryIntent, ...s.secondaryIntents]);
   const hasHistoricalIntent =
     requestedIntents.has("HISTORICAL_ADMISSION_QUERY") ||
