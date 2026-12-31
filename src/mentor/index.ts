@@ -72,7 +72,7 @@ import {
   requestsCounsellingSchedule,
   type NormalizedExecutionContract,
 } from "./execution-contract.ts";
-import { completeRequestedOfficialKnowledge, extractRequestedKnowledgeUnitIds, getOfficialKnowledgeText } from "./official-tnea-knowledge.ts";
+import { completeRequestedOfficialKnowledge, extractRequestedKnowledgeUnitIds, getOfficialKnowledgeText, getOfficialKnowledgeUnit } from "./official-tnea-knowledge.ts";
 import { COHORT_300_METADATA } from "../m5/cohort-metadata.ts";
 import { getApprovedCollegeFields } from "../m4/approved-college-fields.ts";
 import { HISTORICAL_OBSERVATIONS } from "../m5/historical-data.ts";
@@ -4475,12 +4475,19 @@ async function explainWithMentorCore(
             interpStatusOverride = "DETERMINISTIC";
             activeAnswerPolicy = "GOVERNED_DETERMINISTIC";
           } else {
-            const pcResult = tryHandlePracticalCounselling(
-              rawQuestionForScope,
-              language,
-              interpUpdatedHistoricalContext,
-              temporaryConversation.m9Search?.activeTopic
+            const deferToGroundedContextualReasoning = Boolean(
+              hasConfiguredExplanationProvider &&
+                executionContract?.task.activeTrack === "tnea" &&
+                executionContract.obligations.needsContextualReasoning
             );
+            const pcResult = deferToGroundedContextualReasoning
+              ? null
+              : tryHandlePracticalCounselling(
+                  rawQuestionForScope,
+                  language,
+                  interpUpdatedHistoricalContext,
+                  temporaryConversation.m9Search?.activeTopic
+                );
             if (pcResult?.handled && effectiveInterpretedCollegeCodes.length === 0) {
               interpSelectedTools.push("practical_counselling");
               const isVerified = pcResult.evidenceCategories.includes("VERIFIED");
@@ -4502,7 +4509,7 @@ async function explainWithMentorCore(
                   : pcResult.intent === "CHOICE_ORDER_BACKUP_TRAP" || pcResult.intent === "CHOICE_FILLING_STRATEGY" || pcResult.intent === "PRE_LOCK_CHECKLIST" || pcResult.intent === "POST_ALLOTMENT_AND_MISSED_DEADLINE"
                     ? "counselling"
                     : temporaryConversation.m9Search?.activeTopic;
-            } else if ((executionContract?.obligations.requestedKnowledgeIds.length ?? 0) >= 2 && effectiveInterpretedCollegeCodes.length === 0) {
+            } else if (!deferToGroundedContextualReasoning && (executionContract?.obligations.requestedKnowledgeIds.length ?? 0) >= 2 && effectiveInterpretedCollegeCodes.length === 0) {
               interpSelectedTools.push("official_tnea_knowledge");
               interpResolvedDirectReply = executionContract!.obligations.requestedKnowledgeIds
                 .map((id) => getOfficialKnowledgeText(id, language))
@@ -4512,7 +4519,7 @@ async function explainWithMentorCore(
               interpExplanationSourceOverride = "CANONICAL";
               activeAnswerPolicy = "GOVERNED_DETERMINISTIC";
               interpActiveTopicOverride = "scholarships";
-            } else if (routed.route === "CANONICAL_REVIEWED" || (routed.route === "INSUFFICIENT_EVIDENCE" && (routed.insufficientReason === "OFFICIAL_SCHEDULE_ESCALATION" || routed.insufficientReason === "SEVEN_POINT_FIVE_VERIFICATION"))) {
+            } else if (!deferToGroundedContextualReasoning && (routed.route === "CANONICAL_REVIEWED" || (routed.route === "INSUFFICIENT_EVIDENCE" && (routed.insufficientReason === "OFFICIAL_SCHEDULE_ESCALATION" || routed.insufficientReason === "SEVEN_POINT_FIVE_VERIFICATION")))) {
               interpSelectedTools.push("official_tnea_knowledge");
               interpResolvedDirectReply = routed.canonicalAnswer ?? "";
               interpStatusOverride = mapRouteToStatus(routed);
@@ -4526,7 +4533,7 @@ async function explainWithMentorCore(
                   : routed.canonicalTopic === "COUNSELLING_TERMS"
                     ? "counselling"
                     : undefined;
-            } else if (effectiveInterpretedCollegeCodes.length > 0 && /fee|fees|tuition|hostel|mess|placement|salary|package|internships?|labs?|கட்டணம்|விடுதி|வேலைவாய்ப்பு/i.test(rawQuestionForScope)) {
+            } else if (!deferToGroundedContextualReasoning && effectiveInterpretedCollegeCodes.length > 0 && /fee|fees|tuition|hostel|mess|placement|salary|package|internships?|labs?|கட்டணம்|விடுதி|வேலைவாய்ப்பு/i.test(rawQuestionForScope)) {
               const singlePractical = buildM9PracticalGuidance({
                 question: rawQuestionForScope,
                 language,
@@ -4549,6 +4556,40 @@ async function explainWithMentorCore(
           if (!interpResolvedDirectReply && hasConfiguredExplanationProvider) {
             interpSelectedTools.push("governed_knowledge_retriever", "grounded_llm_explanation");
             const activeTopic = temporaryConversation.m9Search?.activeTopic;
+            if ((executionContract?.obligations.requestedKnowledgeIds.length ?? 0) > 0) {
+              const existingIds = new Set((llmPayload.retrieved_knowledge ?? []).map((k) => k.knowledgeId));
+              const officialItems: GovernedRetrievalGroundingItem[] = executionContract!.obligations.requestedKnowledgeIds
+                .filter((id) => !existingIds.has(`M11_T02_${id}`))
+                .map((id) => {
+                  const unit = getOfficialKnowledgeUnit(id);
+                  return {
+                    knowledgeId: `M11_T02_${id}`,
+                    factFamily: `M11_T02_${id}`,
+                    content: language === "ta" ? unit.ta : unit.en,
+                    sourceType: "OFFICIAL_TNEA_BROCHURE",
+                    sourceId: unit.sourceId,
+                    effectiveYear: 2026,
+                    yearClassification: "YEAR_SCOPED" as const,
+                    entityScope: "GLOBAL" as const,
+                    entityId: id,
+                    governanceState: "APPROVED" as const,
+                    officialOrExplanatory: "OFFICIAL",
+                    provenance: {
+                      sourceName: unit.issuingAuthority,
+                      sourceReference: unit.clauseReference,
+                      publisher: unit.issuingAuthority,
+                      publicationDate: "2026",
+                      pageOrSection: unit.clauseReference,
+                    },
+                    retrievalReason: `CONTRACT_OBLIGATION:${id}`,
+                  };
+                });
+              if (officialItems.length > 0) {
+                const merged = [...(llmPayload.retrieved_knowledge ?? []), ...officialItems];
+                Object.assign(llmPayload, { retrieved_knowledge: merged });
+                validationPayload = { ...llmPayload, retrieved_knowledge: merged };
+              }
+            }
             if ((llmPayload.retrieved_knowledge?.length ?? 0) === 0 && activeTopic) {
               const topicItems = getApprovedKnowledgeItemsForActiveTopic(activeTopic);
               if (topicItems.length > 0) {
@@ -5871,7 +5912,7 @@ async function explainWithMentorCore(
         }));
       interpPresentation = {
         kind: "guided_explanation",
-        track: temporaryConversation.m9Search?.activeTrack ?? "tnea",
+        track: executionContract?.task.activeTrack ?? temporaryConversation.m9Search?.activeTrack ?? "tnea",
         title: language === "ta" ? "வழிகாட்டல்" : "Guidance",
         summary,
         points: paragraphs,
@@ -5972,7 +6013,13 @@ async function explainWithMentorCore(
         : interpPresentation
           ? interpPresentation
           : request.m9Mode && (responseStatus === "REVIEWED_EDUCATIONAL" || responseStatus === "AI_ASSISTED" || responseStatus === "AI_ASSISTED_MOCK" || hasExplicitCollegeAndKnowledgeAnswer)
-            ? buildGuidedPresentationFromReply(reply, language, hasExplicitCollegeAndKnowledgeAnswer ? "tnea" : temporaryConversation.m9Search?.activeTrack ?? "tnea")
+            ? buildGuidedPresentationFromReply(
+                reply,
+                language,
+                hasExplicitCollegeAndKnowledgeAnswer
+                  ? "tnea"
+                  : executionContract?.task.activeTrack ?? temporaryConversation.m9Search?.activeTrack ?? "tnea"
+              )
             : undefined;
     const rawActions = buildSafeMentorActions(governedWorkspace, language, {
       includeOfficialGuidance: isTrueFallback || Boolean(interpOfficialEscalationOverride),

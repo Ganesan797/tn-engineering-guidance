@@ -418,6 +418,9 @@ export function extractRequestedKnowledgeUnitIds(question: string): OfficialKnow
     add("K04");
   }
   if (/\b(?:upward\s+movement|accept\s+and\s+upward|decline\s+and\s+upward|supplementary\s+counselling|missed\s+deadline)\b|மேல்நோக்கிய\s*நகர்வு/i.test(q)) {
+    add("K04");
+  }
+  if (/\b(?:self[- ]?supporting|regular\s+vs\s+ss|aided\s+vs\s+ss|\(ss\))\b|சுயநிதி.*வழக்கமான/i.test(q)) {
     add("K05");
   }
   if (/\bfirst\s+graduate\b|முதல்\s*பட்டதாரி/i.test(q)) {

@@ -103,6 +103,7 @@ export interface NormalizedExecutionContract {
     readonly mustIncludeTrackBComparison: boolean;
     readonly mustIncludeTrackBPlanOrScholarship: boolean;
     readonly mustDiscloseUnverifiedSchedule: boolean;
+    readonly needsContextualReasoning: boolean;
     readonly preferredRecoveryMode: PreferredRecoveryMode;
   };
 }
@@ -144,7 +145,7 @@ export interface BuildExecutionContractParams {
 }
 
 export function requestsCounsellingSchedule(question: string): boolean {
-  return /\b(?:counselling|counseling|allotment)\b.{0,48}\b(?:schedules?|dates?|deadlines?|when|round\s+dates?)\b|\b(?:schedules?|dates?|deadlines?)\b.{0,48}\b(?:counselling|counseling|allotment|round)\b|கலந்தாய்வு.{0,48}(?:தேதி|அட்டவணை|எப்போது)|(?:தேதி|அட்டவணை).{0,48}கலந்தாய்வு/i.test(question);
+  return /\b(?:counselling|counseling|allotment|supplementary)\b.{0,48}\b(?:schedules?|dates?|deadlines?|when|round\s+dates?|starts?|begins?|opens?|commences?)\b|\b(?:schedules?|dates?|deadlines?|when)\b.{0,48}\b(?:counselling|counseling|allotment|supplementary|round)\b|கலந்தாய்வு.{0,48}(?:தேதி|அட்டவணை|எப்போது|தொடங்)|(?:தேதி|அட்டவணை|எப்போது).{0,48}கலந்தாய்வு/i.test(question);
 }
 
 export function buildNormalizedExecutionContract(
@@ -347,6 +348,8 @@ export function buildNormalizedExecutionContract(
 
   const asksHostelOrMess = /\b(?:hostel|mess)\b|விடுதி|உணவு/i.test(params.rawQuestion);
   const asksSpecificSchedule = requestsCounsellingSchedule(params.rawQuestion);
+  const needsContextualReasoning =
+    /\b(?:day[- ]?scholar|commut(?:e|ing)|daily\s+bus|travel\s+from\s+home|bus[- ]?la|hostel\s+thevai\s+illai)\b|வீட்டிலிருந்தே|பஸ்ல|தினசரி\s*(?:பயணம்|பேருந்து)|விடுதி\s*(?:தேவை\s*இல்லை|வேண்டாம்)/i.test(params.rawQuestion);
   const requestedIntents = new Set([s.primaryIntent, ...s.secondaryIntents]);
   // Evidence requirements cannot introduce an operation the student did not request.
   const hasHistoricalIntent = requestedIntents.has("HISTORICAL_ADMISSION_QUERY");
@@ -456,6 +459,7 @@ export function buildNormalizedExecutionContract(
       mustIncludeTrackBComparison,
       mustIncludeTrackBPlanOrScholarship,
       mustDiscloseUnverifiedSchedule: asksSpecificSchedule,
+      needsContextualReasoning,
       preferredRecoveryMode,
     },
   };

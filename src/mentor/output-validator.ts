@@ -242,11 +242,13 @@ function getApprovedSnapshotFactsAndColleges(
     for (const rawLine of lines) {
       const line = rawLine.trim();
       if (!line) continue;
-      if (/^(?:4\.\s*Balanced|5\.\s*Unknown|6\.\s*Practical)/i.test(line)) {
+      if (/^(?:2\.\s*(?:Discipline|பாடப்பிரிவு)|3\.\s*(?:Regular|முக்கியக்)|4\.\s*(?:Balanced|Practical|அடுத்த)|5\.\s*Unknown|6\.\s*Practical)/i.test(line)) {
         currentCode = null;
         continue;
       }
-      const headerCodeMatch = line.match(/^(?:•\s*)?.*?\((\d{1,4})\)(?:\s*—|\s*:|\s*\|)/);
+      const headerCodeMatch = /^(?:•\s*|Option\s+[A-Z]:\s*|விருப்பம்\s+[A-Z]:\s*)/i.test(line)
+        ? line.match(/\((\d{1,4})(?:,|\))/)
+        : line.match(/^.*?\((\d{1,4})\)(?:\s*—|\s*:|\s*\|)/);
       if (headerCodeMatch && COHORT_300_METADATA[String(parseInt(headerCodeMatch[1], 10))]) {
         currentCode = String(parseInt(headerCodeMatch[1], 10));
         const meta = COHORT_300_METADATA[currentCode]!;
@@ -262,7 +264,7 @@ function getApprovedSnapshotFactsAndColleges(
       }
       if (!currentCode) continue;
 
-      const verifiedPart = line.split(/(?:\|\s*(?:Unverified here|Unavailable here|அறியப்படாதவை):|\bUnverified here:|தரவில்\s*உறுதிப்படுத்தப்படாதவை:)/i)[0] ?? "";
+      const verifiedPart = line.split(/(?:\|\s*(?:Unverified here|Unavailable here|அறியப்படாதவை|இன்னும்\s*சரிபார்க்கப்படாதவை):|\bUnverified here:|தரவில்\s*உறுதிப்படுத்தப்படாதவை:|இன்னும்\s*சரிபார்க்கப்படாதவை:)/i)[0] ?? "";
       if (!verifiedPart.trim() || /\b(?:Held|Expired|EXPIRED_NEEDS_REFRESH|CONFLICT_HELD)\b/i.test(verifiedPart)) {
         continue;
       }
@@ -280,7 +282,7 @@ function getApprovedSnapshotFactsAndColleges(
           locator: rk.provenance.sourceReference,
         });
       }
-      const naacMatch = verifiedPart.match(/\bNAAC(?:\s*\([^)]*\))?:\s*([^·|\n]+)/i);
+      const naacMatch = verifiedPart.match(/\bNAAC(?:\s*\([^)]*\))?(?::\s*|\s+)([^·|\n]+)/i);
       if (naacMatch && !/not\s*verified|unavailable|expired|not_accredited/i.test(naacMatch[1])) {
         pushFact({
           fact_type: "NAAC",
@@ -306,7 +308,7 @@ function getApprovedSnapshotFactsAndColleges(
           truth_state: "VERIFIED",
         });
       }
-      const nirfPlaceMatch = verifiedPart.match(/\bNIRF\s+Placements[^:]*:\s*([^·|\n]+)/i);
+      const nirfPlaceMatch = verifiedPart.match(/\bNIRF\s+(?:Placements|UG-?4\s*yr)[^:]*:\s*([^·|\n]+)/i);
       const nirfRankMatch = verifiedPart.match(/\bNIRF\s*(?:Rank|#)?:\s*(\d+)/i);
       if (nirfPlaceMatch && !/not\s*verified|unavailable/i.test(nirfPlaceMatch[1])) {
         pushFact({
@@ -329,7 +331,7 @@ function getApprovedSnapshotFactsAndColleges(
           review_state: "APPROVED",
           truth_state: "VERIFIED",
         });
-        if (/median|₹|lpa|salary/i.test(nirfPlaceMatch[1])) {
+        if (/median|₹|lpa|salary|சம்பளம்/i.test(nirfPlaceMatch[1])) {
           pushFact({
             fact_type: "MEDIAN_OR_AVERAGE_PACKAGE",
             value: nirfPlaceMatch[1].trim(),
@@ -428,16 +430,32 @@ export function resolveGroundedResponseLimit(payload: LlmContextPayload): number
   const interpretation = payload.adaptive_request_interpretation;
   const requested = interpretation?.requestedEntities;
   const collegeCount = requested?.collegeCodes.length ?? 0;
-  const branchCount = requested?.branchCodes.length ?? 0;
-  const asksForLearningAndPaths =
-    /\b(?:learn|stud(?:y|ies)|subjects?|curriculum)\b|படிப்|கற்ப|பாடங்/i.test(payload.student_question) &&
-    /\b(?:career|jobs?|work|higher\s+stud(?:y|ies))\b|வேலை|பணி|மேற்படிப்/i.test(payload.student_question);
+  const branchCount = Math.max(
+    requested?.branchCodes.length ?? 0,
+    payload.branch_overviews?.length ?? 0,
+  );
+  const q = payload.student_question;
+  const asksForLearningOrLabs =
+    /\b(?:learn|stud(?:y|ies)|subjects?|curriculum|labs?|laborator(?:y|ies)|practical|padip+om|padik+a|karp+om)\b|படிப்|கற்ப|பாடங்|ஆய்வக|செய்முறை/i.test(q);
+  const asksForCareersOrComparison =
+    /\b(?:careers?|jobs?|work|higher\s+stud(?:y|ies)|compare|differ(?:ence|s)?|velai)\b|வேலை|பணி|மேற்படிப்|ஒப்பிடு|வேறுபாடு|வேறுபடு/i.test(q);
   const asksForCollegeTradeoff =
-    /\b(?:compare|difference|afford|fees?|costs?|budget|trade[- ]?off|suitable|which\s+one)\b|ஒப்பிடு|வேறுபாடு|கட்டண|செலவு|பொருத்த|எது/i.test(payload.student_question);
-  return (collegeCount >= 2 && (interpretation?.responseComplexity === "COMPLEX_TRADEOFF" || asksForCollegeTradeoff)) ||
-    (branchCount >= 2 && asksForLearningAndPaths)
-    ? MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH
-    : MAX_RESPONSE_LENGTH;
+    /\b(?:compare|difference|afford|fees?|costs?|budget|trade[- ]?off|suitable|which\s+one|choice[- ]?filling|shortlist)\b|ஒப்பிடு|வேறுபாடு|கட்டண|செலவு|பொருத்த|எது|விருப்பப்?\s*பதிவு/i.test(q);
+  const asksForContextualAffordability =
+    /\b(?:day[- ]?scholar|commut(?:e|ing)|daily\s+bus|bus[- ]?la|hostel\s+thevai\s+illai|budget)\b|வீட்டிலிருந்தே|பஸ்ல|விடுதி\s*(?:தேவை\s*இல்லை|வேண்டாம்)|குடும்ப\s*(?:பட்ஜெட்|வருமானம்)/i.test(q);
+  if (
+    (collegeCount >= 2 && (interpretation?.responseComplexity === "COMPLEX_TRADEOFF" || asksForCollegeTradeoff)) ||
+    (branchCount >= 2 && (asksForLearningOrLabs || asksForCareersOrComparison))
+  ) {
+    return MAX_GROUNDED_COMPARISON_EXPLANATION_LENGTH;
+  }
+  if (
+    asksForContextualAffordability ||
+    (branchCount >= 3 && (interpretation?.learnerStage === "zero_knowledge" || interpretation?.primaryIntent === "OPEN_ENDED_CAREER_OR_BRANCH_EXPLORATION"))
+  ) {
+    return 1300;
+  }
+  return MAX_RESPONSE_LENGTH;
 }
 
 export function validateLlmReply(
@@ -540,7 +558,7 @@ export function validateLlmReply(
     if (rk.effectiveYear !== null && Number.isFinite(rk.effectiveYear)) {
       allowedRetrievedYears.add(String(rk.effectiveYear));
     }
-    const pubYr = rk.provenance.publicationDate.slice(0, 4);
+    const pubYr = (rk.provenance.publicationDate ?? "").slice(0, 4);
     if (/^\d{4}$/.test(pubYr)) allowedRetrievedYears.add(pubYr);
     for (const m of `${rk.provenance.sourceName} ${rk.content}`.match(/\b(?:19|20)\d{2}\b/g) ?? []) {
       allowedRetrievedYears.add(m);
@@ -640,11 +658,18 @@ export function validateLlmReply(
   const hasApprovedStatutorySchemeContext = retrievedItems.some(
     (rk) =>
       rk.governanceState === "APPROVED" &&
-      /SCHOLARSHIP|CONCESSION|FINANCIAL|AFFORDABILITY|SEVEN_POINT_FIVE|GOVERNED_COMPARISON_SNAPSHOT/i.test(
+      /SCHOLARSHIP|CONCESSION|FINANCIAL|AFFORDABILITY|SEVEN_POINT_FIVE|GOVERNED_COMPARISON_SNAPSHOT|M11_T02_K(?:06|07|08|09|10)\b/i.test(
         `${rk.knowledgeId} ${rk.factFamily}`
       )
   );
-  const sentences = cleaned.split(/(?<!\d)[.!?]+(?!\d)/).map((s) => s.trim()).filter(Boolean);
+  const protectedAbbrev = cleaned.replace(
+    /\b(G\.O|Ms|No|Rs|Dr|St|Govt|Dept|Univ|B\.E|B\.Tech|B\.Sc|M\.E|M\.Tech|M\.Sc)\./gi,
+    (m) => m.replace(/\./g, "\uE000")
+  );
+  const sentences = protectedAbbrev
+    .split(/(?<!\d)[.!?]+(?!\d)/)
+    .map((s) => s.replace(/\uE000/g, ".").trim())
+    .filter(Boolean);
   for (const sentence of sentences) {
     const contrastSegments = sentence.split(CONTRAST_BOUNDARY_RE).map((s) => s.trim()).filter(Boolean);
     for (const contrastSegment of contrastSegments) {
@@ -714,7 +739,7 @@ export function validateLlmReply(
 
         const isStatutorySchemeMention =
           hasApprovedStatutorySchemeContext &&
-          /\b(?:7\.5%|first\s+graduate|pudhumai\s*penn|tamil\s*pudhalvan|post[- ]?matric|aicte\s+tfw|pmss)\b|புதுமைப்\s*பெண்|தமிழ்\s*புதல்வன்|முதல்\s*பட்டதாரி|7\.5/i.test(sentence);
+          /\b(?:7\.5%|first\s+graduate|pudhumai\s*penn|tamil\s*pudhalvan|post[- ]?matric|aicte\s+tfw|pmss)\b|புதுமைப்?\s*பெண்|தமிழ்ப்?\s*புதல்வன்|முதல்\s*பட்டதாரி|7\.5/i.test(sentence);
         if (FEE_FACT_FAMILY_RE.test(clause) && !isGeneralNonNumericFeeAdvice && !isStatutorySchemeMention && !(VERIFICATION_OR_ADVISORY_CHECK_RE.test(clause) && !hasPositiveClaimInClause(clause))) {
           const verifiedFees = entityVerifiedFacts.filter(
             (f) =>
@@ -1396,9 +1421,19 @@ function getBranchMatchTerms(
     ME: "\\b(?:MECH(?:ANICAL)?|ME)\\b|மெக்கானிக்கல்|இயந்திர",
     CE: "\\b(?:CIVIL|CE)\\b|சிவில்|கட்டுமான",
     CH: "\\b(?:CHEM(?:ICAL)?|CH)\\b|கெமிக்கல்|வேதி",
-    IT: "\\b(?:IT|INFOTECH)\\b|தகவல்\\s*தொழில்நுட்ப|ஐடி",
+    IT: "\\b(?:IT|INFOTECH|INFORMATION\\s+TECHNOLOGY)\\b|தகவல்\\s*தொழில்நுட்ப|ஐடி",
     IM: "\\b(?:IT\\s*\\(SS\\)|IM)\\b",
-    AD: "\\b(?:AI\\s*&?\\s*DS|AIDS|AD)\\b",
+    AD: "\\b(?:AI\\s*&?\\s*DS|AIDS|AD|ARTIFICIAL\\s+INTELLIGENCE\\s*(?:AND|&)\\s*DATA\\s+SCIENCE)\\b|செயற்கை\\s*நுண்ணறிவு|தரவு\\s*அறிவியல்|டேட்டா\\s*சயின்ஸ்",
+    FD: "\\b(?:FD|FOOD\\s+TECH(?:NOLOGY)?)\\b|உணவுத்?\\s*தொழில்நுட்ப",
+    PH: "\\b(?:PH|PHARM(?:ACEUTICAL)?\\s+TECH(?:NOLOGY)?)\\b|மருந்தியல்\\s*தொழில்நுட்ப|மருந்துத்?\\s*தொழில்நுட்ப",
+    MD: "\\b(?:MD|MEDICAL\\s+ELECTRONICS)\\b|மருத்துவ\\s*மின்னணுவியல்",
+    IC: "\\b(?:IC|INSTRUMENTATION\\s*(?:AND|&)\\s*CONTROL)\\b|அளவீட்டு\\s*மற்றும்\\s*கட்டுப்பாட்டு",
+    EI: "\\b(?:EI|ELECTRONICS\\s*(?:AND|&)\\s*INSTRUMENTATION)\\b|மின்னணுவியல்\\s*மற்றும்\\s*கருவியியல்|கருவியியல்",
+    RM: "\\b(?:RM|ROBOTICS\\s*(?:AND|&)\\s*AUTOMATION)\\b|ரோபாட்டிக்ஸ்|ரோபோட்டிக்ஸ்",
+    RA: "\\b(?:RA|ROBOTICS\\s*(?:AND|&)\\s*AUTOMATION)\\b|ரோபாட்டிக்ஸ்|ரோபோட்டிக்ஸ்",
+    AU: "\\b(?:AU|AUTOMOBILE)\\b|தானியங்கிப்?\\s*பொறியியல்|ஆட்டோமொபைல்",
+    TX: "\\b(?:TX|TEXTILE)\\b|நெசவு|ஜவுளி",
+    MR: "\\b(?:MR|MARINE)\\b|கடல்சார்",
   };
   const codeRegex = new RegExp(aliasMap[upper] ?? `\\b${upper}\\b`, "i");
 
@@ -1433,6 +1468,15 @@ const TAMIL_BRANCH_MENTION_ALIASES: Readonly<Record<string, RegExp>> = {
   CH: /வேதிப்?\s*பொறியியல்|கெமிக்கல்/i,
   BM: /உயிர்மருத்துவ|பயோமெடிக்கல்/i,
   BT: /உயிரித்?\s*தொழில்நுட்ப|பயோடெக்/i,
+  IT: /தகவல்\s*தொழில்நுட்ப/i,
+  AD: /செயற்கை\s*நுண்ணறிவு|தரவு\s*அறிவியல்|டேட்டா\s*சயின்ஸ்|ஏஐ\s*மற்றும்\s*டேட்டா/i,
+  FD: /உணவுத்?\s*தொழில்நுட்ப/i,
+  PH: /மருந்தியல்\s*தொழில்நுட்ப|மருந்துத்?\s*தொழில்நுட்ப/i,
+  MD: /மருத்துவ\s*மின்னணுவியல்/i,
+  IC: /அளவீட்டு\s*மற்றும்\s*கட்டுப்பாட்டு/i,
+  EI: /மின்னணுவியல்\s*மற்றும்\s*கருவியியல்|கருவியியல்/i,
+  RM: /ரோபாட்டிக்ஸ்|ரோபோட்டிக்ஸ்/i,
+  AU: /தானியங்கிப்?\s*பொறியியல்|ஆட்டோமொபைல்/i,
 };
 
 function hasBranchMention(
@@ -1566,8 +1610,19 @@ export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput)
       ]
     : [];
 
-  if (missingBranches.length === 0 && missingColleges.length === 0 && careerLines.length === 0 && reply.length <= maxLength) {
-    return reply;
+  if (missingBranches.length === 0 && missingColleges.length === 0 && careerLines.length === 0) {
+    if (reply.length <= maxLength) return reply;
+    // Near-boundary prose: sentence-safe bounded trim preserves validated prose whenever every requested identity survives.
+    if (reply.length <= Math.floor(maxLength * 1.25)) {
+      const trimmed = trimToBoundary(reply, maxLength);
+      if (
+        trimmed &&
+        branchTargets.every((c) => hasBranchMention(trimmed, c, branchTargets, language)) &&
+        collegeTargets.every((dm) => hasCollegeMention(trimmed, dm))
+      ) {
+        return trimmed;
+      }
+    }
   }
 
   // 1. Standard append if budget already allows
@@ -1576,9 +1631,27 @@ export function enforceAnswerCompleteness(input: EnforceAnswerCompletenessInput)
     ...missingColleges.map((dm) => `[${dm.college_name} (${dm.college_code}), ${dm.district}]`),
     ...careerLines,
   ];
-  const stdBlock = `\n${stdLines.join("\n")}`;
-  if (reply.length + stdBlock.length <= maxLength) {
+  const stdBlock = stdLines.length > 0 ? `\n${stdLines.join("\n")}` : "";
+  if (stdLines.length > 0 && reply.length + stdBlock.length <= maxLength) {
     return `${reply}${stdBlock}`;
+  }
+  // 1b. When all options are already present and only career guidance is appended near budget,
+  // trim prose cleanly at a sentence boundary rather than replacing it with static curriculum bullets.
+  if (
+    missingBranches.length === 0 &&
+    missingColleges.length === 0 &&
+    careerLines.length > 0 &&
+    reply.length <= Math.floor(maxLength * 1.25) &&
+    stdBlock.length < maxLength - 220
+  ) {
+    const trimmedLead = trimToBoundary(reply, maxLength - stdBlock.length);
+    if (
+      trimmedLead.length >= 180 &&
+      presentBranches.every((c) => hasBranchMention(trimmedLead, c, branchTargets, language)) &&
+      presentColleges.every((dm) => hasCollegeMention(trimmedLead, dm))
+    ) {
+      return `${trimmedLead}${stdBlock}`;
+    }
   }
 
   // Reserve meaningful, sentence-complete content for every explicit option
