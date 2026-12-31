@@ -1,6 +1,12 @@
 # Current execution plan
 
-## Latest local engineering checkpoint — SE-01-S4B
+## Latest local engineering checkpoint — SE-01-S5 Stage 4
+
+- **Candidate:** `df63b907400056a4d104df7f2183e7b347aecaec`, local `fix/se01-s5-stage2`, still unmerged, unpushed and undeployed. Stage 2 request/execution integrity and Stage 3 grounded response preservation are implemented; Stage 4 made no application changes.
+- **Offline acceptance:** clean normal clone, exact package inventory `82/82` files and `736/736` tests pass serially with the offline provider guard; strict TypeScript, docs and diff checks pass. Existing Chrome layout tests cover 320, 360 and 390 px. Full eight-issue captured replay, partial student-experience findings, and SE1–SE9 coverage are recorded in the [S5 implementation plan](SE-01-S5-implementation-plan.md). The original [S5 issue](SE-01-S5-implementation-issue.md) is preserved.
+- **Decision:** engineering regression PASS; student-experience and release acceptance HOLD pending material partial-answer closure and separately authorized independent live evaluation against the original 15/16 and 11/12 thresholds. No provider calls, merge, push, deployment or access change in this verification cycle.
+
+## Previous local engineering checkpoint — SE-01-S4B
 
 - **Candidate:** local branch `fix/se01-s4b-offering-validation`, based on `75987f9cb00667ea50d4aecb4c64baa2fa7c9065`; no merge, push, deployment, or access change.
 - **Shared correction:** governed historical retrieval distinguishes an unverified college/programme offering from a valid offering with missing history. Mixed requests retain and retrieve valid combinations while identifying unverified pairs separately.

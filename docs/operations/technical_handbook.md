@@ -2,6 +2,8 @@
 
 **Inventory baseline:** Candidate branch `fix/ab-consolidation-generalization` at `bf4896a943f9f86f650a2d346edf4d44da19c925` (Release C source inventory; historical, not the current main or deployed SHA). Current source/deployment state is tracked separately in [Project Status](../../PROJECT_STATUS.md); the SE-01 candidate is local and does not change runtime service configuration.
 
+**Local SE-01-S5 candidate note (30 December 2026):** `df63b907400056a4d104df7f2183e7b347aecaec` keeps governed admission evidence and provider privacy controls authoritative while using the existing execution contract for compound obligations. Stage 3 applies one bounded output policy to the prompt, provider and final validation: 900 characters normally and up to 1800 for specified complex multi-option explanations. A longer allowance does not bypass factual or safety checks. Provider failure continues through governed recovery. The clean-clone offline canonical inventory passed 736/736 tests; this does not establish live response quality or change service configuration, access or the published deployment. See the [S5 implementation plan](../planning/SE-01-S5-implementation-plan.md) for the exact offline and student-experience limits.
+
 **Last reviewed:** 2026-12-27 (Release C living documentation reconciliation)
 
 **Scope:** operational inventory of the repository, not a deployment approval. For current decisions use [Project Status](../../PROJECT_STATUS.md) and the [execution plan](../planning/current_execution_plan.md). The frozen [mission](../product/product_mission.md), [student journey](../product/student_journey_v1.md) and [architecture records](../architecture/) retain their own authority.

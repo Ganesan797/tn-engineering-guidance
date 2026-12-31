@@ -1,6 +1,12 @@
 # TN Engineering Guidance — Project Status
 
-## Latest local engineering checkpoint — SE-01-S4B
+## Latest local engineering checkpoint — SE-01-S5 Stage 4
+
+**Candidate:** `df63b907400056a4d104df7f2183e7b347aecaec` on local `fix/se01-s5-stage2`; unmerged, unpushed and undeployed. Stage 2 consolidated pathway, compound-obligation and missing-evidence execution. Stage 3 preserved bounded validated LLM explanations and complete Tamil responses. The [approved S5 issue](docs/planning/SE-01-S5-implementation-issue.md) remains unchanged; the [S5 implementation plan](docs/planning/SE-01-S5-implementation-plan.md) records the eight-issue replay and SE1–SE9 evidence map.
+
+**Engineering verification:** Exact candidate in a clean normal clone: 82/82 package-registered files, **736/736 tests PASS**, 0 failed/skipped/timed out, run serially under the offline provider guard. Strict TypeScript and documentation checks passed (278 local links, zero credential patterns); existing real-Chrome mobile checks passed at 320/360/390 px. This is offline engineering evidence. The captured eight-issue replay found V05, V07, V09 and Q08 pass their stated outcomes; V02, V08, R02 and V10 remain partial for career detail, day-scholar tailoring or language/decision guidance. No new live evaluation or student-comprehension measurement was run. **Release and independent student-experience acceptance remain HOLD** under the approved thresholds; access, deployment and publication remain unchanged.
+
+## Previous local engineering checkpoint — SE-01-S4B
 
 **Candidate branch:** `fix/se01-s4b-offering-validation`, based on `75987f9cb00667ea50d4aecb4c64baa2fa7c9065`. The candidate remains local and unmerged, unpushed, and undeployed. The shared governed historical retrieval boundary now reports a college/programme pair absent from governed offerings as unverified, separately from a verified offering with missing historical observations. Valid combinations in mixed programme requests remain retrievable; no institution-specific rule or dataset change was introduced.
 
