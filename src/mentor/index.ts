@@ -167,19 +167,42 @@ export * from "./practical-facts.ts";
 export * from "./knowledge-retriever.ts";
 export * from "./m9-handoff.ts";
 
+function normalizeGuidedPoints(paragraphs: readonly string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const bulletPrefixRe = /^\s*(?:[•▪▫‣◦●○]|[-*–—])+\s+/;
+  for (const para of paragraphs) {
+    const lines = para
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const hasMultipleBulletLines = lines.length > 1 && lines.some((line) => bulletPrefixRe.test(line));
+    const candidates = hasMultipleBulletLines ? lines : [para.trim()];
+    for (const raw of candidates) {
+      const cleaned = raw.replace(bulletPrefixRe, "").trim();
+      if (!cleaned) continue;
+      const key = cleaned.replace(/\s+/g, " ").toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(cleaned);
+    }
+  }
+  return out;
+}
+
 function buildGuidedPresentationFromReply(
   reply: string,
   language: "ta" | "en",
   track: "tnea" | "tn_awareness" = "tnea",
 ): MentorStructuredPresentation {
   const paragraphs = reply.trim().split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
-  const summary = paragraphs.shift() ?? reply.trim();
+  const summary = (paragraphs.shift() ?? reply.trim()).replace(/^\s*(?:[•▪▫‣◦●○]|[-*–—])+\s+/, "").trim();
   return {
     kind: "guided_explanation",
     track,
     title: language === "ta" ? "வழிகாட்டல்" : "Guidance",
     summary,
-    points: paragraphs,
+    points: normalizeGuidedPoints(paragraphs),
     sources: [],
   };
 }
@@ -3370,10 +3393,22 @@ async function explainWithMentorCore(
           !lockedToNonEngineeringTrack &&
           !hasExplicitTrackBStreamCue &&
           (/\b(?:physics|chemistry|maths|mathematics|computer|branch|engineering|mech|eee|ece|civil|biology|biomedical|biotech)\b|இயற்பியல்|வேதியியல்|கணிதம்|கம்ப்யூட்டர்|பொறியியல்|பிரிவு|உயிரியல்/i.test(rawQuestionForScope));
+        const isTneaProceduralContinuation =
+          !lockedToNonEngineeringTrack &&
+          !explicitNonEngineeringChoice &&
+          !hasExplicitTrackBStreamCue &&
+          ((priorPublicContext?.activeTrack === "tnea" || temporaryConversation.m9Search?.activeTrack === "tnea") &&
+            /\b(?:certificate|certificates|documents?|verification|counselling|counseling|tnea|choice|allotment|registration)\b|சான்றிதழ்|ஆவண|கலந்தாய்வு|சரிபார்|விருப்பப்?\s*பட்டியல்/i.test(
+              rawQuestionForScope
+            ) ||
+            s.primaryIntent === "OFFICIAL_PROCEDURE_OR_ELIGIBILITY");
+        if (s.activeTrack === "tn_awareness" && isTneaProceduralContinuation) {
+          s = { ...s, activeTrack: "tnea" };
+        }
         interpTrackBCrossStream =
           lockedToNonEngineeringTrack || explicitNonEngineeringChoice ||
           hasExplicitTrackBStreamCue ||
-          (s.activeTrack === "tn_awareness" && !isPhysicsOrBranchInterestWithinTnea && !explicitGovernedCollegeReference) ||
+          (s.activeTrack === "tn_awareness" && !isPhysicsOrBranchInterestWithinTnea && !explicitGovernedCollegeReference && !isTneaProceduralContinuation) ||
           (s.primaryIntent === "LOW_CUTOFF_OR_ALTERNATIVE_PATHWAYS" && !isPhysicsOrBranchInterestWithinTnea);
         if (activeEligibilityCtx || (isPhysicsOrBranchInterestWithinTnea && temporaryConversation.m9Search?.activeTrack === "tn_awareness")) {
           temporaryConversation = {
@@ -3596,7 +3631,7 @@ async function explainWithMentorCore(
             resolvedBranchCodes: contractBranchCodes,
             comparisonContextScope: s.comparisonContextScope,
             forceComparison: true,
-            includeInstitutionalSnapshots: false,
+            includeInstitutionalSnapshots: true,
           });
           if (comparison.handled && !comparison.clarificationRequired) {
             const programmeCodes = [...new Set(
@@ -3618,17 +3653,6 @@ async function explainWithMentorCore(
               language,
             };
             const historical = retrieveGovernedHistoricalRecords(historicalQuery, HISTORICAL_OBSERVATIONS);
-            const pieces = [
-              comparison.reply,
-              formatGovernedHistoricalReply(historical, historicalQuery),
-            ];
-            if (requiredOperations.includes("AFFORDABILITY_GUIDANCE")) {
-              pieces.push(buildComparativeAffordabilityReply(
-                comparison.updatedContext?.options ?? options,
-                language,
-              ));
-            }
-            interpResolvedDirectReply = pieces.filter(Boolean).join("\n\n");
             // Match the structured view to the student's current-turn output request:
             // an explicit comparison keeps its comparison card, while a historical
             // request that changes the programme exposes the retrieved records table.
@@ -3639,9 +3663,32 @@ async function explainWithMentorCore(
               executionContract.task.primaryTask === "HISTORICAL_ADMISSION_QUERY" &&
               s.requestedEntities.branchCodes.length > 0 &&
               !explicitComparisonRequest;
+            const shouldSummarizeLargeUnscopedHistory =
+              explicitComparisonRequest &&
+              !m9Handoff?.community &&
+              executionContract.discoveryScopeAndFilters.rounds.length === 0 &&
+              historical.records.length > 12;
+            const historicalYearsAvailable = [...new Set(historical.records.map((o) => o.year))].sort();
+            const compactHistorySummary = shouldSummarizeLargeUnscopedHistory
+              ? (language === "ta"
+                  ? `ஆளுகை செய்யப்பட்ட முந்தைய ஒதுக்கீட்டுப் பதிவுகள்: இந்தத் தேர்வுகளுக்கு ${historicalYearsAvailable.join("–")} ஆண்டுகளில் மொத்தம் ${historical.records.length} சரிபார்க்கப்பட்ட பதிவுகள் உள்ளன. முழு அட்டவணையைப் பார்க்க உங்கள் ஆண்டு, சுற்று அல்லது சமூகப் பிரிவைக் குறிப்பிட்டுக் கேளுங்கள் (கட்-ஆஃப் மற்றும் சமூகப் பிரிவு சேமிக்கப்படாது).`
+                  : `Governed historical allotment observations: ${historical.records.length} verified records across ${historicalYearsAvailable.join("–")} are available for these options. Ask with a specific year, round, or community to view the focused historical table (your marks and community are never saved).`)
+              : formatGovernedHistoricalReply(historical, historicalQuery);
+            const pieces = [
+              comparison.reply,
+              compactHistorySummary,
+            ];
+            if (requiredOperations.includes("AFFORDABILITY_GUIDANCE")) {
+              pieces.push(buildComparativeAffordabilityReply(
+                comparison.updatedContext?.options ?? options,
+                language,
+              ));
+            }
+            interpResolvedDirectReply = pieces.filter(Boolean).join("\n\n");
             interpPresentation = explicitHistoricalProgrammeUpdate
               ? buildGovernedHistoricalPresentation(historical, historicalQuery)
-              : comparison.presentation;
+              : attachComparisonNarrative(comparison.presentation, interpResolvedDirectReply) ??
+                buildGovernedHistoricalPresentation(historical, historicalQuery);
             interpResolvedAsComparison = true;
             interpResolvedAsHistorical = true;
             interpUpdatedComparisonContext = comparison.updatedContext ?? undefined;
@@ -5901,7 +5948,7 @@ async function explainWithMentorCore(
       !interpPresentation
     ) {
       const paragraphs = reply.trim().split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
-      const summary = paragraphs.shift() ?? reply.trim();
+      const summary = (paragraphs.shift() ?? reply.trim()).replace(/^\s*(?:[•▪▫‣◦●○]|[-*–—])+\s+/, "").trim();
       const approvedSources = (groundingPacket.retrievedKnowledge ?? [])
         .filter((item) => item.governanceState === "APPROVED")
         .map((item) => ({
@@ -5915,7 +5962,7 @@ async function explainWithMentorCore(
         track: executionContract?.task.activeTrack ?? temporaryConversation.m9Search?.activeTrack ?? "tnea",
         title: language === "ta" ? "வழிகாட்டல்" : "Guidance",
         summary,
-        points: paragraphs,
+        points: normalizeGuidedPoints(paragraphs),
         sources: approvedSources,
       };
     }

@@ -981,12 +981,30 @@ export function buildCollegeBranchComparison(input: {
     const reply = ta
       ? `1. பல-பாடப்பிரிவு ஒப்பீடு (${matrixBranches.join(" & ")} @ ${matrixColleges.map((c) => COHORT_300_METADATA[c]?.code ?? c).join(" vs ")}):\n${lines.join("\n\n")}\n\n2. பாடப்பிரிவு வேறுபாடுகள் (பொதுவான கல்வி விளக்கம்):\n${diffNotes}\n\n3. முக்கியக் குறிப்பு (Regular vs SS): ஒரே கல்லூரியில் Regular மற்றும் Self-Supporting (SS) பிரிவுகளுக்குத் தனி TNEA குறியீடுகள் (எ.கா. CS vs CM, IT vs IM) உள்ளன — கட்டணம், சலுகை வரம்பு மற்றும் ஆய்வக/வேலைவாய்ப்பு விதிகளை கல்லூரி அதிகாரப்பூர்வத் தளத்தில் தனித்தனியே சரிபார்க்கவும்.\n\n4. அடுத்த படிகள்: கீழே உள்ள கல்லூரி விவரங்களைத் திறந்து அதிகாரப்பூர்வ பாடத்திட்டத்தையும் 2024–2026 முந்தைய ஒதுக்கீட்டுத் தரவையும் ஒப்பிட்டு உங்கள் சொந்த முன்னுரிமை வரிசையை முடிவு செய்யுங்கள் (இது தரவரிசை அல்ல).`
       : `1. Multi-programme comparison (${matrixBranches.join(" & ")} across ${matrixColleges.map((c) => COHORT_300_METADATA[c]?.code ?? c).join(" vs. ")}):\n${lines.join("\n\n")}\n\n2. Discipline overview (general educational guidance):\n${diffNotes}\n\n3. Regular vs. Self-Supporting (SS) notice: Regular and (SS) variants use separate TNEA codes (e.g., CS vs. CM, IT vs. IM) with separate fee structures — never assume identical fees, waiver caps, or placement policies without checking official circulars.\n\n4. Practical next steps: Open the governed college details below to compare official syllabi and 2024–2026 historical allotment observations before setting your own preference order (this is not a ranking).`;
+    const matrixOptions: MentorComparisonOptionState[] = matrixColleges
+      .slice(0, 2)
+      .map((cCode) => ({ collegeCode: cCode, branchCode: matrixBranches[0] }));
+    const basePresentation = buildComparisonPresentation(matrixOptions, language);
+    const matrixPresentation: MentorStructuredPresentation | undefined =
+      basePresentation?.kind === "comparison_factors"
+        ? {
+            ...basePresentation,
+            title: ta
+              ? `பல-பாடப்பிரிவு ஒப்பீடு (${matrixBranches.join(" · ")})`
+              : `Multi-programme comparison (${matrixBranches.join(" · ")})`,
+            summary: ta
+              ? `${matrixColleges.map((c) => COHORT_300_METADATA[c]?.code ?? c).join(" vs ")} கல்லூரிகளில் ${matrixBranches.join(", ")} பிரிவுகளின் சரிபார்க்கப்பட்ட விவரங்கள் மற்றும் சரிபார்க்க வேண்டிய அம்சங்கள் கீழே உள்ளன.`
+              : `Verified institutional facts, offering scope, and items to verify for ${matrixBranches.join(", ")} across ${matrixColleges.map((c) => COHORT_300_METADATA[c]?.code ?? c).join(" vs. ")}.`,
+            narrative: reply,
+          }
+        : basePresentation;
     return {
       handled: true,
       kind: "C03_CROSS_COLLEGE_BRANCH",
       reply,
+      presentation: matrixPresentation,
       updatedContext: {
-        options: matrixColleges.slice(0, 2).map((cCode) => ({ collegeCode: cCode, branchCode: matrixBranches[0] })),
+        options: matrixOptions,
         kind: "C03_CROSS_COLLEGE_BRANCH",
       },
       actions: buildCollegeActions(matrixColleges, language),

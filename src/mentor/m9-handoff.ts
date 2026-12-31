@@ -1,4 +1,5 @@
 import { APPROVED_BRANCH_COPY, isReleasedBranchCopy } from "../m4/branch-copy.ts";
+import { getBranchCareerProfile } from "../m4/branch-career-enrichment.ts";
 import {
   COHORT_300_METADATA,
   CHENNAI_PUBLIC_UNIV_CAMPUS_CODES,
@@ -1889,17 +1890,41 @@ export function buildM9DirectoryGrounding(input: {
         if (equiv) profile = RELEASED_BRANCH_MAP.get(equiv.programmeCode.toUpperCase());
       }
     }
-    if (!profile || seenProfileIds.has(profile.id)) continue;
+    if (!profile) {
+      if ((input.explicitBranchCodes?.length ?? 0) > 0) {
+        const careerOnly = getBranchCareerProfile(upper);
+        if (careerOnly && !seenProfileIds.has(upper)) {
+          seenProfileIds.add(upper);
+          const careerText = language === "ta"
+            ? `${careerOnly.overview.ta} பொதுவான வேலைப் பாதைகள்: ${careerOnly.careerPathways.ta} மேற்படிப்பு: ${careerOnly.higherStudies.ta}`
+            : `${careerOnly.overview.en} General career directions: ${careerOnly.careerPathways.en} Higher study: ${careerOnly.higherStudies.en}`;
+          branchOverviews.push({
+            code: upper,
+            title: formatM9BranchLabel(upper, language),
+            overview: careerText,
+            source: "General educational guidance (branch career profile; verify college-specific syllabus separately)",
+          });
+        }
+      }
+      continue;
+    }
+    if (seenProfileIds.has(profile.id)) continue;
     seenProfileIds.add(profile.id);
     const rawCopy = language === "ta" ? profile.copy.ta : profile.copy.en;
     const lines = rawCopy.split("\n").map((l) => l.trim()).filter(Boolean);
+    const careerProfile = getBranchCareerProfile(upper) ?? getBranchCareerProfile(profile.id);
+    const careerAppendix = careerProfile
+      ? (language === "ta"
+          ? `பொதுவான வேலைப் பாதைகள்: ${careerProfile.careerPathways.ta} மேற்படிப்பு: ${careerProfile.higherStudies.ta}`
+          : `General career directions: ${careerProfile.careerPathways.en} Higher study: ${careerProfile.higherStudies.en}`)
+      : "";
     branchOverviews.push({
       code: profile.id,
       title: lines[0] ?? formatM9BranchLabel(profile.id, language),
       // Pass the complete approved five-part profile (field, learning,
-      // applications, limits and next exploration) so M9 can explain before
-      // offering a college handoff. New copy remains subject to M4 approval.
-      overview: lines.join("\n\n"),
+      // applications, limits and next exploration) plus governed general career
+      // pathways so Stage 3 can explain subjects, labs and realistic careers.
+      overview: [lines.join("\n\n"), careerAppendix].filter(Boolean).join("\n\n"),
       source: profile.evidence.scope,
     });
   }
