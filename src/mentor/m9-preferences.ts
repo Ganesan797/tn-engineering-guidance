@@ -3,7 +3,7 @@ import { toNormalizedMentorText } from "./tamil-language-aliases.ts";
 
 // Coarse labels only: no raw personal statements or identifiers are retained.
 const concepts = {
-  interests: [["mathematics", /math|கணித/i], ["physics", /physics|இயற்பியல்/i], ["computing", /coding|computer|programming|கணினி|நிரலாக்க/i], ["design", /design|drawing|வரை|வடிவமை/i], ["machines", /machine|robotics|இயந்திர|கருவிகள்/i], ["electronics", /electronic|circuit|மின்னணு/i], ["chemistry", /chemistry|வேதியியல்/i], ["biology", /biology|உயிரியல்/i], ["building and repair", /building|repair|பழுது/i], ["practical / field work", /\b(?:outdoor|field\s*work|site\s*work|hands-on|workshop|trade\s*skills)\b|செய்முறை|களப்?\s*பணி/i], ["healthcare / helping people", /\b(?:medical|healthcare|patient|paramedical|allied\s*health|nursing)\b|மருத்துவ|துணை\s*மருத்துவ/i], ["commerce / finance / law", /\b(?:commerce|account(?:s|ing)|finance|law|llb)\b|வணிகவியல்|சட்டம்/i]],
+  interests: [["mathematics", /math|கணித/i], ["physics", /physics|இயற்பியல்/i], ["computing", /coding|computer|programming|கணினி|நிரலாக்க/i], ["design", /design|drawing|வரைவது|வரைதல்|வரைபடம்|வரைய\s*(?:பிடிக்கும்|விரும்ப)|வடிவமை/i], ["machines", /machine|robotics|இயந்திர|கருவிகள்/i], ["electronics", /electronic|circuit|மின்னணு/i], ["chemistry", /chemistry|வேதியியல்/i], ["biology", /biology|உயிரியல்/i], ["building and repair", /building|repair|பழுது/i], ["practical / field work", /\b(?:outdoor|field\s*work|site\s*work|hands-on|workshop|trade\s*skills)\b|செய்முறை|களப்?\s*பணி/i], ["healthcare / helping people", /\b(?:medical|healthcare|patient|paramedical|allied\s*health|nursing)\b|மருத்துவ|துணை\s*மருத்துவ/i], ["commerce / finance / law", /\b(?:commerce|account(?:s|ing)|finance|law|llb)\b|வணிகவியல்|சட்டம்/i]],
   strengths: [["problem solving", /problem.solv|சிக்கல்.*தீர/i], ["hands-on learning", /hands.on|practical learning|செய்முறை|பிரித்துப்\s*பார்ப்ப/i], ["reading", /reading|படிப்பது|வாசி/i], ["laboratory work", /\b(?:labs?|laboratory|materials?)\b|ஆய்வக/i]],
   concerns: [["beginner in coding", /new to coding|no coding|coding beginner|coding தெரியாது|நிரலாக்கம் தெரியாது/i], ["uncertain interests", /not sure|confused|தெரியவில்லை|குழப்ப/i]],
   location: [["Chennai", /\b(?:chennai|madras)\b|சென்னை/i], ["Coimbatore", /\b(?:coimbatore|kovai)\b|கோவை|கோயம்புத்தூர(?:்|ில்|ுக்கு|ில)?/i], ["Madurai", /madurai|மதுரை/i], ["Tiruchirappalli", /trichy|tiruch|திருச்சி/i], ["Salem", /salem|சேல(?:ம்|த்தில்|த்திற்கு|த்த)/i], ["Erode", /erode|ஈரோ(?:டு|ட்டில்|ட்ட)/i], ["Vellore", /vellore|வேலூர(?:்|ில்|ுக்கு)?/i], ["Tirunelveli", /\b(?:tirunelveli|nellai)\b|திருநெல்வேலி/i]],
@@ -30,9 +30,11 @@ export function updateM9Preferences(prior: StudentPreferenceContext, question: s
           return input.split(/\binstead of\b/i)[0];
         })()
       : input;
+    const statedInterest = edited || /\b(?:i\s+(?:like|love|enjoy|prefer|want|am\s+interested\s+in)|my\s+interest|interested\s+in|prefer|pidikkum|pidikkuthu|viruppam)\b|எனக்கு.{0,65}(?:பிடிக்கும்|ஆர்வம்|விருப்பம்)|(?:பிடிக்கும்|ஆர்வம்|விருப்பம்)/i.test(interestInput);
     const labels = choices
       .filter(
         ([label, re]) =>
+          (field !== "interests" || statedInterest) &&
           (re.test(interestInput) || interestInput.includes(label)) &&
           !(
             field === "interests" &&

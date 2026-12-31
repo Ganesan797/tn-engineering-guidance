@@ -840,10 +840,10 @@ export function buildCollegeBranchComparison(input: {
   // (e.g. "What should I check to compare ECE and EEE in the same college?").
   const governedCollegeCodes = new Set(Object.keys(COHORT_300_METADATA));
   const governedBranchCodes = new Set(repository.getAllGovernedOfferings().map((offering) => offering.programmeCode.toUpperCase()));
-  const allNamedColleges = [...new Set([
-    ...detectM9ExplicitCollegeCodes(q),
-    ...(input.resolvedCollegeCodes ?? []).map((code) => code.toUpperCase()).filter((code) => governedCollegeCodes.has(code)),
-  ])];
+  const validatedColleges = (input.resolvedCollegeCodes ?? [])
+    .map((code) => code.toUpperCase()).filter((code) => governedCollegeCodes.has(code));
+  const allNamedColleges = [...new Set(input.resolvedCollegeCodes !== undefined
+    ? validatedColleges : detectM9ExplicitCollegeCodes(q))];
   const turnExplicitBranches = detectExtraBranchCodes(q, allNamedColleges, repository);
   const turnBranchBaseFamilies = new Set(
     turnExplicitBranches.map((code) => {
@@ -1210,7 +1210,8 @@ export function buildCollegeBranchComparison(input: {
       const parsedClauses: MentorComparisonOptionState[] = [];
       const activeClauseTexts: string[] = [];
       for (const clause of activeClauses.slice(0, 5)) {
-        const cCodes = detectM9ExplicitCollegeCodes(clause);
+        const cCodes = detectM9ExplicitCollegeCodes(clause)
+          .filter((code) => input.resolvedCollegeCodes === undefined || allNamedColleges.includes(code));
         const bCodes = detectExtraBranchCodes(clause, cCodes.length > 0 ? cCodes : allNamedColleges, repository);
         const iType = cCodes.length === 0 ? detectInstitutionTypeMention(clause) : undefined;
         if (cCodes.length > 0 || bCodes.length > 0 || iType) {

@@ -208,6 +208,24 @@ function findM9NamedCollegeMatches(question: string): Array<{ code: string; star
     ))
 }
 
+/** A code immediately attached to a governed name must identify that same institution. */
+export function hasConflictingM9CollegeNameAndCode(question: string): boolean {
+  const normalized = toNormalizedMentorText(question);
+  const bySpan = new Map<string, Set<string>>();
+  for (const match of findM9NamedCollegeMatches(normalized)) {
+    const key = `${match.start}:${match.end}`;
+    const codes = bySpan.get(key) ?? new Set<string>();
+    codes.add(match.code);
+    bySpan.set(key, codes);
+  }
+  for (const [span, codes] of bySpan) {
+    const end = Number(span.split(":")[1]);
+    const attached = normalized.slice(end).match(/^\s*\(\s*(\d{4})\s*\)/);
+    if (attached && COHORT_300_METADATA[attached[1]!] && !codes.has(attached[1]!)) return true;
+  }
+  return false;
+}
+
 function removeGovernedCollegeMentions(question: string): string {
   const spans = findM9NamedCollegeMatches(question).sort((a, b) => b.start - a.start);
   let result = question;

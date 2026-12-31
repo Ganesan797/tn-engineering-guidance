@@ -115,6 +115,7 @@ export interface PriorPublicContext {
   readonly activeTrack?: ActiveGuidanceTrack;
   readonly subjectEligibilityContext?: "BIO_NO_MATH" | "MATHS_SCIENCE" | "COMMERCE_ARTS" | "DIPLOMA_ITI";
   readonly activeTask?: string;
+  readonly isDistrictDiscoveryScope?: boolean;
   readonly activeEntities?: readonly string[];
   readonly comparisonEntities?: readonly string[];
   readonly comparisonBranches?: readonly string[];
@@ -378,6 +379,7 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
     activeTrack?: ActiveGuidanceTrack;
     subjectEligibilityContext?: "BIO_NO_MATH" | "MATHS_SCIENCE" | "COMMERCE_ARTS" | "DIPLOMA_ITI";
     activeTask?: string;
+    isDistrictDiscoveryScope?: boolean;
     activeEntities?: string[];
     comparisonEntities?: string[];
     comparisonBranches?: string[];
@@ -401,6 +403,7 @@ export function sanitizePriorPublicContext(raw: unknown): PriorPublicContext | n
     safeContext.subjectEligibilityContext = input.subjectEligibilityContext;
   }
   if (typeof input.activeTask === "string" && VALID_ACTIVE_TASKS.has(input.activeTask as ActivePublicTask)) safeContext.activeTask = input.activeTask;
+  if (input.isDistrictDiscoveryScope === true) safeContext.isDistrictDiscoveryScope = true;
   const sanitizeEntities = (value: unknown): string[] | undefined => {
     if (!Array.isArray(value)) return undefined;
     const entries = [...new Set(value.filter((entry): entry is string => typeof entry === "string").map((entry) => entry.trim().toUpperCase()))]
@@ -1112,6 +1115,18 @@ export function reconcileAdaptivePlanWithTurn(params: {
         corrections.push("PRUNED_UNGROUNDED_COMPARISON_COLLEGE");
       }
       reconciledColleges = mergedColleges;
+    }
+  } else if (priorPublicContext && (priorPublicContext.activeTask === "historical_lookup" || hasActiveComparison) &&
+    !priorPublicContext.isDistrictDiscoveryScope &&
+    effectiveContextRef === "FOLLOW_UP_MODIFICATION" &&
+    (priorPublicContext.activeEntities?.length ?? 0) > 0 &&
+    !params.hasStructuredComparisonInTurn &&
+    effectiveTopicTransition !== "RESET_NEW_TOPIC") {
+    const prior = new Set(priorPublicContext.activeEntities);
+    const kept = reconciledColleges.filter((code) => prior.has(code));
+    if (kept.length !== reconciledColleges.length || kept.length === 0) {
+      reconciledColleges = kept.length > 0 ? kept : [...prior];
+      corrections.push("PRESERVED_HISTORICAL_FOLLOW_UP_COLLEGE");
     }
   } else if (!hasActiveComparison && plan.requestedEntities.ambiguousCollegeAliases.length > 0 && reconciledColleges.length > 0) {
     const priorNamedColleges = new Set(priorPublicContext?.activeEntities ?? []);

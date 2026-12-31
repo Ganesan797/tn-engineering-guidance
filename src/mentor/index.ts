@@ -15,6 +15,7 @@ import {
   detectM9ExplicitCollegeCodes,
   detectM9ExplicitProgrammeCodes,
   detectM9NamedCollegeCodes,
+  hasConflictingM9CollegeNameAndCode,
   hasAmbiguousM9CollegeMention,
   detectM9Stage3Handoff,
   extractM9TurnSignals,
@@ -671,6 +672,7 @@ function buildAdaptivePriorPublicContext(search?: M9SearchState) {
     activeTrack: search.activeTrack ?? "tnea",
     subjectEligibilityContext: search.subjectEligibilityContext,
     activeTask,
+    isDistrictDiscoveryScope: search.historicalContext?.isDistrictDiscoveryScope,
     activeEntities,
     comparisonEntities,
     comparisonBranches,
@@ -3317,6 +3319,13 @@ async function explainWithMentorCore(
           hasStructuredComparisonInTurn: isStructuredComparisonCandidate(rawQuestionForScope),
         });
         let s = planCheck.reconciled;
+        if (hasConflictingM9CollegeNameAndCode(rawQuestionForScope)) {
+          s = {
+            ...s,
+            primaryIntent: "AMBIGUOUS_ENTITY_OR_CLARIFICATION",
+            requestedEntities: { ...s.requestedEntities, collegeCodes: [], ambiguousCollegeAliases: ["college name and code"] },
+          };
+        }
         const preserveComparisonFromPlan = planCheck.preserveComparison;
         interpReconciledBranchCodes = s.requestedEntities.branchCodes;
         const activeEligibilityCtx =
@@ -5296,7 +5305,6 @@ async function explainWithMentorCore(
   }
 
   if (interpResolvedDirectReply) {
-    activeProvider = { name: "mock", async explain() { return { reply: interpResolvedDirectReply! }; } };
     interpPresentation = attachComparisonNarrative(interpPresentation, interpResolvedDirectReply);
   }
 
@@ -5626,7 +5634,9 @@ async function explainWithMentorCore(
       reservedExternalDispatch = true;
     }
     const genStart = Date.now();
-    const result = await activeProvider.explain({ payload: llmPayload, groundingPacket });
+    const result = interpResolvedDirectReply
+      ? { reply: interpResolvedDirectReply }
+      : await activeProvider.explain({ payload: llmPayload, groundingPacket });
     const genLat = Date.now() - genStart;
     if (willInvokeExternalGen) {
       const actualIn = result.usage?.inputTokens ?? Math.ceil(JSON.stringify(llmPayload).length / 4);
@@ -5805,11 +5815,11 @@ async function explainWithMentorCore(
       } else {
         validationResult = "FALLBACK";
         responseStatus = "FALLBACK";
-        usedProvider = selectedKnowledgeAnswer || localM9Fallback ? "none" : "mock";
-        route = selectedKnowledgeAnswer || localM9Fallback ? "DETERMINISTIC" : "AI_EXPLANATION_MOCK";
+        usedProvider = selectedKnowledgeAnswer || localM9Fallback || interpResolvedDirectReply ? "none" : activeProvider.name;
+        route = selectedKnowledgeAnswer || localM9Fallback || interpResolvedDirectReply ? "DETERMINISTIC" : activeProvider.name === "mock" ? "AI_EXPLANATION_MOCK" : "AI_EXPLANATION_PROVIDER";
         explanationSource = selectedKnowledgeAnswer
           ? m9AnswerPolicy === "REVIEWED_EDUCATIONAL" ? "REVIEWED_EDUCATIONAL" : "DETERMINISTIC"
-          : localM9Fallback ? "NONE" : "MOCK_PROVIDER";
+          : localM9Fallback || interpResolvedDirectReply ? "NONE" : activeProvider.name === "mock" ? "MOCK_PROVIDER" : "EXTERNAL_PROVIDER";
         fallbackSource = "OUTPUT_VALIDATOR";
         validatorError =
           valErr instanceof UnsafeModelOutputError
@@ -5869,11 +5879,9 @@ async function explainWithMentorCore(
       };
     }
 
-    if (activeProvider.name !== "mock" && validationResult === "PASS") {
-      console.log(
-        `mentor_provider_ok provider=${activeProvider.name} model=${result.model ?? "external"} latency_ms=${latencyMs} in_tokens=${result.usage?.inputTokens ?? "na"} out_tokens=${result.usage?.outputTokens ?? "na"} chars=${reply.length}`
-      );
-    }
+    if (willInvokeExternalGen && activeProvider.name !== "mock" && validationResult === "PASS") console.log(
+      `mentor_provider_ok provider=${activeProvider.name} model=${result.model ?? "external"} latency_ms=${latencyMs} in_tokens=${result.usage?.inputTokens ?? "na"} out_tokens=${result.usage?.outputTokens ?? "na"} chars=${reply.length}`
+    );
 
     const detectedEligForSave = detectSubjectEligibilityContext(rawQuestionForScope) ?? temporaryConversation.m9Search?.subjectEligibilityContext;
     const isExplicitNewResetForSave = Boolean(

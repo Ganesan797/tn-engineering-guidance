@@ -348,9 +348,8 @@ export function buildNormalizedExecutionContract(
   const asksHostelOrMess = /\b(?:hostel|mess)\b|விடுதி|உணவு/i.test(params.rawQuestion);
   const asksSpecificSchedule = requestsCounsellingSchedule(params.rawQuestion);
   const requestedIntents = new Set([s.primaryIntent, ...s.secondaryIntents]);
-  const hasHistoricalIntent =
-    requestedIntents.has("HISTORICAL_ADMISSION_QUERY") ||
-    s.requiredEvidenceTypes.includes("GOVERNED_HISTORICAL_DATA");
+  // Evidence requirements cannot introduce an operation the student did not request.
+  const hasHistoricalIntent = requestedIntents.has("HISTORICAL_ADMISSION_QUERY");
   const hasAffordabilityIntent =
     requestedIntents.has("SCHOLARSHIP_OR_AFFORDABILITY") ||
     /\b(?:fee|fees|tuition|hostel|mess|cost|affordability|scholarship|concession|budget)\b|கட்டணம்|விடுதி|செலவு|உதவித்தொகை/i.test(params.rawQuestion);
