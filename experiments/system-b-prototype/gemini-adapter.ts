@@ -1,0 +1,263 @@
+import type { SupportedLanguage } from "../../src/m5/bilingual-copy.ts";
+import { redactSecrets } from "./privacy.ts";
+import { TOOL_SCHEMA_DESCRIPTION_FOR_PLANNER } from "./tool-schemas.ts";
+import type {
+  PlannerDecision,
+  ProviderCallTelemetry,
+  SystemBPublicState,
+} from "./types.ts";
+
+export const SYSTEM_B_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_TIMEOUT_MS = 12_000;
+
+// Approximate INR pricing per 1M tokens for telemetry parity with System A reporting
+const INR_PER_1M_INPUT = 25;
+const INR_PER_1M_OUTPUT = 100;
+
+export interface SystemBModelAdapter {
+  readonly model: string;
+  planTools(input: {
+    readonly scrubbedQuestion: string;
+    readonly uiLanguage: SupportedLanguage;
+    readonly publicState: SystemBPublicState;
+    readonly pass: 1 | 2;
+    readonly priorToolProjections?: readonly Record<string, unknown>[];
+  }): Promise<{ readonly decision: PlannerDecision; readonly telemetry: ProviderCallTelemetry }>;
+  generateExplanation(input: {
+    readonly scrubbedQuestion: string;
+    readonly language: SupportedLanguage;
+    readonly learnerStage: PlannerDecision["learnerStage"];
+    readonly userIntentSummary: string;
+    readonly sanitizedEvidence: readonly Record<string, unknown>[];
+    readonly unknowns: readonly string[];
+    readonly localPrivateNotePresent: boolean;
+  }): Promise<{ readonly draftReply: string; readonly telemetry: ProviderCallTelemetry }>;
+}
+
+function estimateCostInr(inTok: number, outTok: number): number {
+  return Number((((inTok * INR_PER_1M_INPUT) + (outTok * INR_PER_1M_OUTPUT)) / 1_000_000).toFixed(6));
+}
+
+function normalizePlannerJson(raw: unknown, uiLanguage: SupportedLanguage): PlannerDecision {
+  const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const activeTrack = obj.activeTrack === "tn_awareness" ? "tn_awareness" : "tnea";
+  const learnerStage =
+    obj.learnerStage === "zero_knowledge" || obj.learnerStage === "deciding"
+      ? obj.learnerStage
+      : "exploring";
+  const responseLanguage: SupportedLanguage =
+    obj.responseLanguage === "ta" || obj.responseLanguage === "en" ? obj.responseLanguage : uiLanguage;
+  const toolCalls = Array.isArray(obj.toolCalls) ? obj.toolCalls.slice(0, 6) : [];
+  const validStream =
+    obj.academicStreamDetected === "MATHS_SCIENCE" ||
+    obj.academicStreamDetected === "BIO_NO_MATH" ||
+    obj.academicStreamDetected === "COMMERCE_ARTS" ||
+    obj.academicStreamDetected === "DIPLOMA"
+      ? obj.academicStreamDetected
+      : null;
+
+  return {
+    activeTrack,
+    learnerStage,
+    responseLanguage,
+    userIntentSummary: typeof obj.userIntentSummary === "string" ? obj.userIntentSummary.slice(0, 220) : "",
+    toolCalls: toolCalls as PlannerDecision["toolCalls"],
+    needsClarification: Boolean(obj.needsClarification),
+    clarificationQuestion:
+      typeof obj.clarificationQuestion === "string" && obj.clarificationQuestion.trim()
+        ? obj.clarificationQuestion.trim().slice(0, 400)
+        : null,
+    topicTransition: obj.topicTransition === "RESET_NEW_TOPIC" ? "RESET_NEW_TOPIC" : "CONTINUE",
+    academicStreamDetected: validStream,
+    followUpRequest: Boolean(obj.followUpRequest),
+    needsSecondPassAfterEntityResolution: Boolean(obj.needsSecondPassAfterEntityResolution),
+  };
+}
+
+export class GeminiSystemBAdapter implements SystemBModelAdapter {
+  public readonly model: string;
+  private readonly apiKey: string;
+  private readonly fetchImpl: typeof fetch;
+  private readonly timeoutMs: number;
+
+  constructor(options: {
+    readonly apiKey: string;
+    readonly model?: string;
+    readonly fetchImpl?: typeof fetch;
+    readonly timeoutMs?: number;
+  }) {
+    this.apiKey = options.apiKey;
+    this.model = options.model ?? SYSTEM_B_MODEL;
+    this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  }
+
+  private async callGemini(
+    stage: "planner" | "explanation",
+    systemInstruction: string,
+    userContent: string,
+    jsonMode: boolean,
+  ): Promise<{ text: string; telemetry: ProviderCallTelemetry }> {
+    const t0 = Date.now();
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
+    const body = JSON.stringify({
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [{ role: "user", parts: [{ text: userContent }] }],
+      generationConfig: {
+        temperature: jsonMode ? 0 : 0.2,
+        maxOutputTokens: jsonMode ? 768 : 1024,
+        ...(jsonMode ? { responseMimeType: "application/json" } : {}),
+      },
+    });
+
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort("timeout"), this.timeoutMs);
+    try {
+      const res = await this.fetchImpl(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        signal: ac.signal,
+      });
+      const rawText = await res.text();
+      let parsed: Record<string, unknown> = {};
+      try { parsed = JSON.parse(rawText); } catch {}
+      const usage = (parsed.usageMetadata ?? {}) as Record<string, number>;
+      const inTok = Number(usage.promptTokenCount ?? 0);
+      const outTok = Number(usage.candidatesTokenCount ?? 0);
+      const candText =
+        ((parsed.candidates as Array<{ content?: { parts?: Array<{ text?: string }> } }> | undefined)?.[0]?.content?.parts?.[0]?.text) ?? "";
+
+      if (!res.ok) {
+        return {
+          text: "",
+          telemetry: {
+            stage,
+            model: this.model,
+            attempts: 1,
+            inputTokens: inTok,
+            outputTokens: outTok,
+            latencyMs: Date.now() - t0,
+            httpStatus: res.status,
+            estimatedCostInr: estimateCostInr(inTok, outTok),
+            error: `HTTP_${res.status}`,
+          },
+        };
+      }
+      return {
+        text: redactSecrets(candText),
+        telemetry: {
+          stage,
+          model: this.model,
+          attempts: 1,
+          inputTokens: inTok,
+          outputTokens: outTok,
+          latencyMs: Date.now() - t0,
+          httpStatus: res.status,
+          estimatedCostInr: estimateCostInr(inTok, outTok),
+          error: null,
+        },
+      };
+    } catch (err) {
+      return {
+        text: "",
+        telemetry: {
+          stage,
+          model: this.model,
+          attempts: 1,
+          inputTokens: 0,
+          outputTokens: 0,
+          latencyMs: Date.now() - t0,
+          httpStatus: null,
+          estimatedCostInr: 0,
+          error: err instanceof Error ? err.name : "FETCH_ERROR",
+        },
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  public async planTools(input: {
+    readonly scrubbedQuestion: string;
+    readonly uiLanguage: SupportedLanguage;
+    readonly publicState: SystemBPublicState;
+    readonly pass: 1 | 2;
+    readonly priorToolProjections?: readonly Record<string, unknown>[];
+  }) {
+    const sys = [
+      "You are the planner for a Tamil Nadu engineering guidance assistant (TNEA first).",
+      "Return ONLY valid JSON matching: { activeTrack: 'tnea'|'tn_awareness', learnerStage: 'zero_knowledge'|'exploring'|'deciding', responseLanguage: 'ta'|'en', userIntentSummary: string, topicTransition: 'CONTINUE'|'RESET_NEW_TOPIC', academicStreamDetected: 'MATHS_SCIENCE'|'BIO_NO_MATH'|'COMMERCE_ARTS'|'DIPLOMA'|null, followUpRequest: boolean, needsClarification: boolean, clarificationQuestion: string|null, needsSecondPassAfterEntityResolution: boolean, toolCalls: [{ toolName, args }] }.",
+      TOOL_SCHEMA_DESCRIPTION_FOR_PLANNER,
+      "RULES:",
+      "- Never guess or substitute college codes. Call resolve_entities first when names/aliases are ambiguous.",
+      "- For compound questions (e.g. compare colleges + fees + schemes, OR subjects + careers + future dates), call ALL relevant tools.",
+      "- NEVER route a 12th Maths-CS student asking about TNEA lateral entry vs 1st year to tn_awareness; keep it on tnea with get_admission_rules.",
+      "- Switch to tn_awareness ONLY when the student explicitly reports Commerce/Arts/Bio-without-Maths or chooses non-engineering pathways.",
+      "- Preserve selectedCollegeCodes, selectedBranchCodes, and lastPublicFilters on follow-up turns unless RESET_NEW_TOPIC.",
+      "- NEVER include marks, cutoff, community, category, income, or PII in tool arguments.",
+    ].join("\n");
+
+    const user = JSON.stringify({
+      pass: input.pass,
+      uiLanguage: input.uiLanguage,
+      publicState: {
+        activeTrack: input.publicState.activeTrack,
+        academicStream: input.publicState.academicStream,
+        selectedCollegeCodes: input.publicState.selectedCollegeCodes,
+        selectedBranchCodes: input.publicState.selectedBranchCodes,
+        lastPublicFilters: input.publicState.lastPublicFilters,
+      },
+      ...(input.priorToolProjections ? { resolvedEntitiesFromPass1: input.priorToolProjections } : {}),
+      studentQuestion: input.scrubbedQuestion,
+    });
+
+    const res = await this.callGemini("planner", sys, user, true);
+    let parsed: unknown = {};
+    try { parsed = res.text ? JSON.parse(res.text) : {}; } catch {}
+    return {
+      decision: normalizePlannerJson(parsed, input.uiLanguage),
+      telemetry: res.telemetry,
+    };
+  }
+
+  public async generateExplanation(input: {
+    readonly scrubbedQuestion: string;
+    readonly language: SupportedLanguage;
+    readonly learnerStage: PlannerDecision["learnerStage"];
+    readonly userIntentSummary: string;
+    readonly sanitizedEvidence: readonly Record<string, unknown>[];
+    readonly unknowns: readonly string[];
+    readonly localPrivateNotePresent: boolean;
+  }) {
+    const langRule =
+      input.language === "ta"
+        ? "Write in warm, natural, simple Tamil (using 'நீங்கள்'). Common engineering terms (CSE, ECE, EEE, TNEA, lab, software, hardware, counselling, choice filling) may stay cleanly in English. STRICTLY NEVER output Telugu, Hindi, Sinhala, Spanish, or unrelated foreign-language characters."
+        : "Write in warm, clear, simple English (or natural Tanglish only if the student clearly used Tanglish).";
+
+    const sys = [
+      "You are a patient senior mentor helping a first-generation Tamil Nadu student understand engineering and TNEA options.",
+      langRule,
+      `LEARNER_STAGE=${input.learnerStage}. Keep explanations readable on a mobile screen with short paragraphs and clean bullets (do not use double bullets).`,
+      "STRICT FACTUAL AUTHORITY:",
+      "- Use ONLY SANITIZED_EVIDENCE for college facts, institutional status, historical counts, schemes, rules, URLs, and dates.",
+      "- NEVER invent fees, salaries, placement percentages, historical cutoffs, 2027/2028/2029 schedule dates, or student interests.",
+      "- NEVER rank colleges or promise/guarantee admission, jobs, or eligibility.",
+      "- Explicitly distinguish general educational guidance from verified college-specific facts, and clearly state what remains unverified.",
+      "- For multi-programme comparisons, cover subjects, practical/lab exposure, and realistic non-guaranteed career directions for EVERY requested programme present in SANITIZED_EVIDENCE.",
+      "- Answer ALL requested parts of compound questions (e.g., commute trade-off + schemes, OR nativity rule + unverified future date).",
+      "- Mention that exact historical rows and any student-local cutoff note are shown separately below when historical results are present.",
+    ].join("\n");
+
+    const user = JSON.stringify({
+      intentSummary: input.userIntentSummary,
+      studentQuestion: input.scrubbedQuestion,
+      sanitizedEvidence: input.sanitizedEvidence,
+      explicitUnknowns: input.unknowns,
+      localPrivateCutoffComparisonRenderedSeparately: input.localPrivateNotePresent,
+    });
+
+    const res = await this.callGemini("explanation", sys, user, false);
+    return { draftReply: res.text.trim(), telemetry: res.telemetry };
+  }
+}
