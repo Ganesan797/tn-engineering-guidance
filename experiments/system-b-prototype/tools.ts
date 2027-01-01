@@ -112,7 +112,8 @@ function buildCollegeComparisonPresentation(
       id: c.collegeCode,
       label: `${c.collegeName} (${c.collegeCode})`,
       badge: c.institutionType,
-      officialUrl: verifiedMap.get(c.collegeCode)?.officialUrl,
+      // Keep official college URLs in the cleanly separated Sources drawer so the
+      // existing comparison_factors renderer does not concatenate adjacent <a> labels.
     })),
     factors: [
       {
@@ -507,6 +508,22 @@ export function executeSystemBTool(
 
     const retrieved = retrieveGovernedHistoricalRecords(query, repo);
 
+    // Track colleges explicitly excluded by active institutionTypes/districts filters
+    // so downstream narrative & shortlist guidance cannot re-introduce them.
+    const excludedByFilterSet = new Set<string>();
+    if (institutionTypes.length > 0) {
+      const districtPool = districts.length > 0
+        ? Object.values(COHORT_300_METADATA).filter((meta) =>
+            districts.some((d) => matchesCollegeDistrictFilter(meta, d, institutionTypes[0] ?? "")),
+          )
+        : rawColleges.map((c) => COHORT_300_METADATA[c] ?? COHORT_300_METADATA[String(parseInt(c, 10))]).filter(Boolean);
+      for (const meta of districtPool) {
+        if (!matchesAnyInstitutionType(meta.type, institutionTypes)) {
+          excludedByFilterSet.add(meta.code);
+        }
+      }
+    }
+
     // STRICT ROW-BY-ROW POST-FILTER ENFORCEMENT (prevents any filter leakage such as SFC inside Govt+Aided!)
     const strictlyFilteredRecords: GovernedHistoricalRecord[] = retrieved.records.filter((rec) => {
       if (repo.isCollegeHeld(rec.collegeCode) || repo.isOfferingHeld(rec.collegeCode, rec.programmeCode)) {
@@ -517,6 +534,7 @@ export function executeSystemBTool(
       }
       const meta = COHORT_300_METADATA[rec.collegeCode];
       if (meta && institutionTypes.length > 0 && !matchesAnyInstitutionType(meta.type, institutionTypes)) {
+        excludedByFilterSet.add(rec.collegeCode);
         return false;
       }
       if (meta && districts.length > 0 && !districts.some((d) => matchesCollegeDistrictFilter(meta, d, institutionTypes[0] ?? ""))) {
@@ -537,8 +555,19 @@ export function executeSystemBTool(
       return true;
     });
 
+    const excludedCollegeCodes = [...excludedByFilterSet];
     const filteredResult = { ...retrieved, records: strictlyFilteredRecords };
-    const presentation = buildGovernedHistoricalPresentation(filteredResult, query);
+    const rawPresentation = buildGovernedHistoricalPresentation(filteredResult, query);
+    // Avoid duplicating subjectLabel inside the rendered card subtitle.
+    const presentation: MentorStructuredPresentation =
+      rawPresentation && rawPresentation.kind === "historical_table" && rawPresentation.summary === rawPresentation.subjectLabel
+        ? {
+            ...rawPresentation,
+            summary: ta
+              ? "முந்தைய தற்காலிக ஒதுக்கீட்டுக் குறைந்தபட்ச மதிப்பெண்கள் (அதிகாரப்பூர்வ கட்-ஆஃப் அல்லது உத்தரவாதம் அல்ல)."
+              : "Derived provisional allotment minimums (not official closing cutoffs or admission guarantees).",
+          }
+        : rawPresentation;
 
     const matchedCollegeCodes = [...new Set(strictlyFilteredRecords.map((r) => r.collegeCode))];
     const matchedColleges = matchedCollegeCodes
@@ -637,6 +666,7 @@ export function executeSystemBTool(
         unverifiedOfferings: unverifiedOfferings.slice(0, 5),
         missingSlicesCount: retrieved.missingCombinations.length,
         unsupportedYears,
+        excludedCollegeCodes,
         matchingInstitutionsSample: safeSampleColleges,
         renderingNote: "Exact marks and paginated table are rendered locally outside the LLM. Do NOT invent cutoff numbers.",
       },
@@ -744,6 +774,49 @@ export function executeSystemBTool(
       });
     }
 
+    const topics = ((args.topics as string[] | undefined) ?? []).map((x) => x.trim()).filter(Boolean);
+    const lateralRequested =
+      topics.some((t) => /lateral|diploma|second.?year|2nd.?year|tnlea/i.test(t)) ||
+      /\b(?:lateral\s*entry|direct\s*(?:2nd|second)\s*year|tnlea)\b|நேரடி\s*(?:2|இரண்டாம்)\s*ஆண்டு/i.test(ctx.rawQuestion);
+
+    if (lateralRequested) {
+      // Reuse existing reviewed scope-boundary wording (src/mentor/router.ts:506-507,
+      // src/mentor/college-branch-comparison.ts:128-129) — NEVER invent detailed eligibility rules.
+      const scopeText = ta
+        ? "முக்கிய வேறுபாடு: வழக்கமான TNEA கலந்தாய்வு 12-ஆம் வகுப்பு (HSC / சமமான கல்வி) முடித்து முதல் ஆண்டு B.E./B.Tech சேருவதற்கானதாகும். டிப்ளமோ அல்லது B.Sc. முடித்து நேரடியாக இரண்டாம் ஆண்டில் (Lateral Entry) சேரும் மாணவர்களுக்கான கலந்தாய்வு தமிழ்நாடு DoTE வழியாகத் தனியாக நடைபெறும்; அதிகாரப்பூர்வ அறிவிப்புகள் மற்றும் விண்ணப்ப விவரங்களை tndte.gov.in மற்றும் tneaonline.org தளங்களில் சரிபார்க்கவும்."
+        : "Scope distinction: regular TNEA counselling is for Class 12 (HSC or equivalent) entry into Year 1 B.E./B.Tech. Direct Year 2 Lateral Entry for Diploma/B.Sc. holders runs as a separate Tamil Nadu DoTE admission process; verify official schedules and notices on tndte.gov.in and tneaonline.org.";
+      evidenceIds.push("M11_SCOPE_LATERAL_ENTRY_BOUNDARY");
+      facts.push(`Lateral Entry scope boundary: ${scopeText}`);
+      sources.push({
+        sourceId: "SRC-DOTE-LATERAL-SCOPE",
+        title: "TN DoTE Lateral Entry vs Regular TNEA Scope Boundary",
+        authority: "Directorate of Technical Education (DoTE), Tamil Nadu",
+        url: "https://tndte.gov.in/",
+      });
+      sources.push({
+        sourceId: "SRC-TNEA-OFFICIAL",
+        title: "TNEA Official Portal",
+        authority: "Directorate of Technical Education (DoTE), Tamil Nadu",
+        url: "https://www.tneaonline.org/",
+      });
+      unknowns.push(
+        ta
+          ? "விரிவான Lateral Entry தகுதி விதிகள், காலியிடங்கள் மற்றும் நடப்பு ஆண்டு தேதிகள் இங்கு சரிபார்க்கப்படவில்லை; tndte.gov.in தளத்தில் நேரடியாக உறுதிப்படுத்தவும்."
+          : "Detailed Lateral Entry eligibility clauses, seat counts, and current-year schedules are NOT stored or verified here; verify directly on tndte.gov.in.",
+      );
+      modelUnits.push({
+        knowledgeId: "SCOPE_LATERAL_ENTRY",
+        topic: "Scope distinction: Regular TNEA (Year 1) vs DoTE Lateral Entry (Year 2)",
+        verifiedRule: scopeText,
+        limitations: [
+          "Scope boundary only — NOT a confirmation of personal eligibility.",
+          "Detailed Diploma/B.Sc. lateral-entry clauses, branch equivalence, and dates are unavailable here.",
+        ],
+        officialUrl: "https://tndte.gov.in/",
+        applicableYear: "Verify current cycle",
+      });
+    }
+
     if (requestedYear !== null && requestedYear > 2026) {
       unknowns.push(
         ta
@@ -780,6 +853,8 @@ export function executeSystemBTool(
       presentationData: null,
       modelProjection: {
         route,
+        topics,
+        lateralEntryScopeOnly: lateralRequested,
         requestedYear,
         futureYearUnverified: requestedYear !== null && requestedYear > 2026,
         units: modelUnits,

@@ -31,6 +31,88 @@ export type AcademicEligibilityContext =
   | "COMMERCE_ARTS"
   | "DIPLOMA";
 
+export type QualificationKind =
+  | "HSC_MATHS_SCIENCE"
+  | "HSC_BIO_NO_MATH"
+  | "HSC_COMMERCE_ARTS"
+  | "DIPLOMA"
+  | "DEGREE_BSC"
+  | "ITI"
+  | "OTHER";
+
+export type QualificationStatus =
+  | "COMPLETED"
+  | "NOT_COMPLETED"
+  | "CURRENTLY_STUDYING"
+  | "UNKNOWN";
+
+export type QualificationAssertionPolarity =
+  | "ASSERTED"
+  | "NEGATED"
+  | "CORRECTION"
+  | "HYPOTHETICAL"
+  | "UNCERTAIN";
+
+export interface QualificationClaim {
+  readonly kind: QualificationKind;
+  readonly status: QualificationStatus;
+  readonly polarity: QualificationAssertionPolarity;
+  /** Exact verbatim span from the student's current message supporting this claim. */
+  readonly evidenceSpan: string;
+  readonly explicitCorrection?: boolean;
+}
+
+export interface QualificationRecord {
+  readonly kind: QualificationKind;
+  readonly status: QualificationStatus;
+  readonly evidenceSpan: string;
+  readonly updatedAtTurn: number;
+}
+
+export type SearchScopeMode =
+  | "NONE"
+  | "DISTRICT_DISCOVERY"
+  | "EXPLICIT_COLLEGES"
+  | "MIXED_FILTERED";
+
+export type StatePatchOp = "KEEP" | "ADD" | "REPLACE" | "REMOVE" | "CLEAR";
+
+export interface FieldPatch<T> {
+  readonly op: StatePatchOp;
+  readonly values?: readonly T[];
+}
+
+export interface QuotaPatch {
+  readonly op: "KEEP" | "REPLACE" | "CLEAR";
+  readonly value?: QuotaStream;
+}
+
+export interface SearchStatePatch {
+  readonly districts?: FieldPatch<string>;
+  readonly institutionTypes?: FieldPatch<InstitutionTypeFilter>;
+  readonly explicitCollegeCodes?: FieldPatch<string>;
+  readonly programmeCodes?: FieldPatch<string>;
+  readonly years?: FieldPatch<number>;
+  readonly rounds?: FieldPatch<AllotmentRound>;
+  readonly quota?: QuotaPatch;
+  readonly searchScope?: SearchScopeMode;
+}
+
+export interface ActiveSearchState {
+  readonly scope: SearchScopeMode;
+  readonly activeDistricts: readonly string[];
+  readonly institutionTypes: readonly InstitutionTypeFilter[];
+  readonly explicitlySelectedCollegeCodes: readonly string[];
+  readonly requestedProgrammeCodes: readonly string[];
+  readonly years: readonly number[];
+  readonly rounds: readonly AllotmentRound[];
+  readonly quota: QuotaStream;
+  /** Display-only examples from the latest result — NEVER promoted to explicit selections. */
+  readonly lastDisplayedSampleCollegeCodes: readonly string[];
+  /** College codes excluded by active filters on the latest turn. */
+  readonly excludedCollegeCodes: readonly string[];
+}
+
 export interface SourceReference {
   readonly sourceId: string;
   readonly title: string;
@@ -133,6 +215,9 @@ export interface PlannerDecision {
   readonly clarificationQuestion: string | null;
   readonly topicTransition: "CONTINUE" | "RESET_NEW_TOPIC";
   readonly academicStreamDetected: AcademicEligibilityContext | null;
+  readonly qualificationClaims?: readonly QualificationClaim[];
+  readonly asksEligibilityDecision?: boolean;
+  readonly searchStatePatch?: SearchStatePatch | null;
   readonly followUpRequest: boolean;
   readonly needsSecondPassAfterEntityResolution: boolean;
 }
@@ -142,6 +227,8 @@ export interface SystemBPublicState {
   readonly turnCount: number;
   readonly activeTrack: "tnea" | "tn_awareness";
   readonly academicStream: AcademicEligibilityContext | null;
+  readonly qualifications: Readonly<Partial<Record<QualificationKind, QualificationRecord>>>;
+  readonly searchState: ActiveSearchState;
   readonly selectedCollegeCodes: readonly string[];
   readonly selectedBranchCodes: readonly string[];
   readonly lastPublicFilters: EffectivePublicFilters;
@@ -149,7 +236,7 @@ export interface SystemBPublicState {
 }
 
 export interface ProviderCallTelemetry {
-  readonly stage: "planner" | "explanation";
+  readonly stage: "planner" | "explanation" | "language_repair";
   readonly model: string;
   readonly attempts: number;
   readonly inputTokens: number;
@@ -202,6 +289,11 @@ export interface SystemBResponse {
     readonly scrubbedQuestion: string;
     readonly plannerDecisions: readonly PlannerDecision[];
     readonly rawDraftReply: string | null;
+    readonly languageRepairAttempted?: boolean;
+    readonly languageRepairSucceeded?: boolean;
+    readonly qualificationConflicts?: readonly string[];
+    readonly eligibilityGateStatus?: "ALLOW" | "REQUIRE_CLARIFICATION" | "DISCLOSE_UNAVAILABLE";
+    readonly excludedCollegeCodes?: readonly string[];
     readonly modelFacingEvidenceKeys: readonly string[];
     readonly privacyCheckPassed: boolean;
   };

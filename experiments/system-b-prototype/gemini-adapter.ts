@@ -1,7 +1,10 @@
 import type { SupportedLanguage } from "../../src/m5/bilingual-copy.ts";
 import { redactSecrets } from "./privacy.ts";
+import { normalizeQualificationClaims } from "./qualification.ts";
+import { normalizeSearchStatePatch } from "./search-state.ts";
 import { TOOL_SCHEMA_DESCRIPTION_FOR_PLANNER } from "./tool-schemas.ts";
 import type {
+  ActiveSearchState,
   PlannerDecision,
   ProviderCallTelemetry,
   SystemBPublicState,
@@ -31,7 +34,17 @@ export interface SystemBModelAdapter {
     readonly sanitizedEvidence: readonly Record<string, unknown>[];
     readonly unknowns: readonly string[];
     readonly localPrivateNotePresent: boolean;
+    readonly qualificationConstraints?: readonly string[];
+    readonly activeSearchScope?: Partial<ActiveSearchState>;
+    readonly excludedCollegeCodes?: readonly string[];
   }): Promise<{ readonly draftReply: string; readonly telemetry: ProviderCallTelemetry }>;
+  repairLanguage?(input: {
+    readonly draftReply: string;
+    readonly language: SupportedLanguage;
+    readonly contaminatedSpans: readonly string[];
+    readonly sanitizedEvidence: readonly Record<string, unknown>[];
+    readonly unknowns: readonly string[];
+  }): Promise<{ readonly repairedReply: string; readonly telemetry: ProviderCallTelemetry }>;
 }
 
 function estimateCostInr(inTok: number, outTok: number): number {
@@ -69,6 +82,9 @@ function normalizePlannerJson(raw: unknown, uiLanguage: SupportedLanguage): Plan
         : null,
     topicTransition: obj.topicTransition === "RESET_NEW_TOPIC" ? "RESET_NEW_TOPIC" : "CONTINUE",
     academicStreamDetected: validStream,
+    qualificationClaims: normalizeQualificationClaims(obj.qualificationClaims),
+    asksEligibilityDecision: Boolean(obj.asksEligibilityDecision),
+    searchStatePatch: normalizeSearchStatePatch(obj.searchStatePatch),
     followUpRequest: Boolean(obj.followUpRequest),
     needsSecondPassAfterEntityResolution: Boolean(obj.needsSecondPassAfterEntityResolution),
   };
@@ -93,10 +109,11 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
   }
 
   private async callGemini(
-    stage: "planner" | "explanation",
+    stage: "planner" | "explanation" | "language_repair",
     systemInstruction: string,
     userContent: string,
     jsonMode: boolean,
+    temperatureOverride?: number,
   ): Promise<{ text: string; telemetry: ProviderCallTelemetry }> {
     const t0 = Date.now();
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
@@ -104,8 +121,8 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
       systemInstruction: { parts: [{ text: systemInstruction }] },
       contents: [{ role: "user", parts: [{ text: userContent }] }],
       generationConfig: {
-        temperature: jsonMode ? 0 : 0.2,
-        maxOutputTokens: jsonMode ? 768 : 1024,
+        temperature: temperatureOverride ?? (jsonMode ? 0 : 0.2),
+        maxOutputTokens: jsonMode ? 896 : 1024,
         ...(jsonMode ? { responseMimeType: "application/json" } : {}),
       },
     });
@@ -187,14 +204,15 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
   }) {
     const sys = [
       "You are the planner for a Tamil Nadu engineering guidance assistant (TNEA first).",
-      "Return ONLY valid JSON matching: { activeTrack: 'tnea'|'tn_awareness', learnerStage: 'zero_knowledge'|'exploring'|'deciding', responseLanguage: 'ta'|'en', userIntentSummary: string, topicTransition: 'CONTINUE'|'RESET_NEW_TOPIC', academicStreamDetected: 'MATHS_SCIENCE'|'BIO_NO_MATH'|'COMMERCE_ARTS'|'DIPLOMA'|null, followUpRequest: boolean, needsClarification: boolean, clarificationQuestion: string|null, needsSecondPassAfterEntityResolution: boolean, toolCalls: [{ toolName, args }] }.",
+      "Return ONLY valid JSON matching: { activeTrack: 'tnea'|'tn_awareness', learnerStage: 'zero_knowledge'|'exploring'|'deciding', responseLanguage: 'ta'|'en', userIntentSummary: string, topicTransition: 'CONTINUE'|'RESET_NEW_TOPIC', academicStreamDetected: 'MATHS_SCIENCE'|'BIO_NO_MATH'|'COMMERCE_ARTS'|'DIPLOMA'|null, qualificationClaims: [{ kind: 'HSC_MATHS_SCIENCE'|'HSC_BIO_NO_MATH'|'HSC_COMMERCE_ARTS'|'DIPLOMA'|'DEGREE_BSC'|'ITI'|'OTHER', status: 'COMPLETED'|'NOT_COMPLETED'|'CURRENTLY_STUDYING'|'UNKNOWN', polarity: 'ASSERTED'|'NEGATED'|'CORRECTION'|'HYPOTHETICAL'|'UNCERTAIN', evidenceSpan: string, explicitCorrection: boolean }], asksEligibilityDecision: boolean, searchStatePatch: { districts?: { op: 'KEEP'|'ADD'|'REPLACE'|'REMOVE'|'CLEAR', values?: string[] }, institutionTypes?: { op: 'KEEP'|'ADD'|'REPLACE'|'REMOVE'|'CLEAR', values?: string[] }, explicitCollegeCodes?: { op: 'KEEP'|'ADD'|'REPLACE'|'REMOVE'|'CLEAR', values?: string[] }, programmeCodes?: { op: 'KEEP'|'ADD'|'REPLACE'|'REMOVE'|'CLEAR', values?: string[] }, years?: { op: 'KEEP'|'ADD'|'REPLACE'|'REMOVE'|'CLEAR', values?: number[] }, rounds?: { op: 'KEEP'|'ADD'|'REPLACE'|'REMOVE'|'CLEAR', values?: string[] }, quota?: { op: 'KEEP'|'REPLACE'|'CLEAR', value?: 'GENERAL_ACADEMIC'|'GOVT_SCHOOL_7_5' } } | null, followUpRequest: boolean, needsClarification: boolean, clarificationQuestion: string|null, needsSecondPassAfterEntityResolution: boolean, toolCalls: [{ toolName, args }] }.",
       TOOL_SCHEMA_DESCRIPTION_FOR_PLANNER,
       "RULES:",
       "- Never guess or substitute college codes. Call resolve_entities first when names/aliases are ambiguous.",
       "- For compound questions (e.g. compare colleges + fees + schemes, OR subjects + careers + future dates), call ALL relevant tools.",
-      "- NEVER route a 12th Maths-CS student asking about TNEA lateral entry vs 1st year to tn_awareness; keep it on tnea with get_admission_rules.",
+      "- QUALIFICATION INTEGRITY: Extract every qualification statement separately with an EXACT verbatim evidenceSpan copied from studentQuestion. Pay extreme attention to negation across English, Tamil, and Tanglish (e.g. 'not finished', 'haven't completed', 'without', 'முடிக்கவில்லை', 'முடிக்கல', 'pannala', 'illa/ille/illen'). Never mark a negated, mentioned-only, or hypothetical qualification as COMPLETED. Mark in-progress study as CURRENTLY_STUDYING, and ambiguous/contradictory statements as UNKNOWN. Set explicitCorrection=true only when the student clearly corrects an earlier statement.",
+      "- SEARCH STATE CONTINUITY: Use searchStatePatch KEEP/ADD/REPLACE/REMOVE/CLEAR. NEVER copy lastDisplayedSampleCollegeCodes into explicitCollegeCodes — only student-named/chosen colleges belong in explicitCollegeCodes. On follow-up refinements (e.g. year/round/institution type/shortlist), KEEP unchanged activeDistricts and institutionTypes unless the student changes or resets them.",
+      "- NEVER route a 12th Maths-CS student asking about TNEA lateral entry vs 1st year to tn_awareness; keep it on tnea with get_admission_rules (topics: ['lateral_entry', 'regular_first_year']).",
       "- Switch to tn_awareness ONLY when the student explicitly reports Commerce/Arts/Bio-without-Maths or chooses non-engineering pathways.",
-      "- Preserve selectedCollegeCodes, selectedBranchCodes, and lastPublicFilters on follow-up turns unless RESET_NEW_TOPIC.",
       "- NEVER include marks, cutoff, community, category, income, or PII in tool arguments.",
     ].join("\n");
 
@@ -204,9 +222,8 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
       publicState: {
         activeTrack: input.publicState.activeTrack,
         academicStream: input.publicState.academicStream,
-        selectedCollegeCodes: input.publicState.selectedCollegeCodes,
-        selectedBranchCodes: input.publicState.selectedBranchCodes,
-        lastPublicFilters: input.publicState.lastPublicFilters,
+        qualifications: input.publicState.qualifications,
+        searchState: input.publicState.searchState,
       },
       ...(input.priorToolProjections ? { resolvedEntitiesFromPass1: input.priorToolProjections } : {}),
       studentQuestion: input.scrubbedQuestion,
@@ -229,20 +246,25 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
     readonly sanitizedEvidence: readonly Record<string, unknown>[];
     readonly unknowns: readonly string[];
     readonly localPrivateNotePresent: boolean;
+    readonly qualificationConstraints?: readonly string[];
+    readonly activeSearchScope?: Partial<ActiveSearchState>;
+    readonly excludedCollegeCodes?: readonly string[];
   }) {
     const langRule =
       input.language === "ta"
-        ? "Write in warm, natural, simple Tamil (using 'நீங்கள்'). Common engineering terms (CSE, ECE, EEE, TNEA, lab, software, hardware, counselling, choice filling) may stay cleanly in English. STRICTLY NEVER output Telugu, Hindi, Sinhala, Spanish, or unrelated foreign-language characters."
+        ? "Write in warm, natural, simple Tamil (using 'நீங்கள்'). Common engineering terms (CSE, ECE, EEE, TNEA, lab, software, hardware, counselling, choice filling) may stay cleanly in English. STRICTLY NEVER output Telugu, Bengali, Malayalam, Hindi, Kannada, Sinhala, or unrelated foreign-language script characters."
         : "Write in warm, clear, simple English (or natural Tanglish only if the student clearly used Tanglish).";
 
     const sys = [
       "You are a patient senior mentor helping a first-generation Tamil Nadu student understand engineering and TNEA options.",
       langRule,
-      `LEARNER_STAGE=${input.learnerStage}. Keep explanations readable on a mobile screen with short paragraphs and clean bullets (do not use double bullets).`,
+      `LEARNER_STAGE=${input.learnerStage}. Keep explanations readable on a mobile screen with short paragraphs and clean plain-text bullets. Do NOT use Markdown '**bold**' asterisks.`,
       "STRICT FACTUAL AUTHORITY:",
       "- Use ONLY SANITIZED_EVIDENCE for college facts, institutional status, historical counts, schemes, rules, URLs, and dates.",
       "- NEVER invent fees, salaries, placement percentages, historical cutoffs, 2027/2028/2029 schedule dates, or student interests.",
       "- NEVER rank colleges or promise/guarantee admission, jobs, or eligibility.",
+      "- OBEY ALL QUALIFICATION_CONSTRAINTS strictly — never infer completed qualifications or contradict NOT_COMPLETED / CURRENTLY_STUDYING / UNKNOWN status.",
+      "- NEVER mention, list, or recommend any college code in EXCLUDED_COLLEGE_CODES.",
       "- Explicitly distinguish general educational guidance from verified college-specific facts, and clearly state what remains unverified.",
       "- For multi-programme comparisons, cover subjects, practical/lab exposure, and realistic non-guaranteed career directions for EVERY requested programme present in SANITIZED_EVIDENCE.",
       "- Answer ALL requested parts of compound questions (e.g., commute trade-off + schemes, OR nativity rule + unverified future date).",
@@ -254,10 +276,44 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
       studentQuestion: input.scrubbedQuestion,
       sanitizedEvidence: input.sanitizedEvidence,
       explicitUnknowns: input.unknowns,
+      qualificationConstraints: input.qualificationConstraints ?? [],
+      activeSearchScope: input.activeSearchScope ?? null,
+      excludedCollegeCodes: input.excludedCollegeCodes ?? [],
       localPrivateCutoffComparisonRenderedSeparately: input.localPrivateNotePresent,
     });
 
     const res = await this.callGemini("explanation", sys, user, false);
     return { draftReply: res.text.trim(), telemetry: res.telemetry };
+  }
+
+  public async repairLanguage(input: {
+    readonly draftReply: string;
+    readonly language: SupportedLanguage;
+    readonly contaminatedSpans: readonly string[];
+    readonly sanitizedEvidence: readonly Record<string, unknown>[];
+    readonly unknowns: readonly string[];
+  }) {
+    const sys = [
+      "You are a careful language repair editor for a Tamil Nadu engineering guidance assistant.",
+      input.language === "ta"
+        ? "Fix ONLY the non-Tamil Indic foreign-script contamination inside draftReply so the entire text uses clean natural Tamil while keeping legitimate English technical terms (CSE, ECE, EEE, ME, IT, AI & DS, TNEA, DoTE, lab, software, hardware, counselling) intact."
+        : "Ensure clean natural English while preserving technical terms.",
+      "STRICT RULES:",
+      "- Preserve ALL meaning, structure, facts, requested programmes, caveats, and helpful educational tone from draftReply.",
+      "- Do NOT add any new fees, numbers, salary/placement figures, college codes, rankings, eligibility promises, or unverified claims.",
+      "- Do NOT use Markdown '**bold**' asterisks.",
+      "- Return ONLY the repaired student-facing message text (no commentary or debug notes).",
+    ].join("\n");
+
+    const user = JSON.stringify({
+      targetLanguage: input.language,
+      contaminatedSpans: input.contaminatedSpans,
+      draftReply: input.draftReply,
+      sanitizedEvidence: input.sanitizedEvidence,
+      explicitUnknowns: input.unknowns,
+    });
+
+    const res = await this.callGemini("language_repair", sys, user, false, 0);
+    return { repairedReply: res.text.trim(), telemetry: res.telemetry };
   }
 }

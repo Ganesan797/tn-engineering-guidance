@@ -105,7 +105,7 @@ export function detectLocalAcademicStream(question: string): AcademicEligibility
     return "BIO_NO_MATH";
   }
   if (/\b(?:completed|finished|did)\s+(?:my\s+)?diploma\b|டிப்ளமோ\s*(?:முடிச்சேன்|முடித்துள்ளேன்)/i.test(q) &&
-      !/\b(?:diploma\s+mudichillen|not\s+diploma|no\s+diploma)\b|முடிக்கவில்லை/i.test(q)) {
+      !/\b(?:not|no|never|without|didn'?t|haven'?t|illa|illai|ille|illen)\b|\b(?:mudik+|mudich+|finish|complet)\w*(?:a?la|a?lai|ille|illen|illai)\b|முடிக்கவில்லை|முடிக்கல/i.test(q)) {
     return "DIPLOMA";
   }
   if (/\b(?:12th|hsc)\s*(?:maths|math|mpc|computer\s+science|bio[- ]?maths?)\b|கணித[ம்]?\s*(?:குழு|பிரிவு)|12[- ]?(?:ஆம்|ம்)\s*வகுப்பு\s*கணிதம்/i.test(q)) {

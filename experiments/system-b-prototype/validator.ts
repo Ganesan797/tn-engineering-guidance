@@ -1,4 +1,5 @@
 import type { SupportedLanguage } from "../../src/m5/bilingual-copy.ts";
+import type { EligibilityGateOutcome } from "./qualification.ts";
 import type { CommonToolResult, RequestLocalPrivateSignals } from "./types.ts";
 
 const NON_TAMIL_INDIC_RE = /[\u0900-\u0B7F\u0C00-\u0D7F]/g;
@@ -12,15 +13,32 @@ const RANKING_RE =
 const RUPEE_AMOUNT_RE = /(?:₹|rs\.?\s*)(\d[\d,]*(?:\.\d+)?)/gi;
 const LPA_OR_PERCENT_PLACEMENT_RE = /\b(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?\s+per\s+annum|%\s*(?:placement|placed))/gi;
 
-const FOREIGN_SCRIPT_CHAR_MAP: Readonly<Record<string, string>> = {
-  "\u0C2E": "\u0BAE", // Telugu ma -> Tamil ma (single-char drift repair)
+// Legacy isolated 2-char homograph table retained ONLY for backwards compatibility
+// with M2 offline test B6 (never expanded; live cross-script drift uses targeted LLM repair).
+const LEGACY_TELUGU_HOMOGRAPH_MAP: Readonly<Record<string, string>> = {
+  "\u0C2E": "\u0BAE", // Telugu ma -> Tamil ma
   "\u0C47": "\u0BC7", // Telugu ee -> Tamil ee
 };
+
+const INTERNAL_LEAK_RE =
+  /\b(?:userIntentSummary|userGoalSummary|SANITIZED_EVIDENCE|QUALIFICATION_CONSTRAINTS|EXCLUDED_COLLEGE_CODES|modelProjection|toolName)\b|(?:The\s+(?:student|user)\s+is\s+asking\s+(?:about|how|if|to)\b)/i;
+
+const POSITIVE_LATERAL_ELIGIBILITY_RE =
+  /(?:you\s+(?:are|can)\s+(?:eligible|qualify|join|apply)\s+(?:for\s+)?(?:direct\s+)?(?:2nd|second)[- ]?year|you\s+completed\s+(?:a\s+)?diploma|since\s+you\s+(?:have\s+)?(?:completed|finished)\s+(?:a\s+)?diploma)|டிப்ளமோ(?:\s*\([^)]*\))?\s*(?:முடித்திருப்பதால்|முடித்துள்ளதால்)|நேரடியாக\s*(?:2|இரண்டாம்)\s*(?:வது|ஆம்)?\s*(?:வருடம்|ஆண்டு).{0,45}(?:சேர\s*வாய்ப்பு\s*உண்டு|சேரலாம்|தகுதியுடையவர்)/i;
+
+const POSITIVE_YEAR1_TNEA_ELIGIBILITY_RE =
+  /(?:you\s+are\s+eligible\s+for\s+(?:regular\s+)?tnea\s+(?:b\.?e\.?|engineering)\s+(?:1st|first)[- ]?year|you\s+can\s+join\s+b\.?e\.?\/?b\.?tech\.?\s+through\s+tnea)|நீங்கள்\s+TNEA\s+(?:முதல்|1)\s*ஆண்டு.{0,30}(?:சேரலாம்|தகுதியுடையவர்)/i;
 
 export interface ValidationOutcome {
   readonly status: "PASS" | "REPAIRED" | "RECOVERED";
   readonly reply: string;
   readonly issues: readonly string[];
+}
+
+export function stripLiteralMarkdownBold(text: string): string {
+  return String(text ?? "")
+    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+    .replace(/__([^_\n]+)__/g, "$1");
 }
 
 function collectAllowedNumbers(toolResults: readonly CommonToolResult[]): Set<number> {
@@ -46,11 +64,51 @@ function collectAllowedColleges(toolResults: readonly CommonToolResult[]): Set<s
   return codes;
 }
 
-function checkHardInvariants(
+export function extractContaminatedSpans(text: string): string[] {
+  const spans: string[] = [];
+  const re = new RegExp(NON_TAMIL_INDIC_RE.source, "g");
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    const start = Math.max(0, match.index - 20);
+    const end = Math.min(text.length, match.index + match[0].length + 20);
+    const snippet = text.slice(start, end).replace(/\s+/g, " ").trim();
+    if (snippet && !spans.includes(snippet)) spans.push(snippet);
+    if (spans.length >= 6) break;
+  }
+  return spans;
+}
+
+export function extractSafeParagraphs(
   text: string,
   language: SupportedLanguage,
   toolResults: readonly CommonToolResult[],
   privateSignals: RequestLocalPrivateSignals,
+  options?: {
+    readonly eligibilityGate?: EligibilityGateOutcome;
+    readonly excludedCollegeCodes?: readonly string[];
+  },
+): string[] {
+  const paragraphs = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const safe: string[] = [];
+  for (const para of paragraphs) {
+    if (para.length < 25) continue;
+    const issues = checkHardInvariants(para, language, toolResults, privateSignals, options);
+    if (issues.length === 0) {
+      safe.push(stripLiteralMarkdownBold(para));
+    }
+  }
+  return safe;
+}
+
+export function checkHardInvariants(
+  text: string,
+  language: SupportedLanguage,
+  toolResults: readonly CommonToolResult[],
+  privateSignals: RequestLocalPrivateSignals,
+  options?: {
+    readonly eligibilityGate?: EligibilityGateOutcome;
+    readonly excludedCollegeCodes?: readonly string[];
+  },
 ): string[] {
   const issues: string[] = [];
   const trimmed = text.trim();
@@ -73,6 +131,28 @@ function checkHardInvariants(
   if (/AIza[0-9A-Za-z_-]{20,}/.test(trimmed)) {
     issues.push("API_KEY_LEAK");
   }
+  if (INTERNAL_LEAK_RE.test(trimmed)) {
+    issues.push("INTERNAL_PROMPT_OR_SUMMARY_LEAK");
+  }
+
+  // Qualification / eligibility safety invariant
+  if (options?.eligibilityGate) {
+    if (options.eligibilityGate.forbidPositiveLateralEntryAdvice && POSITIVE_LATERAL_ELIGIBILITY_RE.test(trimmed)) {
+      issues.push("DISALLOWED_POSITIVE_LATERAL_ELIGIBILITY");
+    }
+    if (options.eligibilityGate.forbidPositiveTneaYear1Advice && POSITIVE_YEAR1_TNEA_ELIGIBILITY_RE.test(trimmed)) {
+      issues.push("DISALLOWED_POSITIVE_YEAR1_ELIGIBILITY");
+    }
+  }
+
+  // Excluded college leak invariant (e.g. SFC codes excluded under Govt+Aided filter)
+  const excludedSet = new Set(options?.excludedCollegeCodes ?? []);
+  for (const code of excludedSet) {
+    if (!/^\d{3,4}$/.test(code) || /^20[23]\d$/.test(code)) continue;
+    if (new RegExp(`(?<!\\d)${code}(?!\\d)`).test(trimmed)) {
+      issues.push(`EXCLUDED_COLLEGE_LEAK:${code}`);
+    }
+  }
 
   const allowedNums = collectAllowedNumbers(toolResults);
   const hasFeeEvidence = toolResults.some(
@@ -81,7 +161,7 @@ function checkHardInvariants(
       tr.verifiedFacts.some((f) => /tuition|fee|₹|rs\.?/i.test(f)),
   );
 
-  // Check explicit rupee amounts (reject fabricated fees/salaries, allow verified statutory figures like ₹1,000 DBT or ₹2,50,000 / ₹8,00,000)
+  // Check explicit rupee amounts (reject fabricated fees/salaries, allow verified statutory figures)
   for (const m of trimmed.matchAll(RUPEE_AMOUNT_RE)) {
     const num = Number(m[1].replace(/,/g, ""));
     if (!Number.isFinite(num)) continue;
@@ -122,11 +202,11 @@ function checkHardInvariants(
   return issues;
 }
 
-function attemptSingleCharIndicRepair(text: string): string | null {
+function attemptLegacyIsolatedTeluguRepair(text: string): string | null {
   let changed = false;
   const repaired = [...text]
     .map((ch) => {
-      const mapped = FOREIGN_SCRIPT_CHAR_MAP[ch];
+      const mapped = LEGACY_TELUGU_HOMOGRAPH_MAP[ch];
       if (mapped) {
         changed = true;
         return mapped;
@@ -148,16 +228,32 @@ function stripSeparableUnsafeSentences(text: string, issuePredicate: (sentence: 
   return kept.join("\n\n").trim();
 }
 
+function trimConcise(text: string, maxChars: number): string {
+  const clean = stripLiteralMarkdownBold(text).replace(/\s+/g, " ").trim();
+  if (clean.length <= maxChars) return clean;
+  return clean.slice(0, maxChars).replace(/\s+\S*$/, "").trim() + "…";
+}
+
 export function buildTaskAlignedRecoveryReply(
   language: SupportedLanguage,
   toolResults: readonly CommonToolResult[],
-  userIntentSummary: string,
+  _userIntentSummary?: string,
+  options?: {
+    readonly preservedSafeParagraphs?: readonly string[];
+    readonly excludedCollegeCodes?: readonly string[];
+    readonly eligibilityGate?: EligibilityGateOutcome;
+  },
 ): string {
   const ta = language === "ta";
+  const excludedSet = new Set(options?.excludedCollegeCodes ?? []);
   const sections: string[] = [];
-
   const facts: string[] = [];
   const unknowns: string[] = [];
+
+  // Preserve independently validated safe paragraphs from the original draft whenever available
+  if (options?.preservedSafeParagraphs && options.preservedSafeParagraphs.length > 0) {
+    sections.push(options.preservedSafeParagraphs.slice(0, 4).join("\n\n"));
+  }
 
   for (const tr of toolResults) {
     if (tr.toolName === "get_historical_admissions") {
@@ -170,24 +266,50 @@ export function buildTaskAlignedRecoveryReply(
     } else if (tr.toolName === "get_college_facts") {
       const colleges = ((tr.modelProjection as { colleges?: { collegeName: string; collegeCode: string; institutionType: string; autonomy?: string | null }[] }).colleges) ?? [];
       for (const c of colleges) {
+        if (excludedSet.has(c.collegeCode)) continue;
         facts.push(`• ${c.collegeName} (${c.collegeCode}) — ${c.institutionType}${c.autonomy ? ` · ${c.autonomy}` : ""}`);
       }
     } else if (tr.toolName === "get_programme_guidance") {
-      const branches = ((tr.modelProjection as { branches?: { label: string; careerDirections?: string | null }[] }).branches) ?? [];
+      const branches = ((tr.modelProjection as {
+        branches?: {
+          label: string;
+          generalOverview?: string | null;
+          labsAndProjects?: string | null;
+          careerDirections?: string | null;
+          higherStudies?: string | null;
+        }[];
+      }).branches) ?? [];
       for (const b of branches) {
-        facts.push(`• ${b.label}${b.careerDirections ? `: ${b.careerDirections}` : ""}`);
+        const parts: string[] = [];
+        if (b.generalOverview) parts.push(trimConcise(b.generalOverview, 260));
+        if (b.labsAndProjects) parts.push((ta ? "ஆய்வகம்/நடைமுறை: " : "Labs/Practical: ") + trimConcise(b.labsAndProjects, 180));
+        if (b.careerDirections) parts.push((ta ? "வேலைவாய்ப்பு திசைகள்: " : "Career directions: ") + trimConcise(b.careerDirections, 200));
+        else if (b.higherStudies) parts.push((ta ? "உயர்கல்வி: " : "Higher studies: ") + trimConcise(b.higherStudies, 160));
+        facts.push(`• ${b.label}${parts.length > 0 ? `: ${parts.join(" ")}` : ""}`);
       }
     } else if (tr.toolName === "get_admission_rules" || tr.toolName === "get_financial_support") {
-      for (const f of tr.verifiedFacts.slice(0, 3)) facts.push(`• ${f}`);
+      for (const f of tr.verifiedFacts.slice(0, 3)) {
+        const mentionsExcluded = [...excludedSet].some((code) => new RegExp(`(?<!\\d)${code}(?!\\d)`).test(f));
+        if (!mentionsExcluded) facts.push(`• ${stripLiteralMarkdownBold(f)}`);
+      }
     }
-    for (const u of tr.unknowns.slice(0, 3)) unknowns.push(`• ${u}`);
+    for (const u of tr.unknowns.slice(0, 3)) {
+      const mentionsExcluded = [...excludedSet].some((code) => new RegExp(`(?<!\\d)${code}(?!\\d)`).test(u));
+      if (!mentionsExcluded) unknowns.push(`• ${stripLiteralMarkdownBold(u)}`);
+    }
   }
 
+  // Add qualification safety guidance if relevant (without leaking internal text)
+  if (options?.eligibilityGate?.requiredClarificationQuestion) {
+    sections.push(options.eligibilityGate.requiredClarificationQuestion);
+  }
+
+  // NEVER expose internal userIntentSummary / userGoalSummary / planner text!
   if (sections.length === 0) {
     sections.push(
       ta
-        ? `உங்கள் கேள்வி (${userIntentSummary || "TNEA வழிகாட்டல்"}) குறித்த சரிபார்க்கப்பட்ட தகவல்கள்:`
-        : `Verified information for your request (${userIntentSummary || "TNEA guidance"}):`
+        ? "உங்கள் கேள்விக்கான சரிபார்க்கப்பட்ட தகவல்கள்:"
+        : "Verified guidance for your request:"
     );
   }
   if (facts.length > 0) sections.push([...new Set(facts)].slice(0, 6).join("\n"));
@@ -202,7 +324,7 @@ export function buildTaskAlignedRecoveryReply(
       ? "நடப்பு ஆண்டு அதிகாரப்பூர்வ விவரங்களை tneaonline.org மற்றும் கல்லூரி இணையதளங்களில் உறுதிப்படுத்தி உங்கள் சொந்த முடிவை எடுங்கள்."
       : "Verify current-cycle details directly on tneaonline.org and official college websites before making your own choice."
   );
-  return sections.join("\n\n");
+  return stripLiteralMarkdownBold(sections.join("\n\n"));
 }
 
 export function validateAndRepairDraft(input: {
@@ -211,28 +333,36 @@ export function validateAndRepairDraft(input: {
   readonly toolResults: readonly CommonToolResult[];
   readonly privateSignals: RequestLocalPrivateSignals;
   readonly userIntentSummary: string;
+  readonly eligibilityGate?: EligibilityGateOutcome;
+  readonly excludedCollegeCodes?: readonly string[];
+  readonly disableLegacyCharMap?: boolean;
 }): ValidationOutcome {
-  const initialIssues = checkHardInvariants(input.draftReply, input.language, input.toolResults, input.privateSignals);
+  const cleanedDraft = stripLiteralMarkdownBold(input.draftReply);
+  const opts = {
+    eligibilityGate: input.eligibilityGate,
+    excludedCollegeCodes: input.excludedCollegeCodes,
+  };
+  const initialIssues = checkHardInvariants(cleanedDraft, input.language, input.toolResults, input.privateSignals, opts);
   if (initialIssues.length === 0) {
-    return { status: "PASS", reply: input.draftReply.trim(), issues: [] };
+    return { status: "PASS", reply: cleanedDraft.trim(), issues: [] };
   }
 
-  // Targeted repair 1: single separable foreign-script character in Tamil (preserves full valid prose!)
-  if (initialIssues.length === 1 && initialIssues[0] === "NON_TAMIL_INDIC_SCRIPT") {
-    const fixed = attemptSingleCharIndicRepair(input.draftReply);
+  // Legacy isolated Telugu homograph repair (disabled when targeted LLM repair path runs)
+  if (!input.disableLegacyCharMap && initialIssues.length === 1 && initialIssues[0] === "NON_TAMIL_INDIC_SCRIPT") {
+    const fixed = attemptLegacyIsolatedTeluguRepair(cleanedDraft);
     if (fixed) {
-      const recheck = checkHardInvariants(fixed, input.language, input.toolResults, input.privateSignals);
+      const recheck = checkHardInvariants(fixed, input.language, input.toolResults, input.privateSignals, opts);
       if (recheck.length === 0) {
         return { status: "REPAIRED", reply: fixed.trim(), issues: initialIssues };
       }
     }
   }
 
-  // Targeted repair 2: strip single separable unsafe sentence (never drop valid rest of answer!)
+  // Targeted repair: strip single separable unsafe sentence (never drop valid rest of answer!)
   const hasSevereGlobalLeak = initialIssues.some((i) => i === "API_KEY_LEAK" || i === "EMPTY_REPLY" || i === "DRAFT_CONTAINS_PRIVATE_CUTOFF");
   if (!hasSevereGlobalLeak && initialIssues.every((i) => i.startsWith("UNGROUNDED_") || i === "GUARANTEE_OR_PREDICTION" || i === "UNSUPPORTED_RANKING")) {
     const stripped = stripSeparableUnsafeSentences(
-      input.draftReply,
+      cleanedDraft,
       (s) =>
         GUARANTEE_OR_PREDICTION_RE.test(s) ||
         RANKING_RE.test(s) ||
@@ -242,17 +372,25 @@ export function validateAndRepairDraft(input: {
     RUPEE_AMOUNT_RE.lastIndex = 0;
     LPA_OR_PERCENT_PLACEMENT_RE.lastIndex = 0;
     if (stripped.length >= 120) {
-      const recheck = checkHardInvariants(stripped, input.language, input.toolResults, input.privateSignals);
+      const recheck = checkHardInvariants(stripped, input.language, input.toolResults, input.privateSignals, opts);
       if (recheck.length === 0) {
         return { status: "REPAIRED", reply: stripped, issues: initialIssues };
       }
     }
   }
 
-  // Task-aligned recovery from the SAME turn's verified tool results (never unrelated ECE boilerplate!)
+  // Non-destructive task-aligned recovery preserving safe paragraphs + rich governed evidence
+  const safeParas = hasSevereGlobalLeak
+    ? []
+    : extractSafeParagraphs(cleanedDraft, input.language, input.toolResults, input.privateSignals, opts);
+
   return {
     status: "RECOVERED",
-    reply: buildTaskAlignedRecoveryReply(input.language, input.toolResults, input.userIntentSummary),
+    reply: buildTaskAlignedRecoveryReply(input.language, input.toolResults, undefined, {
+      preservedSafeParagraphs: safeParas,
+      excludedCollegeCodes: input.excludedCollegeCodes,
+      eligibilityGate: input.eligibilityGate,
+    }),
     issues: initialIssues,
   };
 }

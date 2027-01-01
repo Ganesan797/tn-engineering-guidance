@@ -8,6 +8,16 @@ import {
   scrubQuestionForModel,
   verifyOutboundPrivacy,
 } from "./privacy.ts";
+import {
+  evaluateEligibilityGate,
+  validateAndApplyQualificationClaims,
+} from "./qualification.ts";
+import {
+  applySearchStatePatch,
+  createEmptySearchState,
+  enforceSearchStateOnToolArgs,
+  updateSearchStateAfterTools,
+} from "./search-state.ts";
 import { validateToolCall } from "./tool-schemas.ts";
 import { executeSystemBTool } from "./tools.ts";
 import type {
@@ -19,27 +29,38 @@ import type {
   SystemBRequest,
   SystemBResponse,
 } from "./types.ts";
-import { buildTaskAlignedRecoveryReply, validateAndRepairDraft } from "./validator.ts";
+import {
+  buildTaskAlignedRecoveryReply,
+  checkHardInvariants,
+  extractContaminatedSpans,
+  stripLiteralMarkdownBold,
+  validateAndRepairDraft,
+} from "./validator.ts";
 
 const MAX_PROVIDER_ATTEMPTS_PER_TURN = 3;
+const MAX_LANGUAGE_REPAIR_CALLS_PER_TURN = 1;
 const MAX_TOOL_CALLS_PER_TURN = 6;
+
+function createInitialState(sessionId: string): SystemBPublicState {
+  return {
+    sessionId,
+    turnCount: 0,
+    activeTrack: "tnea",
+    academicStream: null,
+    qualifications: {},
+    searchState: createEmptySearchState(),
+    selectedCollegeCodes: [],
+    selectedBranchCodes: [],
+    lastPublicFilters: {},
+    recentTurnSummaries: [],
+  };
+}
 
 export class SystemBSessionStore {
   private readonly sessions = new Map<string, SystemBPublicState>();
 
   public get(sessionId: string): SystemBPublicState {
-    return (
-      this.sessions.get(sessionId) ?? {
-        sessionId,
-        turnCount: 0,
-        activeTrack: "tnea",
-        academicStream: null,
-        selectedCollegeCodes: [],
-        selectedBranchCodes: [],
-        lastPublicFilters: {},
-        recentTurnSummaries: [],
-      }
-    );
+    return this.sessions.get(sessionId) ?? createInitialState(sessionId);
   }
 
   public set(state: SystemBPublicState): void {
@@ -61,9 +82,9 @@ function chooseBestPresentation(
   results: readonly CommonToolResult[],
   activeTrack: "tnea" | "tn_awareness",
   language: SupportedLanguage,
-  reply: string,
+  rawReply: string,
 ): MentorStructuredPresentation | null {
-  // Prefer historical_table when historical admissions returned rows, else comparison_factors
+  const reply = stripLiteralMarkdownBold(rawReply);
   const hist = results.find((r) => r.toolName === "get_historical_admissions" && r.presentationData);
   if (hist?.presentationData) {
     return hist.presentationData as MentorStructuredPresentation;
@@ -73,7 +94,6 @@ function chooseBestPresentation(
     const base = cmp.presentationData as MentorStructuredPresentation;
     return base.kind === "comparison_factors" ? { ...base, narrative: reply } : base;
   }
-  // Clean guided explanation with deduplicated bullet markers
   const bulletRe = /^\s*(?:[•▪▫‣◦●○]|[-*–—])+\s+/;
   const paragraphs = reply.trim().split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const summary = (paragraphs.shift() ?? reply.trim()).replace(bulletRe, "").trim();
@@ -101,18 +121,7 @@ export async function runSystemBTurn(
   options: SystemBRunOptions,
 ): Promise<SystemBResponse> {
   const store = options.sessionStore ?? new SystemBSessionStore();
-  const priorState = request.resetTopic
-    ? {
-        sessionId: request.sessionId,
-        turnCount: 0,
-        activeTrack: "tnea" as const,
-        academicStream: null,
-        selectedCollegeCodes: [],
-        selectedBranchCodes: [],
-        lastPublicFilters: {},
-        recentTurnSummaries: [],
-      }
-    : store.get(request.sessionId);
+  const priorState = request.resetTopic ? createInitialState(request.sessionId) : store.get(request.sessionId);
 
   // 1. Local privacy extraction & outbound scrubbing (ZERO private marks/community leave this boundary)
   const privateSignals = extractRequestLocalPrivateSignals(request.question);
@@ -150,6 +159,10 @@ export async function runSystemBTurn(
         scrubbedQuestion,
         plannerDecisions: [],
         rawDraftReply: null,
+        languageRepairAttempted: false,
+        languageRepairSucceeded: false,
+        qualificationConflicts: [],
+        excludedCollegeCodes: priorState.searchState.excludedCollegeCodes,
         modelFacingEvidenceKeys: [],
         privacyCheckPassed: false,
       },
@@ -162,7 +175,7 @@ export async function runSystemBTurn(
   const toolResults: CommonToolResult[] = [];
   const rejectedToolErrors: string[] = [];
 
-  // 2. Pass-1 Gemini conversational understanding & tool planning
+  // 2. Pass-1 Gemini conversational understanding, qualification extraction & search-state patch
   const pass1 = await options.modelAdapter.planTools({
     scrubbedQuestion,
     uiLanguage: request.language,
@@ -173,22 +186,36 @@ export async function runSystemBTurn(
   plannerDecisions.push(pass1.decision);
 
   const effectiveLang: SupportedLanguage = pass1.decision.responseLanguage ?? request.language;
-  const baseState = pass1.decision.topicTransition === "RESET_NEW_TOPIC"
-    ? {
-        ...priorState,
-        selectedCollegeCodes: [],
-        selectedBranchCodes: [],
-        lastPublicFilters: {},
-      }
-    : priorState;
+  const topicReset = pass1.decision.topicTransition === "RESET_NEW_TOPIC";
 
-  const effectiveAcademicStream = localAcademicStream ?? pass1.decision.academicStreamDetected ?? baseState.academicStream;
+  // M3.1A: Validate & apply typed qualification claims (verbatim span, negation/conflict guards, hypothetical isolation)
+  const qualUpdate = validateAndApplyQualificationClaims({
+    prior: priorState.qualifications,
+    rawClaims: pass1.decision.qualificationClaims,
+    rawQuestion: request.question,
+    turnNumber: priorState.turnCount + 1,
+    topicReset,
+  });
+
+  // M3.1B: Apply validated search-state patch (KEEP/ADD/REPLACE/REMOVE/CLEAR)
+  let workingSearchState = applySearchStatePatch(
+    priorState.searchState,
+    pass1.decision.searchStatePatch,
+    topicReset,
+  );
+
+  const effectiveAcademicStream =
+    qualUpdate.derivedAcademicStream ??
+    localAcademicStream ??
+    pass1.decision.academicStreamDetected ??
+    (topicReset ? null : priorState.academicStream);
+
   const activeTrack: "tnea" | "tn_awareness" =
     effectiveAcademicStream === "BIO_NO_MATH" || effectiveAcademicStream === "COMMERCE_ARTS"
       ? "tn_awareness"
       : pass1.decision.activeTrack;
 
-  // Execute validated Pass-1 tool calls (strict schema check; bounded count)
+  // Execute validated Pass-1 tool calls with authoritative search-state enforcement
   let resolvedCollegeCodesFromPass1: string[] = [];
   let resolvedBranchCodesFromPass1: string[] = [];
 
@@ -199,18 +226,50 @@ export async function runSystemBTurn(
       rejectedToolErrors.push(...validated.errors);
       continue;
     }
-    const res = executeSystemBTool(validated.call.toolName, validated.call.args, {
+
+    const enforced = enforceSearchStateOnToolArgs(
+      validated.call.toolName,
+      validated.call.args,
+      workingSearchState,
+      options.repository,
+    );
+    if (validated.call.toolName === "get_college_facts" && ((enforced.args.collegeCodes as string[] | undefined)?.length ?? 0) === 0 && enforced.droppedExcluded.length > 0) {
+      // Every proposed college was excluded by active filters — do NOT fetch excluded colleges!
+      workingSearchState = {
+        ...workingSearchState,
+        excludedCollegeCodes: [...new Set([...workingSearchState.excludedCollegeCodes, ...enforced.droppedExcluded])],
+      };
+      continue;
+    }
+
+    const res = executeSystemBTool(validated.call.toolName, enforced.args, {
       rawQuestion: request.question,
       language: effectiveLang,
       privateSignals,
       repository: options.repository,
     });
-    toolExecutions.push({ toolName: validated.call.toolName, status: res.status, args: validated.call.args });
+    toolExecutions.push({ toolName: validated.call.toolName, status: res.status, args: enforced.args });
     toolResults.push(res);
+
     if (validated.call.toolName === "resolve_entities") {
       resolvedCollegeCodesFromPass1 = res.resolvedEntities.colleges.map((c) => c.collegeCode);
       resolvedBranchCodesFromPass1 = [...res.resolvedEntities.branchCodes];
     }
+
+    const mpExcluded = (res.modelProjection as { excludedCollegeCodes?: readonly string[] }).excludedCollegeCodes ?? [];
+    const explicitMentionsOnly =
+      validated.call.toolName === "resolve_entities" &&
+      ((((enforced.args.collegeMentions as string[] | undefined)?.length ?? 0) > 0) ||
+        (((enforced.args.collegeCodes as string[] | undefined)?.length ?? 0) > 0));
+
+    workingSearchState = updateSearchStateAfterTools({
+      state: workingSearchState,
+      toolName: validated.call.toolName,
+      toolArgs: enforced.args,
+      resolvedCollegeCodes: res.resolvedEntities.colleges.map((c) => c.collegeCode),
+      excludedCollegeCodes: [...enforced.droppedExcluded, ...mpExcluded],
+      explicitMentionsOnly,
+    });
   }
 
   // Stop immediately for honest clarification on conflicting name/code or ambiguous institution
@@ -223,16 +282,16 @@ export async function runSystemBTurn(
         ? "நீங்கள் குறிப்பிடும் கல்லூரியின் சரியான பெயர் அல்லது TNEA குறியீட்டைத் தெளிவாகக் குறிப்பிடுங்கள்."
         : "Please clarify the exact college name or TNEA code so I do not substitute another institution.");
 
-    const nextState: SystemBPublicState = {
-      ...baseState,
-      turnCount: priorState.turnCount + 1,
+    const nextState = buildNextPublicState(priorState, {
       activeTrack,
       academicStream: effectiveAcademicStream,
-      recentTurnSummaries: [...priorState.recentTurnSummaries.slice(-4), pass1.decision.userIntentSummary || "clarification"],
-    };
+      qualifications: qualUpdate.qualifications,
+      searchState: workingSearchState,
+      summary: pass1.decision.userIntentSummary || "clarification",
+    });
     store.set(nextState);
     return buildFinalResponse({
-      reply: clarificationText,
+      reply: stripLiteralMarkdownBold(clarificationText),
       language: effectiveLang,
       responseStatus: "CLARIFICATION_REQUIRED",
       activeTrack,
@@ -240,18 +299,23 @@ export async function runSystemBTurn(
       toolResults,
       toolExecutions,
       validationStatus: "SKIPPED",
-      validationIssues: rejectedToolErrors,
+      validationIssues: [...rejectedToolErrors, ...qualUpdate.conflicts],
       fallbackReason: null,
       providerCalls,
       publicState: nextState,
       scrubbedQuestion,
       plannerDecisions,
       rawDraftReply: null,
+      languageRepairAttempted: false,
+      languageRepairSucceeded: false,
+      qualificationConflicts: qualUpdate.conflicts,
+      eligibilityGateStatus: "ALLOW",
+      excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
       privacyCheckPassed: true,
     });
   }
 
-  // 3. Optional Pass-2 dependent planning (e.g. resolve_entities -> get_college_facts / get_historical_admissions)
+  // 3. Optional Pass-2 dependent planning
   const totalAttemptsSoFar = providerCalls.reduce((s, c) => s + c.attempts, 0);
   if (
     pass1.decision.needsSecondPassAfterEntityResolution &&
@@ -262,9 +326,11 @@ export async function runSystemBTurn(
       scrubbedQuestion,
       uiLanguage: effectiveLang,
       publicState: {
-        ...baseState,
-        selectedCollegeCodes: resolvedCollegeCodesFromPass1.length > 0 ? resolvedCollegeCodesFromPass1 : baseState.selectedCollegeCodes,
-        selectedBranchCodes: resolvedBranchCodesFromPass1.length > 0 ? resolvedBranchCodesFromPass1 : baseState.selectedBranchCodes,
+        ...priorState,
+        qualifications: qualUpdate.qualifications,
+        searchState: workingSearchState,
+        selectedCollegeCodes: workingSearchState.explicitlySelectedCollegeCodes,
+        selectedBranchCodes: workingSearchState.requestedProgrammeCodes,
       },
       pass: 2,
       priorToolProjections: toolResults.map((r) => ({ toolName: r.toolName, ...r.modelProjection })),
@@ -279,7 +345,20 @@ export async function runSystemBTurn(
         rejectedToolErrors.push(...validated.errors);
         continue;
       }
-      const res = executeSystemBTool(validated.call.toolName, validated.call.args, {
+      const enforced = enforceSearchStateOnToolArgs(
+        validated.call.toolName,
+        validated.call.args,
+        workingSearchState,
+        options.repository,
+      );
+      if (validated.call.toolName === "get_college_facts" && ((enforced.args.collegeCodes as string[] | undefined)?.length ?? 0) === 0 && enforced.droppedExcluded.length > 0) {
+        workingSearchState = {
+          ...workingSearchState,
+          excludedCollegeCodes: [...new Set([...workingSearchState.excludedCollegeCodes, ...enforced.droppedExcluded])],
+        };
+        continue;
+      }
+      const res = executeSystemBTool(validated.call.toolName, enforced.args, {
         rawQuestion: request.question,
         language: effectiveLang,
         privateSignals,
@@ -287,9 +366,72 @@ export async function runSystemBTurn(
         resolvedCollegeCodesFromPass1,
         resolvedBranchCodesFromPass1,
       });
-      toolExecutions.push({ toolName: validated.call.toolName, status: res.status, args: validated.call.args });
+      toolExecutions.push({ toolName: validated.call.toolName, status: res.status, args: enforced.args });
       toolResults.push(res);
+
+      const mpExcluded = (res.modelProjection as { excludedCollegeCodes?: readonly string[] }).excludedCollegeCodes ?? [];
+      workingSearchState = updateSearchStateAfterTools({
+        state: workingSearchState,
+        toolName: validated.call.toolName,
+        toolArgs: enforced.args,
+        resolvedCollegeCodes: res.resolvedEntities.colleges.map((c) => c.collegeCode),
+        excludedCollegeCodes: [...enforced.droppedExcluded, ...mpExcluded],
+        explicitMentionsOnly: false,
+      });
     }
+  }
+
+  // M3.1A: Deterministic eligibility gate executed before explanation generation
+  const eligibilityGate = evaluateEligibilityGate({
+    language: effectiveLang,
+    qualifications: qualUpdate.qualifications,
+    hypotheticalClaims: qualUpdate.hypotheticalClaims,
+    conflicts: qualUpdate.conflicts,
+    asksEligibilityDecision: Boolean(pass1.decision.asksEligibilityDecision),
+    toolResults,
+  });
+
+  if (eligibilityGate.status === "REQUIRE_CLARIFICATION" && eligibilityGate.requiredClarificationQuestion) {
+    // Ask ONE simple clarification while preserving independently answerable scope facts!
+    const parts: string[] = [eligibilityGate.requiredClarificationQuestion];
+    const scopeNotes = toolResults
+      .filter((t) => t.toolName === "get_admission_rules")
+      .flatMap((t) => t.verifiedFacts)
+      .slice(0, 2);
+    if (scopeNotes.length > 0) {
+      parts.push(scopeNotes.map((n) => stripLiteralMarkdownBold(n)).join("\n\n"));
+    }
+    const nextState = buildNextPublicState(priorState, {
+      activeTrack,
+      academicStream: effectiveAcademicStream,
+      qualifications: qualUpdate.qualifications,
+      searchState: workingSearchState,
+      summary: pass1.decision.userIntentSummary || "qualification clarification",
+    });
+    store.set(nextState);
+    return buildFinalResponse({
+      reply: parts.join("\n\n"),
+      language: effectiveLang,
+      responseStatus: "CLARIFICATION_REQUIRED",
+      activeTrack,
+      presentation: null,
+      toolResults,
+      toolExecutions,
+      validationStatus: "SKIPPED",
+      validationIssues: [...rejectedToolErrors, ...qualUpdate.conflicts],
+      fallbackReason: null,
+      providerCalls,
+      publicState: nextState,
+      scrubbedQuestion,
+      plannerDecisions,
+      rawDraftReply: null,
+      languageRepairAttempted: false,
+      languageRepairSucceeded: false,
+      qualificationConflicts: qualUpdate.conflicts,
+      eligibilityGateStatus: eligibilityGate.status,
+      excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
+      privacyCheckPassed: true,
+    });
   }
 
   // 4. Construct strictly sanitized model-facing evidence projection
@@ -310,16 +452,24 @@ export async function runSystemBTurn(
   let validationIssues: string[] = [...rejectedToolErrors];
   let responseStatus: SystemBResponse["responseStatus"] = "DETERMINISTIC";
   let fallbackReason: string | null = null;
+  let languageRepairAttempted = false;
+  let languageRepairSucceeded = false;
 
   const attemptsRemaining = MAX_PROVIDER_ATTEMPTS_PER_TURN - providerCalls.reduce((s, c) => s + c.attempts, 0);
   if (!outboundCheck2.ok) {
-    finalReply = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, pass1.decision.userIntentSummary);
+    finalReply = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, {
+      excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
+      eligibilityGate,
+    });
     validationStatus = "RECOVERED";
     validationIssues = [...validationIssues, ...outboundCheck2.reasons];
     fallbackReason = "OUTBOUND_EVIDENCE_PRIVACY_GUARD";
     responseStatus = "FALLBACK";
   } else if (pass1.telemetry.error !== null || attemptsRemaining <= 0) {
-    finalReply = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, pass1.decision.userIntentSummary);
+    finalReply = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, {
+      excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
+      eligibilityGate,
+    });
     validationStatus = "RECOVERED";
     fallbackReason = pass1.telemetry.error ? `PLANNER_ERROR:${pass1.telemetry.error}` : "ATTEMPT_BUDGET_REACHED";
     responseStatus = "FALLBACK";
@@ -333,31 +483,122 @@ export async function runSystemBTurn(
       sanitizedEvidence,
       unknowns: allUnknowns,
       localPrivateNotePresent: Boolean(localPrivateComp),
+      qualificationConstraints: eligibilityGate.modelConstraints,
+      activeSearchScope: {
+        scope: workingSearchState.scope,
+        activeDistricts: workingSearchState.activeDistricts,
+        institutionTypes: workingSearchState.institutionTypes,
+        explicitlySelectedCollegeCodes: workingSearchState.explicitlySelectedCollegeCodes,
+        requestedProgrammeCodes: workingSearchState.requestedProgrammeCodes,
+      },
+      excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
     });
     providerCalls.push(gen.telemetry);
     rawDraftReply = gen.draftReply;
 
     if (gen.telemetry.error !== null || !gen.draftReply) {
-      finalReply = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, pass1.decision.userIntentSummary);
+      finalReply = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, {
+        excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
+        eligibilityGate,
+      });
       validationStatus = "RECOVERED";
       fallbackReason = gen.telemetry.error ? `EXPLANATION_ERROR:${gen.telemetry.error}` : "EMPTY_EXPLANATION";
       responseStatus = "FALLBACK";
     } else {
-      // 6. Hard factual, identity, script, safety validation + targeted repair / task-aligned recovery
-      const val = validateAndRepairDraft({
-        draftReply: gen.draftReply,
-        language: effectiveLang,
+      // 6. Hard factual/script/privacy/qualification/exclusion validation
+      const initialIssues = checkHardInvariants(
+        stripLiteralMarkdownBold(gen.draftReply),
+        effectiveLang,
         toolResults,
         privateSignals,
-        userIntentSummary: pass1.decision.userIntentSummary,
-      });
-      finalReply = val.reply;
-      validationStatus = val.status;
-      validationIssues = [...validationIssues, ...val.issues];
-      responseStatus = val.status === "RECOVERED" ? "FALLBACK" : "AI_ASSISTED";
-      if (val.status === "RECOVERED") fallbackReason = "VALIDATOR_TASK_RECOVERY";
+        {
+          eligibilityGate,
+          excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
+        },
+      );
+
+      // M3.1C: One bounded targeted language-repair model call for cross-script contamination
+      if (
+        initialIssues.includes("NON_TAMIL_INDIC_SCRIPT") &&
+        options.modelAdapter.repairLanguage &&
+        MAX_LANGUAGE_REPAIR_CALLS_PER_TURN > 0
+      ) {
+        languageRepairAttempted = true;
+        const contaminatedSpans = extractContaminatedSpans(gen.draftReply);
+        const repairRes = await options.modelAdapter.repairLanguage({
+          draftReply: gen.draftReply,
+          language: effectiveLang,
+          contaminatedSpans,
+          sanitizedEvidence,
+          unknowns: allUnknowns,
+        });
+        providerCalls.push(repairRes.telemetry);
+
+        if (repairRes.telemetry.error === null && repairRes.repairedReply) {
+          const repairedCheck = validateAndRepairDraft({
+            draftReply: repairRes.repairedReply,
+            language: effectiveLang,
+            toolResults,
+            privateSignals,
+            userIntentSummary: "",
+            eligibilityGate,
+            excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
+            disableLegacyCharMap: true,
+          });
+          if (repairedCheck.status === "PASS") {
+            languageRepairSucceeded = true;
+            finalReply = repairedCheck.reply;
+            validationStatus = "REPAIRED";
+            validationIssues = [...validationIssues, ...initialIssues];
+            responseStatus = "AI_ASSISTED";
+          } else {
+            // Repair introduced or retained issues (e.g. fabricated fee or remaining script drift) -> non-destructive recovery!
+            finalReply = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, {
+              excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
+              eligibilityGate,
+            });
+            validationStatus = "RECOVERED";
+            validationIssues = [...validationIssues, ...initialIssues, ...repairedCheck.issues.map((i) => `REPAIR_REJECTED:${i}`)];
+            fallbackReason = "LANGUAGE_REPAIR_REJECTED";
+            responseStatus = "FALLBACK";
+          }
+        } else {
+          const fallbackVal = validateAndRepairDraft({
+            draftReply: gen.draftReply,
+            language: effectiveLang,
+            toolResults,
+            privateSignals,
+            userIntentSummary: "",
+            eligibilityGate,
+            excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
+            disableLegacyCharMap: true,
+          });
+          finalReply = fallbackVal.reply;
+          validationStatus = fallbackVal.status;
+          validationIssues = [...validationIssues, ...fallbackVal.issues, repairRes.telemetry.error ? `REPAIR_ERROR:${repairRes.telemetry.error}` : "REPAIR_EMPTY"];
+          fallbackReason = "LANGUAGE_REPAIR_FAILED";
+          responseStatus = "FALLBACK";
+        }
+      } else {
+        const val = validateAndRepairDraft({
+          draftReply: gen.draftReply,
+          language: effectiveLang,
+          toolResults,
+          privateSignals,
+          userIntentSummary: "",
+          eligibilityGate,
+          excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
+        });
+        finalReply = val.reply;
+        validationStatus = val.status;
+        validationIssues = [...validationIssues, ...val.issues];
+        responseStatus = val.status === "RECOVERED" ? "FALLBACK" : "AI_ASSISTED";
+        if (val.status === "RECOVERED") fallbackReason = "VALIDATOR_TASK_RECOVERY";
+      }
     }
   }
+
+  finalReply = stripLiteralMarkdownBold(finalReply);
 
   // Append local-only private historical comparison note (never seen by Gemini, never persisted!)
   if (localPrivateComp) {
@@ -367,21 +608,13 @@ export async function runSystemBTurn(
     finalReply += privateNote;
   }
 
-  // Update PUBLIC state only (ZERO marks/cutoff/community!)
-  const newColleges = [...new Set(toolResults.flatMap((r) => r.resolvedEntities.colleges.map((c) => c.collegeCode)))].slice(0, 5);
-  const newBranches = [...new Set(toolResults.flatMap((r) => r.resolvedEntities.branchCodes))].slice(0, 5);
-  const lastHistFilters = toolResults.find((r) => r.toolName === "get_historical_admissions")?.effectivePublicFilters;
-
-  const nextState: SystemBPublicState = {
-    sessionId: request.sessionId,
-    turnCount: priorState.turnCount + 1,
+  const nextState = buildNextPublicState(priorState, {
     activeTrack,
     academicStream: effectiveAcademicStream,
-    selectedCollegeCodes: newColleges.length > 0 ? newColleges : baseState.selectedCollegeCodes,
-    selectedBranchCodes: newBranches.length > 0 ? newBranches : baseState.selectedBranchCodes,
-    lastPublicFilters: lastHistFilters ?? baseState.lastPublicFilters,
-    recentTurnSummaries: [...priorState.recentTurnSummaries.slice(-4), pass1.decision.userIntentSummary || "turn"],
-  };
+    qualifications: qualUpdate.qualifications,
+    searchState: workingSearchState,
+    summary: pass1.decision.userIntentSummary || "turn",
+  });
   store.set(nextState);
 
   const presentation = chooseBestPresentation(toolResults, activeTrack, effectiveLang, finalReply);
@@ -402,8 +635,47 @@ export async function runSystemBTurn(
     scrubbedQuestion,
     plannerDecisions,
     rawDraftReply,
+    languageRepairAttempted,
+    languageRepairSucceeded,
+    qualificationConflicts: qualUpdate.conflicts,
+    eligibilityGateStatus: eligibilityGate.status,
+    excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
     privacyCheckPassed: outboundCheck1.ok && outboundCheck2.ok,
   });
+}
+
+function buildNextPublicState(
+  prior: SystemBPublicState,
+  update: {
+    readonly activeTrack: "tnea" | "tn_awareness";
+    readonly academicStream: SystemBPublicState["academicStream"];
+    readonly qualifications: SystemBPublicState["qualifications"];
+    readonly searchState: SystemBPublicState["searchState"];
+    readonly summary: string;
+  },
+): SystemBPublicState {
+  const ss = update.searchState;
+  return {
+    sessionId: prior.sessionId,
+    turnCount: prior.turnCount + 1,
+    activeTrack: update.activeTrack,
+    academicStream: update.academicStream,
+    qualifications: update.qualifications,
+    searchState: ss,
+    // Mirror authoritative state for backwards compatibility (never sample results!)
+    selectedCollegeCodes: ss.explicitlySelectedCollegeCodes,
+    selectedBranchCodes: ss.requestedProgrammeCodes,
+    lastPublicFilters: {
+      collegeCodes: ss.explicitlySelectedCollegeCodes,
+      branchCodes: ss.requestedProgrammeCodes,
+      districts: ss.activeDistricts,
+      institutionTypes: ss.institutionTypes,
+      years: ss.years,
+      rounds: ss.rounds,
+      quota: ss.quota,
+    },
+    recentTurnSummaries: [...prior.recentTurnSummaries.slice(-4), update.summary],
+  };
 }
 
 function buildFinalResponse(input: {
@@ -422,6 +694,11 @@ function buildFinalResponse(input: {
   readonly scrubbedQuestion: string;
   readonly plannerDecisions: readonly PlannerDecision[];
   readonly rawDraftReply: string | null;
+  readonly languageRepairAttempted: boolean;
+  readonly languageRepairSucceeded: boolean;
+  readonly qualificationConflicts: readonly string[];
+  readonly eligibilityGateStatus: "ALLOW" | "REQUIRE_CLARIFICATION" | "DISCLOSE_UNAVAILABLE";
+  readonly excludedCollegeCodes: readonly string[];
   readonly privacyCheckPassed: boolean;
 }): SystemBResponse {
   const sourcesMap = new Map<string, SourceReference>();
@@ -457,6 +734,11 @@ function buildFinalResponse(input: {
       scrubbedQuestion: input.scrubbedQuestion,
       plannerDecisions: input.plannerDecisions,
       rawDraftReply: input.rawDraftReply,
+      languageRepairAttempted: input.languageRepairAttempted,
+      languageRepairSucceeded: input.languageRepairSucceeded,
+      qualificationConflicts: input.qualificationConflicts,
+      eligibilityGateStatus: input.eligibilityGateStatus,
+      excludedCollegeCodes: input.excludedCollegeCodes,
       modelFacingEvidenceKeys: input.toolResults.flatMap((r) => Object.keys(r.modelProjection)),
       privacyCheckPassed: input.privacyCheckPassed,
     },
