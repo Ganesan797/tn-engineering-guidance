@@ -1,6 +1,14 @@
 # Current execution plan
 
-## Latest local engineering checkpoint — SE-01-S5 Stage 4
+## Current release integration — SE-01 System B Owner Pilot (`integration/system-b-owner-release`)
+
+- **Branch & References:** `integration/system-b-owner-release` branched from System B checkpoint `28f0dac9e6f5c10464f905c284f25a3e768f2b69` (ancestors verified: rollback `main` `1084d5dc98881154f3ec852e372b4dadc44aea1a`, System A `0a2f2fb4b613509cf74e0d4c71d58f64b5770d2f`).
+- **Scope completed:** Single runtime consolidated in `src/mentor/system-b/` with thin shims in `experiments/system-b-prototype/`; `MENTOR_ENGINE=system_a|system_b` switch in `scripts/mvp-server.mjs` and `/api/version` (`system_a` default, invalid fails closed `503`); integrity corrections A–D (`programme-identity.ts`, tool-name whitespace normalization, `[REDACTED_*]` / `(sanitized evidence)` hygiene, clause-local `WRONG_COLLEGE_CODE_NAME_MISMATCH`); real-Chrome `Q11` and honest `PROVIDER_UNAVAILABLE` rendering verified at `320/360/390/1280px` (`0px` overflow, `0` console errors); targeted live Gemini verification (`14/14` turns + adapter smoke, `13/14 PASS`, `1/14 REPAIRED`, `₹2.5655`).
+- **Release docs:** [SE-01 System B experiment report](SE-01-system-b-experiment-report.md), [System B runtime architecture](../architecture/system-b-runtime.md), [Render owner-pilot runbook](../deployment/render-system-b-owner-pilot.md), [owner mobile walkthrough](../testing/system-b-owner-mobile-walkthrough.md), and [System B product backlog](system-b-product-backlog.md).
+- **Offline verification:** `check:docs` PASS (`5` living files, `292` local links, `0` credential patterns); strict `tsc -p tsconfig.json` PASS; `92` files (`87` canonical + `5` prototype) serial offline run `802/803` PASS (`m6-end-to-end-audit.test.ts` `H2` passed `1/1` in isolation; `hosting-readiness.test.ts` verified in normal clone).
+- **Remaining steps:** Audit public commit ancestry, integrate to GitHub `main` (`https://github.com/Ganesan797/tn-engineering-guidance.git`), and deploy/verify on existing Render service (`https://tn-guidance-pilot.onrender.com/`) with owner-only access preserved.
+
+## Previous local engineering checkpoint — SE-01-S5 Stage 4
 
 - **Candidate:** `df63b907400056a4d104df7f2183e7b347aecaec`, local `fix/se01-s5-stage2`, still unmerged, unpushed and undeployed. Stage 2 request/execution integrity and Stage 3 grounded response preservation are implemented; Stage 4 made no application changes.
 - **Offline acceptance:** clean normal clone, exact package inventory `82/82` files and `736/736` tests pass serially with the offline provider guard; strict TypeScript, docs and diff checks pass. Existing Chrome layout tests cover 320, 360 and 390 px. Full eight-issue captured replay, partial student-experience findings, and SE1–SE9 coverage are recorded in the [S5 implementation plan](SE-01-S5-implementation-plan.md). The original [S5 issue](SE-01-S5-implementation-issue.md) is preserved.

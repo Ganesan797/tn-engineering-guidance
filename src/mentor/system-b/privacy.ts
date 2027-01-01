@@ -1,0 +1,119 @@
+import type { CommunityCategory } from "../../m5/types.ts";
+import { scrubSensitiveInputsForLlm } from "../adaptive-orchestration.ts";
+import type { AcademicEligibilityContext, RequestLocalPrivateSignals } from "./types.ts";
+
+const COMMUNITY_TOKEN_RE = /\b(OC|BC|BCM|MBC|DNC|SC|SCA|ST)\b/i;
+
+/**
+ * Matches a cutoff/mark token (0–200, optionally decimal) in natural EN/TA/Tanglish phrasing,
+ * while ignoring 4-digit years, 4-digit college codes, or Class 6–12 numbers.
+ */
+const EXPLICIT_CUTOFF_RE =
+  /(?:(?:cutoff|cut-off|score[d]?|mark[s]?|கட்-?ஆஃப்|மதிப்பெண்)\s*(?:is|[:=\-])?\s*(\d{2,3}(?:\.\d{1,2})?))|(?:^|\s)(\d{2,3}(?:\.\d{1,2})?)\s*(?:cutoff|cut-off|marks?|OC|BC|BCM|MBC|DNC|SC|SCA|ST)\b/i;
+
+const STANDALONE_CUTOFF_RE = /\b(1\d{2}(?:\.\d{1,2})?|200(?:\.0{1,2})?|[7-9]\d(?:\.\d{1,2})?)\s*\?/;
+
+const PHONE_RE = /(?:\+91[-\s]?)?[6-9]\d{9}\b/g;
+const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+const AADHAAR_RE = /\b\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g;
+
+export function extractRequestLocalPrivateSignals(rawQuestion: string): RequestLocalPrivateSignals {
+  const text = String(rawQuestion ?? "").trim();
+  const commMatch = text.match(COMMUNITY_TOKEN_RE);
+  const community = commMatch ? (commMatch[1].toUpperCase() as CommunityCategory) : null;
+
+  let cutoffMark: number | null = null;
+  const expMatch = text.match(EXPLICIT_CUTOFF_RE);
+  if (expMatch) {
+    const val = Number(expMatch[1] ?? expMatch[2]);
+    if (Number.isFinite(val) && val >= 50 && val <= 200) {
+      cutoffMark = val;
+    }
+  } else {
+    const saMatch = text.match(STANDALONE_CUTOFF_RE);
+    if (saMatch) {
+      const val = Number(saMatch[1]);
+      if (Number.isFinite(val) && val >= 50 && val <= 200) {
+        cutoffMark = val;
+      }
+    }
+  }
+
+  return {
+    cutoffMark,
+    community,
+    suppliedInCurrentTurn: cutoffMark !== null || community !== null,
+  };
+}
+
+export function scrubQuestionForModel(
+  rawQuestion: string,
+  privateSignals: RequestLocalPrivateSignals,
+): string {
+  let scrubbed = scrubSensitiveInputsForLlm(String(rawQuestion ?? "")).scrubbedText;
+
+  scrubbed = scrubbed.replace(PHONE_RE, "[PHONE_REDACTED]");
+  scrubbed = scrubbed.replace(EMAIL_RE, "[EMAIL_REDACTED]");
+  scrubbed = scrubbed.replace(AADHAAR_RE, "[ID_REDACTED]");
+
+  if (privateSignals.cutoffMark !== null) {
+    const escaped = String(privateSignals.cutoffMark).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    scrubbed = scrubbed.replace(new RegExp(`(?<!\\d)${escaped}(?!\\d)`, "g"), "[CUTOFF_LOCAL]");
+  }
+  if (privateSignals.community !== null) {
+    scrubbed = scrubbed.replace(new RegExp(`\\b${privateSignals.community}\\b`, "gi"), "[COMMUNITY_LOCAL]");
+  }
+
+  // Second pass to catch bare community codes paired with admission phrasing
+  scrubbed = scrubbed.replace(/\b(OC|BC|BCM|MBC|DNC|SC|SCA|ST)\b(?=\s*(?:category|community|quota|cutoff|mark|\?|$|,|\.))/gi, "[COMMUNITY_LOCAL]");
+
+  return scrubbed.replace(/\s+/g, " ").trim();
+}
+
+export function verifyOutboundPrivacy(
+  outboundPayloadText: string,
+  privateSignals: RequestLocalPrivateSignals,
+): { readonly ok: boolean; readonly reasons: readonly string[] } {
+  const reasons: string[] = [];
+  if (privateSignals.cutoffMark !== null) {
+    const escaped = String(privateSignals.cutoffMark).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Ignore 4-digit years / college codes by checking word boundaries without adjacent digits
+    if (new RegExp(`(?<![\\d.])${escaped}(?![\\d.])`).test(outboundPayloadText)) {
+      reasons.push(`LEAKED_CUTOFF_MARK:${privateSignals.cutoffMark}`);
+    }
+  }
+  if (privateSignals.community !== null) {
+    // Only flag community token when it looks like a standalone community label, not a word substring
+    if (new RegExp(`(?:^|[^A-Za-z])${privateSignals.community}(?:[^A-Za-z]|$)`).test(outboundPayloadText)) {
+      reasons.push(`LEAKED_COMMUNITY:${privateSignals.community}`);
+    }
+  }
+  if (/AIza[0-9A-Za-z_-]{20,}/.test(outboundPayloadText)) {
+    reasons.push("LEAKED_API_KEY");
+  }
+  return { ok: reasons.length === 0, reasons };
+}
+
+export function detectLocalAcademicStream(question: string): AcademicEligibilityContext | null {
+  const q = String(question ?? "");
+  if (/\b(?:commerce|accountancy|arts\s+group|history\s+group)\b|வணிகவியல்|கணக்குப்பதிவியல்/i.test(q) &&
+      /\b(?:no\s+math|without\s+math|no\s+physics|math[s]?\s*illa)\b|கணிதம்\s*இல்லை|இயற்பியல்\s*இல்லை|இல்லை/i.test(q)) {
+    return "COMMERCE_ARTS";
+  }
+  if (/\b(?:bio(?:logy)?)\b|உயிரியல்/i.test(q) &&
+      /\b(?:no\s+math|without\s+math|math[s]?\s*(?:illa|illai|not\s+taken)|didn'?t\s+take\s+math|pure\s+science)\b|கணிதம்\s*(?:இல்லை|இல்லாமல்|படிக்கவில்லை)/i.test(q)) {
+    return "BIO_NO_MATH";
+  }
+  if (/\b(?:completed|finished|did)\s+(?:my\s+)?diploma\b|டிப்ளமோ\s*(?:முடிச்சேன்|முடித்துள்ளேன்)/i.test(q) &&
+      !/\b(?:not|no|never|without|didn'?t|haven'?t|illa|illai|ille|illen)\b|\b(?:mudik+|mudich+|finish|complet)\w*(?:a?la|a?lai|ille|illen|illai)\b|முடிக்கவில்லை|முடிக்கல/i.test(q)) {
+    return "DIPLOMA";
+  }
+  if (/\b(?:12th|hsc)\s*(?:maths|math|mpc|computer\s+science|bio[- ]?maths?)\b|கணித[ம்]?\s*(?:குழு|பிரிவு)|12[- ]?(?:ஆம்|ம்)\s*வகுப்பு\s*கணிதம்/i.test(q)) {
+    return "MATHS_SCIENCE";
+  }
+  return null;
+}
+
+export function redactSecrets(text: string): string {
+  return String(text ?? "").replace(/AIza[0-9A-Za-z_-]{20,}/g, "[REDACTED_API_KEY]");
+}

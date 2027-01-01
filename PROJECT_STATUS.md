@@ -1,6 +1,23 @@
 # TN Engineering Guidance — Project Status
 
-## Latest local engineering checkpoint — SE-01-S5 Stage 4
+## Current release integration — SE-01 System B Owner Pilot (`integration/system-b-owner-release`)
+
+**Baseline / Rollback:** `main` / GitHub `refs/heads/main` at `1084d5dc98881154f3ec852e372b4dadc44aea1a`; System A checkpoint `0a2f2fb4b613509cf74e0d4c71d58f64b5770d2f` preserved untouched via `MENTOR_ENGINE=system_a` (default when unset). System B experimental checkpoint: `28f0dac9e6f5c10464f905c284f25a3e768f2b69`.
+
+**Integration & integrity corrections:**
+- Single authoritative System B runtime promoted into `src/mentor/system-b/`; `experiments/system-b-prototype/*.ts` reduced to 1-line re-export shims (zero duplicate runtime logic).
+- Explicit `MENTOR_ENGINE=system_a|system_b` switch wired in `scripts/mvp-server.mjs` and reported by `GET /api/version` (`mentorEngine`). Invalid values fail closed (`503 BLOCKED`). Owner-only auth (`M9_PUBLIC_PREVIEW_ENABLED=0`, `401`/`403` unauth rejection, `/internal/m9-auth` cookie) is unchanged.
+- Integrity fixes completed: `programme-identity.ts` prevents silent `Production → PE` and `Biotechnology → EC/EI` substitutions (`M32-C1/C2`, `A_V02`); `tool-schemas.ts` collapses internal whitespace around underscores for unique allowlisted tools; `validator.ts` strips/revalidates `[REDACTED_*]` / `(sanitized evidence)` echoes (`Q09`) and scopes `WRONG_COLLEGE_CODE_NAME_MISMATCH` clause-locally (`Q10`).
+- New docs added: [SE-01 System B experiment report](docs/planning/SE-01-system-b-experiment-report.md), [System B runtime architecture](docs/architecture/system-b-runtime.md), [Render owner-pilot runbook](docs/deployment/render-system-b-owner-pilot.md), [owner mobile walkthrough](docs/testing/system-b-owner-mobile-walkthrough.md), and [System B product backlog](docs/planning/system-b-product-backlog.md).
+
+**Verified local results:**
+- **TypeScript & new tests:** `tsc -p tsconfig.json` PASS; `58/58` System B tests PASS (`50` existing prototype tests via shims + `SB-INT-1..4` + `SB-PROD-1..4`).
+- **Targeted live Gemini verification (`gemini-3.5-flash-lite`):** `14/14` turns + server adapter smoke (`31` attempts, `20` tool calls, `62,128` tokens, `₹2.5655` total, well under `₹30` ceiling): **`13/14 PASS`, `1/14 REPAIRED`** (`M32-C1` auto-repaired `UNEXPECTED_FOREIGN_SCRIPT`); `M32-C1/C2` resolved `[CE,CH,PR]`, `A_V02` resolved `[BM,BT,MD]`, `Q09` (`211` rows) & `Q10` (`129` rows) `PASS` with `0` redacted echoes, `FF-09` retained `₹3.0L/yr`, `FF-11` returned `6` non-SFC rows, `M34-A1/A2` isolated friend Diploma & accepted correction, `VAR-1/VAR-2` `PASS`, and `adapterSmoke` returned `AI_ASSISTED` (`1,582` chars). *(Prior full 64-turn closure baseline on `28f0dac`: `54/64` [`84.4%`] full credit, `62/64` [`96.9%`] meaningful assistance, `M3.4 12/12`, `₹13.06`.)*
+- **Real Chrome mobile/desktop verification (`320/360/390/1280px`):** `owner_login_redirect` (`hasAiOut: true`), `providerUnavailableRender` (`264` chars honest fallback notice, no blank screen, no silent mock), `Q11` exact payload (`1,040` visible chars, structured `historical_table`, fallback badge, `0px` overflow at all 4 widths), `homepage` (`0px` overflow), `shortlistNav` (`0px` overflow), `totalConsoleErrors: 0`. *(Earlier empty-body test result was caused by omitting `MENTOR_STAGING_AUTHORIZED=1` in the harness, which hid the AI tab.)*
+- **Canonical offline regression (`92` files: `87` canonical + `5` System B prototype suites):** `802/803` passed in the serial worktree run (`0` skipped, `0` cancelled); `tests/ui/m6-end-to-end-audit.test.ts` `H2` timed out under the 10s cold-start cap and passed `1/1` in isolation; `tests/smoke/hosting-readiness.test.ts` returned `UNKNOWN` commit SHA solely due to linked-worktree `.git` file layout and is verified in a normal Git clone.
+- **Access & release boundaries:** Real-student AI access remains **`NOT_AUTHORIZED`**; `M9_PUBLIC_PREVIEW_ENABLED=0`; Render deployment verification is tracked in [render-system-b-owner-pilot.md](docs/deployment/render-system-b-owner-pilot.md).
+
+## Previous local engineering checkpoint — SE-01-S5 Stage 4
 
 **Candidate:** `df63b907400056a4d104df7f2183e7b347aecaec` on local `fix/se01-s5-stage2`; unmerged, unpushed and undeployed. Stage 2 consolidated pathway, compound-obligation and missing-evidence execution. Stage 3 preserved bounded validated LLM explanations and complete Tamil responses. The [approved S5 issue](docs/planning/SE-01-S5-implementation-issue.md) remains unchanged; the [S5 implementation plan](docs/planning/SE-01-S5-implementation-plan.md) records the eight-issue replay and SE1–SE9 evidence map.
 

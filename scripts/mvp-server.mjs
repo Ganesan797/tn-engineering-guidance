@@ -42,6 +42,13 @@ const {
 } = await import("../src/mentor/index.ts");
 const { isVoiceInputEnabled, MAX_VOICE_BODY_BYTES, transcribeMentorVoiceAudio } = await import("../src/mentor/voice-transcribe.ts");
 const { discoverM9Fields } = await import("../src/mentor/m9-discovery.ts");
+const {
+  defaultSystemBSessionStore,
+  resolveMentorEngine,
+  runSystemBMentorTurn,
+} = await import("../src/mentor/system-b/engine-adapter.ts");
+
+const mentorEngineConfig = resolveMentorEngine(process.env);
 
 // Adaptive interpretation is available only to the existing owner-only M9 Gemini route.
 // The same in-process guard is shared across interpreter and answer-generation dispatches.
@@ -375,6 +382,7 @@ const server = createServer(async (request, response) => {
       commit: resolved.sha,
       commitSource: resolved.source,
       environment: process.env.RENDER ? "production" : (process.env.NODE_ENV || "local"),
+      mentorEngine: mentorEngineConfig.ok ? mentorEngineConfig.engine : "invalid",
       mode: "FINAL_PRE_M7_SIMULATED_AUDIT_CORRECTIONS",
     });
     response.writeHead(200, {
@@ -656,6 +664,79 @@ const server = createServer(async (request, response) => {
       ...validation.value,
       sessionId: validation.value.m9Mode ? `m9_${serverSessionId}` : serverSessionId,
     };
+    if (!mentorEngineConfig.ok) {
+      response.writeHead(503, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      });
+      response.end(JSON.stringify({
+        status: "error",
+        responseStatus: "BLOCKED",
+        reply: mentorEngineConfig.error ?? "Invalid MENTOR_ENGINE configuration.",
+      }));
+      return;
+    }
+    if (validation.value.m9Mode && mentorEngineConfig.engine === "system_b") {
+      if (validation.value.m9StateOnly) {
+        const sbState = defaultSystemBSessionStore.get(sanitizedRequest.sessionId);
+        response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+        response.end(JSON.stringify({
+          status: "ok",
+          engine: "system_b",
+          session: {
+            turnCount: sbState.turnCount,
+            activeTrack: sbState.activeTrack,
+            selectedCollegeCodes: sbState.selectedCollegeCodes,
+            selectedBranchCodes: sbState.selectedBranchCodes,
+            searchState: sbState.searchState,
+          },
+          discovery: null,
+        }));
+        return;
+      }
+      if (validation.value.resetTopic && !validation.value.question) {
+        defaultSystemBSessionStore.clear(sanitizedRequest.sessionId);
+        response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+        response.end(JSON.stringify({ status: "ok", engine: "system_b", reply: "", reset: true }));
+        return;
+      }
+      let sbResult;
+      try {
+        sbResult = await runSystemBMentorTurn(sanitizedRequest, {
+          sessionStore: defaultSystemBSessionStore,
+        });
+      } catch {
+        response.writeHead(503, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex, nofollow",
+        });
+        response.end(JSON.stringify({
+          status: "error",
+          engine: "system_b",
+          responseStatus: "FALLBACK",
+          fallbackSource: "PROVIDER_UNAVAILABLE",
+          reply:
+            sanitizedRequest.language === "ta"
+              ? "தற்போது AI விளக்கம் கிடைக்கவில்லை. கீழே உள்ள அதிகாரப்பூர்வத் தரவைப் பார்க்கவும்."
+              : "AI explanation is temporarily unavailable. Please refer to the governed data directly.",
+        }));
+        return;
+      }
+      console.log(
+        `mentor_engine=system_b mentor_status=${sbResult.responseStatus} validation_result=${sbResult.validationResult} provider=${sbResult.provider} attempts=${sbResult.telemetry.totalProviderAttempts} tools=${sbResult.telemetry.totalToolCalls} tokens=${sbResult.telemetry.totalInputTokens + sbResult.telemetry.totalOutputTokens} cost_inr=${sbResult.telemetry.totalCostInr.toFixed(4)} latency_ms=${sbResult.latencyMs}`
+      );
+      const sbHttpStatus = sbResult.fallbackSource === "PROVIDER_UNAVAILABLE" ? 503 : sbResult.status === "error" ? 400 : 200;
+      response.writeHead(sbHttpStatus, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Set-Cookie": `mentor_sid=${serverSessionId}; HttpOnly; SameSite=Lax; Path=/api/mentor`,
+        "X-Robots-Tag": "noindex, nofollow",
+      });
+      response.end(JSON.stringify(sbResult));
+      return;
+    }
     if (validation.value.m9Mode && validation.value.m9StateOnly) {
       const { defaultMentorSessionStore } = await import("../src/mentor/index.ts");
       const session = defaultMentorSessionStore.m9Snapshot(sanitizedRequest.sessionId);
