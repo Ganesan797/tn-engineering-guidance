@@ -1,5 +1,11 @@
 # Current execution plan
 
+## Active local correction branch — SE-02-C Student Experience Correction (`fix/se02-student-experience`)
+
+- **Baseline:** `fa9d1004975b7c7fe24077143f3b068c2f32b575` (deployed Render `system_b`). Local-only branch; zero merge, push, deploy, or paid Gemini calls.
+- **Checkpoints:** `b2bd72a` (Checkpoint 1: presentation & narrative preservation), `4ae9335` (Checkpoint 2: offering discovery, candidate clarification, state continuity, jargon hygiene), `b37f45d` (Checkpoint 3: answer-first prompts, contextual follow-ups, phantom-table guard, 15-point SE-02 offline regression suite).
+- **Documentation & next gate:** [SE-02-student-experience-correction.md](SE-02-student-experience-correction.md). Next gate is owner review of the offline before/after gallery and authorization for **SE-02-D** live acceptance.
+
 ## Current release integration — SE-01 System B Owner Pilot (`integration/system-b-owner-release`)
 
 - **Branch & References:** `integration/system-b-owner-release` branched from System B checkpoint `28f0dac9e6f5c10464f905c284f25a3e768f2b69` (ancestors verified: rollback `main` `1084d5dc98881154f3ec852e372b4dadc44aea1a`, System A `0a2f2fb4b613509cf74e0d4c71d58f64b5770d2f`).

@@ -1,5 +1,11 @@
 # TN Engineering Guidance — Project Status
 
+## Active local correction branch — SE-02-C Student Experience Correction (`fix/se02-student-experience`)
+
+**Baseline:** `fa9d1004975b7c7fe24077143f3b068c2f32b575` (deployed Render SHA; unmerged, unpushed, undeployed).
+**Checkpoints:** `b2bd72a` (presentation & narrative preservation, `comparison_factors` precedence, strict programme identity, compact disclosures, grouped sources), `4ae9335` (`list_colleges_by_programme`, candidate-based clarification, branch `REPLACE`, stale filter clear, jargon guard), and `b37f45d` (answer-first prompts, phantom-table guard, contextual follow-ups, privacy-safe re-entry notice, `tests/mentor/se02-student-experience.test.mjs`).
+**Details & SE-02-D criteria:** [SE-02 Student Experience Correction](docs/planning/SE-02-student-experience-correction.md). Zero paid Gemini calls made in SE-02-C; live acceptance belongs to SE-02-D.
+
 ## Current release integration — SE-01 System B Owner Pilot (`integration/system-b-owner-release`)
 
 **Baseline / Rollback:** `main` / GitHub `refs/heads/main` at `1084d5dc98881154f3ec852e372b4dadc44aea1a`; System A checkpoint `0a2f2fb4b613509cf74e0d4c71d58f64b5770d2f` preserved untouched via `MENTOR_ENGINE=system_a` (default when unset). System B experimental checkpoint: `28f0dac9e6f5c10464f905c284f25a3e768f2b69`.
