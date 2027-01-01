@@ -91,6 +91,26 @@ export function stripInternalOutputArtifacts(text: string): string {
     .trim();
 }
 
+const PHANTOM_TABLE_REF_RE =
+  /(?:கடந்த\s*கால\s*கட்-?ஆஃப்\s*விவரங்கள்|முந்தைய\s*ஒதுக்கீட்டுப்?\s*பதிவுகள்|historical\s+(?:cutoff|allotment)\s+(?:details|records|observations|rows)).{0,60}(?:கீழே\s*(?:தனி\s*)?அட்டவணை|below\s+in\s+(?:a|the)\s+(?:separate\s+)?table|table\s+below)/i;
+
+/**
+ * Removes prose sentences that promise a table below when no historical table or
+ * supporting history is actually present in the rendered presentation.
+ */
+export function stripPhantomTableReferences(text: string, hasRenderedTable: boolean): string {
+  if (hasRenderedTable) return text;
+  const paragraphs = text.split(/\n\n+/);
+  const cleanedParas = paragraphs
+    .map((para) => {
+      const sents = splitSentences(para);
+      const kept = sents.filter((s) => !PHANTOM_TABLE_REF_RE.test(s));
+      return kept.join(" ").trim();
+    })
+    .filter(Boolean);
+  return cleanedParas.length > 0 ? cleanedParas.join("\n\n") : text;
+}
+
 const POSITIVE_LATERAL_ELIGIBILITY_RE =
   /(?:you\s+(?:are|can)\s+(?:eligible|qualify|join|apply)\s+(?:for\s+)?(?:direct\s+)?(?:2nd|second)[- ]?year|you\s+completed\s+(?:a\s+)?diploma|since\s+you\s+(?:have\s+)?(?:completed|finished)\s+(?:a\s+)?diploma)|டிப்ளமோ(?:\s*\([^)]*\))?\s*(?:முடித்திருப்பதால்|முடித்துள்ளதால்)|நேரடியாக\s*(?:2|இரண்டாம்)\s*(?:வது|ஆம்)?\s*(?:வருடம்|ஆண்டு).{0,45}(?:சேர\s*வாய்ப்பு\s*உண்டு|சேரலாம்|தகுதியுடையவர்)/i;
 

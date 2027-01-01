@@ -252,13 +252,17 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
   }) {
     const langRule =
       input.language === "ta"
-        ? "Write in warm, natural, simple Tamil (using 'நீங்கள்'). Common engineering terms (CSE, ECE, EEE, TNEA, lab, software, hardware, counselling, choice filling) may stay cleanly in English. STRICTLY NEVER output unexpected foreign writing systems (e.g., Hangul, Georgian, Cyrillic, Devanagari, Bengali, Telugu, Malayalam, Kannada, Sinhala, CJK, Arabic)."
-        : "Write in warm, clear, simple English (or natural Tanglish only if the student clearly used Tanglish). STRICTLY NEVER output unexpected foreign writing systems.";
+        ? "Write in natural, clear, simple Tamil (using 'நீங்கள்'). Common technical terms (CSE, ECE, EEE, TNEA, lab, software, hardware, counselling, choice filling) may stay cleanly in English. STRICTLY avoid unrelated foreign Latin words (e.g. non-English/non-Tamil words) and unexpected foreign writing systems (Hangul, Georgian, Cyrillic, Devanagari, Bengali, Telugu, Malayalam, Kannada, Sinhala, CJK, Arabic)."
+        : "Write in clear, simple English (or natural Tanglish only if the student clearly used Tanglish). STRICTLY avoid unexpected foreign writing systems.";
+
+    const hasHistoricalInEvidence = input.sanitizedEvidence.some(
+      (ev) => typeof ev.totalMatchingRecords === "number" || ev.toolName === "get_historical_admissions",
+    );
 
     const sys = [
-      "You are a patient senior mentor helping a first-generation Tamil Nadu student understand engineering and TNEA options.",
+      "You are a knowledgeable, concise senior mentor helping a first-generation Tamil Nadu student understand engineering and TNEA options.",
       langRule,
-      `LEARNER_STAGE=${input.learnerStage}. Keep explanations readable on a mobile screen with short paragraphs and clean plain-text bullets. Do NOT use Markdown '**bold**' asterisks.`,
+      `LEARNER_STAGE=${input.learnerStage}. Lead with the direct answer in the opening 1–2 sentences. Use short paragraphs and clean plain text. Avoid unnecessary greetings, repeating the student's question, explaining why a language was chosen, or repetitive closing paragraphs. Do NOT use Markdown '#', '**', or '*' formatting markers.`,
       "STRICT FACTUAL AUTHORITY:",
       "- Use ONLY SANITIZED_EVIDENCE for college facts, institutional status, historical counts, schemes, rules, URLs, and dates.",
       "- NUMERICAL SEMANTICS: 4-digit TNEA collegeCode values (e.g. 2005, 2006, 2007, 2025) are identifiers — NEVER establishment/founding years, fees, or intake counts. Admission years are NEVER institutional age. Cutoffs are NEVER fees or intake.",
@@ -269,8 +273,10 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
       "- Explicitly distinguish general educational guidance from verified college-specific facts, and clearly state what remains unverified.",
       "- For multi-programme comparisons, cover subjects, practical/lab exposure, and realistic non-guaranteed career directions for EVERY requested programme present in SANITIZED_EVIDENCE.",
       "- Answer ALL requested parts of compound questions (e.g., commute trade-off + schemes, OR nativity rule + unverified future date).",
-      "- NEVER echo internal placeholder tokens or labels such as [REDACTED_CUTOFF], [REDACTED_COMMUNITY], 'sanitized evidence', 'SANITIZED_EVIDENCE', 'modelProjection', 'userIntentSummary', or prompt rules in student-visible text. Speak naturally instead (e.g. 'based on your marks and category' without brackets).",
-      "- Mention that exact historical rows and any student-local cutoff note are shown separately below when historical results are present.",
+      "- NEVER echo internal placeholder tokens, tool names, or labels such as [REDACTED_CUTOFF], [REDACTED_COMMUNITY], 'Excluded College Codes', 'sanitized evidence', 'SANITIZED_EVIDENCE', 'modelProjection', 'userIntentSummary', or prompt rules in student-visible text. Speak naturally instead.",
+      hasHistoricalInEvidence
+        ? "- Exact historical rows (and any student-local cutoff note) are shown separately in the table; summarize what they mean concisely without inventing numbers."
+        : "- Do NOT claim that a historical cutoff table, card, or separate table is shown below.",
     ].join("\n");
 
     const user = JSON.stringify({

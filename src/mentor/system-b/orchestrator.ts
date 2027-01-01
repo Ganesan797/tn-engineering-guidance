@@ -36,7 +36,9 @@ import {
   checkHardInvariants,
   extractContaminatedSpans,
   extractSafeParagraphs,
+  stripInternalOutputArtifacts,
   stripLiteralMarkdownBold,
+  stripPhantomTableReferences,
   validateAndRepairDraft,
 } from "./validator.ts";
 
@@ -858,7 +860,13 @@ export async function runSystemBTurn(
     }
   }
 
-  finalReply = stripLiteralMarkdownBold(finalReply);
+  finalReply = stripInternalOutputArtifacts(stripLiteralMarkdownBold(finalReply));
+  finalReply = cleanStudentProseForPresentation(finalReply);
+
+  const hasRenderedTable = toolResults.some(
+    (r) => r.toolName === "get_historical_admissions" && r.presentationData && ((r.presentationData as { rows?: unknown[] }).rows?.length ?? 0) > 0,
+  );
+  finalReply = stripPhantomTableReferences(finalReply, hasRenderedTable);
 
   // Append local-only private historical comparison note (never seen by Gemini, never persisted!)
   if (localPrivateComp) {
@@ -866,6 +874,18 @@ export async function runSystemBTurn(
       ? `\n\nதனிப்பட்ட ஒப்பீடு (இந்தக் கேள்விக்கு மட்டுமே; சேமிக்கப்படாது): ${localPrivateComp.cutoffMark}${localPrivateComp.community ? ` ${localPrivateComp.community}` : ""} மதிப்பெண்ணிற்குக் கீழே அல்லது சமமாக ${localPrivateComp.atOrBelowCount} முந்தைய பதிவுகளும், மேலே ${localPrivateComp.aboveCount} பதிவுகளும் உள்ளன (இது உத்தரவாதம் அல்ல).`
       : `\n\nPrivate comparison note (this turn only; never saved): ${localPrivateComp.atOrBelowCount} historical observation(s) were at or below ${localPrivateComp.cutoffMark}${localPrivateComp.community ? ` (${localPrivateComp.community})` : ""} and ${localPrivateComp.aboveCount} were above (purely historical arithmetic, not a guarantee).`;
     finalReply += privateNote;
+  } else if (
+    hasRenderedTable &&
+    !privateSignals.community &&
+    !privateSignals.cutoffMark &&
+    (workingSearchState.activeDistricts.length > 0 || workingSearchState.explicitlySelectedCollegeCodes.length > 0) &&
+    priorState.turnCount > 0 &&
+    refinedSearchFilter
+  ) {
+    // Request-local privacy explanation on filter-only follow-ups (no persistence of sensitive values!)
+    finalReply += effectiveLang === "ta"
+      ? "\n\nகுறிப்பு: தனிப்பட்ட பாதுகாப்பிற்காக மதிப்பெண் மற்றும் சமூகப் பிரிவு (community) அடுத்த கேள்விக்கு சேமிக்கப்படாது. பிரிவு வாரியான பதிவுகளுக்கு மீண்டும் உள்ளிடவும் (எ.கா., 172 MBC)."
+      : "\n\nNote: For your privacy, cutoff marks and community are never saved across turns. Re-enter them (e.g., \"172 MBC\") if you want category-specific rows.";
   }
 
   const nextState = buildNextPublicState(priorState, {

@@ -271,6 +271,67 @@ export async function runSystemBMentorTurn(
   );
   const latencyMs = Date.now() - t0;
 
+function buildContextualFollowUps(res: SystemBResponse, language: SupportedLanguage): string[] {
+  const ta = language === "ta";
+  const ss = res.publicState.searchState;
+  const tools = new Set(res.toolExecutions.map((t) => t.toolName));
+  const fups: string[] = [];
+
+  if (res.activeTrack === "tn_awareness") {
+    fups.push(
+      ta ? "Allied Health மற்றும் Agriculture படிப்புகளை ஒப்பிடவும்" : "Compare Allied Health, Agriculture and B.Sc. options",
+      ta ? "அரசு கல்லூரி மற்றும் உதவித்தொகை வழிகளைச் சொல்லுங்கள்" : "Explain government institutions and scholarship portals",
+    );
+    return fups.slice(0, 3);
+  }
+  if (res.presentation?.kind === "historical_table" || tools.has("get_historical_admissions")) {
+    if (ss.institutionTypes.length === 0) {
+      fups.push(ta ? "அரசு மற்றும் அரசு உதவி பெறும் கல்லூரிகள் மட்டும் காட்டுங்க" : "Filter to government and aided colleges only");
+    }
+    if (ss.requestedProgrammeCodes.length > 0 && ss.explicitlySelectedCollegeCodes.length === 0) {
+      fups.push(ta ? "இந்தக் கல்லூரிகளில் கட்டணம் மற்றும் விடுதி விவரங்களை ஒப்பிடுவது எப்படி?" : "How should I compare fees and hostels across these colleges?");
+    }
+    fups.push(ta ? "இந்தப் பிரிவில் என்ன பாடங்கள் மற்றும் வேலை வாய்ப்புகள் உள்ளன?" : "What subjects and careers does this branch lead to?");
+    return fups.slice(0, 3);
+  }
+  if (res.presentation?.kind === "comparison_factors" || tools.has("get_college_facts")) {
+    fups.push(
+      ta ? "இந்தக் கல்லூரிகளின் முந்தைய ஒதுக்கீட்டுப் பதிவுகளைக் காட்டுங்கள்" : "Show historical allotment records for these colleges",
+      ta ? "இந்தக் கல்லூரிகளின் கட்டணம் மற்றும் உதவித்தொகைகளைச் சரிபார்க்க உதவுங்கள்" : "Explain how to check fees and scholarships for these colleges",
+    );
+    return fups.slice(0, 3);
+  }
+  if (tools.has("list_colleges_by_programme")) {
+    fups.push(
+      ta ? "இந்தப் பிரிவில் என்ன கற்கலாம், வேலை வாய்ப்புகள் என்ன?" : "What do students learn in this branch and what are its careers?",
+      ta ? "அரசு கல்லூரிகள் மட்டும் வடிகட்டிக் காட்டுங்கள்" : "Filter these offerings to government colleges only",
+    );
+    return fups.slice(0, 3);
+  }
+  if (tools.has("get_programme_guidance")) {
+    fups.push(
+      ta ? "இந்தப் பிரிவை வழங்கும் தமிழ்நாடு கல்லூரிகளைக் காட்டுங்கள்" : "Which governed colleges offer this branch?",
+      ta ? "என்னுடைய ஆர்வத்தின்படி பிரிவுகளை எப்படி ஒப்பிடுவது?" : "How should I compare this with another branch?",
+    );
+    return fups.slice(0, 3);
+  }
+  if (tools.has("get_financial_support")) {
+    fups.push(
+      ta ? "7.5% ஒதுக்கீடு மற்றும் புதுமைப் பெண் திட்ட விவரங்கள்" : "Does 7.5% quota cover hostel and mess fees?",
+      ta ? "சான்றிதழ் சரிபார்ப்புக்கு என்ன ஆவணங்கள் தேவை?" : "What documents are needed for TNEA verification?",
+    );
+    return fups.slice(0, 3);
+  }
+  if (res.responseStatus === "CLARIFICATION_REQUIRED") {
+    return [];
+  }
+  fups.push(
+    ta ? "கலந்தாய்வில் choice filling எப்படி வரிசைப்படுத்தணும்?" : "How should I plan my TNEA choice order?",
+    ta ? "கிடைக்கக்கூடிய உதவித்தொகைகளை விளக்கவும்" : "What scholarships should I check before joining?",
+  );
+  return fups.slice(0, 3);
+}
+
   const ss = res.publicState.searchState;
   const suggestedActions: SystemBApiResponse["suggestedActions"][number][] = [];
   if (ss.explicitlySelectedCollegeCodes.length === 1) {
@@ -294,18 +355,30 @@ export async function runSystemBMentorTurn(
     requiresConfirmation: false,
     validationResult: "VALID",
   });
-  suggestedActions.push({
-    actionKind: "OPEN_OFFICIAL_SOURCE",
-    canonicalIds: { guideSlug: "tnea-portal" },
-    payload: { url: "https://www.tneaonline.org/" },
-    displayLabel: "tneaonline.org",
-    requiresConfirmation: false,
-    validationResult: "VALID",
-  });
+  if (res.activeTrack === "tnea") {
+    suggestedActions.push({
+      actionKind: "OPEN_OFFICIAL_SOURCE",
+      canonicalIds: { guideSlug: "tnea-portal" },
+      payload: { url: "https://www.tneaonline.org/" },
+      displayLabel: "tneaonline.org",
+      requiresConfirmation: false,
+      validationResult: "VALID",
+    });
+  } else {
+    suggestedActions.push({
+      actionKind: "OPEN_OFFICIAL_SOURCE",
+      canonicalIds: { guideSlug: "tn-awareness-portal" },
+      payload: { url: "https://www.tngasa.in/" },
+      displayLabel: "tngasa.in",
+      requiresConfirmation: false,
+      validationResult: "VALID",
+    });
+  }
 
   const presentation = mapSourcesIntoPresentation(res.presentation, res);
   const validationResult =
     res.validationStatus === "RECOVERED" ? "FALLBACK" : res.validationStatus;
+  const contextualFollowUps = buildContextualFollowUps(res, res.language);
 
   return {
     status: "ok",
@@ -324,7 +397,7 @@ export async function runSystemBMentorTurn(
     evidenceIds: res.evidenceIds,
     unknowns: res.unknowns,
     suggestedActions: suggestedActions.slice(0, 3),
-    suggestedFollowUps: [],
+    suggestedFollowUps: contextualFollowUps,
     conversationState: {
       turnCount: res.publicState.turnCount,
       activeTrack: res.activeTrack,
