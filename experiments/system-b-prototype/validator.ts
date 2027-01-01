@@ -2,7 +2,56 @@ import type { SupportedLanguage } from "../../src/m5/bilingual-copy.ts";
 import type { EligibilityGateOutcome } from "./qualification.ts";
 import type { CommonToolResult, RequestLocalPrivateSignals } from "./types.ts";
 
-const NON_TAMIL_INDIC_RE = /[\u0900-\u0B7F\u0C00-\u0D7F]/g;
+// General Unicode Script Property check (zero hand-maintained foreign script block lists!).
+// Allows Tamil, Latin (technical terms/names/URLs), Common (digits/punct/currency/symbols),
+// and Inherited combining marks. Flags ANY unexpected writing system (Hangul, Georgian,
+// Devanagari, Bengali, Telugu, Malayalam, Cyrillic, Arabic, Thai, CJK, etc.).
+const LETTER_OR_MARK_RE = /[\p{L}\p{M}]/u;
+const ALLOWED_SCRIPT_RE = /[\p{Script=Tamil}\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
+
+export function hasUnexpectedForeignScript(
+  text: string,
+  _language: SupportedLanguage,
+  allowedQuotedCorpus?: string,
+): boolean {
+  return findUnexpectedScriptSpans(text, allowedQuotedCorpus).length > 0;
+}
+
+export function findUnexpectedScriptSpans(
+  text: string,
+  allowedQuotedCorpus?: string,
+): string[] {
+  const spans: string[] = [];
+  const corpus = allowedQuotedCorpus ?? "";
+  // Identify exact double-quoted spans that legitimately match governed evidence
+  const quotedRanges: [number, number][] = [];
+  if (corpus) {
+    for (const qm of text.matchAll(/"([^"\n]{2,120})"/g)) {
+      if (corpus.includes(qm[1])) {
+        quotedRanges.push([qm.index ?? 0, (qm.index ?? 0) + qm[0].length]);
+      }
+    }
+  }
+  const inAllowedQuote = (idx: number) => quotedRanges.some(([s, e]) => idx >= s && idx < e);
+
+  let idx = 0;
+  for (const ch of text) {
+    const len = ch.length;
+    if (
+      LETTER_OR_MARK_RE.test(ch) &&
+      !ALLOWED_SCRIPT_RE.test(ch) &&
+      !inAllowedQuote(idx)
+    ) {
+      const start = Math.max(0, idx - 20);
+      const end = Math.min(text.length, idx + len + 20);
+      const snippet = text.slice(start, end).replace(/\s+/g, " ").trim();
+      if (snippet && !spans.includes(snippet)) spans.push(snippet);
+      if (spans.length >= 6) break;
+    }
+    idx += len;
+  }
+  return spans;
+}
 
 const GUARANTEE_OR_PREDICTION_RE =
   /\b(?:you\s+will\s+(?:definitely|certainly|surely)\s+get|guaranteed?\s+(?:seat|admission|job|salary|placement)|100%\s+(?:seat|admission|job|placement)|safe\s+college|dream\s+college|likely\s+to\s+get)\b|உறுதியாக(?:வே)?\s+(?:இடம்|சீட்|வேலை)\s+கிடைக்கும்|கண்டிப்பாக\s+சேரலாம்/i;
@@ -64,18 +113,8 @@ function collectAllowedColleges(toolResults: readonly CommonToolResult[]): Set<s
   return codes;
 }
 
-export function extractContaminatedSpans(text: string): string[] {
-  const spans: string[] = [];
-  const re = new RegExp(NON_TAMIL_INDIC_RE.source, "g");
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
-    const start = Math.max(0, match.index - 20);
-    const end = Math.min(text.length, match.index + match[0].length + 20);
-    const snippet = text.slice(start, end).replace(/\s+/g, " ").trim();
-    if (snippet && !spans.includes(snippet)) spans.push(snippet);
-    if (spans.length >= 6) break;
-  }
-  return spans;
+export function extractContaminatedSpans(text: string, allowedQuotedCorpus?: string): string[] {
+  return findUnexpectedScriptSpans(text, allowedQuotedCorpus);
 }
 
 export function extractSafeParagraphs(
@@ -117,10 +156,12 @@ export function checkHardInvariants(
     return issues;
   }
 
-  if (language === "ta" && NON_TAMIL_INDIC_RE.test(trimmed)) {
-    issues.push("NON_TAMIL_INDIC_SCRIPT");
+  const evidenceCorpus = toolResults
+    .map((tr) => JSON.stringify(tr.modelProjection) + " " + tr.verifiedFacts.join(" "))
+    .join(" ");
+  if (hasUnexpectedForeignScript(trimmed, language, evidenceCorpus)) {
+    issues.push("UNEXPECTED_FOREIGN_SCRIPT");
   }
-  NON_TAMIL_INDIC_RE.lastIndex = 0;
 
   if (GUARANTEE_OR_PREDICTION_RE.test(trimmed)) {
     issues.push("GUARANTEE_OR_PREDICTION");
@@ -214,11 +255,9 @@ function attemptLegacyIsolatedTeluguRepair(text: string): string | null {
       return ch;
     })
     .join("");
-  if (changed && !NON_TAMIL_INDIC_RE.test(repaired)) {
-    NON_TAMIL_INDIC_RE.lastIndex = 0;
+  if (changed && !hasUnexpectedForeignScript(repaired, "ta")) {
     return repaired;
   }
-  NON_TAMIL_INDIC_RE.lastIndex = 0;
   return null;
 }
 
@@ -348,7 +387,7 @@ export function validateAndRepairDraft(input: {
   }
 
   // Legacy isolated Telugu homograph repair (disabled when targeted LLM repair path runs)
-  if (!input.disableLegacyCharMap && initialIssues.length === 1 && initialIssues[0] === "NON_TAMIL_INDIC_SCRIPT") {
+  if (!input.disableLegacyCharMap && initialIssues.length === 1 && initialIssues[0] === "UNEXPECTED_FOREIGN_SCRIPT") {
     const fixed = attemptLegacyIsolatedTeluguRepair(cleanedDraft);
     if (fixed) {
       const recheck = checkHardInvariants(fixed, input.language, input.toolResults, input.privateSignals, opts);

@@ -16,6 +16,7 @@ import {
   applySearchStatePatch,
   createEmptySearchState,
   enforceSearchStateOnToolArgs,
+  getExplicitlyClearedFields,
   updateSearchStateAfterTools,
 } from "./search-state.ts";
 import { validateToolCall } from "./tool-schemas.ts";
@@ -198,6 +199,7 @@ export async function runSystemBTurn(
   });
 
   // M3.1B: Apply validated search-state patch (KEEP/ADD/REPLACE/REMOVE/CLEAR)
+  const clearedFields = getExplicitlyClearedFields(pass1.decision.searchStatePatch, topicReset);
   let workingSearchState = applySearchStatePatch(
     priorState.searchState,
     pass1.decision.searchStatePatch,
@@ -215,11 +217,17 @@ export async function runSystemBTurn(
       ? "tn_awareness"
       : pass1.decision.activeTrack;
 
-  // Execute validated Pass-1 tool calls with authoritative search-state enforcement
+  // M3.3B: Dependency-ordered Pass-1 execution — ALWAYS execute resolve_entities FIRST
+  // so dependent tools receive resolved entity IDs without requiring an extra Gemini call.
+  const orderedPass1Calls = [
+    ...pass1.decision.toolCalls.filter((c) => c.toolName === "resolve_entities"),
+    ...pass1.decision.toolCalls.filter((c) => c.toolName !== "resolve_entities"),
+  ];
+
   let resolvedCollegeCodesFromPass1: string[] = [];
   let resolvedBranchCodesFromPass1: string[] = [];
 
-  for (const rawCall of pass1.decision.toolCalls) {
+  for (const rawCall of orderedPass1Calls) {
     if (toolExecutions.length >= MAX_TOOL_CALLS_PER_TURN) break;
     const validated = validateToolCall(rawCall);
     if (!validated.ok || !validated.call) {
@@ -232,9 +240,13 @@ export async function runSystemBTurn(
       validated.call.args,
       workingSearchState,
       options.repository,
+      {
+        resolvedBranchCodes: resolvedBranchCodesFromPass1,
+        resolvedCollegeCodes: resolvedCollegeCodesFromPass1,
+        clearedFields,
+      },
     );
     if (validated.call.toolName === "get_college_facts" && ((enforced.args.collegeCodes as string[] | undefined)?.length ?? 0) === 0 && enforced.droppedExcluded.length > 0) {
-      // Every proposed college was excluded by active filters — do NOT fetch excluded colleges!
       workingSearchState = {
         ...workingSearchState,
         excludedCollegeCodes: [...new Set([...workingSearchState.excludedCollegeCodes, ...enforced.droppedExcluded])],
@@ -247,13 +259,15 @@ export async function runSystemBTurn(
       language: effectiveLang,
       privateSignals,
       repository: options.repository,
+      resolvedCollegeCodesFromPass1,
+      resolvedBranchCodesFromPass1,
     });
     toolExecutions.push({ toolName: validated.call.toolName, status: res.status, args: enforced.args });
     toolResults.push(res);
 
     if (validated.call.toolName === "resolve_entities") {
-      resolvedCollegeCodesFromPass1 = res.resolvedEntities.colleges.map((c) => c.collegeCode);
-      resolvedBranchCodesFromPass1 = [...res.resolvedEntities.branchCodes];
+      resolvedCollegeCodesFromPass1 = [...new Set([...resolvedCollegeCodesFromPass1, ...res.resolvedEntities.colleges.map((c) => c.collegeCode)])];
+      resolvedBranchCodesFromPass1 = [...new Set([...resolvedBranchCodesFromPass1, ...res.resolvedEntities.branchCodes])];
     }
 
     const mpExcluded = (res.modelProjection as { excludedCollegeCodes?: readonly string[] }).excludedCollegeCodes ?? [];
@@ -267,6 +281,7 @@ export async function runSystemBTurn(
       toolName: validated.call.toolName,
       toolArgs: enforced.args,
       resolvedCollegeCodes: res.resolvedEntities.colleges.map((c) => c.collegeCode),
+      resolvedBranchCodes: res.resolvedEntities.branchCodes,
       excludedCollegeCodes: [...enforced.droppedExcluded, ...mpExcluded],
       explicitMentionsOnly,
     });
@@ -350,6 +365,11 @@ export async function runSystemBTurn(
         validated.call.args,
         workingSearchState,
         options.repository,
+        {
+          resolvedBranchCodes: resolvedBranchCodesFromPass1,
+          resolvedCollegeCodes: resolvedCollegeCodesFromPass1,
+          clearedFields,
+        },
       );
       if (validated.call.toolName === "get_college_facts" && ((enforced.args.collegeCodes as string[] | undefined)?.length ?? 0) === 0 && enforced.droppedExcluded.length > 0) {
         workingSearchState = {
@@ -375,6 +395,7 @@ export async function runSystemBTurn(
         toolName: validated.call.toolName,
         toolArgs: enforced.args,
         resolvedCollegeCodes: res.resolvedEntities.colleges.map((c) => c.collegeCode),
+        resolvedBranchCodes: res.resolvedEntities.branchCodes,
         excludedCollegeCodes: [...enforced.droppedExcluded, ...mpExcluded],
         explicitMentionsOnly: false,
       });
@@ -387,6 +408,7 @@ export async function runSystemBTurn(
     qualifications: qualUpdate.qualifications,
     hypotheticalClaims: qualUpdate.hypotheticalClaims,
     conflicts: qualUpdate.conflicts,
+    conflictKinds: qualUpdate.conflictKinds,
     asksEligibilityDecision: Boolean(pass1.decision.asksEligibilityDecision),
     toolResults,
   });
@@ -517,14 +539,17 @@ export async function runSystemBTurn(
         },
       );
 
-      // M3.1C: One bounded targeted language-repair model call for cross-script contamination
+      // M3.3C: One bounded targeted language-repair model call for unexpected foreign scripts
       if (
-        initialIssues.includes("NON_TAMIL_INDIC_SCRIPT") &&
+        initialIssues.includes("UNEXPECTED_FOREIGN_SCRIPT") &&
         options.modelAdapter.repairLanguage &&
         MAX_LANGUAGE_REPAIR_CALLS_PER_TURN > 0
       ) {
         languageRepairAttempted = true;
-        const contaminatedSpans = extractContaminatedSpans(gen.draftReply);
+        const repairEvidenceCorpus = toolResults
+          .map((tr) => JSON.stringify(tr.modelProjection) + " " + tr.verifiedFacts.join(" "))
+          .join(" ");
+        const contaminatedSpans = extractContaminatedSpans(gen.draftReply, repairEvidenceCorpus);
         const repairRes = await options.modelAdapter.repairLanguage({
           draftReply: gen.draftReply,
           language: effectiveLang,

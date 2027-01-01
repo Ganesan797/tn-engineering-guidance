@@ -241,47 +241,97 @@ export function filterCollegeCodesBySearchState(
  * - Sample college IDs from prior results NEVER silently narrow district discovery searches.
  * - Excluded colleges are stripped from get_college_facts and get_historical_admissions calls.
  */
+export function getExplicitlyClearedFields(
+  patch: SearchStatePatch | null | undefined,
+  topicReset: boolean,
+): ReadonlySet<string> {
+  const cleared = new Set<string>();
+  if (topicReset) {
+    cleared.add("districts");
+    cleared.add("institutionTypes");
+    cleared.add("explicitCollegeCodes");
+    cleared.add("programmeCodes");
+    cleared.add("years");
+    cleared.add("rounds");
+    cleared.add("quota");
+    return cleared;
+  }
+  if (!patch) return cleared;
+  if (patch.districts?.op === "CLEAR") cleared.add("districts");
+  if (patch.institutionTypes?.op === "CLEAR") cleared.add("institutionTypes");
+  if (patch.explicitCollegeCodes?.op === "CLEAR") cleared.add("explicitCollegeCodes");
+  if (patch.programmeCodes?.op === "CLEAR") cleared.add("programmeCodes");
+  if (patch.years?.op === "CLEAR") cleared.add("years");
+  if (patch.rounds?.op === "CLEAR") cleared.add("rounds");
+  if (patch.quota?.op === "CLEAR") cleared.add("quota");
+  return cleared;
+}
+
 export function enforceSearchStateOnToolArgs(
   toolName: string,
   rawArgs: Record<string, unknown>,
   searchState: ActiveSearchState,
   repo?: HistoricalRepository,
+  hydration?: {
+    readonly resolvedBranchCodes?: readonly string[];
+    readonly resolvedCollegeCodes?: readonly string[];
+    readonly clearedFields?: ReadonlySet<string>;
+  },
 ): { readonly args: Record<string, unknown>; readonly droppedExcluded: string[] } {
   const args: Record<string, unknown> = { ...rawArgs };
   const droppedExcluded: string[] = [];
+  const cleared = hydration?.clearedFields ?? new Set<string>();
+  const resolvedBranches = (hydration?.resolvedBranchCodes ?? []).map((b) => b.toUpperCase());
+
+  if (toolName === "get_programme_guidance") {
+    const proposedBranches = ((args.branchCodes as string[] | undefined) ?? []).map((b) => b.toUpperCase());
+    if (proposedBranches.length > 0) {
+      args.branchCodes = [...new Set(proposedBranches)].sort();
+    } else if (resolvedBranches.length > 0) {
+      args.branchCodes = [...new Set(resolvedBranches)].sort();
+    } else if (!cleared.has("programmeCodes") && searchState.requestedProgrammeCodes.length > 0) {
+      args.branchCodes = [...searchState.requestedProgrammeCodes].sort();
+    }
+    return { args, droppedExcluded };
+  }
 
   if (toolName === "get_historical_admissions") {
     const proposedColleges = (args.collegeCodes as string[] | undefined) ?? [];
     const proposedDistricts = (args.districts as string[] | undefined) ?? [];
     const proposedTypes = (args.institutionTypes as InstitutionTypeFilter[] | undefined) ?? [];
-    const proposedBranches = (args.branchCodes as string[] | undefined) ?? [];
+    const proposedBranches = ((args.branchCodes as string[] | undefined) ?? []).map((b) => b.toUpperCase());
     const proposedYears = (args.years as number[] | undefined) ?? [];
     const proposedRounds = (args.rounds as AllotmentRound[] | undefined) ?? [];
 
-    const effectiveDistricts = proposedDistricts.length > 0 ? proposedDistricts : [...searchState.activeDistricts];
-    const effectiveTypes = proposedTypes.length > 0 ? proposedTypes : [...searchState.institutionTypes];
-    const effectiveBranches = proposedBranches.length > 0 ? proposedBranches : [...searchState.requestedProgrammeCodes];
-    const effectiveYears = proposedYears.length > 0 ? proposedYears : [...searchState.years];
-    const effectiveRounds = proposedRounds.length > 0 ? proposedRounds : [...searchState.rounds];
+    const effectiveDistricts = proposedDistricts.length > 0
+      ? proposedDistricts
+      : cleared.has("districts") ? [] : [...searchState.activeDistricts];
+    const effectiveTypes = proposedTypes.length > 0
+      ? proposedTypes
+      : cleared.has("institutionTypes") ? [] : [...searchState.institutionTypes];
+    // Hydrate omitted branchCodes from current-turn resolved entities FIRST, then active context
+    const effectiveBranches = proposedBranches.length > 0
+      ? [...new Set(proposedBranches)].sort()
+      : resolvedBranches.length > 0
+        ? [...new Set(resolvedBranches)].sort()
+        : cleared.has("programmeCodes") ? [] : [...searchState.requestedProgrammeCodes].sort();
+    const effectiveYears = proposedYears.length > 0
+      ? proposedYears
+      : cleared.has("years") ? [] : [...searchState.years];
+    const effectiveRounds = proposedRounds.length > 0
+      ? proposedRounds
+      : cleared.has("rounds") ? [] : [...searchState.rounds];
     const effectiveQuota = (args.quota as QuotaStream | undefined) ?? searchState.quota;
 
     let effectiveColleges: string[];
     if (searchState.explicitlySelectedCollegeCodes.length > 0) {
-      // Explicit student selection exists: keep explicit codes (plus any newly validated explicit codes), filter against active types/districts
       const baseList = proposedColleges.length > 0 ? proposedColleges : [...searchState.explicitlySelectedCollegeCodes];
       const filtered = filterCollegeCodesBySearchState(baseList, { ...searchState, activeDistricts: effectiveDistricts, institutionTypes: effectiveTypes }, repo);
       effectiveColleges = filtered.allowed;
       droppedExcluded.push(...filtered.excluded);
     } else if (effectiveDistricts.length > 0 || effectiveTypes.length > 0) {
       // District / type discovery mode: NEVER allow sample college IDs to narrow the search!
-      const priorSamples = new Set(searchState.lastDisplayedSampleCollegeCodes);
-      const onlySampleCarryover =
-        proposedColleges.length > 0 && proposedColleges.every((c) => priorSamples.has(c));
-      if (onlySampleCarryover || proposedColleges.length > 0) {
-        effectiveColleges = [];
-      } else {
-        effectiveColleges = [];
-      }
+      effectiveColleges = [];
     } else {
       effectiveColleges = proposedColleges;
     }
@@ -314,21 +364,43 @@ export function enforceSearchStateOnToolArgs(
 /**
  * Reconciles search state AFTER tool execution without EVER promoting displayed
  * sample college IDs into explicitlySelectedCollegeCodes.
+ * Persists discussed/resolved programme codes across resolve_entities,
+ * get_programme_guidance, AND get_historical_admissions.
  */
 export function updateSearchStateAfterTools(input: {
   readonly state: ActiveSearchState;
   readonly toolName: string;
   readonly toolArgs: Record<string, unknown>;
   readonly resolvedCollegeCodes: readonly string[];
+  readonly resolvedBranchCodes?: readonly string[];
   readonly excludedCollegeCodes: readonly string[];
   readonly explicitMentionsOnly: boolean;
 }): ActiveSearchState {
   const { state } = input;
-  if (input.toolName === "resolve_entities" && input.explicitMentionsOnly && input.resolvedCollegeCodes.length > 0) {
-    const explicit = [...new Set([...state.explicitlySelectedCollegeCodes, ...input.resolvedCollegeCodes])].slice(0, 6);
-    const updated = { ...state, explicitlySelectedCollegeCodes: explicit };
+  const incomingBranches = [
+    ...((input.toolArgs.branchCodes as string[] | undefined) ?? []),
+    ...(input.resolvedBranchCodes ?? []),
+  ].map((b) => b.toUpperCase()).filter((b) => /^[A-Z0-9]{2,4}$/.test(b));
+
+  if (input.toolName === "resolve_entities") {
+    const explicit = input.explicitMentionsOnly && input.resolvedCollegeCodes.length > 0
+      ? [...new Set([...state.explicitlySelectedCollegeCodes, ...input.resolvedCollegeCodes])].slice(0, 6)
+      : state.explicitlySelectedCollegeCodes;
+    const programmes = incomingBranches.length > 0
+      ? [...new Set([...state.requestedProgrammeCodes, ...incomingBranches])].sort()
+      : state.requestedProgrammeCodes;
+    const updated = { ...state, explicitlySelectedCollegeCodes: explicit, requestedProgrammeCodes: programmes };
     return { ...updated, scope: deriveSearchScope(updated) };
   }
+
+  if (input.toolName === "get_programme_guidance") {
+    if (incomingBranches.length === 0) return state;
+    return {
+      ...state,
+      requestedProgrammeCodes: [...new Set(incomingBranches)].sort(),
+    };
+  }
+
   if (input.toolName === "get_historical_admissions") {
     const mergedDistricts = (input.toolArgs.districts as string[] | undefined)?.length
       ? (input.toolArgs.districts as string[])
@@ -336,8 +408,8 @@ export function updateSearchStateAfterTools(input: {
     const mergedTypes = (input.toolArgs.institutionTypes as InstitutionTypeFilter[] | undefined)?.length
       ? (input.toolArgs.institutionTypes as InstitutionTypeFilter[])
       : state.institutionTypes;
-    const mergedBranches = (input.toolArgs.branchCodes as string[] | undefined)?.length
-      ? (input.toolArgs.branchCodes as string[])
+    const mergedBranches = incomingBranches.length > 0
+      ? [...new Set(incomingBranches)].sort()
       : state.requestedProgrammeCodes;
     const mergedYears = (input.toolArgs.years as number[] | undefined)?.length
       ? (input.toolArgs.years as number[])
@@ -350,7 +422,7 @@ export function updateSearchStateAfterTools(input: {
       ...state,
       activeDistricts: [...new Set(mergedDistricts)],
       institutionTypes: [...new Set(mergedTypes)],
-      requestedProgrammeCodes: [...new Set(mergedBranches)],
+      requestedProgrammeCodes: mergedBranches,
       years: [...new Set(mergedYears)],
       rounds: [...new Set(mergedRounds)],
       quota: (input.toolArgs.quota as QuotaStream | undefined) ?? state.quota,

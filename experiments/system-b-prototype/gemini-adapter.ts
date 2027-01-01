@@ -209,7 +209,7 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
       "RULES:",
       "- Never guess or substitute college codes. Call resolve_entities first when names/aliases are ambiguous.",
       "- For compound questions (e.g. compare colleges + fees + schemes, OR subjects + careers + future dates), call ALL relevant tools.",
-      "- QUALIFICATION INTEGRITY: Extract every qualification statement separately with an EXACT verbatim evidenceSpan copied from studentQuestion. Pay extreme attention to negation across English, Tamil, and Tanglish (e.g. 'not finished', 'haven't completed', 'without', 'முடிக்கவில்லை', 'முடிக்கல', 'pannala', 'illa/ille/illen'). Never mark a negated, mentioned-only, or hypothetical qualification as COMPLETED. Mark in-progress study as CURRENTLY_STUDYING, and ambiguous/contradictory statements as UNKNOWN. Set explicitCorrection=true only when the student clearly corrects an earlier statement.",
+      "- QUALIFICATION INTEGRITY: Extract only CURRENT-TURN qualification statements, corrections, or hypotheticals with an EXACT verbatim evidenceSpan copied from studentQuestion (do NOT re-emit already-confirmed prior qualifications unless the student updates/corrects them). Evaluate negation strictly per clause/qualification — negating one subject (e.g. 'no Maths/Physics') must NOT negate another completed qualification (e.g. 'Commerce'). Keep third-person examples and hypotheticals separate from personal status. Set explicitCorrection=true only when the student clearly corrects an earlier statement.",
       "- SEARCH STATE CONTINUITY: Use searchStatePatch KEEP/ADD/REPLACE/REMOVE/CLEAR. NEVER copy lastDisplayedSampleCollegeCodes into explicitCollegeCodes — only student-named/chosen colleges belong in explicitCollegeCodes. On follow-up refinements (e.g. year/round/institution type/shortlist), KEEP unchanged activeDistricts and institutionTypes unless the student changes or resets them.",
       "- NEVER route a 12th Maths-CS student asking about TNEA lateral entry vs 1st year to tn_awareness; keep it on tnea with get_admission_rules (topics: ['lateral_entry', 'regular_first_year']).",
       "- Switch to tn_awareness ONLY when the student explicitly reports Commerce/Arts/Bio-without-Maths or chooses non-engineering pathways.",
@@ -252,8 +252,8 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
   }) {
     const langRule =
       input.language === "ta"
-        ? "Write in warm, natural, simple Tamil (using 'நீங்கள்'). Common engineering terms (CSE, ECE, EEE, TNEA, lab, software, hardware, counselling, choice filling) may stay cleanly in English. STRICTLY NEVER output Telugu, Bengali, Malayalam, Hindi, Kannada, Sinhala, or unrelated foreign-language script characters."
-        : "Write in warm, clear, simple English (or natural Tanglish only if the student clearly used Tanglish).";
+        ? "Write in warm, natural, simple Tamil (using 'நீங்கள்'). Common engineering terms (CSE, ECE, EEE, TNEA, lab, software, hardware, counselling, choice filling) may stay cleanly in English. STRICTLY NEVER output unexpected foreign writing systems (e.g., Hangul, Georgian, Cyrillic, Devanagari, Bengali, Telugu, Malayalam, Kannada, Sinhala, CJK, Arabic)."
+        : "Write in warm, clear, simple English (or natural Tanglish only if the student clearly used Tanglish). STRICTLY NEVER output unexpected foreign writing systems.";
 
     const sys = [
       "You are a patient senior mentor helping a first-generation Tamil Nadu student understand engineering and TNEA options.",
@@ -296,8 +296,8 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
     const sys = [
       "You are a careful language repair editor for a Tamil Nadu engineering guidance assistant.",
       input.language === "ta"
-        ? "Fix ONLY the non-Tamil Indic foreign-script contamination inside draftReply so the entire text uses clean natural Tamil while keeping legitimate English technical terms (CSE, ECE, EEE, ME, IT, AI & DS, TNEA, DoTE, lab, software, hardware, counselling) intact."
-        : "Ensure clean natural English while preserving technical terms.",
+        ? "Fix ONLY the unexpected foreign-script contamination inside draftReply so the entire text uses clean natural Tamil while keeping legitimate English technical terms (CSE, ECE, EEE, ME, IT, AI & DS, TNEA, DoTE, lab, software, hardware, counselling), official names, URLs, and numbers intact."
+        : "Fix ONLY the unexpected foreign-script contamination inside draftReply so the entire text uses clean natural English (preserving Tamil proper names/quotes, technical terms, URLs, and numbers).",
       "STRICT RULES:",
       "- Preserve ALL meaning, structure, facts, requested programmes, caveats, and helpful educational tone from draftReply.",
       "- Do NOT add any new fees, numbers, salary/placement figures, college codes, rankings, eligibility promises, or unverified claims.",
