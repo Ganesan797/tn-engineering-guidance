@@ -34,6 +34,7 @@ import {
   buildTaskAlignedRecoveryReply,
   checkHardInvariants,
   extractContaminatedSpans,
+  extractSafeParagraphs,
   stripLiteralMarkdownBold,
   validateAndRepairDraft,
 } from "./validator.ts";
@@ -226,6 +227,7 @@ export async function runSystemBTurn(
 
   let resolvedCollegeCodesFromPass1: string[] = [];
   let resolvedBranchCodesFromPass1: string[] = [];
+  const explicitFilterConflicts: string[] = [];
 
   for (const rawCall of orderedPass1Calls) {
     if (toolExecutions.length >= MAX_TOOL_CALLS_PER_TURN) break;
@@ -246,6 +248,9 @@ export async function runSystemBTurn(
         clearedFields,
       },
     );
+    if (enforced.explicitFilterConflicts.length > 0) {
+      explicitFilterConflicts.push(...enforced.explicitFilterConflicts);
+    }
     if (validated.call.toolName === "get_college_facts" && ((enforced.args.collegeCodes as string[] | undefined)?.length ?? 0) === 0 && enforced.droppedExcluded.length > 0) {
       workingSearchState = {
         ...workingSearchState,
@@ -407,6 +412,7 @@ export async function runSystemBTurn(
     language: effectiveLang,
     qualifications: qualUpdate.qualifications,
     hypotheticalClaims: qualUpdate.hypotheticalClaims,
+    thirdPersonClaims: qualUpdate.thirdPersonClaims,
     conflicts: qualUpdate.conflicts,
     conflictKinds: qualUpdate.conflictKinds,
     asksEligibilityDecision: Boolean(pass1.decision.asksEligibilityDecision),
@@ -505,7 +511,10 @@ export async function runSystemBTurn(
       sanitizedEvidence,
       unknowns: allUnknowns,
       localPrivateNotePresent: Boolean(localPrivateComp),
-      qualificationConstraints: eligibilityGate.modelConstraints,
+      qualificationConstraints: [
+        ...eligibilityGate.modelConstraints,
+        ...explicitFilterConflicts.map((c) => `EXPLICIT FILTER CONFLICT: ${c}. Clearly disclose this governed institution-type conflict without falsely claiming filter compliance.`),
+      ],
       activeSearchScope: {
         scope: workingSearchState.scope,
         activeDistricts: workingSearchState.activeDistricts,
@@ -577,30 +586,40 @@ export async function runSystemBTurn(
             validationIssues = [...validationIssues, ...initialIssues];
             responseStatus = "AI_ASSISTED";
           } else {
-            // Repair introduced or retained issues (e.g. fabricated fee or remaining script drift) -> non-destructive recovery!
-            finalReply = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, {
-              excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
-              eligibilityGate,
+            // P1-A: Preserve independently validated safe paragraphs from repaired draft (or original draft)
+            // and revalidate the final composed recovery reply!
+            const recOpts = { eligibilityGate, excludedCollegeCodes: workingSearchState.excludedCollegeCodes };
+            const safeFromRepair = extractSafeParagraphs(repairRes.repairedReply, effectiveLang, toolResults, privateSignals, recOpts);
+            const safeFromDraft = safeFromRepair.length > 0
+              ? safeFromRepair
+              : extractSafeParagraphs(gen.draftReply, effectiveLang, toolResults, privateSignals, recOpts);
+            const composed = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, {
+              preservedSafeParagraphs: safeFromDraft,
+              ...recOpts,
             });
+            const finalRecheck = checkHardInvariants(composed, effectiveLang, toolResults, privateSignals, recOpts);
+            finalReply = finalRecheck.length === 0
+              ? composed
+              : buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, recOpts);
             validationStatus = "RECOVERED";
             validationIssues = [...validationIssues, ...initialIssues, ...repairedCheck.issues.map((i) => `REPAIR_REJECTED:${i}`)];
             fallbackReason = "LANGUAGE_REPAIR_REJECTED";
             responseStatus = "FALLBACK";
           }
         } else {
-          const fallbackVal = validateAndRepairDraft({
-            draftReply: gen.draftReply,
-            language: effectiveLang,
-            toolResults,
-            privateSignals,
-            userIntentSummary: "",
-            eligibilityGate,
-            excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
-            disableLegacyCharMap: true,
+          // P1-A: Timeout / provider failure path ALSO preserves independently safe paragraphs from original draft!
+          const recOpts = { eligibilityGate, excludedCollegeCodes: workingSearchState.excludedCollegeCodes };
+          const safeFromDraft = extractSafeParagraphs(gen.draftReply, effectiveLang, toolResults, privateSignals, recOpts);
+          const composed = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, {
+            preservedSafeParagraphs: safeFromDraft,
+            ...recOpts,
           });
-          finalReply = fallbackVal.reply;
-          validationStatus = fallbackVal.status;
-          validationIssues = [...validationIssues, ...fallbackVal.issues, repairRes.telemetry.error ? `REPAIR_ERROR:${repairRes.telemetry.error}` : "REPAIR_EMPTY"];
+          const finalRecheck = checkHardInvariants(composed, effectiveLang, toolResults, privateSignals, recOpts);
+          finalReply = finalRecheck.length === 0
+            ? composed
+            : buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, recOpts);
+          validationStatus = "RECOVERED";
+          validationIssues = [...validationIssues, ...initialIssues, repairRes.telemetry.error ? `REPAIR_ERROR:${repairRes.telemetry.error}` : "REPAIR_EMPTY"];
           fallbackReason = "LANGUAGE_REPAIR_FAILED";
           responseStatus = "FALLBACK";
         }
@@ -665,6 +684,7 @@ export async function runSystemBTurn(
     qualificationConflicts: qualUpdate.conflicts,
     eligibilityGateStatus: eligibilityGate.status,
     excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
+    explicitFilterConflicts,
     privacyCheckPassed: outboundCheck1.ok && outboundCheck2.ok,
   });
 }
@@ -724,6 +744,7 @@ function buildFinalResponse(input: {
   readonly qualificationConflicts: readonly string[];
   readonly eligibilityGateStatus: "ALLOW" | "REQUIRE_CLARIFICATION" | "DISCLOSE_UNAVAILABLE";
   readonly excludedCollegeCodes: readonly string[];
+  readonly explicitFilterConflicts?: readonly string[];
   readonly privacyCheckPassed: boolean;
 }): SystemBResponse {
   const sourcesMap = new Map<string, SourceReference>();
@@ -764,6 +785,7 @@ function buildFinalResponse(input: {
       qualificationConflicts: input.qualificationConflicts,
       eligibilityGateStatus: input.eligibilityGateStatus,
       excludedCollegeCodes: input.excludedCollegeCodes,
+      explicitFilterConflicts: input.explicitFilterConflicts ?? [],
       modelFacingEvidenceKeys: input.toolResults.flatMap((r) => Object.keys(r.modelProjection)),
       privacyCheckPassed: input.privacyCheckPassed,
     },

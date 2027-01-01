@@ -14,6 +14,7 @@ export function createEmptySearchState(): ActiveSearchState {
     scope: "NONE",
     activeDistricts: [],
     institutionTypes: [],
+    institutionTypesExplicit: false,
     explicitlySelectedCollegeCodes: [],
     requestedProgrammeCodes: [],
     years: [],
@@ -81,9 +82,19 @@ export function normalizeSearchStatePatch(raw: unknown): SearchStatePatch | null
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
   const districts = normalizeFieldPatch<string>(obj.districts, (v) => (typeof v === "string" && v.trim() ? v.trim() : null));
-  const institutionTypes = normalizeFieldPatch<InstitutionTypeFilter>(obj.institutionTypes, (v) =>
+  const rawInstTypes = normalizeFieldPatch<InstitutionTypeFilter>(obj.institutionTypes, (v) =>
     typeof v === "string" ? normalizeTypeToken(v) : null,
   );
+  const instTypesExplicit =
+    obj.institutionTypes && typeof obj.institutionTypes === "object" && !Array.isArray(obj.institutionTypes)
+      ? (obj.institutionTypes as Record<string, unknown>).explicitUserFilter
+      : undefined;
+  const institutionTypes = rawInstTypes
+    ? {
+        ...rawInstTypes,
+        ...(typeof instTypesExplicit === "boolean" ? { explicitUserFilter: instTypesExplicit } : {}),
+      }
+    : undefined;
   const explicitCollegeCodes = normalizeFieldPatch<string>(obj.explicitCollegeCodes, (v) => {
     const s = typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "";
     return /^\d{1,4}$/.test(s) ? s : null;
@@ -146,8 +157,26 @@ export function applySearchStatePatch(
   if (!patch) return prior;
 
   const activeDistricts = applyFieldPatch(prior.activeDistricts, patch.districts, (d) => d.trim());
-  const institutionTypes = applyFieldPatch(prior.institutionTypes, patch.institutionTypes);
+  const rawNextTypes = applyFieldPatch(prior.institutionTypes, patch.institutionTypes);
   const explicitlySelectedCollegeCodes = applyFieldPatch(prior.explicitlySelectedCollegeCodes, patch.explicitCollegeCodes);
+
+  // P0-C: Distinguish explicit user-specified institution filters from model-inferred ones.
+  // When the student explicitly names colleges in the SAME turn with explicitUserFilter=false
+  // (e.g. planner inferred ["UNIVERSITY"] from a college name like "University College"),
+  // never let that inferred tag enter active filters and exclude the explicitly named colleges!
+  const patchSetsTypes = Boolean(patch.institutionTypes && patch.institutionTypes.op !== "KEEP" && patch.institutionTypes.op !== "CLEAR");
+  const isModelInferredTypeWithExplicitColleges =
+    patchSetsTypes &&
+    patch.institutionTypes?.explicitUserFilter === false &&
+    explicitlySelectedCollegeCodes.length > 0;
+
+  const institutionTypes = isModelInferredTypeWithExplicitColleges ? prior.institutionTypes : rawNextTypes;
+  const institutionTypesExplicit = patch.institutionTypes?.op === "CLEAR"
+    ? false
+    : patchSetsTypes && !isModelInferredTypeWithExplicitColleges
+      ? patch.institutionTypes?.explicitUserFilter !== false
+      : Boolean(prior.institutionTypesExplicit);
+
   const requestedProgrammeCodes = applyFieldPatch(prior.requestedProgrammeCodes, patch.programmeCodes, (p) => p.toUpperCase());
   const years = applyFieldPatch(prior.years, patch.years);
   const rounds = applyFieldPatch(prior.rounds, patch.rounds);
@@ -168,6 +197,7 @@ export function applySearchStatePatch(
     scope: deriveSearchScope({ activeDistricts, institutionTypes, explicitlySelectedCollegeCodes }),
     activeDistricts,
     institutionTypes,
+    institutionTypesExplicit,
     explicitlySelectedCollegeCodes,
     requestedProgrammeCodes,
     years,
@@ -277,9 +307,14 @@ export function enforceSearchStateOnToolArgs(
     readonly resolvedCollegeCodes?: readonly string[];
     readonly clearedFields?: ReadonlySet<string>;
   },
-): { readonly args: Record<string, unknown>; readonly droppedExcluded: string[] } {
+): {
+  readonly args: Record<string, unknown>;
+  readonly droppedExcluded: string[];
+  readonly explicitFilterConflicts: string[];
+} {
   const args: Record<string, unknown> = { ...rawArgs };
   const droppedExcluded: string[] = [];
+  const explicitFilterConflicts: string[] = [];
   const cleared = hydration?.clearedFields ?? new Set<string>();
   const resolvedBranches = (hydration?.resolvedBranchCodes ?? []).map((b) => b.toUpperCase());
 
@@ -292,7 +327,7 @@ export function enforceSearchStateOnToolArgs(
     } else if (!cleared.has("programmeCodes") && searchState.requestedProgrammeCodes.length > 0) {
       args.branchCodes = [...searchState.requestedProgrammeCodes].sort();
     }
-    return { args, droppedExcluded };
+    return { args, droppedExcluded, explicitFilterConflicts };
   }
 
   if (toolName === "get_historical_admissions") {
@@ -309,7 +344,6 @@ export function enforceSearchStateOnToolArgs(
     const effectiveTypes = proposedTypes.length > 0
       ? proposedTypes
       : cleared.has("institutionTypes") ? [] : [...searchState.institutionTypes];
-    // Hydrate omitted branchCodes from current-turn resolved entities FIRST, then active context
     const effectiveBranches = proposedBranches.length > 0
       ? [...new Set(proposedBranches)].sort()
       : resolvedBranches.length > 0
@@ -326,11 +360,29 @@ export function enforceSearchStateOnToolArgs(
     let effectiveColleges: string[];
     if (searchState.explicitlySelectedCollegeCodes.length > 0) {
       const baseList = proposedColleges.length > 0 ? proposedColleges : [...searchState.explicitlySelectedCollegeCodes];
-      const filtered = filterCollegeCodesBySearchState(baseList, { ...searchState, activeDistricts: effectiveDistricts, institutionTypes: effectiveTypes }, repo);
-      effectiveColleges = filtered.allowed;
-      droppedExcluded.push(...filtered.excluded);
+      const explicitSet = new Set(searchState.explicitlySelectedCollegeCodes);
+      const filtered = filterCollegeCodesBySearchState(
+        baseList,
+        { ...searchState, activeDistricts: effectiveDistricts, institutionTypes: effectiveTypes },
+        repo,
+      );
+      if (searchState.institutionTypesExplicit) {
+        // Explicit student filter genuinely conflicts with an explicitly named college:
+        // preserve governed truth and record explicitFilterConflicts (never silently ignore or fake compliance).
+        for (const c of filtered.excluded) {
+          if (explicitSet.has(c)) {
+            const actualType = COHORT_300_METADATA[c]?.type?.toUpperCase() ?? "UNKNOWN";
+            explicitFilterConflicts.push(`EXPLICIT_COLLEGE_FILTER_CONFLICT:${c}:ACTUAL_${actualType}_vs_FILTER_${effectiveTypes.join(",")}`);
+          }
+        }
+        effectiveColleges = filtered.allowed;
+        droppedExcluded.push(...filtered.excluded);
+      } else {
+        // Model-inferred institutionTypes must NEVER silently exclude explicitly named colleges!
+        effectiveColleges = [...new Set([...filtered.allowed, ...baseList.filter((c) => explicitSet.has(c))])];
+        droppedExcluded.push(...filtered.excluded.filter((c) => !explicitSet.has(c)));
+      }
     } else if (effectiveDistricts.length > 0 || effectiveTypes.length > 0) {
-      // District / type discovery mode: NEVER allow sample college IDs to narrow the search!
       effectiveColleges = [];
     } else {
       effectiveColleges = proposedColleges;
@@ -343,22 +395,36 @@ export function enforceSearchStateOnToolArgs(
     args.years = effectiveYears;
     args.rounds = effectiveRounds;
     args.quota = effectiveQuota;
-    return { args, droppedExcluded };
+    return { args, droppedExcluded, explicitFilterConflicts };
   }
 
   if (toolName === "get_college_facts") {
     const proposedColleges = (args.collegeCodes as string[] | undefined) ?? [];
+    const explicitSet = new Set(searchState.explicitlySelectedCollegeCodes);
     if (searchState.institutionTypes.length > 0 || searchState.activeDistricts.length > 0 || searchState.excludedCollegeCodes.length > 0) {
       const excludedSet = new Set(searchState.excludedCollegeCodes);
       const filtered = filterCollegeCodesBySearchState(proposedColleges, searchState, repo);
-      const allowed = filtered.allowed.filter((c) => !excludedSet.has(c));
-      droppedExcluded.push(...filtered.excluded, ...proposedColleges.filter((c) => excludedSet.has(c)));
-      args.collegeCodes = allowed;
+      if (searchState.institutionTypesExplicit || proposedColleges.every((c) => !explicitSet.has(c))) {
+        const allowed = filtered.allowed.filter((c) => !excludedSet.has(c));
+        for (const c of filtered.excluded) {
+          if (explicitSet.has(c) && searchState.institutionTypesExplicit) {
+            const actualType = COHORT_300_METADATA[c]?.type?.toUpperCase() ?? "UNKNOWN";
+            explicitFilterConflicts.push(`EXPLICIT_COLLEGE_FILTER_CONFLICT:${c}:ACTUAL_${actualType}_vs_FILTER_${searchState.institutionTypes.join(",")}`);
+          }
+        }
+        droppedExcluded.push(...filtered.excluded, ...proposedColleges.filter((c) => excludedSet.has(c)));
+        args.collegeCodes = allowed;
+      } else {
+        // Explicit student-named colleges protected from non-explicit/inferred type filters
+        const kept = proposedColleges.filter((c) => explicitSet.has(c) || (!excludedSet.has(c) && filtered.allowed.includes(c)));
+        droppedExcluded.push(...proposedColleges.filter((c) => !kept.includes(c)));
+        args.collegeCodes = [...new Set(kept)];
+      }
     }
-    return { args, droppedExcluded: [...new Set(droppedExcluded)] };
+    return { args, droppedExcluded: [...new Set(droppedExcluded)], explicitFilterConflicts };
   }
 
-  return { args, droppedExcluded };
+  return { args, droppedExcluded, explicitFilterConflicts };
 }
 
 /**

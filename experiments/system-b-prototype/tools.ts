@@ -603,8 +603,24 @@ export function executeSystemBTool(
       unknowns.push(`Missing historical observations (${retrieved.missingCombinations.length} slice(s)); missing rows do not prove zero seats or impossible admission.`);
     }
 
-    // STRICTLY SANITIZED MODEL PROJECTION: NO private student cutoff mark, NO private community filter, NO huge 50k row dumps!
-    const safeSampleColleges = [...new Set(strictlyFilteredRecords.map((r) => `${r.collegeName} (${r.collegeCode}, ${r.institutionType ?? COHORT_300_METADATA[r.collegeCode]?.type ?? ""})`))].slice(0, 8);
+    // STRICTLY SANITIZED MODEL PROJECTION: explicit semantic field names so college codes are NEVER read as years!
+    const seenSample = new Set<string>();
+    const safeSampleObjects: { collegeCode: string; collegeName: string; institutionType: string; district: string }[] = [];
+    for (const r of strictlyFilteredRecords) {
+      if (seenSample.has(r.collegeCode)) continue;
+      seenSample.add(r.collegeCode);
+      const meta = COHORT_300_METADATA[r.collegeCode];
+      safeSampleObjects.push({
+        collegeCode: r.collegeCode,
+        collegeName: r.collegeName,
+        institutionType: (r.institutionType ?? meta?.type ?? "").toUpperCase(),
+        district: meta?.district ?? "",
+      });
+      if (safeSampleObjects.length >= 8) break;
+    }
+    const safeSampleColleges = safeSampleObjects.map(
+      (s) => `${s.collegeName} [collegeCode: ${s.collegeCode}, type: ${s.institutionType}]`,
+    );
     const verifiedFacts = [
       `Total governed observations matching public filters: ${strictlyFilteredRecords.length} across ${matchedCollegeCodes.length} college(s).`,
       ...(safeSampleColleges.length > 0 ? [`Matching institutions (sample up to 8): ${safeSampleColleges.join("; ")}`] : []),
@@ -667,7 +683,8 @@ export function executeSystemBTool(
         missingSlicesCount: retrieved.missingCombinations.length,
         unsupportedYears,
         excludedCollegeCodes,
-        matchingInstitutionsSample: safeSampleColleges,
+        matchingInstitutionsSample: safeSampleObjects,
+        numericalSemanticsNote: "collegeCode values are 4-digit TNEA identifiers — NEVER founding/establishment years, fees, or intake counts.",
         renderingNote: "Exact marks and paginated table are rendered locally outside the LLM. Do NOT invent cutoff numbers.",
       },
       requestLocalPrivate,

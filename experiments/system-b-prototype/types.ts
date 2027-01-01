@@ -53,10 +53,17 @@ export type QualificationAssertionPolarity =
   | "HYPOTHETICAL"
   | "UNCERTAIN";
 
+export type QualificationOwner =
+  | "SELF"
+  | "THIRD_PARTY"
+  | "HYPOTHETICAL"
+  | "UNKNOWN";
+
 export interface QualificationClaim {
   readonly kind: QualificationKind;
   readonly status: QualificationStatus;
   readonly polarity: QualificationAssertionPolarity;
+  readonly owner?: QualificationOwner;
   /** Exact verbatim span from the student's current message supporting this claim. */
   readonly evidenceSpan: string;
   readonly explicitCorrection?: boolean;
@@ -89,7 +96,7 @@ export interface QuotaPatch {
 
 export interface SearchStatePatch {
   readonly districts?: FieldPatch<string>;
-  readonly institutionTypes?: FieldPatch<InstitutionTypeFilter>;
+  readonly institutionTypes?: FieldPatch<InstitutionTypeFilter> & { readonly explicitUserFilter?: boolean };
   readonly explicitCollegeCodes?: FieldPatch<string>;
   readonly programmeCodes?: FieldPatch<string>;
   readonly years?: FieldPatch<number>;
@@ -102,6 +109,7 @@ export interface ActiveSearchState {
   readonly scope: SearchScopeMode;
   readonly activeDistricts: readonly string[];
   readonly institutionTypes: readonly InstitutionTypeFilter[];
+  readonly institutionTypesExplicit?: boolean;
   readonly explicitlySelectedCollegeCodes: readonly string[];
   readonly requestedProgrammeCodes: readonly string[];
   readonly years: readonly number[];
@@ -294,6 +302,7 @@ export interface SystemBResponse {
     readonly qualificationConflicts?: readonly string[];
     readonly eligibilityGateStatus?: "ALLOW" | "REQUIRE_CLARIFICATION" | "DISCLOSE_UNAVAILABLE";
     readonly excludedCollegeCodes?: readonly string[];
+    readonly explicitFilterConflicts?: readonly string[];
     readonly modelFacingEvidenceKeys: readonly string[];
     readonly privacyCheckPassed: boolean;
   };

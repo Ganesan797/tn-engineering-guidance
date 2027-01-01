@@ -5,6 +5,7 @@ import type {
   QualificationAssertionPolarity,
   QualificationClaim,
   QualificationKind,
+  QualificationOwner,
   QualificationRecord,
   QualificationStatus,
 } from "./types.ts";
@@ -34,12 +35,25 @@ export const VALID_QUALIFICATION_POLARITIES: ReadonlySet<QualificationAssertionP
   "UNCERTAIN",
 ]);
 
+export const VALID_QUALIFICATION_OWNERS: ReadonlySet<QualificationOwner> = new Set([
+  "SELF",
+  "THIRD_PARTY",
+  "HYPOTHETICAL",
+  "UNKNOWN",
+]);
+
+const MUTUALLY_EXCLUSIVE_HSC_KINDS: ReadonlySet<QualificationKind> = new Set([
+  "HSC_MATHS_SCIENCE",
+  "HSC_BIO_NO_MATH",
+  "HSC_COMMERCE_ARTS",
+]);
+
 /**
  * General cross-lingual contradiction detectors ONLY.
  * Evaluated at the CLAUSE level for the claimed qualification — NEVER across an
- * unrelated clause negating a different subject (e.g. "Commerce studied, Maths not taken").
- * These detectors can only downgrade an unsupported COMPLETED claim to UNKNOWN /
- * CURRENTLY_STUDYING; they never infer positive eligibility.
+ * unrelated clause negating a different subject or a contrast clause ("not X").
+ * These detectors can only downgrade an unsupported COMPLETED claim; they never
+ * infer positive eligibility.
  */
 const GENERAL_NEGATION_RE =
   /\b(?:not|never|no|without|neither|nor|haven['’]?t|hasn['’]?t|didn['’]?t|don['’]?t|won['’]?t|couldn['’]?t|incomplete|uncompleted|unfin(?:ished)?|drop(?:ped)?\s+out|discontinu(?:ed|e)|still\s+(?:not|pending)|illa|illai|ille|illen)\b|\b(?:mudik+|mudich+|padik+|padich+|pann+|finish|complet)\w*(?:a?la|a?lai|ille|illen|illai)\b|இல்லை|இல்ல|முடிக்கவில்லை|முடிக்கல|பண்ணல|படிக்கவில்லை|தொடரவில்லை/i;
@@ -48,13 +62,19 @@ const GENERAL_IN_PROGRESS_RE =
   /\b(?:currently\s+(?:studying|pursuing|doing)|still\s+(?:studying|doing)|pursuing|appearing|final\s+year|ongoing|in\s+progress|result[s]?\s+awaited|waiting\s+for\s+result[s]?|padikiren|padikkiren|padichittu\s+irukken|ezhuthuren)\b|படிக்கிறேன்|படிக்கின்றேன்|படித்துக்?\s*கொண்டிருக்கிறேன்|தற்போது\s*படிக்|முடிவு\s*காத்திரு/i;
 
 const GENERAL_HYPOTHETICAL_RE =
-  /\b(?:if\s+i|suppose|assuming|what\s+if|in\s+case|maybe|might|planning\s+to|thinking\s+of|would\s+i)\b|என்றால்|ஒருவேளை|நினைத்தால்|சப்போஸ்|முடித்திருந்தால்/i;
+  /\b(?:if\s+(?:i|my|someone)|suppose|assuming|what\s+if|in\s+case|maybe|might|planning\s+to|thinking\s+of|would\s+(?:i|he|she|they))\b|என்றால்|ஒருவேளை|நினைத்தால்|சப்போஸ்|முடித்திருந்தால்|முடித்தால்/i;
 
 const GENERAL_THIRD_PERSON_RE =
-  /\b(?:my\s+(?:friend|brother|sister|cousin|classmate|neighbour|neighbor)|someone|a\s+student|for\s+my\s+friend)\b|என்\s*(?:நண்பர்|தோழி|தம்பி|தங்கை|அண்ணன்|அக்கா|உறவினர்)|ஒருவர்/i;
+  /\b(?:(?:my|en|enga|engal|our|his|her|their)\s+(?:friend|frnd|brother|sister|cousin|classmate|relative|neighbour|neighbor|anna|thambi|thangai|akka)|someone|a\s+student)\b|என்\s*(?:நண்பர்|தோழி|தம்பி|தங்கை|அண்ணன்|அக்கா|உறவினர்)|ஒருவர்|நண்பன்|நண்பி/i;
+
+const PERSONAL_RESET_CUE_RE =
+  /\b(?:enakku|enaku|for\s+me|in\s+my\s+case|i\s+(?:actually|have|am|did|completed|finished|took|studied))\b|என்னைப்?\s*பொறுத்தவரை|நான்\s+/i;
+
+const CONTRAST_NEGATION_CLAUSE_RE =
+  /^(?:not|instead\s+of|rather\s+than|unlike|never)\b|^(?:பதிலாக|இல்லாமல்)\b/i;
 
 const QUALIFICATION_CUE_RE: Readonly<Record<QualificationKind, RegExp>> = {
-  HSC_MATHS_SCIENCE: /\b(?:12th|hsc|plus\s*two|maths|math|physics|chemistry|mpc|computer\s*science)\b|12[- ]?(?:ஆம்|ம்)|கணிதம்|இயற்பியல்|வேதியியல்/i,
+  HSC_MATHS_SCIENCE: /\b(?:12th|hsc|plus\s*two|maths|math|bio-?maths?|physics|chemistry|mpc|computer\s*science)\b|12[- ]?(?:ஆம்|ம்)|கணிதம்|இயற்பியல்|வேதியியல்/i,
   HSC_BIO_NO_MATH: /\b(?:bio(?:logy)?|pure\s*science|botany|zoology)\b|உயிரியல்/i,
   HSC_COMMERCE_ARTS: /\b(?:commerce|accountancy|arts|history|economics)\b|வணிகவியல்|கணக்குப்பதிவியல்|கலை/i,
   DIPLOMA: /\b(?:diploma|polytechnic)\b|டிப்ளமோ|பாலிடெக்னிக்/i,
@@ -82,15 +102,32 @@ function normalizeForSpanMatch(text: string): string {
 
 function splitClauses(span: string): string[] {
   return span
-    .split(/[,;.\n]+|\s+(?:but|however|whereas|while|although|yet)\s+|\s*(?:ஆனால்|ஆனாலும்|மற்றும்)\s*/i)
+    .split(/[,;.\n—–]+|\s+(?:but|however|whereas|while|although|yet|aana|aanaa)\s+|\s*(?:ஆனால்|ஆனாலும்|மற்றும்)\s*/i)
     .map((c) => c.trim())
     .filter(Boolean);
 }
 
 /**
+ * Returns the full original sentence (and clause) from rawQuestion that contains
+ * evidenceSpan so ownership checks never rely on a clipped model span alone.
+ */
+export function findContainingSentence(rawQuestion: string, evidenceSpan: string): string {
+  const normSpan = normalizeForSpanMatch(evidenceSpan);
+  if (!normSpan) return "";
+  const sentences = rawQuestion
+    .split(/(?<=[.!?।])\s+|\n+|(?:\s+[—–-]\s+)/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const s of sentences) {
+    if (normalizeForSpanMatch(s).includes(normSpan)) return s;
+  }
+  return rawQuestion;
+}
+
+/**
  * Checks whether a negation marker inside `span` actually applies to `kind`
- * (and NOT to an unrelated subject-absence clause such as "Maths/Physics not taken"
- * inside a Commerce/Arts or Bio-no-Math statement).
+ * (and NOT to an unrelated subject-absence clause OR a contrasting "not X" clause
+ * clarifying what the student did NOT take).
  */
 export function evaluateClausePolarityForKind(
   span: string,
@@ -110,8 +147,21 @@ export function evaluateClausePolarityForKind(
     }
     if (!GENERAL_NEGATION_RE.test(clause)) continue;
 
-    // A clause negating ONLY missing HSC subjects (e.g. "no Maths/Physics" or "without Maths")
-    // does NOT negate completion of Commerce/Arts or Bio-no-Math!
+    // Ignore explicit contrasting negation clauses referencing another stream/option
+    // (e.g. "I took Bio-Maths, not Biology without Maths") when evaluating HSC_MATHS_SCIENCE.
+    if (CONTRAST_NEGATION_CLAUSE_RE.test(clause)) {
+      if (kind === "HSC_MATHS_SCIENCE" && /\b(?:bio(?:logy)?\s+(?:only|without\s+maths?)|pure\s+(?:bio(?:logy)?|science)|commerce|arts|diploma)\b/i.test(clause)) {
+        continue;
+      }
+      if (kind === "HSC_BIO_NO_MATH" && !/without\s+maths?/i.test(clause) && /\b(?:bio-?maths?|maths?|commerce|arts|diploma)\b/i.test(clause)) {
+        continue;
+      }
+      if (kind === "HSC_COMMERCE_ARTS" && /\b(?:bio-?maths?|maths?|science|diploma)\b/i.test(clause)) {
+        continue;
+      }
+    }
+
+    // A clause negating ONLY missing HSC subjects does NOT negate completion of Commerce/Arts or Bio-no-Math
     if (
       (kind === "HSC_COMMERCE_ARTS" || kind === "HSC_BIO_NO_MATH") &&
       SUBJECT_ABSENCE_TOKENS_RE.test(clause) &&
@@ -144,6 +194,10 @@ export function normalizeQualificationClaims(raw: unknown): QualificationClaim[]
     const kind = typeof obj.kind === "string" ? obj.kind.trim().toUpperCase() : "";
     const status = typeof obj.status === "string" ? obj.status.trim().toUpperCase() : "";
     const polarity = typeof obj.polarity === "string" ? obj.polarity.trim().toUpperCase() : "UNCERTAIN";
+    const rawOwner = typeof obj.owner === "string" ? obj.owner.trim().toUpperCase() : "";
+    const owner: QualificationOwner | undefined = VALID_QUALIFICATION_OWNERS.has(rawOwner as QualificationOwner)
+      ? (rawOwner as QualificationOwner)
+      : undefined;
     const evidenceSpan = typeof obj.evidenceSpan === "string" ? obj.evidenceSpan.trim().slice(0, 200) : "";
     if (
       !VALID_QUALIFICATION_KINDS.has(kind as QualificationKind) ||
@@ -156,6 +210,7 @@ export function normalizeQualificationClaims(raw: unknown): QualificationClaim[]
       kind: kind as QualificationKind,
       status: status as QualificationStatus,
       polarity: polarity as QualificationAssertionPolarity,
+      ...(owner ? { owner } : {}),
       evidenceSpan,
       explicitCorrection: Boolean(obj.explicitCorrection),
     });
@@ -164,13 +219,12 @@ export function normalizeQualificationClaims(raw: unknown): QualificationClaim[]
 }
 
 /**
- * Validates model-proposed qualification claims against the student's actual message
- * AND previously confirmed public qualification state:
- * - Current-turn claims require a supporting verbatim evidenceSpan from rawQuestion.
- * - Previously confirmed public state echoed on a follow-up turn is PRESERVED (never flagged ungrounded).
- * - Negation is evaluated at the CLAUSE level for the claimed qualification (never cross-contaminating subjects).
- * - Hypothetical and third-person examples NEVER persist to the student's personal state.
- * - Unresolved conflicts downgrade ONLY the conflicting qualification to UNKNOWN.
+ * Validates model-proposed qualification claims against the student's FULL containing
+ * sentence AND previously confirmed public qualification state:
+ * - Only supported SELF claims may update the student's personal qualification state.
+ * - THIRD_PARTY, HYPOTHETICAL, and UNKNOWN ownership never mutate personal state.
+ * - Previously confirmed public state echoed on a follow-up turn is PRESERVED.
+ * - Explicit corrections supersede genuinely conflicting mutually exclusive HSC streams.
  */
 export function validateAndApplyQualificationClaims(input: {
   readonly prior: Readonly<Partial<Record<QualificationKind, QualificationRecord>>>;
@@ -213,29 +267,55 @@ export function validateAndApplyQualificationClaims(input: {
           (priorRec!.status === c.status && !spanGroundedInCurrentTurn));
 
       if (!spanGroundedInCurrentTurn && matchesPriorConfirmed) {
-        // Keep previously confirmed state cleanly without flagging ungrounded!
         continue;
       }
 
       if (!spanGroundedInCurrentTurn) {
         conflicts.push(`UNGROUNDED_QUALIFICATION_SPAN:${kind}`);
         conflictKindsSet.add(kind);
-        validatedForKind.push({ ...c, status: "UNKNOWN", polarity: "UNCERTAIN" });
+        validatedForKind.push({ ...c, owner: "UNKNOWN", status: "UNKNOWN", polarity: "UNCERTAIN" });
         continue;
       }
 
-      if (c.polarity === "HYPOTHETICAL" || GENERAL_HYPOTHETICAL_RE.test(c.evidenceSpan)) {
-        hypotheticalClaims.push({ ...c, polarity: "HYPOTHETICAL" });
+      // Inspect the FULL containing sentence so clipped spans cannot hide ownership!
+      const sentence = findContainingSentence(input.rawQuestion, c.evidenceSpan);
+      const sentenceHasThirdParty = GENERAL_THIRD_PERSON_RE.test(sentence);
+      const sentenceHasPersonalReset =
+        GENERAL_THIRD_PERSON_RE.test(c.evidenceSpan) === false &&
+        PERSONAL_RESET_CUE_RE.test(c.evidenceSpan) &&
+        !sentenceHasThirdParty;
+      const sentenceHasHypothetical =
+        GENERAL_HYPOTHETICAL_RE.test(c.evidenceSpan) || GENERAL_HYPOTHETICAL_RE.test(sentence);
+
+      // Explicit owner enforcement: ONLY supported SELF claims may update personal state
+      if (c.owner === "UNKNOWN") {
+        conflicts.push(`UNKNOWN_QUALIFICATION_OWNER:${kind}`);
         continue;
       }
 
-      if (GENERAL_THIRD_PERSON_RE.test(c.evidenceSpan)) {
-        thirdPersonClaims.push({ ...c, polarity: "HYPOTHETICAL" });
+      if (c.owner === "THIRD_PARTY" || (sentenceHasThirdParty && !sentenceHasPersonalReset)) {
+        // Ensure a third-person mention in the SAME sentence (e.g. "My friend completed Diploma")
+        // never pollutes the student's personal state — even if Gemini clipped "My friend" from evidenceSpan.
+        thirdPersonClaims.push({ ...c, owner: "THIRD_PARTY", polarity: "HYPOTHETICAL" });
         continue;
+      }
+
+      if (c.owner === "HYPOTHETICAL" || c.polarity === "HYPOTHETICAL" || sentenceHasHypothetical) {
+        // Check if the sentence ALSO explicitly shifts back to a personal completed statement
+        // inside evidenceSpan (e.g. "...Ennai poruththavarai 12th Maths-CS mudichirukken").
+        const personalOverride =
+          c.owner !== "HYPOTHETICAL" &&
+          c.polarity !== "HYPOTHETICAL" &&
+          !GENERAL_HYPOTHETICAL_RE.test(c.evidenceSpan) &&
+          PERSONAL_RESET_CUE_RE.test(c.evidenceSpan);
+        if (!personalOverride) {
+          hypotheticalClaims.push({ ...c, owner: "HYPOTHETICAL", polarity: "HYPOTHETICAL" });
+          continue;
+        }
       }
 
       if (c.polarity === "UNCERTAIN") {
-        validatedForKind.push({ ...c, status: "UNKNOWN" });
+        validatedForKind.push({ ...c, owner: "SELF", status: "UNKNOWN" });
         continue;
       }
 
@@ -245,12 +325,12 @@ export function validateAndApplyQualificationClaims(input: {
         if (clausePolarity.negated) {
           conflicts.push(`QUALIFICATION_POLARITY_CONFLICT:${kind}:NEGATED_SPAN_CLAIMED_COMPLETED`);
           conflictKindsSet.add(kind);
-          validatedForKind.push({ ...c, status: "UNKNOWN", polarity: "UNCERTAIN" });
+          validatedForKind.push({ ...c, owner: "SELF", status: "UNKNOWN", polarity: "UNCERTAIN" });
           continue;
         }
         if (clausePolarity.inProgress) {
           conflicts.push(`QUALIFICATION_STATUS_CONFLICT:${kind}:IN_PROGRESS_SPAN_CLAIMED_COMPLETED`);
-          validatedForKind.push({ ...c, status: "CURRENTLY_STUDYING", polarity: c.polarity });
+          validatedForKind.push({ ...c, owner: "SELF", status: "CURRENTLY_STUDYING", polarity: c.polarity });
           continue;
         }
       }
@@ -258,11 +338,11 @@ export function validateAndApplyQualificationClaims(input: {
       if (c.polarity === "NEGATED" && c.status === "COMPLETED") {
         conflicts.push(`QUALIFICATION_POLARITY_CONFLICT:${kind}:NEGATED_MARKED_COMPLETED`);
         conflictKindsSet.add(kind);
-        validatedForKind.push({ ...c, status: "NOT_COMPLETED" });
+        validatedForKind.push({ ...c, owner: "SELF", status: "NOT_COMPLETED" });
         continue;
       }
 
-      validatedForKind.push(c);
+      validatedForKind.push({ ...c, owner: "SELF" });
     }
 
     if (validatedForKind.length === 0) continue;
@@ -305,6 +385,19 @@ export function validateAndApplyQualificationClaims(input: {
       continue;
     }
 
+    // Explicit correction superseding a mutually exclusive HSC stream clears ONLY the conflicting HSC stream
+    if (
+      (chosen.explicitCorrection || chosen.polarity === "CORRECTION") &&
+      MUTUALLY_EXCLUSIVE_HSC_KINDS.has(kind) &&
+      chosen.status === "COMPLETED"
+    ) {
+      for (const otherHsc of MUTUALLY_EXCLUSIVE_HSC_KINDS) {
+        if (otherHsc !== kind && next[otherHsc]) {
+          delete next[otherHsc];
+        }
+      }
+    }
+
     next[kind] = {
       kind,
       status: chosen.status,
@@ -314,7 +407,7 @@ export function validateAndApplyQualificationClaims(input: {
     acceptedClaims.push(chosen);
   }
 
-  // Derive coarse AcademicEligibilityContext ONLY from confirmed non-UNKNOWN records
+  // Derive coarse AcademicEligibilityContext ONLY from confirmed non-UNKNOWN SELF records
   let derivedAcademicStream: AcademicEligibilityContext | null = null;
   if (next.DIPLOMA?.status === "COMPLETED") derivedAcademicStream = "DIPLOMA";
   else if (next.HSC_COMMERCE_ARTS?.status === "COMPLETED" || next.HSC_COMMERCE_ARTS?.status === "CURRENTLY_STUDYING") derivedAcademicStream = "COMMERCE_ARTS";
@@ -361,14 +454,11 @@ export interface EligibilityGateOutcome {
   readonly governedEvidenceAvailable: boolean;
 }
 
-/**
- * Deterministic eligibility guardrail executed BEFORE explanation generation.
- * Gemini CANNOT override unavailable governed evidence or unconfirmed prerequisites.
- */
 export function evaluateEligibilityGate(input: {
   readonly language: SupportedLanguage;
   readonly qualifications: Readonly<Partial<Record<QualificationKind, QualificationRecord>>>;
   readonly hypotheticalClaims: readonly QualificationClaim[];
+  readonly thirdPersonClaims?: readonly QualificationClaim[];
   readonly conflicts: readonly string[];
   readonly conflictKinds?: readonly QualificationKind[];
   readonly asksEligibilityDecision: boolean;
@@ -407,6 +497,10 @@ export function evaluateEligibilityGate(input: {
     modelConstraints.push("CRITICAL: Student is CURRENTLY STUDYING a Diploma (not yet completed). Do NOT state confirmed eligibility for Lateral Entry now; explain it requires completion and official DoTE verification.");
   } else if (diplomaStatus === "UNKNOWN" && (hasLateralEntryTopic || input.conflicts.some((c) => c.includes("DIPLOMA")))) {
     modelConstraints.push("CRITICAL: Diploma completion status is UNKNOWN or conflicting. Do NOT assume the student completed a Diploma or claim eligibility for direct 2nd-year Lateral Entry.");
+  }
+
+  if (input.thirdPersonClaims && input.thirdPersonClaims.length > 0) {
+    modelConstraints.push("A third-party qualification (e.g., friend/relative) was mentioned. Give helpful general guidance for that person separately, without treating it as the student's own qualification.");
   }
 
   if (forbidPositiveTneaYear1Advice) {

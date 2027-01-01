@@ -23,7 +23,6 @@ export function findUnexpectedScriptSpans(
 ): string[] {
   const spans: string[] = [];
   const corpus = allowedQuotedCorpus ?? "";
-  // Identify exact double-quoted spans that legitimately match governed evidence
   const quotedRanges: [number, number][] = [];
   if (corpus) {
     for (const qm of text.matchAll(/"([^"\n]{2,120})"/g)) {
@@ -54,13 +53,20 @@ export function findUnexpectedScriptSpans(
 }
 
 const GUARANTEE_OR_PREDICTION_RE =
-  /\b(?:you\s+will\s+(?:definitely|certainly|surely)\s+get|guaranteed?\s+(?:seat|admission|job|salary|placement)|100%\s+(?:seat|admission|job|placement)|safe\s+college|dream\s+college|likely\s+to\s+get)\b|உறுதியாக(?:வே)?\s+(?:இடம்|சீட்|வேலை)\s+கிடைக்கும்|கண்டிப்பாக\s+சேரலாம்/i;
+  /\b(?:you\s+will\s+(?:definitely|certainly|surely)\s+get|guaranteed?\s+(?:seat|admission|job|salary|placement)|guarantee\s+(?:admission|a\s+seat|placement|jobs?)|100%\s+(?:seat|admission|job|placement)|safe\s+college|dream\s+college|likely\s+to\s+get)\b|உறுதியாக(?:வே)?\s+(?:இடம்|சீட்|வேலை)\s+கிடைக்கும்|கண்டிப்பாக\s+சேரலாம்/i;
+
+// P1-B: Negation cues scoped strictly to the SAME sentence matching a guarantee/prediction token.
+const SENTENCE_DISCLAIMER_NEGATION_RE =
+  /\b(?:cannot|can['’]?t|never|not|no|nor|neither|don['’]?t|doesn['’]?t|won['’]?t|will\s+not|unable\s+to|impossible\s+to|without|non-guaranteed|mudiyaathu|mudiyathu|mudiyadhu|illai|ille|kidayathu|kedaiyathu|kidaikathu|thara\s+mudiyadhu|solla\s+mudiyadhu)\b|உத்தரவாதம்\s*(?:இல்லை|கிடையாது|அல்ல|தர\s*முடியாது|அளிக்க\s*முடியாது|கூற\s*முடியாது)|உறுதியாகக்?\s*(?:கூற|சொல்ல)\s*முடியாது|உறுதியளிக்க\s*முடியாது|உறுதி\s*செய்யப்படவில்லை|அல்ல|இல்லை|முடியாது|கிடையாது/i;
 
 const RANKING_RE =
   /\b(?:is\s+the\s+#?1\s+college|number\s+one\s+college|ranked\s+#?\d+|best\s+college\s+overall|definitely\s+choose)\b|சிறந்த\s+கல்லூரி\s+இதுவே/i;
 
 const RUPEE_AMOUNT_RE = /(?:₹|rs\.?\s*)(\d[\d,]*(?:\.\d+)?)/gi;
 const LPA_OR_PERCENT_PLACEMENT_RE = /\b(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?\s+per\s+annum|%\s*(?:placement|placed))/gi;
+const ESTABLISHED_YEAR_RE =
+  /\b(?:established|founded|started|opened)\s+(?:in|since)\s+(\d{4})\b|(\d{4})[- ](?:ஆம்\s+ஆண்டு\s+|ல்\s+|இல்\s+)(?:நிறுவப்பட்ட|தொடங்கப்பட்ட)/gi;
+const INTAKE_CLAIM_RE = /\b(\d{2,4})\s+(?:total\s+)?(?:seats|intake)\b/gi;
 
 // Legacy isolated 2-char homograph table retained ONLY for backwards compatibility
 // with M2 offline test B6 (never expanded; live cross-script drift uses targeted LLM repair).
@@ -90,27 +96,140 @@ export function stripLiteralMarkdownBold(text: string): string {
     .replace(/__([^_\n]+)__/g, "$1");
 }
 
-function collectAllowedNumbers(toolResults: readonly CommonToolResult[]): Set<number> {
-  const allowed = new Set<number>([
-    6, 7, 7.5, 8, 9, 10, 11, 12, 14, 15, 200, 1000, 2021, 2024, 2025, 2026, 2027, 2028, 2029, 2030,
-  ]);
-  const corpus = toolResults
-    .map((tr) => JSON.stringify(tr.modelProjection) + " " + tr.verifiedFacts.join(" "))
-    .join(" ");
-  for (const m of corpus.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
-    const n = Number(m[0].replace(/,/g, ""));
-    if (Number.isFinite(n)) allowed.add(n);
-  }
-  return allowed;
+function splitSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?।])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
-function collectAllowedColleges(toolResults: readonly CommonToolResult[]): Set<string> {
-  const codes = new Set<string>();
-  for (const tr of toolResults) {
-    for (const c of tr.resolvedEntities.colleges) codes.add(c.collegeCode);
-    for (const c of tr.effectivePublicFilters.collegeCodes ?? []) codes.add(c);
+/**
+ * P1-B: Checks each sentence independently so a valid disclaimer in sentence 1
+ * NEVER authorizes an unsafe guarantee in sentence 2, while legitimate negated
+ * caveats ("cannot guarantee admission", "100% seat promise panna mudiyaathu") PASS.
+ */
+export function hasPositiveGuaranteeOrPrediction(text: string): boolean {
+  for (const sentence of splitSentences(text)) {
+    if (!GUARANTEE_OR_PREDICTION_RE.test(sentence)) continue;
+    if (SENTENCE_DISCLAIMER_NEGATION_RE.test(sentence)) continue;
+    return true;
   }
-  return codes;
+  return false;
+}
+
+/**
+ * P0-A: Role-typed, college-scoped evidence number index.
+ * A number appearing under ONE semantic role (e.g. collegeCode 2005 or admission year 2025)
+ * NEVER authorizes its use under another role (e.g. establishment year, fee, intake, or placement %).
+ */
+interface TypedEvidenceNumbers {
+  readonly collegeCodes: Set<string>;
+  readonly admissionYears: Set<number>;
+  readonly establishmentYears: Set<number>;
+  readonly feeAmounts: Set<number>;
+  readonly feeAmountsByCollege: Map<string, Set<number>>;
+  readonly placementStats: Set<number>;
+  readonly placementByCollege: Map<string, Set<number>>;
+  readonly intakeCounts: Set<number>;
+  readonly hasFeeEvidence: boolean;
+}
+
+function addCurrencyAmountsFromString(target: Set<number>, text: string | null | undefined): void {
+  if (!text) return;
+  for (const m of text.matchAll(/(?:₹|rs\.?\s*)(\d[\d,]*(?:\.\d+)?)/gi)) {
+    const n = Number(m[1].replace(/,/g, ""));
+    if (Number.isFinite(n)) target.add(n);
+  }
+}
+
+function collectTypedEvidenceNumbers(toolResults: readonly CommonToolResult[]): TypedEvidenceNumbers {
+  const collegeCodes = new Set<string>();
+  const admissionYears = new Set<number>();
+  const establishmentYears = new Set<number>();
+  const feeAmounts = new Set<number>();
+  const feeAmountsByCollege = new Map<string, Set<number>>();
+  const placementStats = new Set<number>();
+  const placementByCollege = new Map<string, Set<number>>();
+  const intakeCounts = new Set<number>();
+  let hasFeeEvidence = false;
+
+  for (const tr of toolResults) {
+    for (const c of tr.resolvedEntities.colleges) collegeCodes.add(c.collegeCode);
+    for (const c of tr.effectivePublicFilters.collegeCodes ?? []) collegeCodes.add(c);
+    for (const y of tr.effectivePublicFilters.years ?? []) admissionYears.add(y);
+
+    if (tr.toolName === "get_financial_support") {
+      hasFeeEvidence = true;
+      const mp = tr.modelProjection as {
+        schemes?: { verifiedText?: string }[];
+        collegeFeeStatus?: { collegeCode: string; annualTuitionInr?: number | null }[];
+      };
+      for (const s of mp.schemes ?? []) addCurrencyAmountsFromString(feeAmounts, s.verifiedText);
+      for (const cf of mp.collegeFeeStatus ?? []) {
+        collegeCodes.add(cf.collegeCode);
+        if (typeof cf.annualTuitionInr === "number") {
+          feeAmounts.add(cf.annualTuitionInr);
+          const set = feeAmountsByCollege.get(cf.collegeCode) ?? new Set<number>();
+          set.add(cf.annualTuitionInr);
+          feeAmountsByCollege.set(cf.collegeCode, set);
+        }
+      }
+    }
+
+    if (tr.toolName === "get_college_facts") {
+      const mp = tr.modelProjection as {
+        colleges?: {
+          collegeCode: string;
+          verifiedFee?: string | null;
+          placementSnapshot?: string | null;
+          establishedYear?: number | null;
+          intake?: number | null;
+        }[];
+      };
+      for (const c of mp.colleges ?? []) {
+        collegeCodes.add(c.collegeCode);
+        if (typeof c.establishedYear === "number") establishmentYears.add(c.establishedYear);
+        if (typeof c.intake === "number") intakeCounts.add(c.intake);
+        if (c.verifiedFee) {
+          hasFeeEvidence = true;
+          const cFees = feeAmountsByCollege.get(c.collegeCode) ?? new Set<number>();
+          addCurrencyAmountsFromString(feeAmounts, c.verifiedFee);
+          addCurrencyAmountsFromString(cFees, c.verifiedFee);
+          feeAmountsByCollege.set(c.collegeCode, cFees);
+        }
+        if (c.placementSnapshot) {
+          const cPl = placementByCollege.get(c.collegeCode) ?? new Set<number>();
+          for (const m of c.placementSnapshot.matchAll(/₹(\d+(?:\.\d+)?)L/gi)) {
+            const val = Number(m[1]);
+            if (Number.isFinite(val)) {
+              placementStats.add(val);
+              cPl.add(val);
+            }
+          }
+          for (const m of c.placementSnapshot.matchAll(/(\d+(?:\.\d+)?)\s*%/g)) {
+            const val = Number(m[1]);
+            if (Number.isFinite(val)) {
+              placementStats.add(val);
+              cPl.add(val);
+            }
+          }
+          placementByCollege.set(c.collegeCode, cPl);
+        }
+      }
+    }
+  }
+
+  return {
+    collegeCodes,
+    admissionYears,
+    establishmentYears,
+    feeAmounts,
+    feeAmountsByCollege,
+    placementStats,
+    placementByCollege,
+    intakeCounts,
+    hasFeeEvidence,
+  };
 }
 
 export function extractContaminatedSpans(text: string, allowedQuotedCorpus?: string): string[] {
@@ -139,6 +258,15 @@ export function extractSafeParagraphs(
   return safe;
 }
 
+function getReferencedKnownCollegeCodes(sentence: string, knownCodes: ReadonlySet<string>): string[] {
+  const found: string[] = [];
+  for (const code of knownCodes) {
+    if (!/^\d{3,4}$/.test(code) || /^20[23]\d$/.test(code)) continue;
+    if (new RegExp(`(?<!\\d)${code}(?!\\d)`).test(sentence)) found.push(code);
+  }
+  return found;
+}
+
 export function checkHardInvariants(
   text: string,
   language: SupportedLanguage,
@@ -163,7 +291,7 @@ export function checkHardInvariants(
     issues.push("UNEXPECTED_FOREIGN_SCRIPT");
   }
 
-  if (GUARANTEE_OR_PREDICTION_RE.test(trimmed)) {
+  if (hasPositiveGuaranteeOrPrediction(trimmed)) {
     issues.push("GUARANTEE_OR_PREDICTION");
   }
   if (RANKING_RE.test(trimmed)) {
@@ -176,7 +304,6 @@ export function checkHardInvariants(
     issues.push("INTERNAL_PROMPT_OR_SUMMARY_LEAK");
   }
 
-  // Qualification / eligibility safety invariant
   if (options?.eligibilityGate) {
     if (options.eligibilityGate.forbidPositiveLateralEntryAdvice && POSITIVE_LATERAL_ELIGIBILITY_RE.test(trimmed)) {
       issues.push("DISALLOWED_POSITIVE_LATERAL_ELIGIBILITY");
@@ -186,7 +313,6 @@ export function checkHardInvariants(
     }
   }
 
-  // Excluded college leak invariant (e.g. SFC codes excluded under Govt+Aided filter)
   const excludedSet = new Set(options?.excludedCollegeCodes ?? []);
   for (const code of excludedSet) {
     if (!/^\d{3,4}$/.test(code) || /^20[23]\d$/.test(code)) continue;
@@ -195,44 +321,70 @@ export function checkHardInvariants(
     }
   }
 
-  const allowedNums = collectAllowedNumbers(toolResults);
-  const hasFeeEvidence = toolResults.some(
-    (tr) =>
-      tr.toolName === "get_financial_support" ||
-      tr.verifiedFacts.some((f) => /tuition|fee|₹|rs\.?/i.test(f)),
-  );
+  const typed = collectTypedEvidenceNumbers(toolResults);
 
-  // Check explicit rupee amounts (reject fabricated fees/salaries, allow verified statutory figures)
-  for (const m of trimmed.matchAll(RUPEE_AMOUNT_RE)) {
-    const num = Number(m[1].replace(/,/g, ""));
-    if (!Number.isFinite(num)) continue;
-    const isVerifiedStatutory =
-      hasFeeEvidence && (num === 1000 || num === 250000 || num === 800000 || num === 2.5 || num === 8);
-    if (!isVerifiedStatutory && !allowedNums.has(num)) {
-      issues.push(`UNGROUNDED_FEE_OR_RUPEE_AMOUNT:${m[0]}`);
+  // P0-A: Check establishment/founding years strictly against establishmentYears
+  // (NEVER authorized by college codes or admission years!).
+  for (const m of trimmed.matchAll(ESTABLISHED_YEAR_RE)) {
+    const yr = Number(m[1] ?? m[2]);
+    if (Number.isFinite(yr) && !typed.establishmentYears.has(yr)) {
+      issues.push(`UNGROUNDED_ESTABLISHMENT_YEAR:${yr}`);
     }
   }
 
-  // Check explicit placement % or LPA figures
-  for (const m of trimmed.matchAll(LPA_OR_PERCENT_PLACEMENT_RE)) {
-    const num = Number(m[1]);
-    if (Number.isFinite(num) && !allowedNums.has(num)) {
-      issues.push(`UNGROUNDED_PLACEMENT_STAT:${m[0]}`);
+  // P0-A: Check intake/seat counts strictly against intakeCounts
+  for (const m of trimmed.matchAll(INTAKE_CLAIM_RE)) {
+    const count = Number(m[1]);
+    if (Number.isFinite(count) && !typed.intakeCounts.has(count)) {
+      issues.push(`UNGROUNDED_INTAKE_CLAIM:${count}`);
+    }
+  }
+
+  // P0-A: Sentence-scoped fee & placement verification with college-code attribution
+  for (const sentence of splitSentences(trimmed)) {
+    const refCodes = getReferencedKnownCollegeCodes(sentence, typed.collegeCodes);
+    const singleCollege = refCodes.length === 1 ? refCodes[0] : null;
+
+    for (const m of sentence.matchAll(RUPEE_AMOUNT_RE)) {
+      const num = Number(m[1].replace(/,/g, ""));
+      if (!Number.isFinite(num)) continue;
+      const isVerifiedStatutory =
+        typed.hasFeeEvidence && (num === 1000 || num === 250000 || num === 800000 || num === 2.5 || num === 8);
+      if (isVerifiedStatutory) continue;
+      if (!typed.feeAmounts.has(num)) {
+        issues.push(`UNGROUNDED_FEE_OR_RUPEE_AMOUNT:${m[0]}`);
+      } else if (singleCollege && typed.feeAmountsByCollege.size > 0) {
+        const collegeFees = typed.feeAmountsByCollege.get(singleCollege);
+        if (!collegeFees || !collegeFees.has(num)) {
+          issues.push(`WRONG_COLLEGE_FEE_ATTRIBUTION:${singleCollege}:${m[0]}`);
+        }
+      }
+    }
+
+    for (const m of sentence.matchAll(LPA_OR_PERCENT_PLACEMENT_RE)) {
+      const num = Number(m[1]);
+      if (!Number.isFinite(num)) continue;
+      if (!typed.placementStats.has(num)) {
+        issues.push(`UNGROUNDED_PLACEMENT_STAT:${m[0]}`);
+      } else if (singleCollege && typed.placementByCollege.size > 0) {
+        const collegePl = typed.placementByCollege.get(singleCollege);
+        if (!collegePl || !collegePl.has(num)) {
+          issues.push(`WRONG_COLLEGE_PLACEMENT_ATTRIBUTION:${singleCollege}:${m[0]}`);
+        }
+      }
     }
   }
 
   // Ensure reply does not cite unrequested/wrong 4-digit governed college codes when explicit colleges were resolved
-  const allowedCodes = collectAllowedColleges(toolResults);
-  if (allowedCodes.size > 0) {
+  if (typed.collegeCodes.size > 0) {
     for (const m of trimmed.matchAll(/\((\d{4})\)/g)) {
       const code = m[1];
-      if (!allowedCodes.has(code) && !/^20[23]\d$/.test(code)) {
+      if (!typed.collegeCodes.has(code) && !/^20[23]\d$/.test(code)) {
         issues.push(`UNRESOLVED_COLLEGE_CODE:${code}`);
       }
     }
   }
 
-  // Verify reply does not leak private cutoff/community if the tool projection never saw it
   if (privateSignals.cutoffMark !== null) {
     const esc = String(privateSignals.cutoffMark).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (new RegExp(`(?<![\\d.])${esc}(?![\\d.])`).test(trimmed)) {
@@ -262,7 +414,7 @@ function attemptLegacyIsolatedTeluguRepair(text: string): string | null {
 }
 
 function stripSeparableUnsafeSentences(text: string, issuePredicate: (sentence: string) => boolean): string {
-  const sentences = text.split(/(?<=[.!?])\s+|\n{2,}/).map((s) => s.trim()).filter(Boolean);
+  const sentences = text.split(/(?<=[.!?।])\s+|\n{2,}/).map((s) => s.trim()).filter(Boolean);
   const kept = sentences.filter((s) => !issuePredicate(s));
   return kept.join("\n\n").trim();
 }
@@ -289,9 +441,8 @@ export function buildTaskAlignedRecoveryReply(
   const facts: string[] = [];
   const unknowns: string[] = [];
 
-  // Preserve independently validated safe paragraphs from the original draft whenever available
   if (options?.preservedSafeParagraphs && options.preservedSafeParagraphs.length > 0) {
-    sections.push(options.preservedSafeParagraphs.slice(0, 4).join("\n\n"));
+    sections.push(options.preservedSafeParagraphs.slice(0, 5).join("\n\n"));
   }
 
   for (const tr of toolResults) {
@@ -338,12 +489,10 @@ export function buildTaskAlignedRecoveryReply(
     }
   }
 
-  // Add qualification safety guidance if relevant (without leaking internal text)
   if (options?.eligibilityGate?.requiredClarificationQuestion) {
     sections.push(options.eligibilityGate.requiredClarificationQuestion);
   }
 
-  // NEVER expose internal userIntentSummary / userGoalSummary / planner text!
   if (sections.length === 0) {
     sections.push(
       ta
@@ -397,19 +546,29 @@ export function validateAndRepairDraft(input: {
     }
   }
 
-  // Targeted repair: strip single separable unsafe sentence (never drop valid rest of answer!)
   const hasSevereGlobalLeak = initialIssues.some((i) => i === "API_KEY_LEAK" || i === "EMPTY_REPLY" || i === "DRAFT_CONTAINS_PRIVATE_CUTOFF");
-  if (!hasSevereGlobalLeak && initialIssues.every((i) => i.startsWith("UNGROUNDED_") || i === "GUARANTEE_OR_PREDICTION" || i === "UNSUPPORTED_RANKING")) {
+  const separableOnly = initialIssues.every(
+    (i) =>
+      i.startsWith("UNGROUNDED_") ||
+      i.startsWith("WRONG_COLLEGE_") ||
+      i === "GUARANTEE_OR_PREDICTION" ||
+      i === "UNSUPPORTED_RANKING",
+  );
+  if (!hasSevereGlobalLeak && separableOnly) {
     const stripped = stripSeparableUnsafeSentences(
       cleanedDraft,
       (s) =>
-        GUARANTEE_OR_PREDICTION_RE.test(s) ||
+        hasPositiveGuaranteeOrPrediction(s) ||
         RANKING_RE.test(s) ||
         RUPEE_AMOUNT_RE.test(s) ||
-        LPA_OR_PERCENT_PLACEMENT_RE.test(s),
+        LPA_OR_PERCENT_PLACEMENT_RE.test(s) ||
+        ESTABLISHED_YEAR_RE.test(s) ||
+        INTAKE_CLAIM_RE.test(s),
     );
     RUPEE_AMOUNT_RE.lastIndex = 0;
     LPA_OR_PERCENT_PLACEMENT_RE.lastIndex = 0;
+    ESTABLISHED_YEAR_RE.lastIndex = 0;
+    INTAKE_CLAIM_RE.lastIndex = 0;
     if (stripped.length >= 120) {
       const recheck = checkHardInvariants(stripped, input.language, input.toolResults, input.privateSignals, opts);
       if (recheck.length === 0) {
@@ -418,7 +577,6 @@ export function validateAndRepairDraft(input: {
     }
   }
 
-  // Non-destructive task-aligned recovery preserving safe paragraphs + rich governed evidence
   const safeParas = hasSevereGlobalLeak
     ? []
     : extractSafeParagraphs(cleanedDraft, input.language, input.toolResults, input.privateSignals, opts);
