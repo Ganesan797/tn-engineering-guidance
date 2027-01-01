@@ -65,19 +65,18 @@ export function reconcileToolBranchCodes(input: {
   // Note: If the student explicitly named e.g. "Biotechnology" or "Production Engineering"
   // in this turn, ALWAYS enforce exact governed identity (removing silent substitutions!).
   const explicitSet = new Set(explicitTurn);
-  // Allow governed explicit programme expansion variants (e.g. CS + TS when user says "Computer Science")
-  const explicitBroadSet = new Set([
-    ...explicitTurn,
-    ...uniqueSorted(detectM9ExplicitProgrammeCodes(input.rawQuestion)),
-  ]);
+  const isCodeMentioned = (code: string): boolean =>
+    new RegExp(`(?<![A-Za-z0-9])${code}(?![A-Za-z0-9])`, "i").test(input.rawQuestion);
 
-  const replacedPlannerCodes = proposed.filter((c) => !explicitBroadSet.has(c));
+  // SE-02-C Checkpoint 1: Strict discipline identity integrity.
+  // Never silently expand/substitute explicit programme requests with extra planner codes
+  // (e.g. "TS" alongside "CS", or "MF"/"MS" alongside "ME", or "PE" for "PR", or "EC"/"EI" for "BT")
+  // unless the student explicitly mentioned that code token in the current turn.
+  const keptProposed = proposed.filter((c) => explicitSet.has(c) || isCodeMentioned(c));
+  const dropped = proposed.filter((c) => !keptProposed.includes(c));
   const addedMissingCodes = explicitTurn.filter((c) => !proposed.includes(c));
 
-  // If the planner already included EVERY explicitly detected governed programme code,
-  // never strip additional planner-proposed codes (e.g. aliases like "AD" or "Production"
-  // that the alias detector may not have matched separately).
-  if (addedMissingCodes.length === 0) {
+  if (dropped.length === 0 && addedMissingCodes.length === 0) {
     return {
       branchCodes: proposed,
       explicitTurnBranchCodes: explicitTurn,
@@ -86,14 +85,6 @@ export function reconcileToolBranchCodes(input: {
     };
   }
 
-  // Planner omitted >=1 explicitly named programme code (substitution signal!):
-  // Keep explicit governed codes plus any proposed code actually referenced as a token
-  // in the student's question; drop ungrounded silent substitutions (e.g. PE for PR, EC/EI for BT).
-  const isCodeMentioned = (code: string): boolean =>
-    new RegExp(`(?<![A-Za-z0-9])${code}(?![A-Za-z0-9])`, "i").test(input.rawQuestion);
-
-  const keptProposed = proposed.filter((c) => explicitBroadSet.has(c) || isCodeMentioned(c));
-  const dropped = proposed.filter((c) => !keptProposed.includes(c));
   return {
     branchCodes: uniqueSorted([...keptProposed, ...explicitTurn]),
     explicitTurnBranchCodes: explicitTurn,

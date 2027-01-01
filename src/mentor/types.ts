@@ -462,11 +462,13 @@ export type MentorStructuredPresentation = {
   readonly narrative?: string;
   readonly caveat?: string;
   readonly unknowns?: readonly string[];
+  /** Optional expandable detail lines for aggregated missing/unverified disclosures. */
+  readonly unknownDetails?: readonly string[];
   readonly nextStep?: string;
-  readonly sources: readonly { readonly title: string; readonly locator?: string; readonly authority?: string; readonly cycle?: string; readonly url?: string }[];
+  readonly sources: readonly { readonly title: string; readonly locator?: string; readonly locators?: readonly string[]; readonly authority?: string; readonly cycle?: string; readonly url?: string }[];
 } & (
   | { readonly kind: "historical_table"; readonly subjectLabel: string; readonly quotaLabel: string; readonly yearsLabel: string; readonly scopeDisclosure: string; readonly totalRecords?: number; readonly totalColleges?: number; readonly totalProgrammes?: number; readonly rows: readonly { readonly year: number; readonly category: string; readonly round: string; readonly value: string; readonly count?: number; readonly collegeLabel?: string; readonly programmeLabel?: string }[] }
-  | { readonly kind: "comparison_factors"; readonly options: readonly { readonly id: string; readonly label: string; readonly badge?: string; readonly officialUrl?: string }[]; readonly factors: readonly { readonly factor: string; readonly values: readonly { readonly text: string; readonly status: MentorEvidenceStatus }[] }[]; readonly tradeOffs?: readonly string[] }
+  | { readonly kind: "comparison_factors"; readonly options: readonly { readonly id: string; readonly label: string; readonly badge?: string; readonly officialUrl?: string }[]; readonly factors: readonly { readonly factor: string; readonly values: readonly { readonly text: string; readonly status: MentorEvidenceStatus }[] }[]; readonly tradeOffs?: readonly string[]; readonly supportingHistory?: { readonly subjectLabel: string; readonly quotaLabel: string; readonly yearsLabel: string; readonly scopeDisclosure: string; readonly totalRecords?: number; readonly totalColleges?: number; readonly totalProgrammes?: number; readonly rows: readonly { readonly year: number; readonly category: string; readonly round: string; readonly value: string; readonly count?: number; readonly collegeLabel?: string; readonly programmeLabel?: string }[] } }
   | { readonly kind: "awareness_cards"; readonly cards: readonly { readonly id: string; readonly title: string; readonly subtitle: string; readonly officialUrl?: string; readonly accessBadge: "Deep lookup live" | "Official portal" | "Helpline / Scheme" }[] }
   | { readonly kind: "guided_explanation"; readonly points: readonly string[] }
 );

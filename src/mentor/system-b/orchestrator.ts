@@ -81,21 +81,73 @@ export interface SystemBRunOptions {
   readonly repository?: HistoricalRepository;
 }
 
+function cleanStudentProseForPresentation(rawReply: string): string {
+  // Strip raw Markdown bold/italic/heading syntax cleanly while preserving readable lines & headings.
+  return stripLiteralMarkdownBold(rawReply)
+    .replace(/^[ \t]*#{1,6}[ \t]+(.+)$/gm, "$1")
+    .replace(/(^|[\s(])\*([^*\n]{1,60})\*(?=[\s.,;:!?)]|$)/g, "$1$2")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 function chooseBestPresentation(
   results: readonly CommonToolResult[],
   activeTrack: "tnea" | "tn_awareness",
   language: SupportedLanguage,
   rawReply: string,
 ): MentorStructuredPresentation | null {
-  const reply = stripLiteralMarkdownBold(rawReply);
-  const hist = results.find((r) => r.toolName === "get_historical_admissions" && r.presentationData);
-  if (hist?.presentationData) {
-    return hist.presentationData as MentorStructuredPresentation;
+  const reply = cleanStudentProseForPresentation(rawReply);
+  const histRes = results.find((r) => r.toolName === "get_historical_admissions" && r.presentationData);
+  const hist = histRes?.presentationData as MentorStructuredPresentation | undefined;
+  const cmpRes = results.find((r) => r.toolName === "get_college_facts" && r.presentationData);
+  const cmp = cmpRes?.presentationData as MentorStructuredPresentation | undefined;
+
+  // SE-02-C Checkpoint 1: Respect the student's primary task.
+  // When comparison factors are present (e.g. comparing 2+ colleges), lead with comparison_factors
+  // and attach any historical table as expandable supporting evidence instead of overwriting it.
+  if (cmp && cmp.kind === "comparison_factors") {
+    const mergedSources = [...cmp.sources];
+    const seenSrc = new Set(mergedSources.map((s) => `${s.title}|${s.cycle ?? ""}|${s.url ?? ""}`));
+    if (hist) {
+      for (const s of hist.sources) {
+        const k = `${s.title}|${s.cycle ?? ""}|${s.url ?? ""}`;
+        if (!seenSrc.has(k)) { seenSrc.add(k); mergedSources.push(s); }
+      }
+    }
+    const supportingHistory =
+      hist && hist.kind === "historical_table" && hist.rows.length > 0
+        ? {
+            subjectLabel: hist.subjectLabel,
+            quotaLabel: hist.quotaLabel,
+            yearsLabel: hist.yearsLabel,
+            scopeDisclosure: hist.scopeDisclosure,
+            totalRecords: hist.totalRecords,
+            totalColleges: hist.totalColleges,
+            totalProgrammes: hist.totalProgrammes,
+            rows: hist.rows,
+          }
+        : undefined;
+    const mergedUnknowns = [...new Set([...(cmp.unknowns ?? []), ...(hist?.unknowns ?? [])])];
+    const mergedUnknownDetails = [...new Set([...(cmp.unknownDetails ?? []), ...(hist?.unknownDetails ?? [])])];
+    return {
+      ...cmp,
+      narrative: reply,
+      sources: mergedSources,
+      ...(mergedUnknowns.length > 0 ? { unknowns: mergedUnknowns } : {}),
+      ...(mergedUnknownDetails.length > 0 ? { unknownDetails: mergedUnknownDetails } : {}),
+      ...(supportingHistory ? { supportingHistory } : {}),
+    };
   }
-  const cmp = results.find((r) => r.toolName === "get_college_facts" && r.presentationData);
-  if (cmp?.presentationData) {
-    const base = cmp.presentationData as MentorStructuredPresentation;
-    return base.kind === "comparison_factors" ? { ...base, narrative: reply } : base;
+
+  // Always preserve validated Gemini explanations alongside historical_table!
+  if (hist && hist.kind === "historical_table") {
+    return {
+      ...hist,
+      narrative: reply,
+    };
+  }
+  if (cmp) {
+    return { ...cmp, narrative: reply };
   }
   const bulletRe = /^\s*(?:[•▪▫‣◦●○]|[-*–—])+\s+/;
   const paragraphs = reply.trim().split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);

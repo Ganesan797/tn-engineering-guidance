@@ -557,16 +557,12 @@ export function executeSystemBTool(
 
     const excludedCollegeCodes = [...excludedByFilterSet];
     const filteredResult = { ...retrieved, records: strictlyFilteredRecords };
-    const rawPresentation = buildGovernedHistoricalPresentation(filteredResult, query);
-    // Avoid duplicating subjectLabel inside the rendered card subtitle.
+    const isDistrictDiscovery = rawColleges.length === 0 && districts.length > 0;
+    const rawPresentation = buildGovernedHistoricalPresentation(filteredResult, query, { isDistrictDiscovery });
+    // Single concise summary — avoid duplicating subjectLabel or the provisional-allotment caveat.
     const presentation: MentorStructuredPresentation =
       rawPresentation && rawPresentation.kind === "historical_table" && rawPresentation.summary === rawPresentation.subjectLabel
-        ? {
-            ...rawPresentation,
-            summary: ta
-              ? "முந்தைய தற்காலிக ஒதுக்கீட்டுக் குறைந்தபட்ச மதிப்பெண்கள் (அதிகாரப்பூர்வ கட்-ஆஃப் அல்லது உத்தரவாதம் அல்ல)."
-              : "Derived provisional allotment minimums (not official closing cutoffs or admission guarantees).",
-          }
+        ? { ...rawPresentation, summary: "" }
         : rawPresentation;
 
     const matchedCollegeCodes = [...new Set(strictlyFilteredRecords.map((r) => r.collegeCode))];
