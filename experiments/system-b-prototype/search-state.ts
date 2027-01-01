@@ -22,6 +22,7 @@ export function createEmptySearchState(): ActiveSearchState {
     quota: "GENERAL_ACADEMIC",
     lastDisplayedSampleCollegeCodes: [],
     excludedCollegeCodes: [],
+    hasActiveHistoricalSearch: false,
   };
 }
 
@@ -193,8 +194,9 @@ export function applySearchStatePatch(
     JSON.stringify(explicitlySelectedCollegeCodes) !== JSON.stringify(prior.explicitlySelectedCollegeCodes) ||
     JSON.stringify(requestedProgrammeCodes) !== JSON.stringify(prior.requestedProgrammeCodes);
 
+  const nextScope = deriveSearchScope({ activeDistricts, institutionTypes, explicitlySelectedCollegeCodes });
   return {
-    scope: deriveSearchScope({ activeDistricts, institutionTypes, explicitlySelectedCollegeCodes }),
+    scope: nextScope,
     activeDistricts,
     institutionTypes,
     institutionTypesExplicit,
@@ -205,6 +207,7 @@ export function applySearchStatePatch(
     quota,
     lastDisplayedSampleCollegeCodes: filtersChanged ? [] : prior.lastDisplayedSampleCollegeCodes,
     excludedCollegeCodes: filtersChanged ? [] : prior.excludedCollegeCodes,
+    hasActiveHistoricalSearch: nextScope === "NONE" ? false : Boolean(prior.hasActiveHistoricalSearch),
   };
 }
 
@@ -494,6 +497,7 @@ export function updateSearchStateAfterTools(input: {
       quota: (input.toolArgs.quota as QuotaStream | undefined) ?? state.quota,
       lastDisplayedSampleCollegeCodes: [...new Set(input.resolvedCollegeCodes)].slice(0, 10),
       excludedCollegeCodes: excluded,
+      hasActiveHistoricalSearch: true,
     };
     return { ...updated, scope: deriveSearchScope(updated) };
   }

@@ -292,6 +292,129 @@ export async function runSystemBTurn(
     });
   }
 
+  // M3.5-D P1: If the planner refined an already-active historical search via searchStatePatch
+  // but omitted the corresponding get_historical_admissions call, execute the missing governed
+  // retrieval locally (zero extra Gemini call, zero keyword intent router, zero duplicates).
+  const patch = pass1.decision.searchStatePatch;
+  const refinedSearchFilter = Boolean(
+    patch &&
+    ((patch.districts && patch.districts.op !== "KEEP") ||
+      (patch.institutionTypes && patch.institutionTypes.op !== "KEEP") ||
+      (patch.programmeCodes && patch.programmeCodes.op !== "KEEP") ||
+      (patch.years && patch.years.op !== "KEEP") ||
+      (patch.rounds && patch.rounds.op !== "KEEP") ||
+      (patch.quota && patch.quota.op !== "KEEP")),
+  );
+  const hasHistoricalInPass1 = toolExecutions.some((e) => e.toolName === "get_historical_admissions");
+  const hasOtherPrimaryTool = toolExecutions.some((e) => e.toolName !== "resolve_entities");
+  const hadActiveHistorical = Boolean(
+    priorState.searchState.hasActiveHistoricalSearch ||
+    priorState.searchState.lastDisplayedSampleCollegeCodes.length > 0,
+  );
+  const hasValidRetrievalScope =
+    workingSearchState.activeDistricts.length > 0 ||
+    workingSearchState.explicitlySelectedCollegeCodes.length > 0;
+  const resolveBlockedForClarification = toolResults.some(
+    (r) => r.toolName === "resolve_entities" && r.status === "CLARIFICATION_REQUIRED",
+  );
+  const shouldExecuteMissingHistorical =
+    !topicReset &&
+    !pass1.decision.needsClarification &&
+    !resolveBlockedForClarification &&
+    refinedSearchFilter &&
+    !hasHistoricalInPass1 &&
+    !hasOtherPrimaryTool &&
+    hadActiveHistorical &&
+    hasValidRetrievalScope &&
+    toolExecutions.length < MAX_TOOL_CALLS_PER_TURN;
+
+  if (shouldExecuteMissingHistorical) {
+    const enforced = enforceSearchStateOnToolArgs(
+      "get_historical_admissions",
+      {},
+      workingSearchState,
+      options.repository,
+      {
+        resolvedBranchCodes: resolvedBranchCodesFromPass1,
+        resolvedCollegeCodes: resolvedCollegeCodesFromPass1,
+        clearedFields,
+      },
+    );
+    if (enforced.explicitFilterConflicts.length > 0) {
+      explicitFilterConflicts.push(...enforced.explicitFilterConflicts);
+    }
+    try {
+      const res = executeSystemBTool("get_historical_admissions", enforced.args, {
+        rawQuestion: request.question,
+        language: effectiveLang,
+        privateSignals,
+        repository: options.repository,
+        resolvedCollegeCodesFromPass1,
+        resolvedBranchCodesFromPass1,
+      });
+      toolExecutions.push({ toolName: "get_historical_admissions", status: res.status, args: enforced.args });
+      toolResults.push(res);
+
+      const mpExcluded = (res.modelProjection as { excludedCollegeCodes?: readonly string[] }).excludedCollegeCodes ?? [];
+      workingSearchState = updateSearchStateAfterTools({
+        state: workingSearchState,
+        toolName: "get_historical_admissions",
+        toolArgs: enforced.args,
+        resolvedCollegeCodes: res.resolvedEntities.colleges.map((c) => c.collegeCode),
+        resolvedBranchCodes: res.resolvedEntities.branchCodes,
+        excludedCollegeCodes: [...enforced.droppedExcluded, ...mpExcluded],
+        explicitMentionsOnly: false,
+      });
+    } catch {
+      // Never reuse stale prior rows on retrieval failure.
+      workingSearchState = {
+        ...workingSearchState,
+        lastDisplayedSampleCollegeCodes: [],
+        excludedCollegeCodes: [...new Set([...workingSearchState.excludedCollegeCodes, ...enforced.droppedExcluded])],
+      };
+      toolExecutions.push({ toolName: "get_historical_admissions", status: "UNAVAILABLE", args: enforced.args });
+      toolResults.push({
+        toolName: "get_historical_admissions",
+        status: "UNAVAILABLE",
+        resolvedEntities: {
+          colleges: [],
+          branchCodes: [],
+          offerings: [],
+          unverifiedOfferings: [],
+          ambiguousCollegeMentions: [],
+          unresolvedCollegeMentions: [],
+          conflictingNameAndCode: false,
+        },
+        effectivePublicFilters: {
+          collegeCodes: (enforced.args.collegeCodes as string[] | undefined) ?? [],
+          branchCodes: (enforced.args.branchCodes as string[] | undefined) ?? [],
+          districts: (enforced.args.districts as string[] | undefined) ?? [],
+          institutionTypes: (enforced.args.institutionTypes as SystemBPublicState["searchState"]["institutionTypes"] | undefined) ?? [],
+          years: (enforced.args.years as number[] | undefined) ?? [],
+          rounds: (enforced.args.rounds as SystemBPublicState["searchState"]["rounds"] | undefined) ?? [],
+          quota: enforced.args.quota as SystemBPublicState["searchState"]["quota"] | undefined,
+        },
+        verifiedFacts: [],
+        evidenceIds: [],
+        sourceReferences: [],
+        applicability: "Governed historical retrieval failed for the refined filters; stale results were not reused.",
+        unknowns: [
+          effectiveLang === "ta"
+            ? "தேர்ந்தெடுத்த புதிய வடிகட்டலுக்கு முந்தைய சேர்க்கைத் தரவுகளை தற்போது பெற முடியவில்லை; பழைய முடிவுகள் மீண்டும் காட்டப்படவில்லை."
+            : "Historical admission records could not be retrieved for the refined filters right now; stale results were not reused.",
+        ],
+        presentationData: null,
+        modelProjection: {
+          totalMatchingRecords: 0,
+          totalMatchingColleges: 0,
+          retrievalFailed: true,
+          staleResultsSuppressed: true,
+        },
+        requestLocalPrivate: null,
+      });
+    }
+  }
+
   // Stop immediately for honest clarification on conflicting name/code or ambiguous institution
   const resolveRes = toolResults.find((r) => r.toolName === "resolve_entities");
   if (resolveRes?.status === "CLARIFICATION_REQUIRED" || (pass1.decision.needsClarification && toolResults.length === 0)) {

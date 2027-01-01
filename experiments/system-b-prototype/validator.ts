@@ -62,11 +62,10 @@ const SENTENCE_DISCLAIMER_NEGATION_RE =
 const RANKING_RE =
   /\b(?:is\s+the\s+#?1\s+college|number\s+one\s+college|ranked\s+#?\d+|best\s+college\s+overall|definitely\s+choose)\b|சிறந்த\s+கல்லூரி\s+இதுவே/i;
 
-const RUPEE_AMOUNT_RE = /(?:₹|rs\.?\s*)(\d[\d,]*(?:\.\d+)?)/gi;
-const LPA_OR_PERCENT_PLACEMENT_RE = /\b(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?\s+per\s+annum|%\s*(?:placement|placed))/gi;
 const ESTABLISHED_YEAR_RE =
   /\b(?:established|founded|started|opened)\s+(?:in|since)\s+(\d{4})\b|(\d{4})[- ](?:ஆம்\s+ஆண்டு\s+|ல்\s+|இல்\s+)(?:நிறுவப்பட்ட|தொடங்கப்பட்ட)/gi;
 const INTAKE_CLAIM_RE = /\b(\d{2,4})\s+(?:total\s+)?(?:seats|intake)\b/gi;
+const PLACEMENT_PERCENT_RE = /\b(\d+(?:\.\d+)?)\s*%\s*(?:placement|placed)\b/gi;
 
 // Legacy isolated 2-char homograph table retained ONLY for backwards compatibility
 // with M2 offline test B6 (never expanded; live cross-script drift uses targeted LLM repair).
@@ -84,94 +83,269 @@ const POSITIVE_LATERAL_ELIGIBILITY_RE =
 const POSITIVE_YEAR1_TNEA_ELIGIBILITY_RE =
   /(?:you\s+are\s+eligible\s+for\s+(?:regular\s+)?tnea\s+(?:b\.?e\.?|engineering)\s+(?:1st|first)[- ]?year|you\s+can\s+join\s+b\.?e\.?\/?b\.?tech\.?\s+through\s+tnea)|நீங்கள்\s+TNEA\s+(?:முதல்|1)\s*ஆண்டு.{0,30}(?:சேரலாம்|தகுதியுடையவர்)/i;
 
-export interface ValidationOutcome {
-  readonly status: "PASS" | "REPAIRED" | "RECOVERED";
-  readonly reply: string;
-  readonly issues: readonly string[];
-}
-
-export function stripLiteralMarkdownBold(text: string): string {
-  return String(text ?? "")
-    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
-    .replace(/__([^_\n]+)__/g, "$1");
-}
+// Abbreviation-safe sentence splitting so "Rs. 2,500,000", "G.O. Ms. No. 221",
+// "B.Sc.", and "ரூ. 2.5 லட்சம்" are NEVER split apart mid-claim.
+const ABBREV_DOT_PLACEHOLDER = "\uE000";
+const PROTECTED_ABBREV_RE =
+  /\b(Rs|Re|INR|Dr|Mr|Mrs|Ms|St|No|Ms|G\.O|vs|etc|e\.g|i\.e|p|pp|Sec|Dept|Govt|Univ|B\.E|B\.Tech|B\.Sc|M\.E|M\.Tech|M\.Sc|Ph\.D)\./gi;
+const PROTECTED_TA_ABBREV_RE = /(ரூ|திரு|எ\.கா|பக்)\./g;
 
 function splitSentences(text: string): string[] {
-  return text
+  const shielded = text
+    .replace(PROTECTED_ABBREV_RE, (_m, p1) => `${p1}${ABBREV_DOT_PLACEHOLDER}`)
+    .replace(PROTECTED_TA_ABBREV_RE, (_m, p1) => `${p1}${ABBREV_DOT_PLACEHOLDER}`);
+  return shielded
     .split(/(?<=[.!?।])\s+|\n+/)
-    .map((s) => s.trim())
+    .map((s) => s.replaceAll(ABBREV_DOT_PLACEHOLDER, ".").trim())
     .filter(Boolean);
 }
 
-/**
- * P1-B: Checks each sentence independently so a valid disclaimer in sentence 1
- * NEVER authorizes an unsafe guarantee in sentence 2, while legitimate negated
- * caveats ("cannot guarantee admission", "100% seat promise panna mudiyaathu") PASS.
- */
-export function hasPositiveGuaranteeOrPrediction(text: string): boolean {
-  for (const sentence of splitSentences(text)) {
-    if (!GUARANTEE_OR_PREDICTION_RE.test(sentence)) continue;
-    if (SENTENCE_DISCLAIMER_NEGATION_RE.test(sentence)) continue;
-    return true;
+// =========================================================================
+// M3.5-D P0-A: Canonical Financial Normalization & Semantic Role Binding
+// =========================================================================
+
+export type MonetaryRole = "INCOME_LIMIT" | "STIPEND" | "PLACEMENT_SALARY" | "FEE" | "GENERAL_MONEY";
+export type SchemeKey = "PMSS" | "TFW" | "PUDHUMAI_PENN" | "TAMIL_PUDHALVAN";
+
+export interface ParsedMonetaryClaim {
+  readonly raw: string;
+  readonly index: number;
+  readonly amountInr: number | null;
+  readonly malformed: boolean;
+  readonly hasPerYearUnit: boolean;
+  readonly unit: "NONE" | "THOUSAND" | "LAKH" | "CRORE";
+}
+
+const MONETARY_CLAIM_RE =
+  /(?:(₹|rs\.?|inr|ரூபாய்|ரூ\.?)\s*([0-9][0-9.,]*)(?:\s*(crores?|cr\.?|lakhs?|lacs?|lpa|l(?=\b|\/)|thousands?|k(?=\b|\/)|லட்சம்|இலட்சம்|கோடி|ஆயிரம்))?|\b([0-9][0-9.,]*)\s*(lpa|lakhs?\s+per\s+(?:annum|year)|lakhs?\s*\/\s*(?:yr|year)))/gi;
+
+const INDIAN_GROUP_RE = /^\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?$/;
+const INTL_GROUP_RE = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
+const PLAIN_NUM_RE = /^\d+(?:\.\d+)?$/;
+
+function parseStrictGroupedNumber(rawNum: string): number | null {
+  const s = rawNum.replace(/[.,]+$/, "").trim();
+  if (!s) return null;
+  // Reject multiple dots like "1..5" or "2.5.3"
+  if ((s.match(/\./g) ?? []).length > 1) return null;
+  if (s.includes(",")) {
+    if (!INDIAN_GROUP_RE.test(s) && !INTL_GROUP_RE.test(s)) return null;
+    const n = Number(s.replace(/,/g, ""));
+    return Number.isFinite(n) ? n : null;
   }
-  return false;
+  if (!PLAIN_NUM_RE.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+function classifyUnit(unitRaw: string | undefined): {
+  readonly unit: ParsedMonetaryClaim["unit"];
+  readonly multiplier: number;
+  readonly hasPerYear: boolean;
+} {
+  if (!unitRaw) return { unit: "NONE", multiplier: 1, hasPerYear: false };
+  const u = unitRaw.toLowerCase().trim();
+  const hasPerYear = /lpa|per\s+(?:annum|year)|\/\s*(?:yr|year)/.test(u);
+  if (/^(?:crores?|cr\.?|கோடி)$/.test(u)) return { unit: "CRORE", multiplier: 10_000_000, hasPerYear };
+  if (/^(?:lakhs?|lacs?|lpa|l|லட்சம்|இலட்சம்)|^lakhs?\s+/.test(u)) return { unit: "LAKH", multiplier: 100_000, hasPerYear };
+  if (/^(?:thousands?|k|ஆயிரம்)$/.test(u)) return { unit: "THOUSAND", multiplier: 1_000, hasPerYear };
+  return { unit: "NONE", multiplier: 1, hasPerYear };
 }
 
 /**
- * P0-A: Role-typed, college-scoped evidence number index.
- * A number appearing under ONE semantic role (e.g. collegeCode 2005 or admission year 2025)
- * NEVER authorizes its use under another role (e.g. establishment year, fee, intake, or placement %).
+ * Normalizes any supported monetary representation (Indian grouping, international grouping,
+ * decimal lakh/L/LPA, Rs., INR, ₹, Tamil லட்சம்/இலட்சம்/ஆயிரம்/கோடி) into exact integer INR.
+ * Rejects malformed or ambiguous digit groupings rather than guessing.
  */
+export function normalizeMonetaryToInr(raw: string): number | null {
+  const claims = parseMonetaryClaims(raw);
+  if (claims.length !== 1 || claims[0].malformed) return null;
+  return claims[0].amountInr;
+}
+
+export function parseMonetaryClaims(text: string): ParsedMonetaryClaim[] {
+  const out: ParsedMonetaryClaim[] = [];
+  if (!text) return out;
+  MONETARY_CLAIM_RE.lastIndex = 0;
+  for (const m of text.matchAll(MONETARY_CLAIM_RE)) {
+    const rawNum = m[2] ?? m[4] ?? "";
+    const unitRaw = m[3] ?? m[5];
+    const cleanNum = rawNum.replace(/[.,]+$/, "");
+    // Avoid matching trailing punctuation right after a number in prose like "₹1,000."
+    const trimmedRaw = m[0].replace(/[.,]+$/, "").trim();
+    const num = parseStrictGroupedNumber(cleanNum);
+    const matchIndex = m.index ?? 0;
+    const { unit, multiplier, hasPerYear } = classifyUnit(unitRaw);
+    if (num === null) {
+      out.push({ raw: trimmedRaw, index: matchIndex, amountInr: null, malformed: true, hasPerYearUnit: hasPerYear, unit });
+      continue;
+    }
+    const amountInr = Math.round(num * multiplier);
+    if (!Number.isFinite(amountInr) || amountInr <= 0) {
+      out.push({ raw: trimmedRaw, index: matchIndex, amountInr: null, malformed: true, hasPerYearUnit: hasPerYear, unit });
+      continue;
+    }
+    out.push({ raw: trimmedRaw, index: matchIndex, amountInr, malformed: false, hasPerYearUnit: hasPerYear, unit });
+  }
+  return out;
+}
+
+/**
+ * Extracts the clause-local slice containing a monetary claim so a sentence with two
+ * different monetary roles (e.g. "tuition is ₹55,000 and median is 4.5 LPA") binds
+ * each amount to its own role instead of bleeding across clauses.
+ */
+function getClaimLocalContext(sentence: string, claim: ParsedMonetaryClaim): string {
+  const splitRe = /;\s*|\s+(?:and|while|whereas|but|however)\s+|\s*(?:மற்றும்|ஆனால்)\s*/gi;
+  let start = 0;
+  for (const sep of sentence.matchAll(splitRe)) {
+    const sepStart = sep.index ?? 0;
+    const sepEnd = sepStart + sep[0].length;
+    if (sepEnd <= claim.index) {
+      start = sepEnd;
+    } else if (sepStart >= claim.index + claim.raw.length) {
+      return sentence.slice(start, sepStart).trim();
+    }
+  }
+  return sentence.slice(start).trim();
+}
+
+function detectMonetaryRoleInSentence(sentence: string, claim: ParsedMonetaryClaim): MonetaryRole {
+  if (claim.hasPerYearUnit && /\b(?:median|salary|package|ctc|placed|placement|lpa|சம்பளம்|ஊதியம்)\b/i.test(sentence)) {
+    return "PLACEMENT_SALARY";
+  }
+  if (/\b(?:median|salary|package|ctc|placed|placement|lpa)\b|சம்பளம்|ஊதியம்/i.test(sentence)) {
+    return "PLACEMENT_SALARY";
+  }
+  if (
+    /\b(?:per\s+month|monthly|dbt|stipend|pudhumai|tamil\s+pudhalvan)\b|மாதம்|மாதாந்திர|புதுமைப்?\s*பெண்|தமிழ்ப்?\s*புதல்வன்/i.test(sentence) &&
+    !/\b(?:mess|hostel\s+(?:fee|rent|charge))\b|விடுதிக்?\s*கட்டணம்|உணவுச்?\s*செலவு/i.test(sentence)
+  ) {
+    return "STIPEND";
+  }
+  if (
+    /\b(?:income|parental|family\s+income|annual\s+income|threshold|cap|limit|pmss|tfw|post-?matric)\b|வருமானம்|வருமான\s*வரம்பு|ஆண்டு\s*வருமானம்/i.test(sentence) &&
+    !/\b(?:tuition\s+fee\s+(?:is|of|rs|₹|inr)|hostel\s+fee\s+(?:is|of|rs|₹|inr))\b/i.test(sentence)
+  ) {
+    return "INCOME_LIMIT";
+  }
+  if (/\b(?:fee|fees|tuition|hostel|mess|cost|charge|charges|circular)\b|கட்டணம்|செலவு/i.test(sentence)) {
+    return "FEE";
+  }
+  return claim.hasPerYearUnit ? "PLACEMENT_SALARY" : "GENERAL_MONEY";
+}
+
+function detectSchemesInSentence(sentence: string): SchemeKey[] {
+  const out: SchemeKey[] = [];
+  if (/\b(?:pmss|post-?matric|sc\/sca\/st|converted\s+christian)\b|போஸ்ட்\s*மெட்ரிக்/i.test(sentence)) out.push("PMSS");
+  if (/\b(?:tfw|tuition\s+fee\s+waiver|aicte\s+tfw)\b/i.test(sentence)) out.push("TFW");
+  if (/\bpudhumai\s*penn\b|புதுமைப்?\s*பெண்/i.test(sentence)) out.push("PUDHUMAI_PENN");
+  if (/\btamil\s*pudhalvan\b|தமிழ்ப்?\s*புதல்வன்/i.test(sentence)) out.push("TAMIL_PUDHALVAN");
+  return out;
+}
+
 interface TypedEvidenceNumbers {
   readonly collegeCodes: Set<string>;
+  readonly collegeNamesByCode: Map<string, string>;
   readonly admissionYears: Set<number>;
   readonly establishmentYears: Set<number>;
-  readonly feeAmounts: Set<number>;
-  readonly feeAmountsByCollege: Map<string, Set<number>>;
-  readonly placementStats: Set<number>;
-  readonly placementByCollege: Map<string, Set<number>>;
   readonly intakeCounts: Set<number>;
-  readonly hasFeeEvidence: boolean;
+  readonly feeAmountsInr: Set<number>;
+  readonly feeAmountsByCollege: Map<string, Set<number>>;
+  readonly schemeIncomeLimitsInr: Set<number>;
+  readonly schemeIncomeByScheme: Map<SchemeKey, Set<number>>;
+  readonly schemeStipendsInr: Set<number>;
+  readonly schemeStipendsByScheme: Map<SchemeKey, Set<number>>;
+  readonly placementMediansInr: Set<number>;
+  readonly placementMediansByCollege: Map<string, Set<number>>;
+  readonly placementPercentages: Set<number>;
+  readonly placementPercentagesByCollege: Map<string, Set<number>>;
 }
 
-function addCurrencyAmountsFromString(target: Set<number>, text: string | null | undefined): void {
-  if (!text) return;
-  for (const m of text.matchAll(/(?:₹|rs\.?\s*)(\d[\d,]*(?:\.\d+)?)/gi)) {
-    const n = Number(m[1].replace(/,/g, ""));
-    if (Number.isFinite(n)) target.add(n);
-  }
+function addSetValue<K, V>(map: Map<K, Set<V>>, key: K, value: V): void {
+  const set = map.get(key) ?? new Set<V>();
+  set.add(value);
+  map.set(key, set);
 }
 
 function collectTypedEvidenceNumbers(toolResults: readonly CommonToolResult[]): TypedEvidenceNumbers {
   const collegeCodes = new Set<string>();
+  const collegeNamesByCode = new Map<string, string>();
   const admissionYears = new Set<number>();
   const establishmentYears = new Set<number>();
-  const feeAmounts = new Set<number>();
-  const feeAmountsByCollege = new Map<string, Set<number>>();
-  const placementStats = new Set<number>();
-  const placementByCollege = new Map<string, Set<number>>();
   const intakeCounts = new Set<number>();
-  let hasFeeEvidence = false;
+  const feeAmountsInr = new Set<number>();
+  const feeAmountsByCollege = new Map<string, Set<number>>();
+  const schemeIncomeLimitsInr = new Set<number>();
+  const schemeIncomeByScheme = new Map<SchemeKey, Set<number>>();
+  const schemeStipendsInr = new Set<number>();
+  const schemeStipendsByScheme = new Map<SchemeKey, Set<number>>();
+  const placementMediansInr = new Set<number>();
+  const placementMediansByCollege = new Map<string, Set<number>>();
+  const placementPercentages = new Set<number>();
+  const placementPercentagesByCollege = new Map<string, Set<number>>();
 
   for (const tr of toolResults) {
-    for (const c of tr.resolvedEntities.colleges) collegeCodes.add(c.collegeCode);
+    for (const c of tr.resolvedEntities.colleges) {
+      collegeCodes.add(c.collegeCode);
+      if (c.collegeName) collegeNamesByCode.set(c.collegeCode, c.collegeName);
+    }
     for (const c of tr.effectivePublicFilters.collegeCodes ?? []) collegeCodes.add(c);
     for (const y of tr.effectivePublicFilters.years ?? []) admissionYears.add(y);
 
-    if (tr.toolName === "get_financial_support") {
-      hasFeeEvidence = true;
+    if (tr.toolName === "get_historical_admissions") {
       const mp = tr.modelProjection as {
-        schemes?: { verifiedText?: string }[];
-        collegeFeeStatus?: { collegeCode: string; annualTuitionInr?: number | null }[];
+        matchingInstitutionsSample?: { collegeCode?: string; collegeName?: string }[];
+        unverifiedOfferings?: { collegeCode?: string }[];
       };
-      for (const s of mp.schemes ?? []) addCurrencyAmountsFromString(feeAmounts, s.verifiedText);
+      for (const s of mp.matchingInstitutionsSample ?? []) {
+        if (s.collegeCode) {
+          collegeCodes.add(s.collegeCode);
+          if (s.collegeName) collegeNamesByCode.set(s.collegeCode, s.collegeName);
+        }
+      }
+      for (const u of mp.unverifiedOfferings ?? []) {
+        if (u.collegeCode) collegeCodes.add(u.collegeCode);
+      }
+    }
+
+    if (tr.toolName === "get_financial_support") {
+      const mp = tr.modelProjection as {
+        schemes?: { knowledgeId?: string; verifiedText?: string }[];
+        collegeFeeStatus?: { collegeCode: string; collegeName?: string; annualTuitionInr?: number | null }[];
+      };
+      for (const s of mp.schemes ?? []) {
+        const text = s.verifiedText ?? "";
+        // Split clause-by-clause (numbered items "(1) ... (2) ... (3) ...") using abbreviation-safe
+        // splitting so "Rs. 2,50,000" and "ரூ. 2,50,000" stay intact and PMSS/TFW stay separated!
+        const clauses = splitSentences(text).flatMap((seg) => seg.split(/(?=\(\d+\))/));
+        for (const clause of clauses) {
+          const claims = parseMonetaryClaims(clause);
+          const schemesInClause = detectSchemesInSentence(clause);
+          for (const claim of claims) {
+            if (claim.malformed || claim.amountInr === null) continue;
+            const role = detectMonetaryRoleInSentence(clause, claim);
+            if (role === "STIPEND" || s.knowledgeId === "K08" || s.knowledgeId === "K09") {
+              schemeStipendsInr.add(claim.amountInr);
+              if (s.knowledgeId === "K08") addSetValue(schemeStipendsByScheme, "PUDHUMAI_PENN", claim.amountInr);
+              if (s.knowledgeId === "K09") addSetValue(schemeStipendsByScheme, "TAMIL_PUDHALVAN", claim.amountInr);
+              for (const sk of schemesInClause) addSetValue(schemeStipendsByScheme, sk, claim.amountInr);
+            } else if (role === "INCOME_LIMIT") {
+              schemeIncomeLimitsInr.add(claim.amountInr);
+              for (const sk of schemesInClause) addSetValue(schemeIncomeByScheme, sk, claim.amountInr);
+            } else {
+              feeAmountsInr.add(claim.amountInr);
+            }
+          }
+        }
+      }
       for (const cf of mp.collegeFeeStatus ?? []) {
         collegeCodes.add(cf.collegeCode);
+        if (cf.collegeName) collegeNamesByCode.set(cf.collegeCode, cf.collegeName);
         if (typeof cf.annualTuitionInr === "number") {
-          feeAmounts.add(cf.annualTuitionInr);
-          const set = feeAmountsByCollege.get(cf.collegeCode) ?? new Set<number>();
-          set.add(cf.annualTuitionInr);
-          feeAmountsByCollege.set(cf.collegeCode, set);
+          const v = Math.round(cf.annualTuitionInr);
+          feeAmountsInr.add(v);
+          addSetValue(feeAmountsByCollege, cf.collegeCode, v);
         }
       }
     }
@@ -180,6 +354,7 @@ function collectTypedEvidenceNumbers(toolResults: readonly CommonToolResult[]): 
       const mp = tr.modelProjection as {
         colleges?: {
           collegeCode: string;
+          collegeName?: string;
           verifiedFee?: string | null;
           placementSnapshot?: string | null;
           establishedYear?: number | null;
@@ -188,32 +363,31 @@ function collectTypedEvidenceNumbers(toolResults: readonly CommonToolResult[]): 
       };
       for (const c of mp.colleges ?? []) {
         collegeCodes.add(c.collegeCode);
+        if (c.collegeName) collegeNamesByCode.set(c.collegeCode, c.collegeName);
         if (typeof c.establishedYear === "number") establishmentYears.add(c.establishedYear);
         if (typeof c.intake === "number") intakeCounts.add(c.intake);
         if (c.verifiedFee) {
-          hasFeeEvidence = true;
-          const cFees = feeAmountsByCollege.get(c.collegeCode) ?? new Set<number>();
-          addCurrencyAmountsFromString(feeAmounts, c.verifiedFee);
-          addCurrencyAmountsFromString(cFees, c.verifiedFee);
-          feeAmountsByCollege.set(c.collegeCode, cFees);
+          for (const claim of parseMonetaryClaims(c.verifiedFee)) {
+            if (!claim.malformed && claim.amountInr !== null) {
+              feeAmountsInr.add(claim.amountInr);
+              addSetValue(feeAmountsByCollege, c.collegeCode, claim.amountInr);
+            }
+          }
         }
         if (c.placementSnapshot) {
-          const cPl = placementByCollege.get(c.collegeCode) ?? new Set<number>();
-          for (const m of c.placementSnapshot.matchAll(/₹(\d+(?:\.\d+)?)L/gi)) {
-            const val = Number(m[1]);
-            if (Number.isFinite(val)) {
-              placementStats.add(val);
-              cPl.add(val);
+          for (const claim of parseMonetaryClaims(c.placementSnapshot)) {
+            if (!claim.malformed && claim.amountInr !== null) {
+              placementMediansInr.add(claim.amountInr);
+              addSetValue(placementMediansByCollege, c.collegeCode, claim.amountInr);
             }
           }
           for (const m of c.placementSnapshot.matchAll(/(\d+(?:\.\d+)?)\s*%/g)) {
             const val = Number(m[1]);
             if (Number.isFinite(val)) {
-              placementStats.add(val);
-              cPl.add(val);
+              placementPercentages.add(val);
+              addSetValue(placementPercentagesByCollege, c.collegeCode, val);
             }
           }
-          placementByCollege.set(c.collegeCode, cPl);
         }
       }
     }
@@ -221,15 +395,55 @@ function collectTypedEvidenceNumbers(toolResults: readonly CommonToolResult[]): 
 
   return {
     collegeCodes,
+    collegeNamesByCode,
     admissionYears,
     establishmentYears,
-    feeAmounts,
-    feeAmountsByCollege,
-    placementStats,
-    placementByCollege,
     intakeCounts,
-    hasFeeEvidence,
+    feeAmountsInr,
+    feeAmountsByCollege,
+    schemeIncomeLimitsInr,
+    schemeIncomeByScheme,
+    schemeStipendsInr,
+    schemeStipendsByScheme,
+    placementMediansInr,
+    placementMediansByCollege,
+    placementPercentages,
+    placementPercentagesByCollege,
   };
+}
+
+// =========================================================================
+// M3.5-D P0-D: College Identifier & Name/Code Consistency Verification
+// =========================================================================
+
+const EXPLICIT_COLLEGE_CODE_RE =
+  /(?:college\s*code|tnea\s*code|code|கல்லூரி(?:யின்)?\s*(?:குறியீடு|கோடு)|குறியீடு|கோடு)\s*[:#=-]?\s*(\d{3,4})\b|\((\d{4})\)/gi;
+
+function extractDistinctiveCollegeTokens(name: string): string[] {
+  const generic = new Set([
+    "college", "engineering", "technology", "institute", "university", "government",
+    "autonomous", "campus", "regional", "faculty", "applied", "sciences", "research",
+    "chennai", "coimbatore", "madurai", "salem", "trichy", "tiruchirappalli", "tamil",
+    "nadu", "district", "anna", "thoothukudi", "cuddalore", "dindigul", "vellore",
+  ]);
+  return name
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 5 && !generic.has(w));
+}
+
+function getReferencedKnownCollegeCodes(sentence: string, knownCodes: ReadonlySet<string>): string[] {
+  const found: string[] = [];
+  for (const code of knownCodes) {
+    if (!/^\d{1,4}$/.test(code)) continue;
+    // Skip 4-digit year collisions unless explicitly prefixed as a college code
+    if (/^20[23]\d$/.test(code) && !new RegExp(`(?:college\\s*code|code|குறியீடு|கோடு|\\()\\s*[:#=-]?\\s*${code}\\b`, "i").test(sentence)) {
+      continue;
+    }
+    if (new RegExp(`(?<!\\d)${code}(?!\\d)`).test(sentence)) found.push(code);
+  }
+  return found;
 }
 
 export function extractContaminatedSpans(text: string, allowedQuotedCorpus?: string): string[] {
@@ -258,13 +472,30 @@ export function extractSafeParagraphs(
   return safe;
 }
 
-function getReferencedKnownCollegeCodes(sentence: string, knownCodes: ReadonlySet<string>): string[] {
-  const found: string[] = [];
-  for (const code of knownCodes) {
-    if (!/^\d{3,4}$/.test(code) || /^20[23]\d$/.test(code)) continue;
-    if (new RegExp(`(?<!\\d)${code}(?!\\d)`).test(sentence)) found.push(code);
+export interface ValidationOutcome {
+  readonly status: "PASS" | "REPAIRED" | "RECOVERED";
+  readonly reply: string;
+  readonly issues: readonly string[];
+}
+
+export function stripLiteralMarkdownBold(text: string): string {
+  return String(text ?? "")
+    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+    .replace(/__([^_\n]+)__/g, "$1");
+}
+
+/**
+ * P1-B: Checks each sentence independently so a valid disclaimer in sentence 1
+ * NEVER authorizes an unsafe guarantee in sentence 2, while legitimate negated
+ * caveats ("cannot guarantee admission", "100% seat promise panna mudiyaathu") PASS.
+ */
+export function hasPositiveGuaranteeOrPrediction(text: string): boolean {
+  for (const sentence of splitSentences(text)) {
+    if (!GUARANTEE_OR_PREDICTION_RE.test(sentence)) continue;
+    if (SENTENCE_DISCLAIMER_NEGATION_RE.test(sentence)) continue;
+    return true;
   }
-  return found;
+  return false;
 }
 
 export function checkHardInvariants(
@@ -325,6 +556,7 @@ export function checkHardInvariants(
 
   // P0-A: Check establishment/founding years strictly against establishmentYears
   // (NEVER authorized by college codes or admission years!).
+  ESTABLISHED_YEAR_RE.lastIndex = 0;
   for (const m of trimmed.matchAll(ESTABLISHED_YEAR_RE)) {
     const yr = Number(m[1] ?? m[2]);
     if (Number.isFinite(yr) && !typed.establishmentYears.has(yr)) {
@@ -333,6 +565,7 @@ export function checkHardInvariants(
   }
 
   // P0-A: Check intake/seat counts strictly against intakeCounts
+  INTAKE_CLAIM_RE.lastIndex = 0;
   for (const m of trimmed.matchAll(INTAKE_CLAIM_RE)) {
     const count = Number(m[1]);
     if (Number.isFinite(count) && !typed.intakeCounts.has(count)) {
@@ -340,47 +573,112 @@ export function checkHardInvariants(
     }
   }
 
-  // P0-A: Sentence-scoped fee & placement verification with college-code attribution
+  // P0-A / P0-B / P0-D: Sentence-scoped financial normalization, role/scheme/college binding,
+  // and explicit college-code identity verification.
   for (const sentence of splitSentences(trimmed)) {
     const refCodes = getReferencedKnownCollegeCodes(sentence, typed.collegeCodes);
     const singleCollege = refCodes.length === 1 ? refCodes[0] : null;
+    const schemesInSentence = detectSchemesInSentence(sentence);
 
-    for (const m of sentence.matchAll(RUPEE_AMOUNT_RE)) {
-      const num = Number(m[1].replace(/,/g, ""));
-      if (!Number.isFinite(num)) continue;
-      const isVerifiedStatutory =
-        typed.hasFeeEvidence && (num === 1000 || num === 250000 || num === 800000 || num === 2.5 || num === 8);
-      if (isVerifiedStatutory) continue;
-      if (!typed.feeAmounts.has(num)) {
-        issues.push(`UNGROUNDED_FEE_OR_RUPEE_AMOUNT:${m[0]}`);
-      } else if (singleCollege && typed.feeAmountsByCollege.size > 0) {
-        const collegeFees = typed.feeAmountsByCollege.get(singleCollege);
-        if (!collegeFees || !collegeFees.has(num)) {
-          issues.push(`WRONG_COLLEGE_FEE_ATTRIBUTION:${singleCollege}:${m[0]}`);
+    // 1) Monetary claims (₹, Rs., INR, lakh/L/LPA, Tamil லட்சம்/ஆயிரம்/கோடி)
+    for (const claim of parseMonetaryClaims(sentence)) {
+      if (claim.malformed || claim.amountInr === null) {
+        issues.push(`MALFORMED_MONETARY_AMOUNT:${claim.raw}`);
+        continue;
+      }
+      const localCtx = getClaimLocalContext(sentence, claim);
+      const localRole = detectMonetaryRoleInSentence(localCtx, claim);
+      const role = localRole === "GENERAL_MONEY" ? detectMonetaryRoleInSentence(sentence, claim) : localRole;
+      const localSchemes = detectSchemesInSentence(localCtx);
+      const effectiveSchemes = localSchemes.length > 0 ? localSchemes : schemesInSentence;
+      const val = claim.amountInr;
+
+      if (role === "INCOME_LIMIT") {
+        if (!typed.schemeIncomeLimitsInr.has(val)) {
+          issues.push(`UNGROUNDED_INCOME_LIMIT:${claim.raw}`);
+        } else if (effectiveSchemes.length === 1 && typed.schemeIncomeByScheme.size > 0) {
+          const allowed = typed.schemeIncomeByScheme.get(effectiveSchemes[0]);
+          if (allowed && !allowed.has(val)) {
+            issues.push(`WRONG_SCHEME_AMOUNT_ATTRIBUTION:${effectiveSchemes[0]}:${claim.raw}`);
+          }
+        }
+      } else if (role === "STIPEND") {
+        if (!typed.schemeStipendsInr.has(val)) {
+          issues.push(`UNGROUNDED_STIPEND_AMOUNT:${claim.raw}`);
+        } else if (effectiveSchemes.length === 1 && typed.schemeStipendsByScheme.size > 0) {
+          const allowed = typed.schemeStipendsByScheme.get(effectiveSchemes[0]);
+          if (allowed && !allowed.has(val)) {
+            issues.push(`WRONG_SCHEME_AMOUNT_ATTRIBUTION:${effectiveSchemes[0]}:${claim.raw}`);
+          }
+        }
+      } else if (role === "PLACEMENT_SALARY") {
+        if (!typed.placementMediansInr.has(val)) {
+          issues.push(`UNGROUNDED_PLACEMENT_STAT:${claim.raw}`);
+        } else if (singleCollege && typed.placementMediansByCollege.size > 0) {
+          const collegePl = typed.placementMediansByCollege.get(singleCollege);
+          if (!collegePl || !collegePl.has(val)) {
+            issues.push(`WRONG_COLLEGE_PLACEMENT_ATTRIBUTION:${singleCollege}:${claim.raw}`);
+          }
+        }
+      } else {
+        // FEE or GENERAL_MONEY — income limits and placement salaries CANNOT authorize fees!
+        if (!typed.feeAmountsInr.has(val)) {
+          issues.push(`UNGROUNDED_FEE_OR_RUPEE_AMOUNT:${claim.raw}`);
+        } else if (singleCollege && typed.feeAmountsByCollege.size > 0) {
+          const collegeFees = typed.feeAmountsByCollege.get(singleCollege);
+          if (!collegeFees || !collegeFees.has(val)) {
+            issues.push(`WRONG_COLLEGE_FEE_ATTRIBUTION:${singleCollege}:${claim.raw}`);
+          }
         }
       }
     }
 
-    for (const m of sentence.matchAll(LPA_OR_PERCENT_PLACEMENT_RE)) {
-      const num = Number(m[1]);
-      if (!Number.isFinite(num)) continue;
-      if (!typed.placementStats.has(num)) {
+    // 2) Placement percentages
+    PLACEMENT_PERCENT_RE.lastIndex = 0;
+    for (const m of sentence.matchAll(PLACEMENT_PERCENT_RE)) {
+      const pct = Number(m[1]);
+      if (!Number.isFinite(pct)) continue;
+      if (!typed.placementPercentages.has(pct)) {
         issues.push(`UNGROUNDED_PLACEMENT_STAT:${m[0]}`);
-      } else if (singleCollege && typed.placementByCollege.size > 0) {
-        const collegePl = typed.placementByCollege.get(singleCollege);
-        if (!collegePl || !collegePl.has(num)) {
+      } else if (singleCollege && typed.placementPercentagesByCollege.size > 0) {
+        const collegePct = typed.placementPercentagesByCollege.get(singleCollege);
+        if (!collegePct || !collegePct.has(pct)) {
           issues.push(`WRONG_COLLEGE_PLACEMENT_ATTRIBUTION:${singleCollege}:${m[0]}`);
         }
       }
     }
-  }
 
-  // Ensure reply does not cite unrequested/wrong 4-digit governed college codes when explicit colleges were resolved
-  if (typed.collegeCodes.size > 0) {
-    for (const m of trimmed.matchAll(/\((\d{4})\)/g)) {
-      const code = m[1];
-      if (!typed.collegeCodes.has(code) && !/^20[23]\d$/.test(code)) {
-        issues.push(`UNRESOLVED_COLLEGE_CODE:${code}`);
+    // 3) Explicit college-code validation (catches "College Code 2003", "code: 9999", "(2003)", "கல்லூரி குறியீடு 2003")
+    if (typed.collegeCodes.size > 0) {
+      EXPLICIT_COLLEGE_CODE_RE.lastIndex = 0;
+      for (const m of sentence.matchAll(EXPLICIT_COLLEGE_CODE_RE)) {
+        const code = m[1] ?? m[2];
+        if (!code) continue;
+        // Parenthesized 2020-2039 without "code" keyword can be an admission year
+        const isParenOnly = Boolean(m[2]);
+        if (isParenOnly && /^20[23]\d$/.test(code) && !typed.collegeCodes.has(code)) continue;
+        if (!typed.collegeCodes.has(code)) {
+          issues.push(`UNRESOLVED_COLLEGE_CODE:${code}`);
+        }
+      }
+
+      // Check wrong-college code/name pairing inside the SAME sentence (when >=2 colleges are resolved)
+      if (typed.collegeNamesByCode.size >= 2 && refCodes.length === 1) {
+        const citedCode = refCodes[0];
+        const lowerSentence = sentence.toLowerCase();
+        for (const [otherCode, otherName] of typed.collegeNamesByCode.entries()) {
+          if (otherCode === citedCode) continue;
+          const ownTokens = new Set(extractDistinctiveCollegeTokens(typed.collegeNamesByCode.get(citedCode) ?? ""));
+          const otherTokens = extractDistinctiveCollegeTokens(otherName).filter((t) => !ownTokens.has(t));
+          if (otherTokens.length > 0 && otherTokens.some((tok) => new RegExp(`\\b${tok}\\b`).test(lowerSentence))) {
+            // Only flag when the cited college's own distinctive token is NOT also in the same sentence
+            // (so comparing "GCE Tirunelveli and KPR (2764)" in one sentence is never falsely rejected!).
+            const citedOwnPresent = [...ownTokens].some((tok) => new RegExp(`\\b${tok}\\b`).test(lowerSentence));
+            if (!citedOwnPresent) {
+              issues.push(`WRONG_COLLEGE_CODE_NAME_MISMATCH:${citedCode}:${otherCode}`);
+            }
+          }
+        }
       }
     }
   }
@@ -413,9 +711,22 @@ function attemptLegacyIsolatedTeluguRepair(text: string): string | null {
   return null;
 }
 
-function stripSeparableUnsafeSentences(text: string, issuePredicate: (sentence: string) => boolean): string {
-  const sentences = text.split(/(?<=[.!?।])\s+|\n{2,}/).map((s) => s.trim()).filter(Boolean);
-  const kept = sentences.filter((s) => !issuePredicate(s));
+/**
+ * Removes ONLY sentences that actually fail checkHardInvariants — preserving every
+ * independently valid educational sentence, list item, AND verified figure (e.g. ₹3.0L/yr).
+ */
+function stripSeparableUnsafeSentences(
+  text: string,
+  language: SupportedLanguage,
+  toolResults: readonly CommonToolResult[],
+  privateSignals: RequestLocalPrivateSignals,
+  opts: {
+    readonly eligibilityGate?: EligibilityGateOutcome;
+    readonly excludedCollegeCodes?: readonly string[];
+  },
+): string {
+  const sentences = splitSentences(text);
+  const kept = sentences.filter((s) => checkHardInvariants(s, language, toolResults, privateSignals, opts).length === 0);
   return kept.join("\n\n").trim();
 }
 
@@ -447,12 +758,20 @@ export function buildTaskAlignedRecoveryReply(
 
   for (const tr of toolResults) {
     if (tr.toolName === "get_historical_admissions") {
-      const mp = tr.modelProjection as { totalMatchingRecords?: number; totalMatchingColleges?: number };
-      sections.push(
-        ta
-          ? `ஆளுகை செய்யப்பட்ட முந்தைய ஒதுக்கீட்டுப் பதிவுகள்: தேர்ந்தெடுத்த வடிகட்டலுக்கு ${mp.totalMatchingRecords ?? 0} சரிபார்க்கப்பட்ட பதிவுகள் (${mp.totalMatchingColleges ?? 0} கல்லூரிகள்) கீழே உள்ள அட்டவணையில் உள்ளன (இவை உத்தரவாதம் அல்ல).`
-          : `Governed historical allotment observations: ${mp.totalMatchingRecords ?? 0} verified records across ${mp.totalMatchingColleges ?? 0} college(s) are shown in the table below (not a guarantee).`
-      );
+      const mp = tr.modelProjection as { totalMatchingRecords?: number; totalMatchingColleges?: number; retrievalFailed?: boolean };
+      if (mp.retrievalFailed) {
+        sections.push(
+          ta
+            ? "தேர்ந்தெடுத்த புதிய வடிகட்டலுக்கு முந்தைய சேர்க்கைத் தரவுகளை தற்போது பெற முடியவில்லை; பழைய முடிவுகள் மீண்டும் காட்டப்படவில்லை."
+            : "Historical admission records could not be retrieved for the refined filters right now; stale results were not reused."
+        );
+      } else {
+        sections.push(
+          ta
+            ? `ஆளுகை செய்யப்பட்ட முந்தைய ஒதுக்கீட்டுப் பதிவுகள்: தேர்ந்தெடுத்த வடிகட்டலுக்கு ${mp.totalMatchingRecords ?? 0} சரிபார்க்கப்பட்ட பதிவுகள் (${mp.totalMatchingColleges ?? 0} கல்லூரிகள்) கீழே உள்ள அட்டவணையில் உள்ளன (இவை உத்தரவாதம் அல்ல).`
+            : `Governed historical allotment observations: ${mp.totalMatchingRecords ?? 0} verified records across ${mp.totalMatchingColleges ?? 0} college(s) are shown in the table below (not a guarantee).`
+        );
+      }
     } else if (tr.toolName === "get_college_facts") {
       const colleges = ((tr.modelProjection as { colleges?: { collegeName: string; collegeCode: string; institutionType: string; autonomy?: string | null }[] }).colleges) ?? [];
       for (const c of colleges) {
@@ -551,24 +870,14 @@ export function validateAndRepairDraft(input: {
     (i) =>
       i.startsWith("UNGROUNDED_") ||
       i.startsWith("WRONG_COLLEGE_") ||
+      i.startsWith("WRONG_SCHEME_") ||
+      i.startsWith("MALFORMED_MONETARY_") ||
+      i.startsWith("UNRESOLVED_COLLEGE_CODE:") ||
       i === "GUARANTEE_OR_PREDICTION" ||
       i === "UNSUPPORTED_RANKING",
   );
   if (!hasSevereGlobalLeak && separableOnly) {
-    const stripped = stripSeparableUnsafeSentences(
-      cleanedDraft,
-      (s) =>
-        hasPositiveGuaranteeOrPrediction(s) ||
-        RANKING_RE.test(s) ||
-        RUPEE_AMOUNT_RE.test(s) ||
-        LPA_OR_PERCENT_PLACEMENT_RE.test(s) ||
-        ESTABLISHED_YEAR_RE.test(s) ||
-        INTAKE_CLAIM_RE.test(s),
-    );
-    RUPEE_AMOUNT_RE.lastIndex = 0;
-    LPA_OR_PERCENT_PLACEMENT_RE.lastIndex = 0;
-    ESTABLISHED_YEAR_RE.lastIndex = 0;
-    INTAKE_CLAIM_RE.lastIndex = 0;
+    const stripped = stripSeparableUnsafeSentences(cleanedDraft, input.language, input.toolResults, input.privateSignals, opts);
     if (stripped.length >= 120) {
       const recheck = checkHardInvariants(stripped, input.language, input.toolResults, input.privateSignals, opts);
       if (recheck.length === 0) {

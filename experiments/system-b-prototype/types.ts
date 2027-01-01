@@ -119,6 +119,8 @@ export interface ActiveSearchState {
   readonly lastDisplayedSampleCollegeCodes: readonly string[];
   /** College codes excluded by active filters on the latest turn. */
   readonly excludedCollegeCodes: readonly string[];
+  /** True when the session has an active historical search (even if latest slice returned 0 rows). */
+  readonly hasActiveHistoricalSearch?: boolean;
 }
 
 export interface SourceReference {
