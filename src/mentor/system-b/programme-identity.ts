@@ -1,4 +1,8 @@
-import { detectM9EducationalBranchCodes, detectM9ExplicitProgrammeCodes } from "../m9-handoff.ts";
+import {
+  detectM9EducationalBranchCodes,
+  detectM9ExplicitProgrammeCodes,
+  formatM9BranchLabel,
+} from "../m9-handoff.ts";
 
 /**
  * M3.5-E Phase 2A — Authoritative Programme Identity Reconciliation.
@@ -47,6 +51,32 @@ export function extractGovernedTurnProgrammeCodes(rawQuestion: string): string[]
   return uniqueSorted(combined);
 }
 
+const GENERIC_LABEL_WORDS = new Set([
+  "engineering", "technology", "science", "sciences", "computer", "systems",
+  "and", "the", "for", "with", "branch", "course", "degree", "programme",
+  "regular", "aided", "supporting", "self", "honours", "general",
+]);
+
+function extractLabelWords(code: string): string[] {
+  const label = formatM9BranchLabel(code, "en").toLowerCase();
+  return label
+    .replace(/\([^)]*\)/g, " ")
+    .split(/[^a-z]+/)
+    .filter((w) => w.length >= 4 && !GENERIC_LABEL_WORDS.has(w));
+}
+
+function isProgrammeCodeNamedInText(
+  code: string,
+  text: string,
+  alreadyClaimedWords: ReadonlySet<string>,
+): boolean {
+  if (new RegExp(`(?<![A-Za-z0-9])${code}(?![A-Za-z0-9])`, "i").test(text)) return true;
+  const lower = text.toLowerCase();
+  return extractLabelWords(code).some(
+    (w) => !alreadyClaimedWords.has(w) && new RegExp(`\\b${w}\\b`, "i").test(lower),
+  );
+}
+
 export function reconcileToolBranchCodes(input: {
   readonly toolName: string;
   readonly rawQuestion: string;
@@ -80,14 +110,16 @@ export function reconcileToolBranchCodes(input: {
   // in this turn, ALWAYS enforce exact governed identity (removing silent substitutions!).
   const scopedQuestion = stripReplacedProgrammeMentions(input.rawQuestion);
   const explicitSet = new Set(explicitTurn);
-  const isCodeMentioned = (code: string): boolean =>
-    new RegExp(`(?<![A-Za-z0-9])${code}(?![A-Za-z0-9])`, "i").test(scopedQuestion);
+  const alreadyClaimedWords = new Set(explicitTurn.flatMap(extractLabelWords));
 
   // SE-02-C Checkpoint 1: Strict discipline identity integrity.
-  // Never silently expand/substitute explicit programme requests with extra planner codes
-  // (e.g. "TS" alongside "CS", or "MF"/"MS" alongside "ME", or "PE" for "PR", or "EC"/"EI" for "BT")
-  // unless the student explicitly mentioned that code token in the current turn.
-  const keptProposed = proposed.filter((c) => explicitSet.has(c) || isCodeMentioned(c));
+  // Keep proposed codes ONLY if they are in the governed explicit turn match OR
+  // their code token / an unclaimed distinctive governed programme-name word
+  // (e.g. "production" for PR beside "aeronautical" for AE) appears in the scoped question.
+  // Blocks silent expansions/substitutions (TS beside CS, MF/MS beside ME, PE for PR, EI beside MD/BT).
+  const keptProposed = proposed.filter(
+    (c) => explicitSet.has(c) || isProgrammeCodeNamedInText(c, scopedQuestion, alreadyClaimedWords),
+  );
   const dropped = proposed.filter((c) => !keptProposed.includes(c));
   const addedMissingCodes = explicitTurn.filter((c) => !proposed.includes(c));
 
