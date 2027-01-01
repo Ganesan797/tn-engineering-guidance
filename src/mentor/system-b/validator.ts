@@ -75,15 +75,17 @@ const LEGACY_TELUGU_HOMOGRAPH_MAP: Readonly<Record<string, string>> = {
 };
 
 const INTERNAL_LEAK_RE =
-  /\b(?:userIntentSummary|userGoalSummary|SANITIZED_EVIDENCE|QUALIFICATION_CONSTRAINTS|EXCLUDED_COLLEGE_CODES|modelProjection|toolName)\b|\[REDACTED_[A-Z_]+\]|\(\s*sanitized\s+evidence\s*\)|\bsanitized\s+evidence\b|(?:The\s+(?:student|user)\s+is\s+asking\s+(?:about|how|if|to)\b)/i;
+  /\b(?:userIntentSummary|userGoalSummary|SANITIZED_EVIDENCE|QUALIFICATION_CONSTRAINTS|EXCLUDED_COLLEGE_CODES|excluded\s+college\s+codes|excludedCollegeCodes|searchStatePatch|activeDistricts|institutionTypesExplicit|modelProjection|toolName|get_historical_admissions|get_college_facts|list_colleges_by_programme|get_programme_guidance|get_admission_rules|get_financial_support|resolve_entities)\b|\[REDACTED_[A-Z_]+\]|\(\s*sanitized\s+evidence\s*\)|\bsanitized\s+evidence\b|(?:The\s+(?:student|user)\s+is\s+asking\s+(?:about|how|if|to)\b)/i;
 
 const REDACTED_PLACEHOLDER_TOKEN_RE = /\s*\[REDACTED_[A-Z_]+\]\s*/gi;
 const SANITIZED_EVIDENCE_PAREN_RE = /\s*\(\s*sanitized\s+evidence\s*\)/gi;
+const EXCLUDED_CODES_PAREN_RE = /\s*\(\s*(?:excluded\s+college\s+codes|excludedCollegeCodes)\s*\)/gi;
 
 export function stripInternalOutputArtifacts(text: string): string {
   return text
     .replace(REDACTED_PLACEHOLDER_TOKEN_RE, " ")
     .replace(SANITIZED_EVIDENCE_PAREN_RE, "")
+    .replace(EXCLUDED_CODES_PAREN_RE, "")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/\s+([,.;:!?])/g, "$1")
     .trim();

@@ -26,9 +26,21 @@ function uniqueSorted(codes: readonly string[]): string[] {
   return [...new Set(codes.map((c) => c.trim().toUpperCase()).filter((c) => /^[A-Z0-9]{2,4}$/.test(c)))].sort();
 }
 
+export function stripReplacedProgrammeMentions(rawQuestion: string): string {
+  // Handle "instead of X[, ] Y", "X ku badhila Y", "X-க்கு பதிலா Y", "change from X to Y"
+  const mEn = rawQuestion.match(/instead\s+of\s+[^,.;]+(?:,\s*|\s+show\s+|\s+check\s+|\s+view\s+|\s+give\s+)(.+)$/i);
+  if (mEn?.[1]) return mEn[1];
+  const mTa = rawQuestion.match(/(?:badhila|badila|bathila|பதிலாக|பதிலா)\s+(.+)$/i);
+  if (mTa?.[1]) return mTa[1];
+  const mFrom = rawQuestion.match(/\bfrom\s+[^,.;]+\s+to\s+(.+)$/i);
+  if (mFrom?.[1]) return mFrom[1];
+  return rawQuestion;
+}
+
 export function extractGovernedTurnProgrammeCodes(rawQuestion: string): string[] {
-  const edu = detectM9EducationalBranchCodes(rawQuestion);
-  const explicit = detectM9ExplicitProgrammeCodes(rawQuestion);
+  const scoped = stripReplacedProgrammeMentions(rawQuestion);
+  const edu = detectM9EducationalBranchCodes(scoped);
+  const explicit = detectM9ExplicitProgrammeCodes(scoped);
   // Prefer edu matches when present because they avoid spurious dual-code expansion
   // (e.g. "Computer Science" -> ["CS"] instead of ["CS", "TS"] unless explicitly asked).
   const combined = edu.length > 0 ? edu : explicit;
@@ -50,7 +62,9 @@ export function reconcileToolBranchCodes(input: {
   // AND this is a programme-scoped tool (get_programme_guidance or get_historical_admissions).
   if (
     explicitTurn.length === 0 ||
-    (input.toolName !== "get_programme_guidance" && input.toolName !== "get_historical_admissions")
+    (input.toolName !== "get_programme_guidance" &&
+      input.toolName !== "get_historical_admissions" &&
+      input.toolName !== "list_colleges_by_programme")
   ) {
     return {
       branchCodes: proposed.length > 0 ? proposed : resolvedPass1,
@@ -64,9 +78,10 @@ export function reconcileToolBranchCodes(input: {
   // OR when no explicit historical branch switch is cleared/omitted on a pure filter turn.
   // Note: If the student explicitly named e.g. "Biotechnology" or "Production Engineering"
   // in this turn, ALWAYS enforce exact governed identity (removing silent substitutions!).
+  const scopedQuestion = stripReplacedProgrammeMentions(input.rawQuestion);
   const explicitSet = new Set(explicitTurn);
   const isCodeMentioned = (code: string): boolean =>
-    new RegExp(`(?<![A-Za-z0-9])${code}(?![A-Za-z0-9])`, "i").test(input.rawQuestion);
+    new RegExp(`(?<![A-Za-z0-9])${code}(?![A-Za-z0-9])`, "i").test(scopedQuestion);
 
   // SE-02-C Checkpoint 1: Strict discipline identity integrity.
   // Never silently expand/substitute explicit programme requests with extra planner codes

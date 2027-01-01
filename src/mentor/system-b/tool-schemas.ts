@@ -5,6 +5,7 @@ export const ALLOWED_TOOL_NAMES: ReadonlySet<SystemBToolName> = new Set([
   "resolve_entities",
   "get_college_facts",
   "get_historical_admissions",
+  "list_colleges_by_programme",
   "get_programme_guidance",
   "get_admission_rules",
   "get_financial_support",
@@ -39,6 +40,7 @@ const ALLOWED_KEYS_BY_TOOL: Readonly<Record<SystemBToolName, ReadonlySet<string>
     "rounds",
     "quota",
   ]),
+  list_colleges_by_programme: new Set(["branchCodes", "districts", "institutionTypes", "maxResults"]),
   get_programme_guidance: new Set(["branchCodes", "topics"]),
   get_admission_rules: new Set(["route", "year", "topics", "knowledgeIds"]),
   get_financial_support: new Set(["collegeCodes", "schemeIds", "topics"]),
@@ -192,6 +194,29 @@ export function validateToolCall(raw: unknown): ToolValidationOutcome {
     normalized.years = yrs;
     normalized.rounds = [...new Set(rounds)];
     normalized.quota = quota;
+  } else if (toolName === "list_colleges_by_programme") {
+    const bc = asStringArray(argsObj.branchCodes, 6);
+    const dists = asStringArray(argsObj.districts, 5);
+    const rawTypes = asStringArray(argsObj.institutionTypes, 5);
+    if (!bc || !dists || !rawTypes) {
+      return { ok: false, call: null, errors: ["INVALID_LIST_COLLEGES_BY_PROGRAMME_ARGS"] };
+    }
+    const instTypes: InstitutionTypeFilter[] = [];
+    for (const t of rawTypes) {
+      const up = t.toUpperCase();
+      if (up === "GOVT" || up === "GOVERNMENT") instTypes.push("GOVERNMENT");
+      else if (up === "GOVT_AIDED" || up === "GOVERNMENT_AIDED" || up === "AIDED") instTypes.push("AIDED");
+      else if (up === "PRIVATE" || up === "SELF_FINANCING" || up === "SFC") instTypes.push("SFC");
+      else if (VALID_INSTITUTION_TYPES.has(up as InstitutionTypeFilter)) instTypes.push(up as InstitutionTypeFilter);
+      else errors.push(`INVALID_INSTITUTION_TYPE:${t}`);
+    }
+    if (errors.length > 0) return { ok: false, call: null, errors };
+    normalized.branchCodes = [...new Set(bc.map((b) => b.toUpperCase()).filter((b) => /^[A-Z0-9]{2,4}$/.test(b)))];
+    normalized.districts = [...new Set(dists)];
+    normalized.institutionTypes = [...new Set(instTypes)];
+    if (typeof argsObj.maxResults === "number" && Number.isInteger(argsObj.maxResults)) {
+      normalized.maxResults = Math.max(1, Math.min(30, argsObj.maxResults));
+    }
   } else if (toolName === "get_programme_guidance") {
     const bc = asStringArray(argsObj.branchCodes, 5);
     const topics = asStringArray(argsObj.topics, 8);
@@ -231,10 +256,12 @@ Available read-only tools (NEVER pass student marks, cutoff, community, category
    - Governed institution type, district, autonomy, accreditation, facilities/hostels, NIRF snapshots, verified fees, and explicit unknowns.
 3. get_historical_admissions({ collegeCodes?: string[], branchCodes?: string[], districts?: string[], institutionTypes?: ("GOVERNMENT"|"AIDED"|"SFC"|"UNIVERSITY"|"CONSTITUENT")[], years?: number[], rounds?: ("ROUND_1"|"ROUND_2"|"ROUND_3")[], quota?: "GENERAL_ACADEMIC"|"GOVT_SCHOOL_7_5" })
    - Governed historical provisional allotment observations. Local privacy layer automatically applies any current-turn cutoff/community filters.
-4. get_programme_guidance({ branchCodes: string[], topics?: string[] })
+4. list_colleges_by_programme({ branchCodes: string[], districts?: string[], institutionTypes?: ("GOVERNMENT"|"AIDED"|"SFC"|"UNIVERSITY"|"CONSTITUENT")[], maxResults?: number })
+   - Lists governed colleges offering specific programme code(s) (e.g., FD, LE, TX, BM, PR) EVEN when historical admission rows are absent. Use this when students ask "which colleges offer X?".
+5. get_programme_guidance({ branchCodes: string[], topics?: string[] })
    - Approved/general educational guidance: core subjects, practical/lab work, everyday examples, career directions, and higher-study paths.
-5. get_admission_rules({ route?: string, year?: number, topics?: string[], knowledgeIds?: ("K01"|"K02"|"K03"|"K04"|"K05"|"K06"|"K07"|"K08"|"K09"|"K10"|"K11"|"K12")[] })
+6. get_admission_rules({ route?: string, year?: number, topics?: string[], knowledgeIds?: ("K01"|"K02"|"K03"|"K04"|"K05"|"K06"|"K07"|"K08"|"K09"|"K10"|"K11"|"K12")[] })
    - Official TNEA eligibility, nativity (K01), normalization/improvement (K02), 7.5% reservation (K03), counselling/supplementary (K04), Regular vs SS (K05), certificates/shortlist, future-year schedules, and Track-B eligibility boundaries.
-6. get_financial_support({ collegeCodes?: string[], schemeIds?: string[], topics?: string[] })
+7. get_financial_support({ collegeCodes?: string[], schemeIds?: string[], topics?: string[] })
    - Statutory fee support (K06 G.O. 221 7.5% tuition/hostel vs mess, K07 First Graduate, K08 Pudhumai Penn, K09 Tamil Pudhalvan, K10 Post-Matric/AICTE TFW) plus college-specific fee/verification status.
 `.trim();

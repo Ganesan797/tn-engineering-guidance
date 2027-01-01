@@ -13,6 +13,7 @@ import type { AllotmentRound, QuotaStream } from "../../m5/types.ts";
 import { buildTrackBGroundedContext } from "../evidence-registry.ts";
 import {
   buildGovernedHistoricalPresentation,
+  compactCollegeName,
   describeProgrammeVariant,
   findOfferingsForDiscipline,
   formatRoundTag,
@@ -278,8 +279,15 @@ export function executeSystemBTool(
       (c) => `${c.collegeName} (${c.collegeCode}) — ${c.district}, ${c.institutionType}${c.held ? " [HELD]" : ""}`
     );
     const unknowns: string[] = [];
-    if (conflict) unknowns.push(ta ? "கல்லூரி பெயரும் TNEA குறியீடும் பொருந்தவில்லை." : "College name and TNEA code conflict.");
-    if (ambiguousList.length > 0) unknowns.push(ta ? "ஒரே பெயரில் பல கல்லூரிகள் உள்ளன; குறியீடு தேவை." : "Multiple governed colleges match this mention.");
+    if (conflict) unknowns.push(ta ? "கல்லூரி பெயரும் TNEA குறியீடும் பொருந்தவில்லை. சரியான கல்லூரிப் பெயர் அல்லது குறியீட்டைத் தெளிவுபடுத்துங்கள்." : "College name and TNEA code conflict. Please clarify the intended college name or 4-digit TNEA code.");
+    if (ambiguousList.length > 0) {
+      const sample = ambiguousList.slice(0, 5).join("; ");
+      unknowns.push(
+        ta
+          ? `கீழ்க்காணும் கல்லூரிகள் பொருந்துகின்றன — எதைப் பற்றி அறிய விரும்புகிறீர்கள்? ${sample}`
+          : `Multiple governed colleges match this mention — which one did you mean? ${sample}`,
+      );
+    }
     for (const u of unresolved) unknowns.push(ta ? `சரிபார்க்கப்படாத கல்லூரி: ${u}` : `Unresolved institution: ${u}`);
     for (const uo of unverifiedOfferings) {
       unknowns.push(
@@ -684,6 +692,120 @@ export function executeSystemBTool(
         renderingNote: "Exact marks and paginated table are rendered locally outside the LLM. Do NOT invent cutoff numbers.",
       },
       requestLocalPrivate,
+    };
+  }
+
+  if (toolName === "list_colleges_by_programme") {
+    const rawBranches = (args.branchCodes as string[] | undefined) ?? [];
+    const branchCodes = [...new Set(rawBranches.map((b) => b.toUpperCase()))].slice(0, 6);
+    const districts = (args.districts as string[] | undefined) ?? [];
+    const institutionTypes = (args.institutionTypes as InstitutionTypeFilter[] | undefined) ?? [];
+    const maxResults = typeof args.maxResults === "number" ? Math.max(1, Math.min(30, args.maxResults)) : 20;
+
+    const allOfferings = repo.getAllGovernedOfferings();
+    const matchedRows: {
+      collegeCode: string;
+      collegeName: string;
+      district: string;
+      institutionType: string;
+      programmeCode: string;
+      programmeName: string;
+      variant: string;
+    }[] = [];
+    const seenPair = new Set<string>();
+
+    for (const off of allOfferings) {
+      const pCode = off.programmeCode.toUpperCase();
+      if (!branchCodes.includes(pCode)) continue;
+      if (repo.isCollegeHeld(off.collegeCode) || repo.isOfferingHeld(off.collegeCode, off.programmeCode)) continue;
+      const meta = COHORT_300_METADATA[off.collegeCode];
+      if (!meta) continue;
+      if (districts.length > 0 && !districts.some((d) => matchesCollegeDistrictFilter(meta, d, institutionTypes[0] ?? ""))) continue;
+      if (institutionTypes.length > 0 && !matchesAnyInstitutionType(meta.type, institutionTypes)) continue;
+      const pairKey = `${meta.code}|${pCode}`;
+      if (seenPair.has(pairKey)) continue;
+      seenPair.add(pairKey);
+      const desc = describeProgrammeVariant(off.programmeName, meta.type);
+      matchedRows.push({
+        collegeCode: meta.code,
+        collegeName: compactCollegeName(meta.name),
+        district: meta.district,
+        institutionType: meta.type,
+        programmeCode: pCode,
+        programmeName: off.programmeName,
+        variant: desc.primaryVariant,
+      });
+    }
+
+    matchedRows.sort((a, b) => parseInt(a.collegeCode, 10) - parseInt(b.collegeCode, 10));
+    const shown = matchedRows.slice(0, maxResults);
+    const distinctColleges = [...new Set(matchedRows.map((r) => r.collegeCode))];
+    const summaryText =
+      shown.length > 0
+        ? ta
+          ? `ஆளுகைப் பட்டியலில் ${branchCodes.join(", ")} பாடப்பிரிவை வழங்கும் ${distinctColleges.length} கல்லூரிகள் (${matchedRows.length} பதிவுகள்) கண்டறியப்பட்டன. முந்தைய ஒதுக்கீட்டுத் தரவு இல்லாவிட்டாலும் இவை நடப்பு ஆளுகைப் பட்டியலில் உள்ள படிப்புகள்.`
+          : `Found ${distinctColleges.length} governed college(s) (${matchedRows.length} offering(s)) listing ${branchCodes.join(", ")} in the current TNEA directory — even where historical allotment records are absent.`
+        : ta
+          ? `தற்போதைய ஆளுகைக் கல்லூரிப் பட்டியலில் ${branchCodes.join(", ")} படிப்புக்கான பதிவு கிடைக்கவில்லை. அதிகாரப்பூர்வ TNEA பட்டியலை (tneaonline.org) சரிபார்க்கவும்.`
+          : `No governed directory offerings matched ${branchCodes.join(", ")} with those filters in the current cohort. Verify the full current-cycle list on tneaonline.org.`;
+
+    const points = shown.map(
+      (r) => `${r.collegeName} (${r.collegeCode}) — ${r.district} · ${r.institutionType} · ${r.programmeName} (${r.programmeCode}${r.variant && r.variant !== "REGULAR" ? `, ${r.variant}` : ""})`,
+    );
+    if (matchedRows.length > shown.length) {
+      points.push(ta ? `(+${matchedRows.length - shown.length} மேலும் கல்லூரிகள்)` : `(+${matchedRows.length - shown.length} more matching offering(s))`);
+    }
+
+    const presentation: MentorStructuredPresentation = {
+      kind: "guided_explanation",
+      track: "tnea",
+      title: ta ? `${branchCodes.join(", ")} வழங்கும் கல்லூரிகள்` : `Colleges offering ${branchCodes.join(", ")}`,
+      summary: summaryText,
+      points,
+      nextStep: ta
+        ? "ஏதேனும் கல்லூரியின் முந்தைய ஒதுக்கீட்டுப் பதிவு அல்லது கட்டண விவரங்களைத் தெரிந்துகொள்ளக் கல்லூரிப் பெயர் அல்லது குறியீட்டைக் கேளுங்கள்."
+        : "Ask with a specific college name or code to check its historical observations, fees, or details.",
+      sources: [{ title: "Governed TNEA College & Programme Directory", authority: "DoTE / TNEA Governed Registry" }],
+    };
+
+    return {
+      toolName,
+      status: shown.length > 0 ? "OK" : "UNAVAILABLE",
+      resolvedEntities: {
+        ...EMPTY_ENTITIES,
+        colleges: distinctColleges
+          .slice(0, 10)
+          .map((c) => getCollegeEntity(c, repo))
+          .filter((x): x is ResolvedCollegeEntity => x !== null),
+        branchCodes,
+      },
+      effectivePublicFilters: { branchCodes, districts, institutionTypes },
+      verifiedFacts: [summaryText, ...points.slice(0, 12)],
+      evidenceIds: [`OFFERINGS:${branchCodes.join(",")}`],
+      sourceReferences: [{ sourceId: "SRC-TNEA-COHORT", title: "Governed TNEA College Directory", authority: "DoTE / TNEA Governed Registry" }],
+      applicability: "Governed TNEA offering availability (distinct from historical allotment observations).",
+      unknowns: matchedRows.length === 0
+        ? [ta ? "தற்போதைய 300-கல்லூரி தொகுப்பில் நேரடிப் பதிவு இல்லை." : "Not found in the current 300-college governed cohort."]
+        : [],
+      presentationData: presentation,
+      modelProjection: {
+        totalMatchingColleges: distinctColleges.length,
+        totalMatchingOfferings: matchedRows.length,
+        branchCodes,
+        districts,
+        institutionTypes,
+        offeringsSample: shown.slice(0, 15).map((r) => ({
+          collegeCode: r.collegeCode,
+          collegeName: r.collegeName,
+          district: r.district,
+          institutionType: r.institutionType,
+          programmeCode: r.programmeCode,
+          programmeName: r.programmeName,
+          variant: r.variant,
+        })),
+        note: "These are verified governed offerings even if historical allotment observations are absent.",
+      },
+      requestLocalPrivate: null,
     };
   }
 

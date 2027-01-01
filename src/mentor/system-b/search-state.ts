@@ -157,26 +157,45 @@ export function applySearchStatePatch(
   if (topicReset) return createEmptySearchState();
   if (!patch) return prior;
 
-  const activeDistricts = applyFieldPatch(prior.activeDistricts, patch.districts, (d) => d.trim());
-  const rawNextTypes = applyFieldPatch(prior.institutionTypes, patch.institutionTypes);
+  const patchSetsDistricts = Boolean(patch.districts && patch.districts.op !== "KEEP" && patch.districts.op !== "CLEAR");
+  const patchSetsExplicitColleges = Boolean(
+    patch.explicitCollegeCodes &&
+    (patch.explicitCollegeCodes.op === "REPLACE" || patch.explicitCollegeCodes.op === "ADD") &&
+    (patch.explicitCollegeCodes.values?.length ?? 0) > 0,
+  );
+  const patchReplacesExplicitColleges = Boolean(
+    patch.explicitCollegeCodes?.op === "REPLACE" && (patch.explicitCollegeCodes.values?.length ?? 0) > 0,
+  );
+  const patchSetsTypes = Boolean(patch.institutionTypes && patch.institutionTypes.op !== "KEEP" && patch.institutionTypes.op !== "CLEAR");
+  const explicitlyKeptTypes = patch.institutionTypes?.op === "KEEP" && prior.institutionTypes.length > 0 && !patchReplacesExplicitColleges;
+  const explicitlyKeptDistricts = patch.districts?.op === "KEEP" && prior.activeDistricts.length > 0 && !patchReplacesExplicitColleges;
+
+  // SE-02-C Checkpoint 2: Switching to newly named explicit colleges clears stale discovery filters
+  // (e.g. switching from "Erode+Namakkal Govt+Aided" discovery to "Kongu & Bannari Amman").
+  const activeDistricts = patchReplacesExplicitColleges && !patchSetsDistricts && !explicitlyKeptDistricts
+    ? []
+    : applyFieldPatch(prior.activeDistricts, patch.districts, (d) => d.trim());
+  const rawNextTypes = patchReplacesExplicitColleges && !patchSetsTypes && !explicitlyKeptTypes
+    ? []
+    : applyFieldPatch(prior.institutionTypes, patch.institutionTypes);
   const explicitlySelectedCollegeCodes = applyFieldPatch(prior.explicitlySelectedCollegeCodes, patch.explicitCollegeCodes);
 
   // P0-C: Distinguish explicit user-specified institution filters from model-inferred ones.
   // When the student explicitly names colleges in the SAME turn with explicitUserFilter=false
   // (e.g. planner inferred ["UNIVERSITY"] from a college name like "University College"),
   // never let that inferred tag enter active filters and exclude the explicitly named colleges!
-  const patchSetsTypes = Boolean(patch.institutionTypes && patch.institutionTypes.op !== "KEEP" && patch.institutionTypes.op !== "CLEAR");
   const isModelInferredTypeWithExplicitColleges =
     patchSetsTypes &&
     patch.institutionTypes?.explicitUserFilter === false &&
     explicitlySelectedCollegeCodes.length > 0;
 
   const institutionTypes = isModelInferredTypeWithExplicitColleges ? prior.institutionTypes : rawNextTypes;
-  const institutionTypesExplicit = patch.institutionTypes?.op === "CLEAR"
-    ? false
-    : patchSetsTypes && !isModelInferredTypeWithExplicitColleges
-      ? patch.institutionTypes?.explicitUserFilter !== false
-      : Boolean(prior.institutionTypesExplicit);
+  const institutionTypesExplicit =
+    patch.institutionTypes?.op === "CLEAR" || (patchReplacesExplicitColleges && !patchSetsTypes)
+      ? false
+      : patchSetsTypes && !isModelInferredTypeWithExplicitColleges
+        ? patch.institutionTypes?.explicitUserFilter !== false
+        : Boolean(prior.institutionTypesExplicit && institutionTypes.length > 0);
 
   const requestedProgrammeCodes = applyFieldPatch(prior.requestedProgrammeCodes, patch.programmeCodes, (p) => p.toUpperCase());
   const years = applyFieldPatch(prior.years, patch.years);
@@ -189,6 +208,7 @@ export function applySearchStatePatch(
         : prior.quota;
 
   const filtersChanged =
+    patchSetsExplicitColleges ||
     JSON.stringify(activeDistricts) !== JSON.stringify(prior.activeDistricts) ||
     JSON.stringify(institutionTypes) !== JSON.stringify(prior.institutionTypes) ||
     JSON.stringify(explicitlySelectedCollegeCodes) !== JSON.stringify(prior.explicitlySelectedCollegeCodes) ||
@@ -444,6 +464,8 @@ export function updateSearchStateAfterTools(input: {
   readonly resolvedBranchCodes?: readonly string[];
   readonly excludedCollegeCodes: readonly string[];
   readonly explicitMentionsOnly: boolean;
+  readonly replacedProgrammes?: boolean;
+  readonly clearedDiscoveryFiltersForExplicitColleges?: boolean;
 }): ActiveSearchState {
   const { state } = input;
   const incomingBranches = [
@@ -452,13 +474,31 @@ export function updateSearchStateAfterTools(input: {
   ].map((b) => b.toUpperCase()).filter((b) => /^[A-Z0-9]{2,4}$/.test(b));
 
   if (input.toolName === "resolve_entities") {
+    const clearStale = Boolean(input.clearedDiscoveryFiltersForExplicitColleges && input.explicitMentionsOnly && input.resolvedCollegeCodes.length > 0);
     const explicit = input.explicitMentionsOnly && input.resolvedCollegeCodes.length > 0
-      ? [...new Set([...state.explicitlySelectedCollegeCodes, ...input.resolvedCollegeCodes])].slice(0, 6)
+      ? clearStale
+        ? [...new Set(input.resolvedCollegeCodes)].slice(0, 6)
+        : [...new Set([...state.explicitlySelectedCollegeCodes, ...input.resolvedCollegeCodes])].slice(0, 6)
       : state.explicitlySelectedCollegeCodes;
     const programmes = incomingBranches.length > 0
-      ? [...new Set([...state.requestedProgrammeCodes, ...incomingBranches])].sort()
+      ? input.replacedProgrammes
+        ? [...new Set(incomingBranches)].sort()
+        : [...new Set([...state.requestedProgrammeCodes, ...incomingBranches])].sort()
       : state.requestedProgrammeCodes;
-    const updated = { ...state, explicitlySelectedCollegeCodes: explicit, requestedProgrammeCodes: programmes };
+    const updated: ActiveSearchState = {
+      ...state,
+      ...(clearStale
+        ? {
+            activeDistricts: [],
+            institutionTypes: [],
+            institutionTypesExplicit: false,
+            excludedCollegeCodes: [],
+            lastDisplayedSampleCollegeCodes: [],
+          }
+        : {}),
+      explicitlySelectedCollegeCodes: explicit,
+      requestedProgrammeCodes: programmes,
+    };
     return { ...updated, scope: deriveSearchScope(updated) };
   }
 

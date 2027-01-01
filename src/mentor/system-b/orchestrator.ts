@@ -146,6 +146,13 @@ function chooseBestPresentation(
       narrative: reply,
     };
   }
+  const offeringDir = results.find((r) => r.toolName === "list_colleges_by_programme" && r.presentationData);
+  if (offeringDir?.presentationData) {
+    return {
+      ...(offeringDir.presentationData as MentorStructuredPresentation),
+      narrative: reply,
+    };
+  }
   if (cmp) {
     return { ...cmp, narrative: reply };
   }
@@ -282,6 +289,17 @@ export async function runSystemBTurn(
   let resolvedBranchCodesFromPass1: string[] = [];
   const explicitFilterConflicts: string[] = [];
 
+  const patchForTurn = pass1.decision.searchStatePatch;
+  const turnMentionsTypeFilter = /\b(govt|government|aided|private|self[- ]financing|sfc|university|constituent)\b|அரசு|உதவி\s*பெறும்|தனியார்|சுயநிதி/i.test(request.question);
+  const turnReplacesProgramme =
+    patchForTurn?.programmeCodes?.op === "REPLACE" ||
+    /\b(instead\s+of|switch\s+to|change\s+to|badhila|badila|bathila)\b|பதிலாக|பதிலா|மாற்றி/i.test(request.question);
+  const turnClearsDiscoveryForExplicitColleges =
+    !turnMentionsTypeFilter &&
+    !(patchForTurn?.institutionTypes && (patchForTurn.institutionTypes.op === "ADD" || patchForTurn.institutionTypes.op === "REPLACE")) &&
+    !(patchForTurn?.districts && (patchForTurn.districts.op === "ADD" || patchForTurn.districts.op === "REPLACE")) &&
+    (priorState.searchState.activeDistricts.length > 0 || priorState.searchState.institutionTypes.length > 0);
+
   for (const rawCall of orderedPass1Calls) {
     if (toolExecutions.length >= MAX_TOOL_CALLS_PER_TURN) break;
     const validated = validateToolCall(rawCall);
@@ -301,11 +319,12 @@ export async function runSystemBTurn(
         clearedFields,
       },
     );
-    // M3.5-E Phase 2A: Reconcile planner-proposed branchCodes against explicit governed
-    // programme aliases in the student's current message (prevents Production -> PE, BT -> EC/EI).
+    // M3.5-E Phase 2A / SE-02-C: Reconcile planner-proposed branchCodes against explicit governed
+    // programme aliases in the student's current message (prevents Production -> PE, BT -> EC/EI, MS, TS).
     if (
       validated.call.toolName === "get_programme_guidance" ||
-      validated.call.toolName === "get_historical_admissions"
+      validated.call.toolName === "get_historical_admissions" ||
+      validated.call.toolName === "list_colleges_by_programme"
     ) {
       const reconciled = reconcileToolBranchCodes({
         toolName: validated.call.toolName,
@@ -342,7 +361,9 @@ export async function runSystemBTurn(
 
     if (validated.call.toolName === "resolve_entities") {
       resolvedCollegeCodesFromPass1 = [...new Set([...resolvedCollegeCodesFromPass1, ...res.resolvedEntities.colleges.map((c) => c.collegeCode)])];
-      resolvedBranchCodesFromPass1 = [...new Set([...resolvedBranchCodesFromPass1, ...res.resolvedEntities.branchCodes])];
+      resolvedBranchCodesFromPass1 = turnReplacesProgramme && res.resolvedEntities.branchCodes.length > 0
+        ? [...new Set(res.resolvedEntities.branchCodes)]
+        : [...new Set([...resolvedBranchCodesFromPass1, ...res.resolvedEntities.branchCodes])];
     }
 
     const mpExcluded = (res.modelProjection as { excludedCollegeCodes?: readonly string[] }).excludedCollegeCodes ?? [];
@@ -359,6 +380,8 @@ export async function runSystemBTurn(
       resolvedBranchCodes: res.resolvedEntities.branchCodes,
       excludedCollegeCodes: [...enforced.droppedExcluded, ...mpExcluded],
       explicitMentionsOnly,
+      replacedProgrammes: turnReplacesProgramme,
+      clearedDiscoveryFiltersForExplicitColleges: turnClearsDiscoveryForExplicitColleges,
     });
   }
 

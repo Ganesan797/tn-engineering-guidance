@@ -6,6 +6,7 @@ export type SystemBToolName =
   | "resolve_entities"
   | "get_college_facts"
   | "get_historical_admissions"
+  | "list_colleges_by_programme"
   | "get_programme_guidance"
   | "get_admission_rules"
   | "get_financial_support";
