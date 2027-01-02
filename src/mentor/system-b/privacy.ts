@@ -94,6 +94,50 @@ export function verifyOutboundPrivacy(
   return { ok: reasons.length === 0, reasons };
 }
 
+/**
+ * Verifies the serialized sanitizedEvidence array before sending it to Stage-3 generation.
+ * Enforces the exact same strict cutoff-mark and API-key checks across ALL tools and the
+ * exact same strict community check across ALL non-policy tools/fields.
+ * For static governed policy units returned by `get_admission_rules` and
+ * `get_financial_support` ONLY, multi-category statutory enumerations (e.g.
+ * "BC/MBC/DNC Post-Matric scholarships" or "SC/SCA/ST") are public policy text,
+ * NOT a leaked student community attribute.
+ */
+const STATUTORY_POLICY_ENUM_RE =
+  /\b(?:(?:OC|BC|BCM|MBC|DNC|SC|SCA|ST)\s*(?:\/|,|&|and|மற்றும்)\s*)+(?:OC|BC|BCM|MBC|DNC|SC|SCA|ST)\b/gi;
+
+export function verifyOutboundEvidencePrivacy(
+  sanitizedEvidence: readonly { readonly toolName: string; readonly [k: string]: unknown }[],
+  privateSignals: RequestLocalPrivateSignals,
+): { readonly ok: boolean; readonly reasons: readonly string[] } {
+  const reasons = new Set<string>();
+  const POLICY_TOOLS = new Set(["get_admission_rules", "get_financial_support"]);
+
+  for (const entry of sanitizedEvidence) {
+    const raw = JSON.stringify(entry);
+    // API key and personal cutoff mark are strictly forbidden everywhere.
+    if (/AIza[0-9A-Za-z_-]{20,}/.test(raw)) {
+      reasons.add("LEAKED_API_KEY");
+    }
+    if (privateSignals.cutoffMark !== null) {
+      const escaped = String(privateSignals.cutoffMark).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (new RegExp(`(?<![\\d.])${escaped}(?![\\d.])`).test(raw)) {
+        reasons.add(`LEAKED_CUTOFF_MARK:${privateSignals.cutoffMark}`);
+      }
+    }
+    if (privateSignals.community !== null) {
+      // Mask ONLY multi-category statutory scheme enumerations inside governed policy tools.
+      const checkText = POLICY_TOOLS.has(entry.toolName)
+        ? raw.replace(STATUTORY_POLICY_ENUM_RE, "[STATUTORY_POLICY_CATEGORIES]")
+        : raw;
+      if (new RegExp(`(?:^|[^A-Za-z])${privateSignals.community}(?:[^A-Za-z]|$)`).test(checkText)) {
+        reasons.add(`LEAKED_COMMUNITY:${privateSignals.community}`);
+      }
+    }
+  }
+  return { ok: reasons.size === 0, reasons: [...reasons] };
+}
+
 export function detectLocalAcademicStream(question: string): AcademicEligibilityContext | null {
   const q = String(question ?? "");
   if (/\b(?:commerce|accountancy|arts\s+group|history\s+group)\b|வணிகவியல்|கணக்குப்பதிவியல்/i.test(q) &&

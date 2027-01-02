@@ -1,11 +1,10 @@
 # Current execution plan
 
-## Active local correction branch — SE-02-C / SE-02-D Student Experience (`fix/se02-student-experience`)
+## Active local correction branch — SE-02-E Execution Integrity (`fix/se02-student-experience`)
 
-- **Baseline:** `fa9d1004975b7c7fe24077143f3b068c2f32b575` (deployed Render `system_b`). Local-only branch; zero merge, push, or deploy.
-- **Candidate:** `ce4fef685045cd282aee34b1fa587ca9e1505712` (`b2bd72a`, `4ae9335`, `b37f45d`, `2d31a73`, `ce4fef6`).
-- **SE-02-D Verification (`HOLD`):** Live 40-turn Chrome + `gemini-3.5-flash-lite` acceptance (`₹5.8551`, `84` attempts, `0/40` overflow, `0` console errors) raised Original 30 **`13/30 → 23/30` full** (`30/30` meaningful, Cats A/B/H `1/14 → 8/14`), Fresh 10 **`7/10` full**, Overall **`30/40` full (`39/40` meaningful)**. **Decision: `HOLD`** (6/12 gates passed, 6 failed). Key blockers: `tools.ts:341-342` `resolvedCollegeCodesFromPass1` union (`SE02_29`/`FR04`), `SE02_01` planner choosing directory over history, `SE02_03` narrative contradicting displayed `167.50` row, `FR09` Commerce completed-status + unrelated `K12`, `FR07` raw `K07`/`K10` fallback.
-- **Documentation & next gate:** [SE-02-student-experience-correction.md](SE-02-student-experience-correction.md) and [SE-02-final-student-experience-acceptance.md](../testing/SE-02-final-student-experience-acceptance.md). Next gate: one bounded 5-fix closure on `fix/se02-student-experience` + confirm Render `M9_PUBLIC_PREVIEW_ENABLED=0` before re-verification.
+- **Baseline:** `ce4fef685045cd282aee34b1fa587ca9e1505712` (SE-02-D docs checkpoint `96dea99`; GitHub `main` & Render unchanged at `fa9d1004`). Local only — no merge, push, or deploy.
+- **SE-02-E Verification (`PASS`):** 5 shared execution-integrity fixes + `SE02-E1..E6` tests (`13/13` PASS). Clean clone `92/93` (`820/821`, `tsc=0`, `docs=0`, `diff=0`) + transliteration guard fix (`19/19` rerun PASS). Live 52-turn Chrome + `gemini-3.5-flash-lite` audit (`₹7.9757`, `0/52` overflow, `0/52` raw `Kxx`, `0/52` stale college injections): **Orig 30 `29/30`, Cats A/B/H `14/14`, Prev Fresh 10 `10/10`, New Unseen 10 `10/10`, Overall 50 `49/50` (`50/50` meaningful), Owner Mobile 2 `2/2`**.
+- **Documentation & next gate:** [SE-02-E-execution-integrity-acceptance.md](../testing/SE-02-E-execution-integrity-acceptance.md) and [SE-02-student-experience-correction.md](SE-02-student-experience-correction.md). Ready for owner review & merge approval once Render `M9_PUBLIC_PREVIEW_ENABLED=0` is confirmed.
 
 ## Current release integration — SE-01 System B Owner Pilot (`integration/system-b-owner-release`)
 

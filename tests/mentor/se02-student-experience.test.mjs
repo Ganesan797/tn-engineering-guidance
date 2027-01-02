@@ -11,9 +11,14 @@ import { runSystemBTurn, SystemBSessionStore } from "../../src/mentor/system-b/o
 import { reconcileToolBranchCodes } from "../../src/mentor/system-b/programme-identity.ts";
 import { executeSystemBTool } from "../../src/mentor/system-b/tools.ts";
 import {
+  stripContradictoryHistoricalUnavailability,
+  stripInternalKnowledgeIdPrefix,
   stripInternalOutputArtifacts,
   stripPhantomTableReferences,
 } from "../../src/mentor/system-b/validator.ts";
+import { verifyOutboundEvidencePrivacy } from "../../src/mentor/system-b/privacy.ts";
+import { evaluateClausePolarityForKind } from "../../src/mentor/system-b/qualification.ts";
+import { detectM9NamedCollegeCodes, hasAmbiguousM9CollegeMention } from "../../src/mentor/m9-handoff.ts";
 
 function makeFakeAdapter(planFn, explainFn) {
   return {
@@ -299,4 +304,163 @@ test("SE02-11, SE02-12, SE02-14 & SE02-15: contextual follow-ups, Markdown/jargo
   assert.equal(unavail.status, "error");
   assert.equal(unavail.fallbackSource, "PROVIDER_UNAVAILABLE");
   assert.equal(unavail.provider, "none");
+});
+
+test("SE02-E1: authoritative entity scope blocks stale/incidental college injection in get_college_facts and resolve_entities", () => {
+  // Explicit 2-college comparison must NOT union a stale/incidental resolvedCollegeCodesFromPass1 code (e.g. 2709 or 2006).
+  const cmpRes = executeSystemBTool(
+    "get_college_facts",
+    { collegeCodes: ["2702", "2711"] },
+    {
+      rawQuestion: "Compare Kongu Engineering College and Bannari Amman Institute of Technology for hostel and fees",
+      language: "en",
+      privateSignals: { cutoffMark: null, community: null, suppliedInCurrentTurn: false },
+      repository: HISTORICAL_OBSERVATIONS,
+      resolvedCollegeCodesFromPass1: ["2709", "2702", "2711"],
+    },
+  );
+  assert.deepEqual(
+    cmpRes.resolvedEntities.colleges.map((c) => c.collegeCode).sort(),
+    ["2702", "2711"],
+  );
+  assert.ok(
+    cmpRes.presentationData?.kind === "comparison_factors" &&
+    cmpRes.presentationData.factors.some((f) => f.factor === "Hostel"),
+    "must include Hostel row (even when unverified) when student asks about hostel",
+  );
+
+  // Generic planner collegeMentions phrase must not re-introduce false ambiguity when rawQuestion resolved uniquely.
+  const resUnique = executeSystemBTool(
+    "resolve_entities",
+    { collegeMentions: ["Government College of Engineering"], collegeCodes: ["2603", "2709"] },
+    {
+      rawQuestion: "கிருஷ்ணகிரி Bargur அரசு பொறியியல் கல்லூரியில் CSE மற்றும் EEE வரலாற்று மதிப்பெண் விவரம் சொல்லுங்க",
+      language: "ta",
+      privateSignals: { cutoffMark: null, community: null, suppliedInCurrentTurn: false },
+      repository: HISTORICAL_OBSERVATIONS,
+    },
+  );
+  assert.equal(resUnique.status, "OK");
+  assert.deepEqual(resUnique.resolvedEntities.colleges.map((c) => c.collegeCode), ["2603"]);
+});
+
+test("SE02-E2: task-completion guard attaches get_historical_admissions on cutoff/community queries without leaking private inputs", async () => {
+  const seenPrompts = [];
+  const adapter = makeFakeAdapter(
+    (input) => {
+      seenPrompts.push(input.scrubbedQuestion);
+      return {
+        activeTrack: "tnea", learnerStage: "exploring", responseLanguage: "en",
+        userIntentSummary: "Explore CS colleges in Coimbatore", topicTransition: "RESET_NEW_TOPIC",
+        academicStreamDetected: null, qualificationClaims: [], asksEligibilityDecision: false,
+        searchStatePatch: { districts: { op: "REPLACE", values: ["Coimbatore"] }, programmeCodes: { op: "REPLACE", values: ["CS"] } },
+        followUpRequest: false, needsClarification: false, clarificationQuestion: null, needsSecondPassAfterEntityResolution: false,
+        toolCalls: [{ toolName: "list_colleges_by_programme", args: { branchCodes: ["CS"], districts: ["Coimbatore"] } }],
+      };
+    },
+    (input) => {
+      seenPrompts.push(JSON.stringify(input.sanitizedEvidence));
+      return "Coimbatore has verified Computer Science offerings and historical allotment observations shown below.";
+    },
+  );
+  const res = await runSystemBTurn(
+    { sessionId: "se02e-ow01", language: "en", question: "198 BC coimbatore, Computer science" },
+    { modelAdapter: adapter, sessionStore: new SystemBSessionStore(), repository: HISTORICAL_OBSERVATIONS },
+  );
+  assert.ok(res.toolExecutions.some((e) => e.toolName === "get_historical_admissions"));
+  assert.equal(res.presentation?.kind, "historical_table");
+  assert.ok((res.presentation?.totalRecords ?? 0) > 0);
+  // Zero private cutoff mark or community leaked to Gemini prompts!
+  for (const p of seenPrompts) {
+    assert.doesNotMatch(p, /(?<![\d.])198(?![\d.])/);
+    assert.doesNotMatch(p, /(?:^|[^A-Za-z])BC(?:[^A-Za-z]|$)/);
+  }
+  assert.ok(res.presentation?.privacyNote?.includes("198"), "local private comparison note must be surfaced visibly");
+});
+
+test("SE02-E3: evidence-answer contradiction guard removes only false unavailability sentence and preserves prose", () => {
+  const input =
+    "Government College of Engineering Salem offers Mechanical Engineering. " +
+    "The exact historical cutoffs or admission numbers are not available for that specific government college and branch combination in our current verified records. " +
+    "Official TNEA allotment marks change every year.";
+  const cleaned = stripContradictoryHistoricalUnavailability(input, true);
+  assert.ok(cleaned.includes("offers Mechanical Engineering"));
+  assert.ok(cleaned.includes("Official TNEA allotment marks change every year"));
+  assert.doesNotMatch(cleaned, /not available/i);
+
+  // Preserve year-specific gap disclosures (e.g. 2025 absent while 2024 displayed).
+  const yearGap = "The 2025 historical cutoffs are not available in our current verified records; 2024 rows are shown below.";
+  assert.equal(stripContradictoryHistoricalUnavailability(yearGap, true), yearGap);
+});
+
+test("SE02-E4: Tamil parenthetical subject-absence preserves completed Commerce, strips Kxx IDs, and scopes policy privacy guard", () => {
+  assert.deepEqual(
+    evaluateClausePolarityForKind("12th Commerce (Maths இல்லை) முடிச்சிருக்கேன்", "HSC_COMMERCE_ARTS"),
+    { negated: false, inProgress: false },
+  );
+  assert.deepEqual(
+    evaluateClausePolarityForKind("12th Commerce (without Maths) completed", "HSC_COMMERCE_ARTS"),
+    { negated: false, inProgress: false },
+  );
+  assert.equal(
+    evaluateClausePolarityForKind("12th Commerce முடிக்கவில்லை", "HSC_COMMERCE_ARTS").negated,
+    true,
+  );
+  assert.equal(
+    stripInternalKnowledgeIdPrefix("• K07 (First Graduate tuition fee concession): Tuition only.\nK10: Post-Matric note."),
+    "• First Graduate tuition fee concession: Tuition only.\nPost-Matric note.",
+  );
+  // Statutory multi-category enumerations inside policy tools are allowed; leaks in other tools stay blocked!
+  assert.equal(
+    verifyOutboundEvidencePrivacy(
+      [{ toolName: "get_financial_support", evidence: { verifiedText: "BC/MBC/DNC Post-Matric scholarships" } }],
+      { cutoffMark: null, community: "BC", suppliedInCurrentTurn: true },
+    ).ok,
+    true,
+  );
+  assert.equal(
+    verifyOutboundEvidencePrivacy(
+      [{ toolName: "get_historical_admissions", evidence: { text: "Student BC record" } }],
+      { cutoffMark: null, community: "BC", suppliedInCurrentTurn: true },
+    ).ok,
+    false,
+  );
+});
+
+test("SE02-E5: generic South-Indian transliteration resolves doubled/single consonant college spellings", () => {
+  assert.deepEqual(
+    detectM9NamedCollegeCodes("GCE Thanjavur, GCE Srirangam, மற்றும் GCE Bodinayakanur கல்லூரிகளை ஒப்பிடுங்கள்").sort(),
+    ["3464", "3465", "5009"],
+  );
+  assert.equal(
+    hasAmbiguousM9CollegeMention("கிருஷ்ணகிரி Bargur அரசு பொறியியல் கல்லூரியில் CSE மற்றும் EEE"),
+    false,
+  );
+});
+
+test("SE02-E6: filter-only follow-up surfaces privacy re-entry note visibly on historical_table", async () => {
+  const store = new SystemBSessionStore();
+  const adapter = makeFakeAdapter(
+    (input) => ({
+      activeTrack: "tnea", learnerStage: "exploring", responseLanguage: "en",
+      userIntentSummary: "Filter historical options", topicTransition: "CONTINUE",
+      academicStreamDetected: null, qualificationClaims: [], asksEligibilityDecision: false,
+      searchStatePatch: input.publicState.turnCount === 0
+        ? { districts: { op: "REPLACE", values: ["Erode"] }, programmeCodes: { op: "REPLACE", values: ["EC"] } }
+        : { institutionTypes: { op: "REPLACE", explicitUserFilter: true, values: ["GOVERNMENT", "AIDED"] } },
+      followUpRequest: input.publicState.turnCount > 0, needsClarification: false, clarificationQuestion: null, needsSecondPassAfterEntityResolution: false,
+      toolCalls: [{ toolName: "get_historical_admissions", args: { branchCodes: ["EC"], districts: ["Erode"] } }],
+    }),
+    () => "Matching verified historical allotment observations are shown below.",
+  );
+  await runSystemBTurn(
+    { sessionId: "se02e-privacy", language: "en", question: "172 MBC Erode ECE options" },
+    { modelAdapter: adapter, sessionStore: store, repository: HISTORICAL_OBSERVATIONS },
+  );
+  const turn2 = await runSystemBTurn(
+    { sessionId: "se02e-privacy", language: "en", question: "Filter to government and aided colleges only" },
+    { modelAdapter: adapter, sessionStore: store, repository: HISTORICAL_OBSERVATIONS },
+  );
+  assert.equal(turn2.presentation?.kind, "historical_table");
+  assert.ok(turn2.presentation?.privacyNote?.includes("Re-enter"), "privacy re-entry note must sit on presentation.privacyNote");
 });

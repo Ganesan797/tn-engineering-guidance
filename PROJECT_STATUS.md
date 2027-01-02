@@ -1,11 +1,11 @@
 # TN Engineering Guidance — Project Status
 
-## Active local correction branch — SE-02-C / SE-02-D Student Experience (`fix/se02-student-experience`)
+## Active local correction branch — SE-02-E Execution Integrity (`fix/se02-student-experience`)
 
-**Baseline:** `fa9d1004975b7c7fe24077143f3b068c2f32b575` (deployed Render SHA; unmerged, unpushed, undeployed).
-**Candidate:** `ce4fef685045cd282aee34b1fa587ca9e1505712` (`b2bd72a`, `4ae9335`, `b37f45d`, `2d31a73`, `ce4fef6`).
-**SE-02-D Final Acceptance (`HOLD`):** Live 40-turn Chrome `360×800` + `gemini-3.5-flash-lite` audit (`₹5.8551`, `84` attempts, `160,799` tokens, `0` console errors, `0/40` overflow) lifted Original 30 from **`13/30 → 23/30` full credit** (`0/30` failures, `30/30` meaningful, Cats A/B/H **`1/14 → 8/14`**) and scored **`7/10` full** on Fresh 10 (**`30/40` overall, `39/40` meaningful**). **6 of 12 immutable gates failed** (Orig `23/30 < 24`, Fresh `7/10 < 8`, A/B/H `8/14 < 12`, Overall `30/40 < 32`, plus `SE02_03` narrative contradiction, `SE02_29`/`FR04` extra-college union at `tools.ts:341-342`, `SE02_01` directory-instead-of-history routing, `FR07` raw `K07`/`K10` fallback, `FR09` Commerce clarification + unrelated `K12`). Clean-clone Stage 1 ran `90/93` files (`802/803` tests in-run; 3 `%TEMP%` env/timeout issues rerun separately). **DO NOT merge, push, or deploy.**
-**Details:** [SE-02 Student Experience Correction](docs/planning/SE-02-student-experience-correction.md) and [SE-02-D Final Acceptance Report](docs/testing/SE-02-final-student-experience-acceptance.md).
+**Baseline:** `ce4fef685045cd282aee34b1fa587ca9e1505712` (SE-02-D docs checkpoint `96dea99`; production Render & GitHub `main` unchanged at `fa9d1004975b7c7fe24077143f3b068c2f32b575`).
+**SE-02-E Live Acceptance (`PASS` — unmerged, unpushed, undeployed):** 52-turn live integrated Chrome `360×800` + `gemini-3.5-flash-lite` audit (`₹7.9757`, `115` attempts, `222,928` tokens, `0` console errors, `0/52` overflow, `0/52` raw `Kxx`, `0/52` stale college injections): **Original 30 `29/30` (`96.7%`, up from `13/30` → `23/30`)**, **Cats A/B/H `14/14` (`100%`)**, **Prev Fresh 10 `10/10` (`100%`)**, **New Unseen 10 `10/10` (`100%`)**, **Overall 50 `49/50` (`98.0%`, `50/50` meaningful)**, **Owner Mobile 2 `2/2` (`0px` at `320/360/390px`)**.
+**Offline Regression:** Clean clone (`C:\Users\Ganesan S\se02e-clean-clone`, `npm ci`): `tsc=0`, `check:docs=0` (`295` links), `git diff --check=0`, `92/93` (`820/821`); single failure `m9-generic-coverage.test.ts` fixed in `m9-handoff.ts` stop-word/adjacency guard and re-verified **`19/19` PASS** (`m9-generic-coverage` `6/6` + `se02-student-experience` `13/13`).
+**Details & minor polish notes:** [SE-02-E Acceptance Report](docs/testing/SE-02-E-execution-integrity-acceptance.md) and [SE-02 Student Experience Correction](docs/planning/SE-02-student-experience-correction.md). Confirm Render `M9_PUBLIC_PREVIEW_ENABLED=0` before owner-approved merge/deploy.
 
 ## Current release integration — SE-01 System B Owner Pilot (`integration/system-b-owner-release`)
 

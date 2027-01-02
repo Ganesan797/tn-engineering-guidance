@@ -191,6 +191,62 @@ function getGlobalScanner(pattern: RegExp): RegExp {
   return cached;
 }
 
+// Generic South-Indian transliteration folding for spelling variants such as
+// doubled vs single consonants ("Bodinayakanur" <-> "Bodinayakkanur", "Tirupur" <-> "Tiruppur").
+// Only applied to distinctive Latin words (>= 7 chars) when exact matching found no match for that span.
+function foldTransliterationKey(word: string): string {
+  return word
+    .toLocaleLowerCase()
+    .replace(/([a-z])\1+/g, "$1")
+    .replace(/ai/g, "e")
+    .replace(/ee/g, "i")
+    .replace(/oo/g, "u");
+}
+
+const PRECOMPILED_TRANSLITERATION_TOKENS: readonly {
+  readonly code: string;
+  readonly key: string;
+}[] = (() => {
+  const stop = new Set([
+    "college", "engineering", "technology", "institute", "university",
+    "government", "autonomous", "coimbatore", "chennai", "madurai",
+    "tiruchirappalli", "trichy", "erode", "salem", "namakkal", "vellore",
+    "thanjavur", "dindigul", "krishnagiri", "tirunelveli", "thoothukudi",
+    "kanchipuram", "chengalpattu", "regional", "campus", "applied", "sciences",
+    "science", "research", "school", "academy", "polytechnic", "women",
+    "womens", "memorial", "national", "international", "management",
+    "business", "systems", "computer", "electrical", "electronic", "electronics",
+    "mechanical", "information", "communication", "chemical", "biomedical",
+    "biotechnology", "aerospace", "automotive", "automobile", "production",
+    "industrial", "instrumentation", "agriculture", "agricultural", "robotics",
+    "automation", "artificial", "intelligence", "software", "hardware",
+    "security", "networks", "network", "textile", "fashion", "polymer",
+    "plastic", "ceramic", "leather", "pharmaceutical", "mechatronics",
+    "materials", "metallurgical", "metallurgy", "environmental", "planning",
+    "architecture", "medical", "studies", "centre", "center",
+  ]);
+  const counts = new Map<string, Set<string>>();
+  for (const [code, meta] of Object.entries(COHORT_300_METADATA)) {
+    const words = meta.name.toLocaleLowerCase().match(/[a-z]{7,}/g) ?? [];
+    for (const w of words) {
+      if (stop.has(w)) continue;
+      const key = foldTransliterationKey(w);
+      if (key.length < 6) continue;
+      const set = counts.get(key) ?? new Set<string>();
+      set.add(code);
+      counts.set(key, set);
+    }
+  }
+  const out: { code: string; key: string }[] = [];
+  for (const [key, codes] of counts) {
+    // Only keep distinctive town/institution tokens identifying a single governed college.
+    if (codes.size === 1) {
+      out.push({ code: [...codes][0]!, key });
+    }
+  }
+  return out;
+})();
+
 function findM9NamedCollegeMatches(question: string): Array<{ code: string; start: number; end: number }> {
   const q = toNormalizedMentorText(question).toLocaleLowerCase();
   const matches: Array<{ code: string; start: number; end: number }> = [];
@@ -200,6 +256,27 @@ function findM9NamedCollegeMatches(question: string): Array<{ code: string; star
     for (const match of q.matchAll(entry.regex)) {
       const start = match.index + match[0].indexOf(match[1]);
       matches.push({ code: entry.code, start, end: start + match[1].length });
+    }
+  }
+  // Transliteration fallback ONLY for unmatched distinctive tokens (>= 7 Latin letters)
+  // immediately adjacent to an explicit college prefix/suffix ("GCE Bodinayakanur", "Bodinayakanur college").
+  const matchedCodes = new Set(matches.map((m) => m.code));
+  const translitByKey = new Map(PRECOMPILED_TRANSLITERATION_TOKENS.map((t) => [t.key, t.code]));
+  for (const wm of q.matchAll(/\b([a-z]{7,})\b/g)) {
+    const start = wm.index ?? 0;
+    const end = start + wm[1].length;
+    if (matches.some((m) => start >= m.start && end <= m.end)) continue;
+    const key = foldTransliterationKey(wm[1]);
+    const code = translitByKey.get(key);
+    if (!code || matchedCodes.has(code)) continue;
+    const before = q.slice(Math.max(0, start - 16), start);
+    const after = q.slice(end, Math.min(q.length, end + 20));
+    const adjacentCue =
+      /(?:^|[^\p{L}\p{N}])(?:gce|gct|cit|uce|college|institute|tech)\s*$/iu.test(before) ||
+      /^\s*(?:college|institute|engineering|tech|கல்லூரி)(?=$|[^\p{L}\p{N}])/iu.test(after);
+    if (adjacentCue) {
+      matches.push({ code, start, end });
+      matchedCodes.add(code);
     }
   }
   return matches

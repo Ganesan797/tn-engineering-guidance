@@ -86,6 +86,12 @@ const QUALIFICATION_CUE_RE: Readonly<Record<QualificationKind, RegExp>> = {
 const SUBJECT_ABSENCE_TOKENS_RE =
   /\b(?:math[s]?|physics|chemistry|biology|bio|computer\s*science)\b|கணிதம்|இயற்பியல்|வேதியியல்|உயிரியல்/i;
 
+// Parenthetical qualifiers stating which subject a student did NOT take (e.g. "(no maths)",
+// "(without math)", "(Maths இல்லை)", "(கணிதம் இல்லை)") must not negate completion of the
+// surrounding stream ("12th Commerce (Maths இல்லை) முடிச்சிருக்கேன்").
+const PAREN_SUBJECT_ABSENCE_RE =
+  /\(\s*(?:(?:no|without)\s+(?:math(?:s|ematics)?|physics|chemistry|biology|bio|computer\s*science)(?:\s*(?:,|and|\/|or)\s*(?:math(?:s|ematics)?|physics|chemistry|biology|bio|computer\s*science))*|(?:math(?:s|ematics)?|physics|chemistry|biology|bio|கணிதம்|இயற்பியல்|வேதியியல்|உயிரியல்)(?:\s*(?:,|and|\/|or|மற்றும்)\s*(?:math(?:s|ematics)?|physics|chemistry|biology|bio|கணிதம்|இயற்பியல்|வேதியியல்|உயிரியல்))*\s*(?:illa|illai|ille|not\s+taken|இல்லை|இல்லாமல்|படிக்கவில்லை))\s*\)/gi;
+
 const QUALIFICATION_LABEL: Readonly<Record<QualificationKind, { en: string; ta: string }>> = {
   HSC_MATHS_SCIENCE: { en: "Class 12 Maths / Science stream", ta: "12-ஆம் வகுப்பு கணிதம் / அறிவியல் பிரிவு" },
   HSC_BIO_NO_MATH: { en: "Class 12 Biology (without Maths) stream", ta: "12-ஆம் வகுப்பு உயிரியல் (கணிதம் இல்லாமல்) பிரிவு" },
@@ -133,7 +139,13 @@ export function evaluateClausePolarityForKind(
   span: string,
   kind: QualificationKind,
 ): { readonly negated: boolean; readonly inProgress: boolean } {
-  const clauses = splitClauses(span);
+  // Strip parenthetical subject-absence qualifiers (e.g. "(Maths இல்லை)", "(without maths)")
+  // before clause-level negation checks when evaluating Commerce/Arts or Bio-no-Math completion.
+  const normalizedSpan =
+    kind === "HSC_COMMERCE_ARTS" || kind === "HSC_BIO_NO_MATH"
+      ? span.replace(PAREN_SUBJECT_ABSENCE_RE, " ")
+      : span;
+  const clauses = splitClauses(normalizedSpan);
   const cue = QUALIFICATION_CUE_RE[kind];
   const matchedClauses = clauses.filter((c) => cue.test(c));
   const targetClauses = matchedClauses.length > 0 ? matchedClauses : clauses;

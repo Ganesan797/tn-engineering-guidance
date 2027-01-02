@@ -6,6 +6,7 @@ import {
   detectLocalAcademicStream,
   extractRequestLocalPrivateSignals,
   scrubQuestionForModel,
+  verifyOutboundEvidencePrivacy,
   verifyOutboundPrivacy,
 } from "./privacy.ts";
 import {
@@ -36,6 +37,8 @@ import {
   checkHardInvariants,
   extractContaminatedSpans,
   extractSafeParagraphs,
+  stripContradictoryHistoricalUnavailability,
+  stripInternalKnowledgeIdPrefix,
   stripInternalOutputArtifacts,
   stripLiteralMarkdownBold,
   stripPhantomTableReferences,
@@ -423,6 +426,73 @@ export async function runSystemBTurn(
     hasValidRetrievalScope &&
     toolExecutions.length < MAX_TOOL_CALLS_PER_TURN;
 
+  // SE-02-E Task-Completion Guard: when the student supplies a cutoff mark or community
+  // for a district/college/branch query and the planner ran only list_colleges_by_programme
+  // (offering directory), execute get_historical_admissions locally alongside it using
+  // already-validated filters so the student receives both directory and historical observations.
+  // ZERO cutoff/community values are ever sent to Gemini.
+  const directoryOnlyCall = toolExecutions.find((e) => e.toolName === "list_colleges_by_programme");
+  const isPurePolicyOrFinancialQuery = toolExecutions.some(
+    (e) => e.toolName === "get_financial_support" || e.toolName === "get_admission_rules",
+  );
+  const shouldExecuteHistoricalForCutoffExploration =
+    privateSignals.suppliedInCurrentTurn &&
+    !hasHistoricalInPass1 &&
+    !isPurePolicyOrFinancialQuery &&
+    !pass1.decision.needsClarification &&
+    !resolveBlockedForClarification &&
+    Boolean(directoryOnlyCall) &&
+    toolExecutions.length < MAX_TOOL_CALLS_PER_TURN;
+
+  if (shouldExecuteHistoricalForCutoffExploration && directoryOnlyCall) {
+    const dirArgs = directoryOnlyCall.args;
+    const histArgsRaw: Record<string, unknown> = {
+      ...(Array.isArray(dirArgs.branchCodes) && dirArgs.branchCodes.length > 0 ? { branchCodes: dirArgs.branchCodes } : {}),
+      ...(Array.isArray(dirArgs.districts) && dirArgs.districts.length > 0 ? { districts: dirArgs.districts } : {}),
+      ...(Array.isArray(dirArgs.institutionTypes) && dirArgs.institutionTypes.length > 0 ? { institutionTypes: dirArgs.institutionTypes } : {}),
+    };
+    const hasHistScope =
+      Array.isArray(histArgsRaw.districts) ||
+      workingSearchState.activeDistricts.length > 0 ||
+      workingSearchState.explicitlySelectedCollegeCodes.length > 0;
+    if (hasHistScope) {
+      const enforced = enforceSearchStateOnToolArgs(
+        "get_historical_admissions",
+        histArgsRaw,
+        workingSearchState,
+        options.repository,
+        {
+          resolvedBranchCodes: resolvedBranchCodesFromPass1,
+          resolvedCollegeCodes: resolvedCollegeCodesFromPass1,
+          clearedFields,
+        },
+      );
+      if (enforced.explicitFilterConflicts.length > 0) {
+        explicitFilterConflicts.push(...enforced.explicitFilterConflicts);
+      }
+      const res = executeSystemBTool("get_historical_admissions", enforced.args, {
+        rawQuestion: request.question,
+        language: effectiveLang,
+        privateSignals,
+        repository: options.repository,
+        resolvedCollegeCodesFromPass1,
+        resolvedBranchCodesFromPass1,
+      });
+      toolExecutions.push({ toolName: "get_historical_admissions", status: res.status, args: enforced.args });
+      toolResults.push(res);
+      const mpExcluded = (res.modelProjection as { excludedCollegeCodes?: readonly string[] }).excludedCollegeCodes ?? [];
+      workingSearchState = updateSearchStateAfterTools({
+        state: workingSearchState,
+        toolName: "get_historical_admissions",
+        toolArgs: enforced.args,
+        resolvedCollegeCodes: res.resolvedEntities.colleges.map((c) => c.collegeCode),
+        resolvedBranchCodes: res.resolvedEntities.branchCodes,
+        excludedCollegeCodes: [...enforced.droppedExcluded, ...mpExcluded],
+        explicitMentionsOnly: false,
+      });
+    }
+  }
+
   if (shouldExecuteMissingHistorical) {
     const enforced = enforceSearchStateOnToolArgs(
       "get_historical_admissions",
@@ -638,14 +708,20 @@ export async function runSystemBTurn(
   });
 
   if (eligibilityGate.status === "REQUIRE_CLARIFICATION" && eligibilityGate.requiredClarificationQuestion) {
-    // Ask ONE simple clarification while preserving independently answerable scope facts!
+    // Ask ONE simple clarification while preserving ONLY relevant scope facts (never K12 reporting on stream checks!).
     const parts: string[] = [eligibilityGate.requiredClarificationQuestion];
+    const hasDiplomaConflict = qualUpdate.conflictKinds.includes("DIPLOMA");
     const scopeNotes = toolResults
       .filter((t) => t.toolName === "get_admission_rules")
       .flatMap((t) => t.verifiedFacts)
+      .filter((f) => {
+        if (/^\s*K12\b/i.test(f)) return false;
+        if (hasDiplomaConflict) return /lateral\s*entry|K0[1-4]\b/i.test(f);
+        return /K0[1-4]\b|lateral\s*entry/i.test(f);
+      })
       .slice(0, 2);
     if (scopeNotes.length > 0) {
-      parts.push(scopeNotes.map((n) => stripLiteralMarkdownBold(n)).join("\n\n"));
+      parts.push(scopeNotes.map((n) => stripInternalKnowledgeIdPrefix(stripLiteralMarkdownBold(n))).join("\n\n"));
     }
     const nextState = buildNextPublicState(priorState, {
       activeTrack,
@@ -688,8 +764,7 @@ export async function runSystemBTurn(
     evidence: r.modelProjection,
   }));
   const allUnknowns = [...new Set(toolResults.flatMap((r) => r.unknowns))];
-  const evidenceJson = JSON.stringify(sanitizedEvidence);
-  const outboundCheck2 = verifyOutboundPrivacy(evidenceJson, privateSignals);
+  const outboundCheck2 = verifyOutboundEvidencePrivacy(sanitizedEvidence, privateSignals);
   const localPrivateComp = toolResults.find((r) => r.requestLocalPrivate !== null)?.requestLocalPrivate ?? null;
 
   let finalReply = "";
@@ -867,13 +942,17 @@ export async function runSystemBTurn(
     (r) => r.toolName === "get_historical_admissions" && r.presentationData && ((r.presentationData as { rows?: unknown[] }).rows?.length ?? 0) > 0,
   );
   finalReply = stripPhantomTableReferences(finalReply, hasRenderedTable);
+  finalReply = stripContradictoryHistoricalUnavailability(finalReply, hasRenderedTable);
+  finalReply = stripInternalKnowledgeIdPrefix(finalReply);
 
+  let visiblePrivacyNote: string | null = null;
   // Append local-only private historical comparison note (never seen by Gemini, never persisted!)
   if (localPrivateComp) {
     const privateNote = effectiveLang === "ta"
-      ? `\n\nதனிப்பட்ட ஒப்பீடு (இந்தக் கேள்விக்கு மட்டுமே; சேமிக்கப்படாது): ${localPrivateComp.cutoffMark}${localPrivateComp.community ? ` ${localPrivateComp.community}` : ""} மதிப்பெண்ணிற்குக் கீழே அல்லது சமமாக ${localPrivateComp.atOrBelowCount} முந்தைய பதிவுகளும், மேலே ${localPrivateComp.aboveCount} பதிவுகளும் உள்ளன (இது உத்தரவாதம் அல்ல).`
-      : `\n\nPrivate comparison note (this turn only; never saved): ${localPrivateComp.atOrBelowCount} historical observation(s) were at or below ${localPrivateComp.cutoffMark}${localPrivateComp.community ? ` (${localPrivateComp.community})` : ""} and ${localPrivateComp.aboveCount} were above (purely historical arithmetic, not a guarantee).`;
-    finalReply += privateNote;
+      ? `தனிப்பட்ட ஒப்பீடு (இந்தக் கேள்விக்கு மட்டுமே; சேமிக்கப்படாது): ${localPrivateComp.cutoffMark}${localPrivateComp.community ? ` ${localPrivateComp.community}` : ""} மதிப்பெண்ணிற்குக் கீழே அல்லது சமமாக ${localPrivateComp.atOrBelowCount} முந்தைய பதிவுகளும், மேலே ${localPrivateComp.aboveCount} பதிவுகளும் உள்ளன (இது உத்தரவாதம் அல்ல).`
+      : `Private comparison note (this turn only; never saved): ${localPrivateComp.atOrBelowCount} historical observation(s) were at or below ${localPrivateComp.cutoffMark}${localPrivateComp.community ? ` (${localPrivateComp.community})` : ""} and ${localPrivateComp.aboveCount} were above (purely historical arithmetic, not a guarantee).`;
+    visiblePrivacyNote = privateNote;
+    finalReply += `\n\n${privateNote}`;
   } else if (
     hasRenderedTable &&
     !privateSignals.community &&
@@ -882,10 +961,11 @@ export async function runSystemBTurn(
     priorState.turnCount > 0 &&
     refinedSearchFilter
   ) {
-    // Request-local privacy explanation on filter-only follow-ups (no persistence of sensitive values!)
-    finalReply += effectiveLang === "ta"
-      ? "\n\nகுறிப்பு: தனிப்பட்ட பாதுகாப்பிற்காக மதிப்பெண் மற்றும் சமூகப் பிரிவு (community) அடுத்த கேள்விக்கு சேமிக்கப்படாது. பிரிவு வாரியான பதிவுகளுக்கு மீண்டும் உள்ளிடவும் (எ.கா., 172 MBC)."
-      : "\n\nNote: For your privacy, cutoff marks and community are never saved across turns. Re-enter them (e.g., \"172 MBC\") if you want category-specific rows.";
+    // Request-local privacy explanation surfaced visibly outside collapsed explanation on filter-only follow-ups.
+    visiblePrivacyNote = effectiveLang === "ta"
+      ? "குறிப்பு: தனிப்பட்ட பாதுகாப்பிற்காக மதிப்பெண் மற்றும் சமூகப் பிரிவு (community) அடுத்த கேள்விக்கு சேமிக்கப்படாது. பிரிவு வாரியான பதிவுகளுக்கு மீண்டும் உள்ளிடவும் (எ.கா., 172 MBC)."
+      : "Note: For your privacy, cutoff marks and community are never saved across turns. Re-enter them (e.g., \"172 MBC\") if you want category-specific rows.";
+    finalReply += `\n\n${visiblePrivacyNote}`;
   }
 
   const nextState = buildNextPublicState(priorState, {
@@ -897,7 +977,11 @@ export async function runSystemBTurn(
   });
   store.set(nextState);
 
-  const presentation = chooseBestPresentation(toolResults, activeTrack, effectiveLang, finalReply);
+  const rawPresentation = chooseBestPresentation(toolResults, activeTrack, effectiveLang, finalReply);
+  const presentation =
+    rawPresentation && rawPresentation.kind === "historical_table" && visiblePrivacyNote
+      ? { ...rawPresentation, privacyNote: visiblePrivacyNote }
+      : rawPresentation;
 
   return buildFinalResponse({
     reply: finalReply,

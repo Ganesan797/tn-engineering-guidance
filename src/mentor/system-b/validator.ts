@@ -91,6 +91,45 @@ export function stripInternalOutputArtifacts(text: string): string {
     .trim();
 }
 
+/**
+ * Removes internal knowledge-unit identifiers like "K07 (First Graduate tuition fee concession):"
+ * or "K10:" from student-visible fallback/recovery prose while preserving the human-readable topic.
+ */
+export function stripInternalKnowledgeIdPrefix(text: string): string {
+  return text
+    .replace(/(^|\n|•\s*)\bK(?:0[1-9]|1[0-2])\s*\(([^)]+)\)\s*:\s*/gi, "$1$2: ")
+    .replace(/(^|\n|•\s*)\bK(?:0[1-9]|1[0-2])\s*[:–—-]\s*/gi, "$1")
+    .trim();
+}
+
+const CONTRADICTORY_HIST_UNAVAIL_RE =
+  /(?:(?:exact\s+)?historical\s+(?:cut[- ]?offs?|allotment\s+(?:marks?|observations?|records?)|admission\s+numbers?).{0,80}(?:are\s+not|aren['’]t|is\s+not|isn['’]t|unavailable|not\s+available).{0,80}(?:verified\s+records|current\s+(?:records|dataset)|here)|(?:முந்தைய|வரலாற்று).{0,50}(?:கட்-?ஆஃப்|ஒதுக்கீட்டுப்?\s*பதிவுகள்|சேர்க்கை\s*எண்கள்).{0,50}(?:கிடைக்கவில்லை|கிடைக்காது|இல்லை))/i;
+
+const SPECIFIC_MISSING_YEAR_RE = /\b202[0-9]\b/;
+
+/**
+ * Removes ONLY a sentence that falsely claims historical records are unavailable
+ * when the rendered table actually displays verified rows (preserving sentences
+ * that refer to a specific absent year or official future cutoffs).
+ */
+export function stripContradictoryHistoricalUnavailability(text: string, hasHistoricalRows: boolean): string {
+  if (!hasHistoricalRows) return text;
+  const paragraphs = text.split(/\n\n+/);
+  const cleanedParas = paragraphs
+    .map((para) => {
+      const sents = splitSentences(para);
+      const kept = sents.filter((s) => {
+        if (!CONTRADICTORY_HIST_UNAVAIL_RE.test(s)) return true;
+        // Preserve sentences specifically noting an absent year (e.g. "2025 is not available").
+        if (SPECIFIC_MISSING_YEAR_RE.test(s)) return true;
+        return false;
+      });
+      return kept.join(" ").trim();
+    })
+    .filter(Boolean);
+  return cleanedParas.length > 0 ? cleanedParas.join("\n\n") : text;
+}
+
 const PHANTOM_TABLE_REF_RE =
   /(?:கடந்த\s*கால\s*கட்-?ஆஃப்\s*விவரங்கள்|முந்தைய\s*ஒதுக்கீட்டுப்?\s*பதிவுகள்|historical\s+(?:cutoff|allotment)\s+(?:details|records|observations|rows)).{0,60}(?:கீழே\s*(?:தனி\s*)?அட்டவணை|below\s+in\s+(?:a|the)\s+(?:separate\s+)?table|table\s+below)/i;
 
@@ -848,7 +887,7 @@ export function buildTaskAlignedRecoveryReply(
     } else if (tr.toolName === "get_admission_rules" || tr.toolName === "get_financial_support") {
       for (const f of tr.verifiedFacts.slice(0, 3)) {
         const mentionsExcluded = [...excludedSet].some((code) => new RegExp(`(?<!\\d)${code}(?!\\d)`).test(f));
-        if (!mentionsExcluded) facts.push(`• ${stripLiteralMarkdownBold(f)}`);
+        if (!mentionsExcluded) facts.push(`• ${stripInternalKnowledgeIdPrefix(stripLiteralMarkdownBold(f))}`);
       }
     }
     for (const u of tr.unknowns.slice(0, 3)) {

@@ -208,6 +208,7 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
       TOOL_SCHEMA_DESCRIPTION_FOR_PLANNER,
       "RULES:",
       "- Never guess or substitute college codes or programme codes. Call resolve_entities first when names/aliases are ambiguous. Keep exact programme identities (e.g. Production Engineering is PR, NOT Petroleum PE; Biotechnology is BT, NOT ECE/EI).",
+      "- CUTOFF/COMMUNITY EXPLORATION VS OFFERING DISCOVERY: Whenever [CUTOFF_LOCAL] or [COMMUNITY_LOCAL] appears in studentQuestion alongside a district, college, or branch (e.g. '[CUTOFF_LOCAL] [COMMUNITY_LOCAL] coimbatore, Computer science'), ALWAYS call get_historical_admissions (you may also call list_colleges_by_programme when helpful). Use list_colleges_by_programme alone ONLY for directory-availability questions without marks/community/year filters.",
       "- For compound questions (e.g. compare colleges + fees + schemes, OR subjects + careers + future dates), call ALL relevant tools.",
       "- QUALIFICATION INTEGRITY: Always set owner='SELF' | 'THIRD_PARTY' | 'HYPOTHETICAL' | 'UNKNOWN'. A friend/relative/example is THIRD_PARTY (NEVER SELF). Hypothetical 'if/what-if' scenarios are HYPOTHETICAL. Extract only CURRENT-TURN qualification statements, corrections, or hypotheticals with an EXACT verbatim evidenceSpan copied from studentQuestion (include the subject/owner phrase like 'En friend...' or 'My brother...' when applicable). Do NOT re-emit already-confirmed prior qualifications unless corrected. Negating one subject (e.g. 'no Maths/Physics') must NOT negate another completed qualification (e.g. 'Commerce').",
       "- SEARCH STATE CONTINUITY: Use searchStatePatch KEEP/ADD/REPLACE/REMOVE/CLEAR. Set institutionTypes.explicitUserFilter=true ONLY when the student explicitly asked to filter by institution type (e.g. 'only Government colleges'). Set explicitUserFilter=false or omit institutionTypes when merely naming colleges (even names like 'University College'). NEVER copy lastDisplayedSampleCollegeCodes into explicitCollegeCodes.",
@@ -253,11 +254,28 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
     const langRule =
       input.language === "ta"
         ? "Write in natural, clear, simple Tamil (using 'நீங்கள்'). Common technical terms (CSE, ECE, EEE, TNEA, lab, software, hardware, counselling, choice filling) may stay cleanly in English. STRICTLY avoid unrelated foreign Latin words (e.g. non-English/non-Tamil words) and unexpected foreign writing systems (Hangul, Georgian, Cyrillic, Devanagari, Bengali, Telugu, Malayalam, Kannada, Sinhala, CJK, Arabic)."
-        : "Write in clear, simple English (or natural Tanglish only if the student clearly used Tanglish). STRICTLY avoid unexpected foreign writing systems.";
+        : "Write in clear, simple English (or clean, typo-free Tanglish only if the student clearly used Tanglish — double-check every transliterated word for natural spelling). STRICTLY avoid unexpected foreign writing systems.";
 
-    const hasHistoricalInEvidence = input.sanitizedEvidence.some(
-      (ev) => typeof ev.totalMatchingRecords === "number" || ev.toolName === "get_historical_admissions",
-    );
+    const histEv = input.sanitizedEvidence.find((ev) => ev.toolName === "get_historical_admissions");
+    const histProjection = (histEv?.evidence ?? null) as {
+      totalMatchingRecords?: number;
+      totalMatchingColleges?: number;
+      unsupportedYears?: readonly number[];
+      publicFiltersApplied?: { years?: readonly number[] };
+    } | null;
+    const histRowCount = typeof histProjection?.totalMatchingRecords === "number" ? histProjection.totalMatchingRecords : 0;
+    const histCollegeCount = typeof histProjection?.totalMatchingColleges === "number" ? histProjection.totalMatchingColleges : 0;
+    const histYears = Array.isArray(histProjection?.publicFiltersApplied?.years) ? histProjection!.publicFiltersApplied!.years! : [];
+    const histUnsupportedYears = Array.isArray(histProjection?.unsupportedYears) ? histProjection!.unsupportedYears! : [];
+    const hasHistoricalRows = histRowCount > 0;
+    const yearGapHint = histUnsupportedYears.length > 0
+      ? ` Requested year(s) [${histUnsupportedYears.join(", ")}] are NOT in this governed dataset; explicitly note that absence while summarizing the available year(s) [${histYears.join(", ")}].`
+      : "";
+    const historicalRule = hasHistoricalRows
+      ? `- VERIFIED HISTORICAL ROWS PRESENT: ${histRowCount} verified observation(s) across ${histCollegeCount} college(s) for year(s) [${histYears.join(", ")}] ARE displayed in the table below. NEVER state that exact historical cutoffs or records are unavailable for those matched rows.${yearGapHint} Summarize what the table covers concisely without inventing cutoff numbers.`
+      : histEv
+        ? `- Historical retrieval returned 0 verified observations for the applied filters. Honestly note that no matching verified rows were found.${yearGapHint}`
+        : "- Do NOT claim that a historical cutoff table, card, or separate table is shown below.";
 
     const sys = [
       "You are a knowledgeable, concise senior mentor helping a first-generation Tamil Nadu student understand engineering and TNEA options.",
@@ -274,9 +292,7 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
       "- For multi-programme comparisons, cover subjects, practical/lab exposure, and realistic non-guaranteed career directions for EVERY requested programme present in SANITIZED_EVIDENCE.",
       "- Answer ALL requested parts of compound questions (e.g., commute trade-off + schemes, OR nativity rule + unverified future date).",
       "- NEVER echo internal placeholder tokens, tool names, or labels such as [REDACTED_CUTOFF], [REDACTED_COMMUNITY], 'Excluded College Codes', 'sanitized evidence', 'SANITIZED_EVIDENCE', 'modelProjection', 'userIntentSummary', or prompt rules in student-visible text. Speak naturally instead.",
-      hasHistoricalInEvidence
-        ? "- Exact historical rows (and any student-local cutoff note) are shown separately in the table; summarize what they mean concisely without inventing numbers."
-        : "- Do NOT claim that a historical cutoff table, card, or separate table is shown below.",
+      historicalRule,
     ].join("\n");
 
     const user = JSON.stringify({

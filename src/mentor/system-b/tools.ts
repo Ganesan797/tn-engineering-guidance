@@ -98,7 +98,8 @@ function getCollegeEntity(code: string, repo: HistoricalRepository): ResolvedCol
 function buildCollegeComparisonPresentation(
   colleges: readonly ResolvedCollegeEntity[],
   language: SupportedLanguage,
-  verifiedMap: ReadonlyMap<string, { autonomy: string; accreditation: string; placements: string; fees: string; officialUrl?: string }>,
+  verifiedMap: ReadonlyMap<string, { autonomy: string; accreditation: string; placements: string; fees: string; hostel?: string; officialUrl?: string }>,
+  includeHostelRow = false,
 ): MentorStructuredPresentation | null {
   if (colleges.length < 2) return null;
   const ta = language === "ta";
@@ -146,6 +147,15 @@ function buildCollegeComparisonPresentation(
           return val ? { text: val, status: "reported" as const } : { text: ta ? "கட்டணச் சுற்றறிக்கை சரிபார்க்கப்படவில்லை" : "Fee circular unverified", status: "unknown" as const };
         }),
       },
+      ...(includeHostelRow
+        ? [{
+            factor: ta ? "விடுதி" : "Hostel",
+            values: colleges.map((c) => {
+              const val = verifiedMap.get(c.collegeCode)?.hostel;
+              return val ? { text: val, status: "reported" as const } : { text: ta ? "விடுதிக் கட்டணம்/விவரம் சரிபார்க்கப்படவில்லை" : "Hostel details unverified", status: "unknown" as const };
+            }),
+          }]
+        : []),
       {
         factor: ta ? "வேலைவாய்ப்பு" : "Placements (NIRF)",
         values: colleges.map((c) => {
@@ -193,13 +203,26 @@ export function executeSystemBTool(
     const progMentions = (args.programmeMentions as string[] | undefined) ?? [];
     const rawBranchCodes = (args.branchCodes as string[] | undefined) ?? [];
 
-    const combinedText = [ctx.rawQuestion, ...collegeMentions].join(" ");
-    const conflict = hasConflictingM9CollegeNameAndCode(ctx.rawQuestion);
-    const explicitFromText = detectM9ExplicitCollegeCodes(combinedText);
-    const namedFromText = detectM9NamedCollegeCodes(combinedText);
-    const ambiguous = hasAmbiguousM9CollegeMention(combinedText);
+    const rawQuestionOnly = ctx.rawQuestion;
+    const explicitFromRaw = detectM9ExplicitCollegeCodes(rawQuestionOnly);
+    const namedFromRaw = detectM9NamedCollegeCodes(rawQuestionOnly);
+    const ambiguousRaw = hasAmbiguousM9CollegeMention(rawQuestionOnly);
 
-    const candidateCodes = [...new Set([...rawCodes, ...explicitFromText])];
+    const combinedText = [rawQuestionOnly, ...collegeMentions].join(" ");
+    const conflict = hasConflictingM9CollegeNameAndCode(rawQuestionOnly);
+    const explicitFromText = explicitFromRaw.length > 0 ? explicitFromRaw : detectM9ExplicitCollegeCodes(combinedText);
+    const namedFromText = namedFromRaw.length > 0 ? namedFromRaw : detectM9NamedCollegeCodes(combinedText);
+    // Avoid letting generic English phrases added by the planner inside collegeMentions
+    // re-introduce ambiguity when rawQuestion already uniquely resolved an institution.
+    const ambiguous = namedFromRaw.length === 1 && !ambiguousRaw
+      ? false
+      : ambiguousRaw || (namedFromRaw.length === 0 && hasAmbiguousM9CollegeMention(combinedText));
+
+    // Authoritative entity scope: when the current turn explicitly resolves governed
+    // colleges, ignore stale/incidental LLM-proposed rawCodes outside those matches.
+    const candidateCodes = explicitFromRaw.length > 0
+      ? [...new Set(explicitFromRaw)]
+      : [...new Set([...rawCodes, ...explicitFromText])];
     const unresolved: string[] = [];
     const colleges: ResolvedCollegeEntity[] = [];
 
@@ -214,7 +237,7 @@ export function executeSystemBTool(
       const found = [...detectM9ExplicitCollegeCodes(mention), ...detectM9NamedCollegeCodes(mention)];
       if (found.length === 0 && mention.trim().length >= 3) {
         unresolved.push(mention.trim());
-      } else if (found.length === 1 && !colleges.some((c) => c.collegeCode === found[0])) {
+      } else if (found.length === 1 && explicitFromRaw.length === 0 && !colleges.some((c) => c.collegeCode === found[0])) {
         const ent = getCollegeEntity(found[0], repo);
         if (ent) colleges.push(ent);
       }
@@ -336,12 +359,22 @@ export function executeSystemBTool(
   }
 
   if (toolName === "get_college_facts") {
-    const requestedCodes = [
-      ...new Set([
-        ...((args.collegeCodes as string[] | undefined) ?? []),
-        ...(ctx.resolvedCollegeCodesFromPass1 ?? []),
-      ]),
-    ].slice(0, 5);
+    // Authoritative entity scope invariant:
+    // - Never union stale/incidental resolvedCollegeCodesFromPass1 onto a non-empty args.collegeCodes.
+    // - When the current turn explicitly names/codes colleges directly, do not inject unrequested extras.
+    const argsCodes = [...new Set((args.collegeCodes as string[] | undefined) ?? [])];
+    const explicitInCurrentTurn = detectM9ExplicitCollegeCodes(ctx.rawQuestion);
+    let requestedCodes: string[];
+    if (explicitInCurrentTurn.length >= 2) {
+      const explicitSet = new Set(explicitInCurrentTurn);
+      const argsMatchingExplicit = argsCodes.filter((c) => explicitSet.has(c));
+      requestedCodes = [...new Set([...argsMatchingExplicit, ...explicitInCurrentTurn])].slice(0, 5);
+    } else if (argsCodes.length > 0) {
+      requestedCodes = argsCodes.slice(0, 5);
+    } else {
+      requestedCodes = [...new Set(ctx.resolvedCollegeCodesFromPass1 ?? [])].slice(0, 5);
+    }
+    const includeHostelRow = /\bhostels?\b|விடுதி/i.test(ctx.rawQuestion);
 
     const colleges: ResolvedCollegeEntity[] = [];
     const facts: string[] = [];
@@ -349,7 +382,7 @@ export function executeSystemBTool(
     const sources: SourceReference[] = [];
     const unknowns: string[] = [];
     const modelColleges: Record<string, unknown>[] = [];
-    const verifiedMap = new Map<string, { autonomy: string; accreditation: string; placements: string; fees: string; officialUrl?: string }>();
+    const verifiedMap = new Map<string, { autonomy: string; accreditation: string; placements: string; fees: string; hostel?: string; officialUrl?: string }>();
 
     for (const rawCode of requestedCodes) {
       const ent = getCollegeEntity(rawCode, repo);
@@ -427,10 +460,12 @@ export function executeSystemBTool(
       const collegeUnknowns: string[] = [];
       if (!fees) collegeUnknowns.push("Verified current fee circular unavailable here");
       if (!placements) collegeUnknowns.push("Primary NIRF placement cohort unavailable here");
+      let hostelSummary = "";
       if (profile?.hostelInfo && isClaimActiveForDisplay(profile.hostelInfo, AS_OF_ISO_DATE) && profile.hostelInfo.value) {
         const hv = profile.hostelInfo.value;
         const hDesc = [hv.boysAvailable ? "Boys" : null, hv.girlsAvailable ? "Girls" : null].filter(Boolean).join(" & ");
-        facts.push(`${ent.collegeCode} hostel: ${hDesc || hv.note.en}`);
+        hostelSummary = hDesc || hv.note.en;
+        facts.push(`${ent.collegeCode} hostel: ${hostelSummary}`);
       } else {
         collegeUnknowns.push("Hostel & mess fee details unverified here");
       }
@@ -439,7 +474,7 @@ export function executeSystemBTool(
       }
       unknowns.push(...collegeUnknowns.map((u) => `${ent.collegeCode}: ${u}`));
 
-      verifiedMap.set(ent.collegeCode, { autonomy, accreditation, placements, fees, officialUrl });
+      verifiedMap.set(ent.collegeCode, { autonomy, accreditation, placements, fees, ...(hostelSummary ? { hostel: hostelSummary } : {}), officialUrl });
       modelColleges.push({
         collegeCode: ent.collegeCode,
         collegeName: ent.collegeName,
@@ -450,11 +485,12 @@ export function executeSystemBTool(
         accreditation: accreditation || null,
         placementSnapshot: placements || null,
         verifiedFee: fees || null,
+        hostel: hostelSummary || null,
         unverifiedHere: collegeUnknowns,
       });
     }
 
-    const presentation = buildCollegeComparisonPresentation(colleges.filter((c) => !c.held), ctx.language, verifiedMap);
+    const presentation = buildCollegeComparisonPresentation(colleges.filter((c) => !c.held), ctx.language, verifiedMap, includeHostelRow);
     return {
       toolName,
       status: colleges.length === 0 ? "UNAVAILABLE" : unknowns.length > 0 ? "PARTIAL" : "OK",
