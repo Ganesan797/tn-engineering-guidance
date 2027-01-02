@@ -1,10 +1,11 @@
 # TN Engineering Guidance — Project Status
 
-## Active local correction branch — SE-02-C Student Experience Correction (`fix/se02-student-experience`)
+## Active local correction branch — SE-02-C / SE-02-D Student Experience (`fix/se02-student-experience`)
 
 **Baseline:** `fa9d1004975b7c7fe24077143f3b068c2f32b575` (deployed Render SHA; unmerged, unpushed, undeployed).
-**Checkpoints:** `b2bd72a` (presentation & narrative preservation, `comparison_factors` precedence, strict programme identity, compact disclosures, grouped sources), `4ae9335` (`list_colleges_by_programme`, candidate-based clarification, branch `REPLACE`, stale filter clear, jargon guard), and `b37f45d` (answer-first prompts, phantom-table guard, contextual follow-ups, privacy-safe re-entry notice, `tests/mentor/se02-student-experience.test.mjs`).
-**Details & SE-02-D criteria:** [SE-02 Student Experience Correction](docs/planning/SE-02-student-experience-correction.md). Zero paid Gemini calls made in SE-02-C; live acceptance belongs to SE-02-D.
+**Candidate:** `ce4fef685045cd282aee34b1fa587ca9e1505712` (`b2bd72a`, `4ae9335`, `b37f45d`, `2d31a73`, `ce4fef6`).
+**SE-02-D Final Acceptance (`HOLD`):** Live 40-turn Chrome `360×800` + `gemini-3.5-flash-lite` audit (`₹5.8551`, `84` attempts, `160,799` tokens, `0` console errors, `0/40` overflow) lifted Original 30 from **`13/30 → 23/30` full credit** (`0/30` failures, `30/30` meaningful, Cats A/B/H **`1/14 → 8/14`**) and scored **`7/10` full** on Fresh 10 (**`30/40` overall, `39/40` meaningful**). **6 of 12 immutable gates failed** (Orig `23/30 < 24`, Fresh `7/10 < 8`, A/B/H `8/14 < 12`, Overall `30/40 < 32`, plus `SE02_03` narrative contradiction, `SE02_29`/`FR04` extra-college union at `tools.ts:341-342`, `SE02_01` directory-instead-of-history routing, `FR07` raw `K07`/`K10` fallback, `FR09` Commerce clarification + unrelated `K12`). Clean-clone Stage 1 ran `90/93` files (`802/803` tests in-run; 3 `%TEMP%` env/timeout issues rerun separately). **DO NOT merge, push, or deploy.**
+**Details:** [SE-02 Student Experience Correction](docs/planning/SE-02-student-experience-correction.md) and [SE-02-D Final Acceptance Report](docs/testing/SE-02-final-student-experience-acceptance.md).
 
 ## Current release integration — SE-01 System B Owner Pilot (`integration/system-b-owner-release`)
 

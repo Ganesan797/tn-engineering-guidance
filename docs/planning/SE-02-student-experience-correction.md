@@ -61,8 +61,11 @@ Added `tests/mentor/se02-student-experience.test.mjs` (registered in `package.js
   - `GCE Bodinayakanur` cohort availability (seen omitted in `SE02_08`) and Tamil-script institution-name localization remain tracked separately.
   - Stray foreign Latin words inside Tamil prose (`razem`) are mitigated via prompt guidance; aggressive Latin word filtering is intentionally avoided so legitimate technical English terms (`CSE`, `ECE`, `lab`, `counselling`) stay intact.
 
-## 5. SE-02-D Independent Live Acceptance Criteria
+## 5. SE-02-D Independent Live Acceptance Result (`HOLD`)
 
-- Run the frozen 30-turn SE-02 suite + fresh unseen variations live on Render after owner-approved merge/deploy of `fix/se02-student-experience` with `M9_PUBLIC_PREVIEW_ENABLED=0` and `MENTOR_ENGINE=system_b`.
-- Verify `OW-01` shows concise guidance above table, zero raw code dumps, zero street addresses, single caveat, and grouped sources (`< 1,500` visible chars in drawer header).
-- Verify `SE02_04` invokes `list_colleges_by_programme` live, `SE02_05` returns candidate names/codes, `SE02_06`/`SE02_08` render `comparison_factors` first, and `SE02_26–30` replace `EC→EE` and clear stale filters cleanly.
+Executed on `ce4fef685045cd282aee34b1fa587ca9e1505712` via real `scripts/mvp-server.mjs` + Chrome `360×800` + `gemini-3.5-flash-lite` (`40` turns, `84` attempts, `160,799` tokens, `₹5.8551`, `0/40` overflow, `0` console errors). Full results and gate breakdown: [SE-02-final-student-experience-acceptance.md](../testing/SE-02-final-student-experience-acceptance.md).
+
+- **Original 30:** `13/30 → 23/30` full credit (`0/30` failures, `30/30` meaningful; Cats A/B/H `1/14 → 8/14`).
+- **Fresh Unseen 10:** `7/10` full credit (`2` partial, `1` fail).
+- **Combined 40:** `30/40` full credit (`39/40` = `97.5%` meaningful).
+- **Verdict:** **`HOLD`** — 6 of 12 immutable gates failed (`Orig 23<24`, `Fresh 7<8`, `A/B/H 8<12`, `Overall 30<32`, plus `SE02_03`, `SE02_29`/`FR04`, `SE02_01`, `FR07`, `FR09` defects). No merge, push, or Render deployment performed.
