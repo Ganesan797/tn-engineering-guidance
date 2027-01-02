@@ -3,13 +3,21 @@ import { scrubSensitiveInputsForLlm } from "../adaptive-orchestration.ts";
 import type { AcademicEligibilityContext, RequestLocalPrivateSignals } from "./types.ts";
 
 const COMMUNITY_TOKEN_RE = /\b(OC|BC|BCM|MBC|DNC|SC|SCA|ST)\b/i;
+const COMM_ALT = "(?:OC|BC|BCM|MBC|DNC|SC|SCA|ST)";
 
 /**
- * Matches a cutoff/mark token (0–200, optionally decimal) in natural EN/TA/Tanglish phrasing,
+ * Matches a cutoff/mark token (50–200, optionally decimal) in natural EN/TA/Tanglish phrasing
+ * across punctuation (commas, slashes, hyphens, colons, semicolons, parentheses, spaces),
  * while ignoring 4-digit years, 4-digit college codes, or Class 6–12 numbers.
  */
-const EXPLICIT_CUTOFF_RE =
-  /(?:(?:cutoff|cut-off|score[d]?|mark[s]?|கட்-?ஆஃப்|மதிப்பெண்)\s*(?:is|[:=\-])?\s*(\d{2,3}(?:\.\d{1,2})?))|(?:^|\s)(\d{2,3}(?:\.\d{1,2})?)\s*(?:cutoff|cut-off|marks?|OC|BC|BCM|MBC|DNC|SC|SCA|ST)\b/i;
+const EXPLICIT_CUTOFF_RES: readonly RegExp[] = [
+  // Label before number: "cutoff is 198", "cut-off: 172.5", "கட்-ஆஃப்: 185", "marks = 191.25"
+  /(?:cutoff|cut-off|score[d]?|mark[s]?|கட்-?\s*ஆஃப்|மதிப்பெண்)\s*(?:is|was|[:=\-,;\/])?\s*(\d{2,3}(?:\.\d{1,2})?)(?![\d.])/i,
+  // Number before label/community with optional punctuation: "198, BC", "198.5/MBC", "198 - cutoff", "198 கட்-ஆஃப்"
+  new RegExp(`(?:^|[^\\d.])(\\d{2,3}(?:\\.\\d{1,2})?)\\s*[,;:\\-/()]*\\s*(?:cutoff|cut-off|marks?|கட்-?\\s*ஆஃப்|மதிப்பெண்|${COMM_ALT})(?=$|[^A-Za-z0-9])`, "i"),
+  // Community before number with optional punctuation: "BC, 198", "MBC - 172.5", "SC 169"
+  new RegExp(`\\b${COMM_ALT}\\s*[,;:\\-/()]*\\s*(\\d{2,3}(?:\\.\\d{1,2})?)(?![\\d.])`, "i"),
+];
 
 const STANDALONE_CUTOFF_RE = /\b(1\d{2}(?:\.\d{1,2})?|200(?:\.0{1,2})?|[7-9]\d(?:\.\d{1,2})?)\s*\?/;
 
@@ -17,27 +25,34 @@ const PHONE_RE = /(?:\+91[-\s]?)?[6-9]\d{9}\b/g;
 const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const AADHAAR_RE = /\b\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g;
 
+// Tracks original cutoff literal tokens too (e.g. "198.0", "172.50") alongside numeric cutoffMark.
+function findCutoffCandidate(text: string): { readonly value: number; readonly raw: string } | null {
+  for (const re of EXPLICIT_CUTOFF_RES) {
+    const m = text.match(re);
+    if (!m || !m[1]) continue;
+    const raw = m[1];
+    const val = Number(raw);
+    if (Number.isFinite(val) && val >= 50 && val <= 200) {
+      return { value: val, raw };
+    }
+  }
+  const saMatch = text.match(STANDALONE_CUTOFF_RE);
+  if (saMatch && saMatch[1]) {
+    const val = Number(saMatch[1]);
+    if (Number.isFinite(val) && val >= 50 && val <= 200) {
+      return { value: val, raw: saMatch[1] };
+    }
+  }
+  return null;
+}
+
 export function extractRequestLocalPrivateSignals(rawQuestion: string): RequestLocalPrivateSignals {
   const text = String(rawQuestion ?? "").trim();
   const commMatch = text.match(COMMUNITY_TOKEN_RE);
   const community = commMatch ? (commMatch[1].toUpperCase() as CommunityCategory) : null;
 
-  let cutoffMark: number | null = null;
-  const expMatch = text.match(EXPLICIT_CUTOFF_RE);
-  if (expMatch) {
-    const val = Number(expMatch[1] ?? expMatch[2]);
-    if (Number.isFinite(val) && val >= 50 && val <= 200) {
-      cutoffMark = val;
-    }
-  } else {
-    const saMatch = text.match(STANDALONE_CUTOFF_RE);
-    if (saMatch) {
-      const val = Number(saMatch[1]);
-      if (Number.isFinite(val) && val >= 50 && val <= 200) {
-        cutoffMark = val;
-      }
-    }
-  }
+  const foundCutoff = findCutoffCandidate(text);
+  const cutoffMark = foundCutoff ? foundCutoff.value : null;
 
   return {
     cutoffMark,
@@ -50,22 +65,30 @@ export function scrubQuestionForModel(
   rawQuestion: string,
   privateSignals: RequestLocalPrivateSignals,
 ): string {
-  let scrubbed = scrubSensitiveInputsForLlm(String(rawQuestion ?? "")).scrubbedText;
+  const raw = String(rawQuestion ?? "");
+  let scrubbed = scrubSensitiveInputsForLlm(raw).scrubbedText;
 
   scrubbed = scrubbed.replace(PHONE_RE, "[PHONE_REDACTED]");
   scrubbed = scrubbed.replace(EMAIL_RE, "[EMAIL_REDACTED]");
   scrubbed = scrubbed.replace(AADHAAR_RE, "[ID_REDACTED]");
 
   if (privateSignals.cutoffMark !== null) {
+    const exactMatch = findCutoffCandidate(raw);
+    if (exactMatch && exactMatch.raw !== String(privateSignals.cutoffMark)) {
+      const escRaw = exactMatch.raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      scrubbed = scrubbed.replace(new RegExp(`(?<![\\d.])${escRaw}(?![\\d.])`, "g"), "[CUTOFF_LOCAL]");
+    }
     const escaped = String(privateSignals.cutoffMark).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    scrubbed = scrubbed.replace(new RegExp(`(?<!\\d)${escaped}(?!\\d)`, "g"), "[CUTOFF_LOCAL]");
+    // Match numeric cutoff even with trailing decimal zeros ("198", "198.0", "198.00") while leaving 4-digit years/codes intact
+    const zeroTail = String(privateSignals.cutoffMark).includes(".") ? "0*" : "(?:\\.0{1,2})?";
+    scrubbed = scrubbed.replace(new RegExp(`(?<![\\d.])${escaped}${zeroTail}(?![\\d.])`, "g"), "[CUTOFF_LOCAL]");
   }
   if (privateSignals.community !== null) {
     scrubbed = scrubbed.replace(new RegExp(`\\b${privateSignals.community}\\b`, "gi"), "[COMMUNITY_LOCAL]");
   }
 
-  // Second pass to catch bare community codes paired with admission phrasing
-  scrubbed = scrubbed.replace(/\b(OC|BC|BCM|MBC|DNC|SC|SCA|ST)\b(?=\s*(?:category|community|quota|cutoff|mark|\?|$|,|\.))/gi, "[COMMUNITY_LOCAL]");
+  // Second pass to catch bare community codes paired with admission phrasing or punctuation
+  scrubbed = scrubbed.replace(/\b(OC|BC|BCM|MBC|DNC|SC|SCA|ST)\b(?=\s*(?:category|community|quota|cutoff|mark|\?|$|,|;|\/|\.))/gi, "[COMMUNITY_LOCAL]");
 
   return scrubbed.replace(/\s+/g, " ").trim();
 }
@@ -77,7 +100,7 @@ export function verifyOutboundPrivacy(
   const reasons: string[] = [];
   if (privateSignals.cutoffMark !== null) {
     const escaped = String(privateSignals.cutoffMark).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    // Ignore 4-digit years / college codes by checking word boundaries without adjacent digits
+    // Ignore 4-digit years / college codes by checking non-digit/dot boundaries
     if (new RegExp(`(?<![\\d.])${escaped}(?![\\d.])`).test(outboundPayloadText)) {
       reasons.push(`LEAKED_CUTOFF_MARK:${privateSignals.cutoffMark}`);
     }

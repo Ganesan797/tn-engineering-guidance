@@ -832,6 +832,7 @@ export function buildTaskAlignedRecoveryReply(
     readonly preservedSafeParagraphs?: readonly string[];
     readonly excludedCollegeCodes?: readonly string[];
     readonly eligibilityGate?: EligibilityGateOutcome;
+    readonly activeTrack?: "tnea" | "tn_awareness";
   },
 ): string {
   const ta = language === "ta";
@@ -914,11 +915,15 @@ export function buildTaskAlignedRecoveryReply(
       [...new Set(unknowns)].slice(0, 4).join("\n")
     );
   }
-  sections.push(
-    ta
-      ? "நடப்பு ஆண்டு அதிகாரப்பூர்வ விவரங்களை tneaonline.org மற்றும் கல்லூரி இணையதளங்களில் உறுதிப்படுத்தி உங்கள் சொந்த முடிவை எடுங்கள்."
-      : "Verify current-cycle details directly on tneaonline.org and official college websites before making your own choice."
-  );
+  const officialClosing =
+    options?.activeTrack === "tn_awareness"
+      ? (ta
+          ? "நடப்பு ஆண்டு அதிகாரப்பூர்வ விவரங்களை சம்பந்தப்பட்ட தமிழ்நாடு சேர்க்கை இணையதளங்களில் (tngasa.in, tnmedicalselection.org, tnau.ucanapply.com போன்றவை) உறுதிப்படுத்தி உங்கள் சொந்த முடிவை எடுங்கள்."
+          : "Verify current-cycle details directly on the applicable official Tamil Nadu portals (such as tngasa.in, tnmedicalselection.org, or tnau.ucanapply.com) before making your own choice.")
+      : (ta
+          ? "நடப்பு ஆண்டு அதிகாரப்பூர்வ விவரங்களை tneaonline.org மற்றும் கல்லூரி இணையதளங்களில் உறுதிப்படுத்தி உங்கள் சொந்த முடிவை எடுங்கள்."
+          : "Verify current-cycle details directly on tneaonline.org and official college websites before making your own choice.");
+  sections.push(officialClosing);
   return stripLiteralMarkdownBold(sections.join("\n\n"));
 }
 
@@ -931,6 +936,7 @@ export function validateAndRepairDraft(input: {
   readonly eligibilityGate?: EligibilityGateOutcome;
   readonly excludedCollegeCodes?: readonly string[];
   readonly disableLegacyCharMap?: boolean;
+  readonly activeTrack?: "tnea" | "tn_awareness";
 }): ValidationOutcome {
   const cleanedDraft = stripLiteralMarkdownBold(input.draftReply);
   const opts = {
@@ -999,6 +1005,7 @@ export function validateAndRepairDraft(input: {
       preservedSafeParagraphs: safeParas,
       excludedCollegeCodes: input.excludedCollegeCodes,
       eligibilityGate: input.eligibilityGate,
+      activeTrack: input.activeTrack,
     }),
     issues: initialIssues,
   };

@@ -23,6 +23,7 @@ export function createEmptySearchState(): ActiveSearchState {
     lastDisplayedSampleCollegeCodes: [],
     excludedCollegeCodes: [],
     hasActiveHistoricalSearch: false,
+    hasActiveDirectorySearch: false,
   };
 }
 
@@ -228,6 +229,7 @@ export function applySearchStatePatch(
     lastDisplayedSampleCollegeCodes: filtersChanged ? [] : prior.lastDisplayedSampleCollegeCodes,
     excludedCollegeCodes: filtersChanged ? [] : prior.excludedCollegeCodes,
     hasActiveHistoricalSearch: nextScope === "NONE" ? false : Boolean(prior.hasActiveHistoricalSearch),
+    hasActiveDirectorySearch: nextScope === "NONE" ? false : Boolean(prior.hasActiveDirectorySearch),
   };
 }
 
@@ -350,6 +352,24 @@ export function enforceSearchStateOnToolArgs(
     } else if (!cleared.has("programmeCodes") && searchState.requestedProgrammeCodes.length > 0) {
       args.branchCodes = [...searchState.requestedProgrammeCodes].sort();
     }
+    return { args, droppedExcluded, explicitFilterConflicts };
+  }
+
+  if (toolName === "list_colleges_by_programme") {
+    const proposedDistricts = (args.districts as string[] | undefined) ?? [];
+    const proposedTypes = (args.institutionTypes as InstitutionTypeFilter[] | undefined) ?? [];
+    const proposedBranches = ((args.branchCodes as string[] | undefined) ?? []).map((b) => b.toUpperCase());
+    args.districts = proposedDistricts.length > 0
+      ? proposedDistricts
+      : cleared.has("districts") ? [] : [...searchState.activeDistricts];
+    args.institutionTypes = proposedTypes.length > 0
+      ? proposedTypes
+      : cleared.has("institutionTypes") ? [] : [...searchState.institutionTypes];
+    args.branchCodes = proposedBranches.length > 0
+      ? [...new Set(proposedBranches)].sort()
+      : resolvedBranches.length > 0
+        ? [...new Set(resolvedBranches)].sort()
+        : cleared.has("programmeCodes") ? [] : [...searchState.requestedProgrammeCodes].sort();
     return { args, droppedExcluded, explicitFilterConflicts };
   }
 
@@ -508,6 +528,26 @@ export function updateSearchStateAfterTools(input: {
       ...state,
       requestedProgrammeCodes: [...new Set(incomingBranches)].sort(),
     };
+  }
+
+  if (input.toolName === "list_colleges_by_programme") {
+    const mergedDistricts = (input.toolArgs.districts as string[] | undefined)?.length
+      ? (input.toolArgs.districts as string[])
+      : state.activeDistricts;
+    const mergedTypes = (input.toolArgs.institutionTypes as InstitutionTypeFilter[] | undefined)?.length
+      ? (input.toolArgs.institutionTypes as InstitutionTypeFilter[])
+      : state.institutionTypes;
+    const mergedBranches = incomingBranches.length > 0
+      ? [...new Set(incomingBranches)].sort()
+      : state.requestedProgrammeCodes;
+    const updated: ActiveSearchState = {
+      ...state,
+      activeDistricts: [...new Set(mergedDistricts)],
+      institutionTypes: [...new Set(mergedTypes)],
+      requestedProgrammeCodes: mergedBranches,
+      hasActiveDirectorySearch: true,
+    };
+    return { ...updated, scope: deriveSearchScope(updated) };
   }
 
   if (input.toolName === "get_historical_admissions") {

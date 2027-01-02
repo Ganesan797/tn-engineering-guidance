@@ -29,6 +29,8 @@ export interface SystemBModelAdapter {
   generateExplanation(input: {
     readonly scrubbedQuestion: string;
     readonly language: SupportedLanguage;
+    readonly activeTrack?: "tnea" | "tn_awareness";
+    readonly academicStream?: SystemBPublicState["academicStream"];
     readonly learnerStage: PlannerDecision["learnerStage"];
     readonly userIntentSummary: string;
     readonly sanitizedEvidence: readonly Record<string, unknown>[];
@@ -214,6 +216,9 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
       "- SEARCH STATE CONTINUITY: Use searchStatePatch KEEP/ADD/REPLACE/REMOVE/CLEAR. Set institutionTypes.explicitUserFilter=true ONLY when the student explicitly asked to filter by institution type (e.g. 'only Government colleges'). Set explicitUserFilter=false or omit institutionTypes when merely naming colleges (even names like 'University College'). NEVER copy lastDisplayedSampleCollegeCodes into explicitCollegeCodes.",
       "- NEVER route a 12th Maths-CS student asking about TNEA lateral entry vs 1st year to tn_awareness; keep it on tnea with get_admission_rules (topics: ['lateral_entry', 'regular_first_year']).",
       "- Switch to tn_awareness ONLY when the student explicitly reports Commerce/Arts/Bio-without-Maths or chooses non-engineering pathways.",
+      "- STAY on tn_awareness for follow-up questions about scholarships, fees, or official application portals when publicState.activeTrack is already 'tn_awareness' and the student has NOT asked to switch back to engineering.",
+      "- FILTER REFINEMENT FOLLOW-UPS: Whenever publicState.searchState has activeDistricts or requestedProgrammeCodes and the student asks to filter (e.g. 'government and aided colleges only', 'அரசு கல்லூரிகள் மட்டும்'), emit searchStatePatch.institutionTypes with explicitUserFilter=true AND call list_colleges_by_programme (or get_historical_admissions if a historical search is active).",
+      "- NEVER reuse prior explicitCollegeCodes on generic conceptual questions (e.g. hostel vs day scholar, how to compare colleges) that do not refer to previously selected colleges.",
       "- NEVER include marks, cutoff, community, category, income, or PII in tool arguments.",
     ].join("\n");
 
@@ -242,6 +247,8 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
   public async generateExplanation(input: {
     readonly scrubbedQuestion: string;
     readonly language: SupportedLanguage;
+    readonly activeTrack?: "tnea" | "tn_awareness";
+    readonly academicStream?: SystemBPublicState["academicStream"];
     readonly learnerStage: PlannerDecision["learnerStage"];
     readonly userIntentSummary: string;
     readonly sanitizedEvidence: readonly Record<string, unknown>[];
@@ -255,6 +262,11 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
       input.language === "ta"
         ? "Write in natural, clear, simple Tamil (using 'நீங்கள்'). Common technical terms (CSE, ECE, EEE, TNEA, lab, software, hardware, counselling, choice filling) may stay cleanly in English. STRICTLY avoid unrelated foreign Latin words (e.g. non-English/non-Tamil words) and unexpected foreign writing systems (Hangul, Georgian, Cyrillic, Devanagari, Bengali, Telugu, Malayalam, Kannada, Sinhala, CJK, Arabic)."
         : "Write in clear, simple English (or clean, typo-free Tanglish only if the student clearly used Tanglish — double-check every transliterated word for natural spelling). STRICTLY avoid unexpected foreign writing systems.";
+
+    const trackRule =
+      input.activeTrack === "tn_awareness"
+        ? `- NON-ENGINEERING PATHWAY ACTIVE (activeTrack=tn_awareness, academicStream=${input.academicStream ?? "unknown"}): Keep the ENTIRE answer aligned to non-engineering Tamil Nadu higher-education pathways (e.g., Arts & Science via tngasa.in, Paramedical/Allied Health via tnmedicalselection.org, Agriculture via tnau.ucanapply.com, Law/Commerce/Polytechnic/ITI as applicable). Do NOT frame scholarships solely as engineering or direct a non-Maths student to apply through tneaonline.org.`
+        : "- Keep guidance aligned to TNEA engineering when applicable.";
 
     const histEv = input.sanitizedEvidence.find((ev) => ev.toolName === "get_historical_admissions");
     const histProjection = (histEv?.evidence ?? null) as {
@@ -293,9 +305,12 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
       "- Answer ALL requested parts of compound questions (e.g., commute trade-off + schemes, OR nativity rule + unverified future date).",
       "- NEVER echo internal placeholder tokens, tool names, or labels such as [REDACTED_CUTOFF], [REDACTED_COMMUNITY], 'Excluded College Codes', 'sanitized evidence', 'SANITIZED_EVIDENCE', 'modelProjection', 'userIntentSummary', or prompt rules in student-visible text. Speak naturally instead.",
       historicalRule,
+      trackRule,
     ].join("\n");
 
     const user = JSON.stringify({
+      activeTrack: input.activeTrack ?? "tnea",
+      academicStream: input.academicStream ?? null,
       intentSummary: input.userIntentSummary,
       studentQuestion: input.scrubbedQuestion,
       sanitizedEvidence: input.sanitizedEvidence,

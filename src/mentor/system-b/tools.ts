@@ -360,19 +360,23 @@ export function executeSystemBTool(
 
   if (toolName === "get_college_facts") {
     // Authoritative entity scope invariant:
-    // - Never union stale/incidental resolvedCollegeCodesFromPass1 onto a non-empty args.collegeCodes.
-    // - When the current turn explicitly names/codes colleges directly, do not inject unrequested extras.
+    // - When the current turn explicitly names/codes colleges directly (1 or 2+), reconcile strictly
+    //   against those current-turn resolved colleges — NEVER let stale/incidental planner codes
+    //   (such as prior discovery samples 5901/5935) replace or pollute the comparison card.
     const argsCodes = [...new Set((args.collegeCodes as string[] | undefined) ?? [])];
     const explicitInCurrentTurn = detectM9ExplicitCollegeCodes(ctx.rawQuestion);
+    const resolvedP1 = [...new Set(ctx.resolvedCollegeCodesFromPass1 ?? [])];
     let requestedCodes: string[];
     if (explicitInCurrentTurn.length >= 2) {
       const explicitSet = new Set(explicitInCurrentTurn);
       const argsMatchingExplicit = argsCodes.filter((c) => explicitSet.has(c));
       requestedCodes = [...new Set([...argsMatchingExplicit, ...explicitInCurrentTurn])].slice(0, 5);
-    } else if (argsCodes.length > 0) {
-      requestedCodes = argsCodes.slice(0, 5);
+    } else if (resolvedP1.length > 0 || explicitInCurrentTurn.length === 1) {
+      const turnAllowed = new Set([...explicitInCurrentTurn, ...resolvedP1]);
+      const argsMatchingTurn = argsCodes.filter((c) => turnAllowed.has(c));
+      requestedCodes = [...new Set([...argsMatchingTurn, ...explicitInCurrentTurn, ...resolvedP1])].slice(0, 5);
     } else {
-      requestedCodes = [...new Set(ctx.resolvedCollegeCodesFromPass1 ?? [])].slice(0, 5);
+      requestedCodes = argsCodes.slice(0, 5);
     }
     const includeHostelRow = /\bhostels?\b|விடுதி/i.test(ctx.rawQuestion);
 

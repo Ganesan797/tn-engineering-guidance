@@ -16,7 +16,13 @@ import {
   stripInternalOutputArtifacts,
   stripPhantomTableReferences,
 } from "../../src/mentor/system-b/validator.ts";
-import { verifyOutboundEvidencePrivacy } from "../../src/mentor/system-b/privacy.ts";
+import {
+  extractRequestLocalPrivateSignals,
+  scrubQuestionForModel,
+  verifyOutboundEvidencePrivacy,
+  verifyOutboundPrivacy,
+} from "../../src/mentor/system-b/privacy.ts";
+import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
 import { evaluateClausePolarityForKind } from "../../src/mentor/system-b/qualification.ts";
 import { detectM9NamedCollegeCodes, hasAmbiguousM9CollegeMention } from "../../src/mentor/m9-handoff.ts";
 
@@ -463,4 +469,243 @@ test("SE02-E6: filter-only follow-up surfaces privacy re-entry note visibly on h
   );
   assert.equal(turn2.presentation?.kind, "historical_table");
   assert.ok(turn2.presentation?.privacyNote?.includes("Re-enter"), "privacy re-entry note must sit on presentation.privacyNote");
+});
+
+// =========================================================================
+// SE-04B — Release Safety and Conversation Integrity Closure
+// =========================================================================
+
+test("SE04B-1: cutoff and community privacy scrubbing across punctuation, decimals, Tamil and Tanglish", () => {
+  const cases = [
+    { q: "198, BC, Any Computer science course option in chennai?", mark: 198, comm: "BC" },
+    { q: "BC, 198.5 - ECE options in Madurai?", mark: 198.5, comm: "BC" },
+    { q: "172.50/MBC Coimbatore CS", mark: 172.5, comm: "MBC" },
+    { q: "கட்-ஆஃப்: 185, SC மதுரை", mark: 185, comm: "SC" },
+    { q: "190.0 OC 2024 college 2005", mark: 190, comm: "OC" },
+    { q: "176 கட்ஆஃப் BCM options", mark: 176, comm: "BCM" },
+  ];
+  for (const c of cases) {
+    const sig = extractRequestLocalPrivateSignals(c.q);
+    assert.equal(sig.cutoffMark, c.mark, `cutoff extraction failed for: ${c.q}`);
+    assert.equal(sig.community, c.comm, `community extraction failed for: ${c.q}`);
+    const scrubbed = scrubQuestionForModel(c.q, sig);
+    assert.equal(verifyOutboundPrivacy(scrubbed, sig).ok, true, `outbound leak for: ${c.q} -> ${scrubbed}`);
+    assert.ok(
+      /\[(CUTOFF_LOCAL|REDACTED_CUTOFF)\]/.test(scrubbed),
+      `expected cutoff redaction token in: ${scrubbed}`,
+    );
+    assert.ok(
+      /\[(COMMUNITY_LOCAL|REDACTED_COMMUNITY)\]/.test(scrubbed),
+      `expected community redaction token in: ${scrubbed}`,
+    );
+  }
+  // Must preserve 4-digit admission years and 4-digit college codes intact
+  const yearCode = "190.0 OC 2024 college 2005";
+  const ycScrub = scrubQuestionForModel(yearCode, extractRequestLocalPrivateSignals(yearCode));
+  assert.ok(ycScrub.includes("2024"), "4-digit admission year must be preserved");
+  assert.ok(ycScrub.includes("2005"), "4-digit college code must be preserved");
+  // Must NOT extract Class 12 or 7.5% as cutoff marks
+  const noCutoff = extractRequestLocalPrivateSignals("I completed 12th Bio-Maths and want 7.5% quota details in 2025");
+  assert.equal(noCutoff.cutoffMark, null);
+  assert.equal(noCutoff.community, null);
+});
+
+test("SE04B-2: shortened college name + district resolves uniquely and overrides stray planner codes", () => {
+  // Generic shortened name + explicit district resolves Velammal Madurai (5986) without confusing other Velammal campuses
+  const codes = detectM9NamedCollegeCodes("Compare Thiagarajar College of Engineering Madurai vs Velammal College of Engineering Madurai");
+  assert.deepEqual(codes.sort(), ["5008", "5986"]);
+
+  // get_college_facts must strictly reject stray planner codes (5901, 5935) when current turn explicitly names 5008 & 5986
+  const res = executeSystemBTool(
+    "get_college_facts",
+    { collegeCodes: ["5901", "5935"] },
+    {
+      rawQuestion: "Compare Thiagarajar College of Engineering Madurai vs Velammal College of Engineering Madurai",
+      language: "en",
+      privateSignals: { cutoffMark: null, community: null, suppliedInCurrentTurn: false },
+      repository: HISTORICAL_OBSERVATIONS,
+      resolvedCollegeCodesFromPass1: ["5008", "5986"],
+    },
+  );
+  assert.equal(res.presentationData?.kind, "comparison_factors");
+  const optIds = res.presentationData.options.map((o) => String(o.id)).sort();
+  assert.deepEqual(optIds, ["5008", "5986"]);
+});
+
+test("SE04B-3: generic conceptual comparison questions never inherit stale college cards", async () => {
+  const store = new SystemBSessionStore();
+  const adapter = makeFakeAdapter(
+    (input) => ({
+      activeTrack: "tnea", learnerStage: "exploring", responseLanguage: input.uiLanguage,
+      userIntentSummary: input.publicState.turnCount === 0 ? "Compare GCT vs CIT" : "Hostel vs day scholar advice",
+      topicTransition: "CONTINUE", academicStreamDetected: null, qualificationClaims: [],
+      asksEligibilityDecision: false, searchStatePatch: null,
+      followUpRequest: false, needsClarification: false, clarificationQuestion: null,
+      needsSecondPassAfterEntityResolution: false,
+      toolCalls: input.publicState.turnCount === 0
+        ? [{ toolName: "get_college_facts", args: { collegeCodes: ["2005", "2007"] } }]
+        : [{ toolName: "get_college_facts", args: { collegeCodes: ["2005", "2007"] } }],
+    }),
+    (input) =>
+      input.language === "ta"
+        ? "விடுதிக் கல்லூரி மற்றும் நாள் மாணவர் கல்லூரியைத் தேர்வு செய்யும்போது பயண நேரம், செலவு மற்றும் படிப்புச் சூழலைக் கவனிக்க வேண்டும்."
+        : "Compare GCT Coimbatore (2005) and CIT Coimbatore (2007) carefully.",
+  );
+  const t1 = await runSystemBTurn(
+    { sessionId: "se04b-stale", language: "en", question: "Compare GCT Coimbatore (2005) vs CIT Coimbatore (2007)" },
+    { modelAdapter: adapter, sessionStore: store, repository: HISTORICAL_OBSERVATIONS },
+  );
+  assert.equal(t1.presentation?.kind, "comparison_factors");
+
+  const t2 = await runSystemBTurn(
+    { sessionId: "se04b-stale", language: "ta", question: "தொலைவு விடுதிக் கல்லூரி மற்றும் அருகிலுள்ள நாள் மாணவர் கல்லூரியில் எதைக் கவனிக்க வேண்டும்?" },
+    { modelAdapter: adapter, sessionStore: store, repository: HISTORICAL_OBSERVATIONS },
+  );
+  assert.notEqual(t2.presentation?.kind, "comparison_factors", "generic hostel-vs-day-scholar question must NOT inherit stale 2005/2007 comparison card");
+});
+
+test("SE04B-4: unparenthesized and parenthesized subject-absence qualifiers preserve stream completion", () => {
+  assert.deepEqual(
+    evaluateClausePolarityForKind(
+      "I completed 12th Accountancy and Economics without Physics, Chemistry or Maths.",
+      "HSC_COMMERCE_ARTS",
+    ),
+    { negated: false, inProgress: false },
+  );
+  assert.deepEqual(
+    evaluateClausePolarityForKind(
+      "12th Commerce with no Maths completed",
+      "HSC_COMMERCE_ARTS",
+    ),
+    { negated: false, inProgress: false },
+  );
+  assert.deepEqual(
+    evaluateClausePolarityForKind(
+      "12th Biology without Maths முடிச்சிருக்கேன்",
+      "HSC_BIO_NO_MATH",
+    ),
+    { negated: false, inProgress: false },
+  );
+  // Genuine negation of the stream itself must STILL be flagged as negated!
+  assert.equal(
+    evaluateClausePolarityForKind("I have not completed 12th Commerce yet", "HSC_COMMERCE_ARTS").negated,
+    true,
+  );
+});
+
+test("SE04B-5: tn_awareness activeTrack propagates to explanation generation and fallback closing", async () => {
+  const seenTracks = [];
+  const store = new SystemBSessionStore();
+  const adapter = makeFakeAdapter(
+    (input) => ({
+      activeTrack: input.publicState.activeTrack,
+      learnerStage: "exploring",
+      responseLanguage: "ta",
+      userIntentSummary: "Non-engineering pathway",
+      topicTransition: "CONTINUE",
+      academicStreamDetected: input.publicState.turnCount === 0 ? "BIO_NO_MATH" : null,
+      qualificationClaims: [],
+      asksEligibilityDecision: false,
+      searchStatePatch: null,
+      followUpRequest: input.publicState.turnCount > 0,
+      needsClarification: false,
+      clarificationQuestion: null,
+      needsSecondPassAfterEntityResolution: false,
+      toolCalls: [],
+    }),
+    (input) => {
+      seenTracks.push(input.activeTrack);
+      return input.activeTrack === "tn_awareness"
+        ? "மாணவர்கள் tngasa.in, tnmedicalselection.org, tnau.ucanapply.com வழியாக விண்ணப்பிக்கலாம்."
+        : "tneaonline.org";
+    },
+  );
+  await runSystemBTurn(
+    { sessionId: "se04b-trackb", language: "ta", question: "நான் 12th Biology, Physics, Chemistry (Maths இல்லாமல்) முடிச்சிருக்கேன்." },
+    { modelAdapter: adapter, sessionStore: store, repository: HISTORICAL_OBSERVATIONS },
+  );
+  const t2 = await runSystemBTurn(
+    { sessionId: "se04b-trackb", language: "ta", question: "அதிகாரப்பூர்வ இணையதளங்களைப் பயன்படுத்தி விண்ணப்பிப்பது எப்படி?" },
+    { modelAdapter: adapter, sessionStore: store, repository: HISTORICAL_OBSERVATIONS },
+  );
+  assert.deepEqual(seenTracks, ["tn_awareness", "tn_awareness"]);
+  assert.equal(t2.activeTrack, "tn_awareness");
+  assert.ok(!/tneaonline\.org/i.test(t2.reply));
+
+  // Verify fallback recovery also points to non-engineering portals on tn_awareness
+  const failAdapter = {
+    ...adapter,
+    async generateExplanation() {
+      return {
+        draftReply: "",
+        telemetry: {
+          stage: "explanation", model: "fake-offline", attempts: 1,
+          inputTokens: 10, outputTokens: 0, latencyMs: 5, httpStatus: 500, estimatedCostInr: 0, error: "HTTP_500",
+        },
+      };
+    },
+  };
+  const t3 = await runSystemBTurn(
+    { sessionId: "se04b-trackb", language: "ta", question: "உதவித்தொகை விவரங்கள்?" },
+    { modelAdapter: failAdapter, sessionStore: store, repository: HISTORICAL_OBSERVATIONS },
+  );
+  assert.equal(t3.responseStatus, "FALLBACK");
+  assert.ok(/tngasa\.in|tnmedicalselection\.org|tnau\.ucanapply\.com/i.test(t3.reply));
+  assert.ok(!/tneaonline\.org/i.test(t3.reply));
+});
+
+test("SE04B-6: filter-only follow-up after list_colleges_by_programme executes directory filter locally", async () => {
+  const store = new SystemBSessionStore();
+  const adapter = makeFakeAdapter(
+    (input) => ({
+      activeTrack: "tnea", learnerStage: "exploring", responseLanguage: "en",
+      userIntentSummary: input.publicState.turnCount === 0 ? "Coimbatore ECE options" : "Filter govt/aided",
+      topicTransition: "CONTINUE", academicStreamDetected: null, qualificationClaims: [],
+      asksEligibilityDecision: false,
+      searchStatePatch: input.publicState.turnCount === 0
+        ? { districts: { op: "REPLACE", values: ["Coimbatore"] }, programmeCodes: { op: "REPLACE", values: ["EC"] } }
+        : { institutionTypes: { op: "REPLACE", explicitUserFilter: true, values: ["GOVERNMENT", "AIDED"] } },
+      followUpRequest: input.publicState.turnCount > 0, needsClarification: false, clarificationQuestion: null,
+      needsSecondPassAfterEntityResolution: false,
+      toolCalls: input.publicState.turnCount === 0
+        ? [{ toolName: "list_colleges_by_programme", args: { branchCodes: ["EC"], districts: ["Coimbatore"] } }]
+        : [],
+    }),
+    () => "Verified government and aided colleges in Coimbatore offering ECE are shown.",
+  );
+  const t1 = await runSystemBTurn(
+    { sessionId: "se04b-dir", language: "en", question: "Coimbatore ECE colleges" },
+    { modelAdapter: adapter, sessionStore: store, repository: HISTORICAL_OBSERVATIONS },
+  );
+  assert.equal(t1.publicState.searchState.hasActiveDirectorySearch, true);
+
+  const t2 = await runSystemBTurn(
+    { sessionId: "se04b-dir", language: "en", question: "Show government and aided colleges only." },
+    { modelAdapter: adapter, sessionStore: store, repository: HISTORICAL_OBSERVATIONS },
+  );
+  assert.ok(t2.toolExecutions.some((e) => e.toolName === "list_colleges_by_programme"), "filter follow-up must execute list_colleges_by_programme locally");
+  assert.equal(t2.presentation?.kind, "guided_explanation");
+  assert.ok(t2.presentation?.points?.length > 0);
+  assert.ok(t2.presentation.points.every((p) => /GOVERNMENT|AIDED|UNIVERSITY|CONSTITUENT/i.test(p)), "must contain zero SFC rows");
+});
+
+test("SE04B-7: UI renders one-tap restart button at 8-turn limit without raising limit", () => {
+  const prevQa = process.env.MENTOR_QA_ENABLED;
+  process.env.MENTOR_QA_ENABLED = "1";
+  try {
+    const htmlEn = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "en" }), {
+      m9OwnerAccess: true, year: 2026, round: "ALL",
+    });
+    assert.ok(htmlEn.includes("Start new conversation"));
+    assert.ok(htmlEn.includes("8-turn limit reached"));
+
+    const htmlTa = renderM5GuidancePage(new URLSearchParams({ tab: "ai", lang: "ta" }), {
+      m9OwnerAccess: true, year: 2026, round: "ALL",
+    });
+    assert.ok(htmlTa.includes("புதிய உரையாடல் தொடங்கு"));
+    assert.ok(htmlTa.includes("8 கேள்விகள் முடிந்தன"));
+  } finally {
+    if (prevQa === undefined) delete process.env.MENTOR_QA_ENABLED;
+    else process.env.MENTOR_QA_ENABLED = prevQa;
+  }
 });

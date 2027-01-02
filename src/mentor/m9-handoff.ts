@@ -279,6 +279,52 @@ function findM9NamedCollegeMatches(question: string): Array<{ code: string; star
       matchedCodes.add(code);
     }
   }
+  // Generic shortened-name + explicit-district fallback:
+  // If a student omits filler words like "and Technology" (e.g. "<Distinctive> College of Engineering <District>"),
+  // match a governed college ONLY when its official name contains ALL distinctive tokens AND its district is
+  // explicitly present in the question AND exactly ONE governed college satisfies that match.
+  if (q.length >= 12) {
+    const genericCollegeWords = new Set([
+      "college", "engineering", "technology", "institute", "university", "government",
+      "autonomous", "campus", "regional", "faculty", "applied", "sciences", "science",
+      "research", "school", "academy", "womens", "women", "memorial", "national",
+      "international", "management", "studies", "centre", "center", "post", "road",
+      "nagar", "district", "tamil", "nadu", "anna", "and", "for", "the", "of",
+    ]);
+    for (const [code, meta] of Object.entries(COHORT_300_METADATA)) {
+      if (matchedCodes.has(code)) continue;
+      const dist = meta.district.toLocaleLowerCase();
+      if (!dist || dist.length < 4 || !q.includes(dist)) continue;
+      // Extract distinctive tokens from the college name (excluding generic words and the district itself)
+      const nameWords = (meta.name.toLocaleLowerCase().match(/[a-z]{5,}/g) ?? [])
+        .filter((w) => !genericCollegeWords.has(w) && w !== dist);
+      const uniqueDistinctive = [...new Set(nameWords)];
+      if (uniqueDistinctive.length === 0) continue;
+      // Require an adjacent college indicator phrase in the student's text plus every distinctive token
+      const allDistinctivePresent = uniqueDistinctive.every((tok) =>
+        new RegExp(`(?:^|[^a-z])${tok}(?:$|[^a-z])`, "i").test(q),
+      );
+      if (!allDistinctivePresent) continue;
+      const hasCollegeCue = /(?:college|institute|engineering|tech|கல்லூரி)/i.test(q);
+      if (!hasCollegeCue) continue;
+      // Check uniqueness within the explicitly mentioned district (never guess among multiple campuses!)
+      const districtMatches = Object.entries(COHORT_300_METADATA).filter(([, m]) => {
+        if (m.district.toLocaleLowerCase() !== dist) return false;
+        const mLow = m.name.toLocaleLowerCase();
+        return uniqueDistinctive.every((tok) => new RegExp(`(?:^|[^a-z])${tok}(?:$|[^a-z])`, "i").test(mLow));
+      });
+      if (districtMatches.length !== 1) continue;
+      // Verify the distinctive token span isn't already covered by an existing exact match
+      const firstTok = uniqueDistinctive[0]!;
+      const tm = q.match(new RegExp(`(?:^|[^a-z])(${firstTok})(?:$|[^a-z])`, "i"));
+      if (!tm || tm.index === undefined) continue;
+      const tStart = tm.index + tm[0].indexOf(tm[1]!);
+      const tEnd = tStart + tm[1]!.length;
+      if (matches.some((m) => tStart >= m.start && tEnd <= m.end)) continue;
+      matches.push({ code, start: tStart, end: tEnd });
+      matchedCodes.add(code);
+    }
+  }
   return matches
     .filter((candidate) => !matches.some((other) =>
       other.start <= candidate.start && other.end >= candidate.end &&

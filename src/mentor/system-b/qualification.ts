@@ -92,6 +92,26 @@ const SUBJECT_ABSENCE_TOKENS_RE =
 const PAREN_SUBJECT_ABSENCE_RE =
   /\(\s*(?:(?:no|without)\s+(?:math(?:s|ematics)?|physics|chemistry|biology|bio|computer\s*science)(?:\s*(?:,|and|\/|or)\s*(?:math(?:s|ematics)?|physics|chemistry|biology|bio|computer\s*science))*|(?:math(?:s|ematics)?|physics|chemistry|biology|bio|கணிதம்|இயற்பியல்|வேதியியல்|உயிரியல்)(?:\s*(?:,|and|\/|or|மற்றும்)\s*(?:math(?:s|ematics)?|physics|chemistry|biology|bio|கணிதம்|இயற்பியல்|வேதியியல்|உயிரியல்))*\s*(?:illa|illai|ille|not\s+taken|இல்லை|இல்லாமல்|படிக்கவில்லை))\s*\)/gi;
 
+// Inline (unparenthesized) subject-absence qualifiers inside the same sentence as a completed
+// stream (e.g. "I completed 12th Accountancy and Economics without Physics, Chemistry or Maths",
+// "12th Commerce with no Maths", "Biology without Maths") must not negate completion of the stream.
+const INLINE_SUBJECT_LIST_EN =
+  "(?:math(?:s|ematics)?|physics|chemistry|biology|bio|computer\\s*science)(?:\\s*(?:,|and|\\/|\&|or)\\s*(?:math(?:s|ematics)?|physics|chemistry|biology|bio|computer\\s*science))*";
+const INLINE_SUBJECT_LIST_TA =
+  "(?:math(?:s|ematics)?|physics|chemistry|biology|bio|கணிதம்|இயற்பியல்|வேதியியல்|உயிரியல்)(?:\\s*(?:,|and|\\/|\&|or|மற்றும்)\\s*(?:math(?:s|ematics)?|physics|chemistry|biology|bio|கணிதம்|இயற்பியல்|வேதியியல்|உயிரியல்))*";
+const INLINE_SUBJECT_ABSENCE_RE = new RegExp(
+  `\\b(?:without|with\\s+no|no|except|not\\s+taking|didn['’]?t\\s+take)\\s+${INLINE_SUBJECT_LIST_EN}\\b|${INLINE_SUBJECT_LIST_TA}\\s*(?:illa|illai|ille|not\\s+taken|இல்லை|இல்லாமல்|படிக்கவில்லை)`,
+  "gi",
+);
+
+function stripSubjectAbsenceQualifiers(span: string): string {
+  return span
+    .replace(PAREN_SUBJECT_ABSENCE_RE, " ")
+    .replace(INLINE_SUBJECT_ABSENCE_RE, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 const QUALIFICATION_LABEL: Readonly<Record<QualificationKind, { en: string; ta: string }>> = {
   HSC_MATHS_SCIENCE: { en: "Class 12 Maths / Science stream", ta: "12-ஆம் வகுப்பு கணிதம் / அறிவியல் பிரிவு" },
   HSC_BIO_NO_MATH: { en: "Class 12 Biology (without Maths) stream", ta: "12-ஆம் வகுப்பு உயிரியல் (கணிதம் இல்லாமல்) பிரிவு" },
@@ -139,11 +159,11 @@ export function evaluateClausePolarityForKind(
   span: string,
   kind: QualificationKind,
 ): { readonly negated: boolean; readonly inProgress: boolean } {
-  // Strip parenthetical subject-absence qualifiers (e.g. "(Maths இல்லை)", "(without maths)")
+  // Strip parenthetical and inline subject-absence qualifiers (e.g. "(Maths இல்லை)", "without Physics, Chemistry or Maths")
   // before clause-level negation checks when evaluating Commerce/Arts or Bio-no-Math completion.
   const normalizedSpan =
     kind === "HSC_COMMERCE_ARTS" || kind === "HSC_BIO_NO_MATH"
-      ? span.replace(PAREN_SUBJECT_ABSENCE_RE, " ")
+      ? stripSubjectAbsenceQualifiers(span)
       : span;
   const clauses = splitClauses(normalizedSpan);
   const cue = QUALIFICATION_CUE_RE[kind];

@@ -1,5 +1,8 @@
 import type { SupportedLanguage } from "../../m5/bilingual-copy.ts";
 import { HistoricalRepository } from "../../m5/historical-data.ts";
+import {
+  detectM9ExplicitCollegeCodes,
+} from "../m9-handoff.ts";
 import type { MentorStructuredPresentation } from "../types.ts";
 import type { SystemBModelAdapter } from "./gemini-adapter.ts";
 import {
@@ -95,16 +98,25 @@ function cleanStudentProseForPresentation(rawReply: string): string {
     .trim();
 }
 
+const ANAPHORIC_COLLEGE_FOLLOWUP_RE =
+  /\b(?:these|those|them|their|both|same\s+colleges?|above\s+colleges?|two\s+colleges?|from\s+that\s+list)\b|இவை|இந்தக்?\s*கல்லூரி|இரண்டு\s*கல்லூரி|அவற்றின்|அந்தக்?\s*கல்லூரி/i;
+
+const GENERIC_CONCEPTUAL_COMPARISON_RE =
+  /\b(?:how\s+(?:do\s+i|to)\s+compare|hostel\s+(?:far\s+from\s+home|vs|or)|day\s+scholar|distant\s+hostel)\b|எப்படி\s*ஒப்பிடு|விடுதிக்?\s*கல்லூரி.*நாள்\s*மாணவர்|நாள்\s*மாணவர்.*விடுதிக்?\s*கல்லூரி/i;
+
 function chooseBestPresentation(
   results: readonly CommonToolResult[],
   activeTrack: "tnea" | "tn_awareness",
   language: SupportedLanguage,
   rawReply: string,
+  suppressUnrelatedComparisonCard = false,
 ): MentorStructuredPresentation | null {
   const reply = cleanStudentProseForPresentation(rawReply);
   const histRes = results.find((r) => r.toolName === "get_historical_admissions" && r.presentationData);
   const hist = histRes?.presentationData as MentorStructuredPresentation | undefined;
-  const cmpRes = results.find((r) => r.toolName === "get_college_facts" && r.presentationData);
+  const cmpRes = suppressUnrelatedComparisonCard
+    ? undefined
+    : results.find((r) => r.toolName === "get_college_facts" && r.presentationData);
   const cmp = cmpRes?.presentationData as MentorStructuredPresentation | undefined;
 
   // SE-02-C Checkpoint 1: Respect the student's primary task.
@@ -305,6 +317,12 @@ export async function runSystemBTurn(
   let resolvedBranchCodesFromPass1: string[] = [];
   const explicitFilterConflicts: string[] = [];
 
+  const explicitCollegesInRawTurn = detectM9ExplicitCollegeCodes(request.question);
+  const isAnaphoricCollegeFollowUp =
+    Boolean(pass1.decision.followUpRequest) || ANAPHORIC_COLLEGE_FOLLOWUP_RE.test(request.question);
+  const isGenericConceptualQuery =
+    explicitCollegesInRawTurn.length === 0 && GENERIC_CONCEPTUAL_COMPARISON_RE.test(request.question);
+
   const patchForTurn = pass1.decision.searchStatePatch;
   const turnMentionsTypeFilter = /\b(govt|government|aided|private|self[- ]financing|sfc|university|constituent)\b|அரசு|உதவி\s*பெறும்|தனியார்|சுயநிதி/i.test(request.question);
   const turnReplacesProgramme =
@@ -321,6 +339,17 @@ export async function runSystemBTurn(
     const validated = validateToolCall(rawCall);
     if (!validated.ok || !validated.call) {
       rejectedToolErrors.push(...validated.errors);
+      continue;
+    }
+
+    // SE-04B Authoritative Entity Boundary: Never invoke get_college_facts with stale session
+    // colleges on generic conceptual questions (e.g. hostel vs day scholar) that name zero colleges.
+    if (
+      validated.call.toolName === "get_college_facts" &&
+      explicitCollegesInRawTurn.length === 0 &&
+      resolvedCollegeCodesFromPass1.length === 0 &&
+      (isGenericConceptualQuery || !isAnaphoricCollegeFollowUp)
+    ) {
       continue;
     }
 
@@ -415,10 +444,15 @@ export async function runSystemBTurn(
       (patch.quota && patch.quota.op !== "KEEP")),
   );
   const hasHistoricalInPass1 = toolExecutions.some((e) => e.toolName === "get_historical_admissions");
+  const hasDirectoryInPass1 = toolExecutions.some((e) => e.toolName === "list_colleges_by_programme");
   const hasOtherPrimaryTool = toolExecutions.some((e) => e.toolName !== "resolve_entities");
   const hadActiveHistorical = Boolean(
     priorState.searchState.hasActiveHistoricalSearch ||
     priorState.searchState.lastDisplayedSampleCollegeCodes.length > 0,
+  );
+  const hadActiveDirectory = Boolean(
+    priorState.searchState.hasActiveDirectorySearch ||
+    (priorState.searchState.activeDistricts.length > 0 && priorState.searchState.requestedProgrammeCodes.length > 0),
   );
   const hasValidRetrievalScope =
     workingSearchState.activeDistricts.length > 0 ||
@@ -436,6 +470,65 @@ export async function runSystemBTurn(
     hadActiveHistorical &&
     hasValidRetrievalScope &&
     toolExecutions.length < MAX_TOOL_CALLS_PER_TURN;
+
+  // SE-04B Filter Execution Guard: Execute list_colleges_by_programme locally when a follow-up
+  // refines filters (e.g. "government and aided colleges only") on an active directory search
+  // and the planner omitted the tool call (zero extra Gemini calls, zero generic portal prose).
+  const shouldExecuteMissingDirectory =
+    !topicReset &&
+    !pass1.decision.needsClarification &&
+    !resolveBlockedForClarification &&
+    (refinedSearchFilter || (turnMentionsTypeFilter && hadActiveDirectory)) &&
+    !hasHistoricalInPass1 &&
+    !hasDirectoryInPass1 &&
+    !hasOtherPrimaryTool &&
+    !hadActiveHistorical &&
+    hadActiveDirectory &&
+    workingSearchState.requestedProgrammeCodes.length > 0 &&
+    toolExecutions.length < MAX_TOOL_CALLS_PER_TURN;
+
+  if (shouldExecuteMissingDirectory) {
+    const inferredTypes = [...workingSearchState.institutionTypes];
+    if (inferredTypes.length === 0 && turnMentionsTypeFilter) {
+      if (/\b(?:govt|government)\b|அரசு/i.test(request.question)) inferredTypes.push("GOVERNMENT");
+      if (/\baided\b|உதவி\s*பெறும்/i.test(request.question)) inferredTypes.push("AIDED");
+      if (/\b(?:private|self[- ]financing|sfc)\b|தனியார்|சுயநிதி/i.test(request.question)) inferredTypes.push("SFC");
+    }
+    const dirEnforced = enforceSearchStateOnToolArgs(
+      "list_colleges_by_programme",
+      {
+        branchCodes: workingSearchState.requestedProgrammeCodes,
+        districts: workingSearchState.activeDistricts,
+        institutionTypes: inferredTypes,
+      },
+      { ...workingSearchState, institutionTypes: inferredTypes, institutionTypesExplicit: inferredTypes.length > 0 },
+      options.repository,
+      {
+        resolvedBranchCodes: resolvedBranchCodesFromPass1,
+        resolvedCollegeCodes: resolvedCollegeCodesFromPass1,
+        clearedFields,
+      },
+    );
+    const res = executeSystemBTool("list_colleges_by_programme", dirEnforced.args, {
+      rawQuestion: request.question,
+      language: effectiveLang,
+      privateSignals,
+      repository: options.repository,
+      resolvedCollegeCodesFromPass1,
+      resolvedBranchCodesFromPass1,
+    });
+    toolExecutions.push({ toolName: "list_colleges_by_programme", status: res.status, args: dirEnforced.args });
+    toolResults.push(res);
+    workingSearchState = updateSearchStateAfterTools({
+      state: { ...workingSearchState, institutionTypes: inferredTypes, institutionTypesExplicit: inferredTypes.length > 0 },
+      toolName: "list_colleges_by_programme",
+      toolArgs: dirEnforced.args,
+      resolvedCollegeCodes: res.resolvedEntities.colleges.map((c) => c.collegeCode),
+      resolvedBranchCodes: res.resolvedEntities.branchCodes,
+      excludedCollegeCodes: [],
+      explicitMentionsOnly: false,
+    });
+  }
 
   // SE-02-E Task-Completion Guard: when the student supplies a cutoff mark or community
   // for a district/college/branch query and the planner ran only list_colleges_by_programme
@@ -634,10 +727,21 @@ export async function runSystemBTurn(
     });
   }
 
-  // 3. Optional Pass-2 dependent planning
+  // 3. Optional Pass-2 dependent planning (verify outbound privacy before Pass-2 dispatch too!)
   const totalAttemptsSoFar = providerCalls.reduce((s, c) => s + c.attempts, 0);
+  const priorToolProjectionsForPass2 = toolResults.map((r) => ({ toolName: r.toolName, ...r.modelProjection }));
+  const pass2Privacy = verifyOutboundPrivacy(
+    scrubbedQuestion,
+    privateSignals,
+  );
+  const pass2EvidencePrivacy = verifyOutboundEvidencePrivacy(
+    toolResults.map((r) => ({ toolName: r.toolName, evidence: r.modelProjection })),
+    privateSignals,
+  );
   if (
     pass1.decision.needsSecondPassAfterEntityResolution &&
+    pass2Privacy.ok &&
+    pass2EvidencePrivacy.ok &&
     toolExecutions.length < MAX_TOOL_CALLS_PER_TURN &&
     totalAttemptsSoFar <= MAX_PROVIDER_ATTEMPTS_PER_TURN - 2
   ) {
@@ -652,7 +756,7 @@ export async function runSystemBTurn(
         selectedBranchCodes: workingSearchState.requestedProgrammeCodes,
       },
       pass: 2,
-      priorToolProjections: toolResults.map((r) => ({ toolName: r.toolName, ...r.modelProjection })),
+      priorToolProjections: priorToolProjectionsForPass2,
     });
     providerCalls.push(pass2.telemetry);
     plannerDecisions.push(pass2.decision);
@@ -662,6 +766,14 @@ export async function runSystemBTurn(
       const validated = validateToolCall(rawCall);
       if (!validated.ok || !validated.call) {
         rejectedToolErrors.push(...validated.errors);
+        continue;
+      }
+      if (
+        validated.call.toolName === "get_college_facts" &&
+        explicitCollegesInRawTurn.length === 0 &&
+        resolvedCollegeCodesFromPass1.length === 0 &&
+        (isGenericConceptualQuery || !isAnaphoricCollegeFollowUp)
+      ) {
         continue;
       }
       const enforced = enforceSearchStateOnToolArgs(
@@ -792,6 +904,7 @@ export async function runSystemBTurn(
     finalReply = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, {
       excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
       eligibilityGate,
+      activeTrack,
     });
     validationStatus = "RECOVERED";
     validationIssues = [...validationIssues, ...outboundCheck2.reasons];
@@ -801,15 +914,21 @@ export async function runSystemBTurn(
     finalReply = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, {
       excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
       eligibilityGate,
+      activeTrack,
     });
     validationStatus = "RECOVERED";
     fallbackReason = pass1.telemetry.error ? `PLANNER_ERROR:${pass1.telemetry.error}` : "ATTEMPT_BUDGET_REACHED";
     responseStatus = "FALLBACK";
   } else {
     // 5. Gemini evidence-grounded explanation
+    const unresolvedNames = toolResults
+      .filter((r) => r.toolName === "resolve_entities")
+      .flatMap((r) => r.resolvedEntities.unresolvedCollegeMentions);
     const gen = await options.modelAdapter.generateExplanation({
       scrubbedQuestion,
       language: effectiveLang,
+      activeTrack,
+      academicStream: effectiveAcademicStream,
       learnerStage: pass1.decision.learnerStage,
       userIntentSummary: pass1.decision.userIntentSummary,
       sanitizedEvidence,
@@ -818,6 +937,7 @@ export async function runSystemBTurn(
       qualificationConstraints: [
         ...eligibilityGate.modelConstraints,
         ...explicitFilterConflicts.map((c) => `EXPLICIT FILTER CONFLICT: ${c}. Clearly disclose this governed institution-type conflict without falsely claiming filter compliance.`),
+        ...unresolvedNames.map((n) => `UNRESOLVED INSTITUTION: '${n}' could not be verified in the governed cohort. Explicitly state this instead of substituting another college.`),
       ],
       activeSearchScope: {
         scope: workingSearchState.scope,
@@ -835,6 +955,7 @@ export async function runSystemBTurn(
       finalReply = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, {
         excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
         eligibilityGate,
+        activeTrack,
       });
       validationStatus = "RECOVERED";
       fallbackReason = gen.telemetry.error ? `EXPLANATION_ERROR:${gen.telemetry.error}` : "EMPTY_EXPLANATION";
@@ -853,9 +974,13 @@ export async function runSystemBTurn(
       );
 
       // M3.3C: One bounded targeted language-repair model call for unexpected foreign scripts
+      // (verify outbound privacy on draftReply BEFORE dispatching to language repair!)
+      const repairDraftPrivacy = verifyOutboundPrivacy(gen.draftReply, privateSignals);
       if (
         initialIssues.includes("UNEXPECTED_FOREIGN_SCRIPT") &&
         options.modelAdapter.repairLanguage &&
+        repairDraftPrivacy.ok &&
+        outboundCheck2.ok &&
         MAX_LANGUAGE_REPAIR_CALLS_PER_TURN > 0
       ) {
         languageRepairAttempted = true;
@@ -882,6 +1007,7 @@ export async function runSystemBTurn(
             eligibilityGate,
             excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
             disableLegacyCharMap: true,
+            activeTrack,
           });
           if (repairedCheck.status === "PASS") {
             languageRepairSucceeded = true;
@@ -892,7 +1018,7 @@ export async function runSystemBTurn(
           } else {
             // P1-A: Preserve independently validated safe paragraphs from repaired draft (or original draft)
             // and revalidate the final composed recovery reply!
-            const recOpts = { eligibilityGate, excludedCollegeCodes: workingSearchState.excludedCollegeCodes };
+            const recOpts = { eligibilityGate, excludedCollegeCodes: workingSearchState.excludedCollegeCodes, activeTrack };
             const safeFromRepair = extractSafeParagraphs(repairRes.repairedReply, effectiveLang, toolResults, privateSignals, recOpts);
             const safeFromDraft = safeFromRepair.length > 0
               ? safeFromRepair
@@ -912,7 +1038,7 @@ export async function runSystemBTurn(
           }
         } else {
           // P1-A: Timeout / provider failure path ALSO preserves independently safe paragraphs from original draft!
-          const recOpts = { eligibilityGate, excludedCollegeCodes: workingSearchState.excludedCollegeCodes };
+          const recOpts = { eligibilityGate, excludedCollegeCodes: workingSearchState.excludedCollegeCodes, activeTrack };
           const safeFromDraft = extractSafeParagraphs(gen.draftReply, effectiveLang, toolResults, privateSignals, recOpts);
           const composed = buildTaskAlignedRecoveryReply(effectiveLang, toolResults, undefined, {
             preservedSafeParagraphs: safeFromDraft,
@@ -936,6 +1062,7 @@ export async function runSystemBTurn(
           userIntentSummary: "",
           eligibilityGate,
           excludedCollegeCodes: workingSearchState.excludedCollegeCodes,
+          activeTrack,
         });
         finalReply = val.reply;
         validationStatus = val.status;
@@ -988,7 +1115,10 @@ export async function runSystemBTurn(
   });
   store.set(nextState);
 
-  const rawPresentation = chooseBestPresentation(toolResults, activeTrack, effectiveLang, finalReply);
+  const suppressUnrelatedCard =
+    (responseStatus === "FALLBACK" && isGenericConceptualQuery) ||
+    (isGenericConceptualQuery && explicitCollegesInRawTurn.length === 0);
+  const rawPresentation = chooseBestPresentation(toolResults, activeTrack, effectiveLang, finalReply, suppressUnrelatedCard);
   const presentation =
     rawPresentation && rawPresentation.kind === "historical_table" && visiblePrivacyNote
       ? { ...rawPresentation, privacyNote: visiblePrivacyNote }

@@ -122,6 +122,8 @@ export interface ActiveSearchState {
   readonly excludedCollegeCodes: readonly string[];
   /** True when the session has an active historical search (even if latest slice returned 0 rows). */
   readonly hasActiveHistoricalSearch?: boolean;
+  /** True when the session has an active directory offering search (`list_colleges_by_programme`) for filter-only follow-ups. */
+  readonly hasActiveDirectorySearch?: boolean;
 }
 
 export interface SourceReference {
