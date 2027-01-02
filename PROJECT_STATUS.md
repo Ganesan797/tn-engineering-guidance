@@ -1,6 +1,14 @@
 # TN Engineering Guidance — Project Status
 
-## Active local feature branch — SE-03 Guided Question Discovery (`feature/se03-guided-question-discovery`)
+## Active local acceptance — SE-04 Final Product Acceptance (`HOLD` — unmerged, unpushed, undeployed)
+
+**Evaluated candidate:** `9cc74aebac5f008e0bf2a0e5ab276d1f9405c640` (`feature/se03-guided-question-discovery`); **production baseline & Render `/api/version` unchanged at `fa9d1004975b7c7fe24077143f3b068c2f32b575` (`mentorEngine: "system_b"`).**
+**Stage A closures confirmed live:** `SE02_03` historical narrative consistency, `SE02_08` removal of unrelated College `1512`, `GQ-BA-01` standalone follow-ups (zero `"this branch"`), cross-language dedup, and `STARTER_TA` explorer placement (`0px` overflow at `320/360/390px`).
+**Offline regression:** Clean clone `f911681` (`94` suites): `93/94` (`824/825`, `0` timeouts, `tsc=0`, `check:docs=0`, `diff=0`); lone `renderingNote` wording mismatch fixed at `9cc74ae` and rerun **`10/10` PASS** (`system-b.test.mjs`).
+**Live Chrome + `gemini-3.5-flash-lite` scorecard (`125` turns, `262` attempts, `484,978` tokens, `₹17.2544`, `0` console errors, `0px` max overflow, `0` browse API calls):** Catalogue `42/48` (`87.5%`, PASS), Orig SE-02 `27/30` (`90.0%`, PASS; A/B/H `13/14`), Fresh unseen `14/15` (`93.3%`, PASS), **Combined distinct `99/115` (`86.1%` full, `97.4%` meaningful, PASS)** — **BUT `HOLD` (`8/14` gates PASS, `6/14` FAIL/HOLD):** `OM01` (`1/2`, `"198, BC"` comma missed by `privacy.ts:12` → leaked & misrouted to `College 198`), Journeys `2/5` passing (`J4_T2` wrong card `5901/5935` vs `5008/5986`; `J3_T4` fallback + hallucinated `2005/2007`; `J5_T3/T4` Track-B drift to engineering/TNEA), `SU09` false clarification (`qualification.ts:92`), `J2_T2`/`GQ-COL-02_en` generic filter prose, **AND live Render unauth `GET /m5-guidance?tab=ai` returned `HTTP 200` (`M9_PUBLIC_PREVIEW_ENABLED=0` must be set on Render).**
+**Docs & review package:** [SE-04 Final Product Acceptance](docs/testing/SE-04-final-product-acceptance.md), [SE-05 Controlled Student Pilot Plan (Draft)](docs/testing/SE-05-controlled-student-pilot-plan.md), and sanitized `SE04-final-product-owner-review.zip` copied to OneDrive root.
+
+## Previous local feature branch — SE-03 Guided Question Discovery (`feature/se03-guided-question-discovery`)
 
 **Baseline:** `89577b0e2744767e3ac849646966857fa4885276` (SE-02-E; production Render & GitHub `main` unchanged at `fa9d1004`).
 **Delivered (offline only, `₹0` Gemini cost):** Curated **48-question** bilingual catalogue (`src/mentor/guided-question-catalogue.ts`, `8` categories × `6` questions, `0` fixed answers, `0` sensitive data), **4** exact TA/EN starters, collapsible category explorer (`எல்லாக் கேள்விகளையும் பார்க்க →`), inline editable missing-input clarification (`district` + optional `programme`, `colleges`), consolidated contextual follow-ups (`அடுத்து நீங்கள் கேட்கலாம்` / `You can also ask`) with privacy-scrubbed deduplication and Track-B isolation, and `tests/mentor/se03-guided-question-discovery.test.mjs` (`3/3 PASS`).

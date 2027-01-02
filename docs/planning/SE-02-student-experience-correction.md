@@ -58,6 +58,12 @@ Added `tests/mentor/se02-student-experience.test.mjs` (registered in `package.js
 - **Remaining limitations (unchanged by offline milestone):**
   - Live Gemini planner selection of `list_colleges_by_programme` and answer-first tone adherence remain to be verified live in **SE-02-D**.
   - Hosted Render `M9_PUBLIC_PREVIEW_ENABLED=0` dashboard setting remains an owner action outside this local branch.
+
+## 5. SE-04 Integrated Acceptance Update (`9cc74ae` — `HOLD`)
+
+- **Confirmed live closures:** `SE02_03` historical narrative consistency (`2024 MBC R2 167.50`), `SE02_08` removal of unrelated College `1512` footer leakage (`3465`/`3464`/`5009` exact, `89` supporting rows), and `SE02_29` (`2711`/`2702` exact).
+- **SE-04 Original 30 score:** `27/30` (`90.0%` full, `30/30` meaningful; Cats A/B/H `13/14` [`92.9%`]).
+- **Open items holding release:** See [SE-04 Final Product Acceptance](../testing/SE-04-final-product-acceptance.md) (`OM01` comma cutoff leak, `J4_T2` wrong card, `J3_T4` hallucinated card, `SU09` false clarification, `J5_T3/T4` Track-B drift, `J2_T2`/`GQ-COL-02_en` filter follow-up prose, and Render `M9_PUBLIC_PREVIEW_ENABLED=0`).
   - `GCE Bodinayakanur` cohort availability (seen omitted in `SE02_08`) and Tamil-script institution-name localization remain tracked separately.
   - Stray foreign Latin words inside Tamil prose (`razem`) are mitigated via prompt guidance; aggressive Latin word filtering is intentionally avoided so legitimate technical English terms (`CSE`, `ECE`, `lab`, `counselling`) stay intact.
 

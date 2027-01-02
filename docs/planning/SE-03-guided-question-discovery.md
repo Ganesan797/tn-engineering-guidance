@@ -58,6 +58,12 @@ First-generation Tamil Nadu students often open the AI Guidance tab knowing they
 
 - **Permanent offline suite:** `tests/mentor/se03-guided-question-discovery.test.mjs` (registered in `package.json`, covering ID uniqueness, TA/EN completeness, references, 4 starters, collapse/expand, hide/restore on reset, contextual relevance, deduplication, programme continuity, clarification, free-text, duplicate-submit guard, zero browse API calls, privacy, language switching, and Track-B relevance) — **`3/3 PASS`**.
 - **Focused regression:** `se02-student-experience.test.mjs` (`13/13 PASS`), `m5-guidance-view.test.ts` (`31/31 PASS`), `tsc -p tsconfig.json --noEmit` (`exit 0`), `check:docs` (`exit 0`), `git diff --check` (`exit 0`).
+
+## 8. SE-04 Stage A Polish & Live Verification (`9cc74ae` — `HOLD`)
+
+- **Confirmed live UX improvements:** Explorer moved cleanly below the 4 starters and above `#mentor-ai-composer` (`STARTER_TA`, `0px` overflow at `320/360/390px`); zero ambiguous `"this branch"` follow-ups on `GQ-BA-01`; cross-language semantic dedup active; `taBrowseApiCalls: 0`, `clarifyApiCalls: 0`.
+- **Live 48-question catalogue score:** **`42/48` (`87.5%` full, `48/48` meaningful; `46/52` incl. 4 dual-language starters)**. Note: `m5-guidance-view.ts:4216` hides `#mentor-ai-quick` once `conversationState.turnCount >= 8` (observed across 38 unreset turns in the SE-04 harness).
+- **Status:** Held pending SE-04 runtime blockers & Render `M9_PUBLIC_PREVIEW_ENABLED=0`. See [SE-04 Final Product Acceptance](../testing/SE-04-final-product-acceptance.md).
 - **Chrome Mobile Audit (`320 / 360 / 390px`):** `11` states (`33` viewport checks), **`0px` max horizontal overflow**, **`0` console errors**, **`1` suggestion panel**, **`0` API calls** during page load/browsing/clarification. AI answer bubbles in states `07–12` explicitly use **offline fixture responses** (`₹0` Gemini cost).
 - **Owner Review ZIP:** `SE03-guided-question-owner-review.zip` (`1,573,229` bytes, SHA-256 `43B77B537C01C0F7434720AFC264F3E22C49E47059D3043FD9E00540FE9AB5F8`, copied to OneDrive project root).
 - **Clean-clone canonical regression (`C:\Users\Ganesan S\se03-clean-clone`, `npm ci --ignore-scripts`):** `tsc=0`, `check:docs=0`, `git diff --check=0`, **`92/94` files (`788/788` tests PASS, `0` assertion failures)**; the 2 Chrome-contended `SIGTERM` timeouts (`m5-guidance-view.test.ts`, `m6-end-to-end-audit.test.ts`) passed standalone with Chrome idle (**`31/31` + `5/5` PASS**, total **`824/824` across `94/94` suites**).

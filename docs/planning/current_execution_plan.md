@@ -1,6 +1,13 @@
 # Current execution plan
 
-## Active local feature branch — SE-03 Guided Question Discovery (`feature/se03-guided-question-discovery`)
+## Active release gate — SE-04 Final Product Acceptance (`HOLD` — unmerged, unpushed, undeployed)
+
+- **Candidate:** `9cc74aebac5f008e0bf2a0e5ab276d1f9405c640` (`feature/se03-guided-question-discovery`). GitHub `main` & Render unchanged at `fa9d1004975b7c7fe24077143f3b068c2f32b575`.
+- **Results (`125` live Chrome + `gemini-3.5-flash-lite` turns, `₹17.2544`):** Catalogue `42/48` (`87.5%`), Orig SE-02 `27/30` (`90.0%`, A/B/H `13/14`), Fresh unseen `14/15` (`93.3%`), Combined distinct `99/115` (`86.1%` full, `97.4%` meaningful), Owner mobile `1/2`, Journeys `2/5` passing. Clean clone `f911681` `93/94` (`824/825`) + `9cc74ae` `10/10` rerun (`system-b.test.mjs`).
+- **HOLD triggers:** `OM01` privacy/identity comma regex (`privacy.ts:12`), `J4_T2` wrong-college comparison card (`5901/5935` vs `5008/5986`), `J3_T4` hallucinated `2005/2007` + fallback, `SU09` false clarification (`qualification.ts:92`), `J5_T3/T4` Track-B drift, `J2_T2`/`GQ-COL-02_en` filter follow-up prose, and **live Render `GET /m5-guidance?tab=ai` returning unauthenticated `HTTP 200`**.
+- **Next single action:** Execute one bounded SE-04B shared-defect closure pass covering those runtime boundaries, set `M9_PUBLIC_PREVIEW_ENABLED=0` on Render, then rerun clean-clone `94/94` and targeted live acceptance before any merge/deploy. See [SE-04 Acceptance Report](../testing/SE-04-final-product-acceptance.md) and [SE-05 Pilot Plan (Draft)](../testing/SE-05-controlled-student-pilot-plan.md).
+
+## Previous local feature branch — SE-03 Guided Question Discovery (`feature/se03-guided-question-discovery`)
 
 - **Baseline:** `89577b0e2744767e3ac849646966857fa4885276` (SE-02-E; GitHub `main` & Render unchanged at `fa9d1004`). Local only — zero merge, push, deploy, or paid Gemini calls.
 - **Delivered:** 48-question bilingual catalogue (`8 × 6`), 4 exact starters, collapsible category explorer, inline missing-input clarification, consolidated `selectContextualFollowUps()` with privacy-scrubbed deduplication, `se03-guided-question-discovery.test.mjs` (`3/3 PASS`), and Chrome `320/360/390px` review ZIP (`0px` overflow, `0` console errors).
