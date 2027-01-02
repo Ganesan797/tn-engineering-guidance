@@ -729,7 +729,7 @@ export function executeSystemBTool(
         excludedCollegeCodes,
         matchingInstitutionsSample: safeSampleObjects,
         numericalSemanticsNote: "collegeCode values are 4-digit TNEA identifiers — NEVER founding/establishment years, fees, or intake counts.",
-        renderingNote: "Verified derived provisional allotment marks ARE displayed in the paginated table directly below (not official closing cutoffs). Do NOT claim marks are unavailable or not listed, and do NOT invent cutoff numbers.",
+        renderingNote: "Verified derived provisional allotment marks ARE displayed in the paginated table directly below (rendered locally outside the LLM; not official closing cutoffs). Do NOT claim marks are unavailable or not listed, and do NOT invent cutoff numbers.",
       },
       requestLocalPrivate,
     };
