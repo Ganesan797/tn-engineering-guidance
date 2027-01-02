@@ -1,6 +1,8 @@
 # SE-04 — Final Product Acceptance Report
 
-- **Verdict:** **`HOLD`** *(do NOT merge, push, or deploy until material blockers and Render preview protection are closed)*
+> **Superseded by SE-04B Closure (`b8928fd6497b1709ca0f02bbdc5ca6839766fa82`):** All confirmed SE-04 application blockers (`OM01`, `J4_T2`, `J3_T4`, `SU09`, `J5_T3/T4`, `J2_T2`/`GQ-COL-02_en`, and harness `resetTopic`) are closed and re-verified live in [SE-04B Release Safety and Conversation Integrity Closure Report](SE-04B-release-closure-report.md). Render `M9_PUBLIC_PREVIEW_ENABLED=0` remains an external owner gate before merge/deploy.
+
+- **Verdict (at `9cc74ae`):** **`HOLD`** *(historical SE-04 baseline retained below for audit traceability)*
 - **Evaluated Candidate SHA:** `9cc74aebac5f008e0bf2a0e5ab276d1f9405c640` (`feature/se03-guided-question-discovery`)
 - **Stage A Prior Commit:** `f9116812158edc8e348c2d75bde24a631ea6968e` (clean-clone 94-suite run base)
 - **Production / Rollback Baseline:** `fa9d1004975b7c7fe24077143f3b068c2f32b575` (`refs/heads/main` and live `https://tn-guidance-pilot.onrender.com/api/version`, `mentorEngine: "system_b"`)

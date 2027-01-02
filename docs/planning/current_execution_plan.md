@@ -1,6 +1,13 @@
 # Current execution plan
 
-## Active release gate — SE-04 Final Product Acceptance (`HOLD` — unmerged, unpushed, undeployed)
+## Active closure checkpoint — SE-04B Release Safety & Integrity (`CODE_READY` — pending Render env & owner approval)
+
+- **Runtime candidate:** `b8928fd6497b1709ca0f02bbdc5ca6839766fa82` (`feature/se03-guided-question-discovery`). GitHub `main` & Render unchanged at `fa9d1004975b7c7fe24077143f3b068c2f32b575`.
+- **Closed:** `OM01` privacy/cutoff comma (`41` Chennai CS rows), `J4_T2` exact `5008`/`5986`, `J3_T4`/`GQ-CMP-05` stale `2005/2007` card suppression, `SU09` unparenthesized subject-absence, `J5_T1–T4` `tn_awareness` continuity, `J2_T2`/`GQ-COL-02` local directory filtering, Turn-8 AI-tab restart button, and harness `resetTopic` isolation.
+- **Verified:** Targeted live Chrome + Gemini (`₹7.8908`, `55` turns): Owner `2/2`, Journeys `5/5` (`0` critical), Fresh `9/10` (`90%`), Outbound privacy audit `0/116` leaks, Overall `40/45` full / `45/45` meaningful. Clean clone `91/94` (`829/832`, `0` assertion failures; `3` `10s–15s` cold-start timeouts).
+- **Remaining external gate:** Owner must set **`M9_PUBLIC_PREVIEW_ENABLED=0`** in Render dashboard (automated check blocked by Cloudflare `429`), verify `403`/`401`, and approve merge/deploy. See [SE-04B Closure Report](../testing/SE-04B-release-closure-report.md).
+
+## Previous release gate — SE-04 Final Product Acceptance (`HOLD` — unmerged, unpushed, undeployed)
 
 - **Candidate:** `9cc74aebac5f008e0bf2a0e5ab276d1f9405c640` (`feature/se03-guided-question-discovery`). GitHub `main` & Render unchanged at `fa9d1004975b7c7fe24077143f3b068c2f32b575`.
 - **Results (`125` live Chrome + `gemini-3.5-flash-lite` turns, `₹17.2544`):** Catalogue `42/48` (`87.5%`), Orig SE-02 `27/30` (`90.0%`, A/B/H `13/14`), Fresh unseen `14/15` (`93.3%`), Combined distinct `99/115` (`86.1%` full, `97.4%` meaningful), Owner mobile `1/2`, Journeys `2/5` passing. Clean clone `f911681` `93/94` (`824/825`) + `9cc74ae` `10/10` rerun (`system-b.test.mjs`).
