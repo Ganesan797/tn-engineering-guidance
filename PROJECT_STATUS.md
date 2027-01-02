@@ -1,6 +1,13 @@
 # TN Engineering Guidance — Project Status
 
-## Active local correction branch — SE-02-E Execution Integrity (`fix/se02-student-experience`)
+## Active local feature branch — SE-03 Guided Question Discovery (`feature/se03-guided-question-discovery`)
+
+**Baseline:** `89577b0e2744767e3ac849646966857fa4885276` (SE-02-E; production Render & GitHub `main` unchanged at `fa9d1004`).
+**Delivered (offline only, `₹0` Gemini cost):** Curated **48-question** bilingual catalogue (`src/mentor/guided-question-catalogue.ts`, `8` categories × `6` questions, `0` fixed answers, `0` sensitive data), **4** exact TA/EN starters, collapsible category explorer (`எல்லாக் கேள்விகளையும் பார்க்க →`), inline editable missing-input clarification (`district` + optional `programme`, `colleges`), consolidated contextual follow-ups (`அடுத்து நீங்கள் கேட்கலாம்` / `You can also ask`) with privacy-scrubbed deduplication and Track-B isolation, and `tests/mentor/se03-guided-question-discovery.test.mjs` (`3/3 PASS`).
+**Mobile Chrome (`320/360/390px`):** `0px` max overflow, `0` console errors, `0` API calls during browsing/clarification, `1` suggestion panel; sanitized `SE03-guided-question-owner-review.zip` copied to OneDrive root (offline fixture responses clearly labelled).
+**Details:** [SE-03 Guided Question Discovery](docs/planning/SE-03-guided-question-discovery.md). Clean clone (`94` suites): `92/94` (`788/788`, `0` fail, `tsc=0`, `check:docs=0`, `diff=0`) + standalone Chrome reruns `m5-guidance-view` (`31/31`) & `m6-end-to-end-audit` (`5/5`) = **`824/824`**. Local only — unmerged, unpushed, undeployed.
+
+## Previous local correction branch — SE-02-E Execution Integrity (`fix/se02-student-experience`)
 
 **Baseline:** `ce4fef685045cd282aee34b1fa587ca9e1505712` (SE-02-D docs checkpoint `96dea99`; production Render & GitHub `main` unchanged at `fa9d1004975b7c7fe24077143f3b068c2f32b575`).
 **SE-02-E Live Acceptance (`PASS` — unmerged, unpushed, undeployed):** 52-turn live integrated Chrome `360×800` + `gemini-3.5-flash-lite` audit (`₹7.9757`, `115` attempts, `222,928` tokens, `0` console errors, `0/52` overflow, `0/52` raw `Kxx`, `0/52` stale college injections): **Original 30 `29/30` (`96.7%`, up from `13/30` → `23/30`)**, **Cats A/B/H `14/14` (`100%`)**, **Prev Fresh 10 `10/10` (`100%`)**, **New Unseen 10 `10/10` (`100%`)**, **Overall 50 `49/50` (`98.0%`, `50/50` meaningful)**, **Owner Mobile 2 `2/2` (`0px` at `320/360/390px`)**.

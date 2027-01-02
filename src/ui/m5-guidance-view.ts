@@ -14,6 +14,7 @@ function resolveM5District(c: CollegeMeta): { readonly district: string | null; 
 }
 import { auditChoiceOrder } from "../m5/choice-auditor.ts";
 import { resolveMentorConfig } from "../mentor/policy.ts";
+import { getCategorizedQuestions, getStarterQuestions } from "../mentor/guided-question-catalogue.ts";
 import { isVoiceInputEnabled } from "../mentor/voice-transcribe.ts";
 import {
   HISTORICAL_OBSERVATIONS,
@@ -2309,6 +2310,145 @@ export function renderM5GuidancePage(
       max-width: 100%;
       white-space: normal;
       overflow-wrap: anywhere;
+    }
+    .se03-starters {
+      margin: 0.4rem 0 0.7rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+    .se03-starters-heading {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 750;
+      color: #0f4c46;
+      line-height: 1.3;
+    }
+    .se03-starters-sub {
+      margin: 0 0 0.15rem;
+      font-size: 0.84rem;
+      color: #475569;
+      line-height: 1.4;
+    }
+    .se03-q-row {
+      width: 100%;
+      min-height: 44px;
+      padding: 0.52rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid #b6dfd9;
+      background: #ffffff;
+      color: #0f4c46;
+      font-size: 0.86rem;
+      font-weight: 600;
+      line-height: 1.35;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
+    .se03-q-row:hover, .se03-q-row:focus-visible {
+      background: #f0fdfa;
+      border-color: #0f766e;
+    }
+    .se03-q-row:disabled { opacity: 0.55; cursor: not-allowed; }
+    .se03-q-arrow { color: #0f766e; font-size: 0.95rem; flex: 0 0 auto; }
+    .se03-explorer {
+      margin-top: 0.45rem;
+      border-radius: 10px;
+      border: 1px solid #cfe3df;
+      background: #f7fbfa;
+      padding: 0.15rem 0.65rem;
+    }
+    .se03-explorer > summary {
+      cursor: pointer;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #0f766e;
+      list-style: none;
+    }
+    .se03-explorer > summary::-webkit-details-marker { display: none; }
+    .se03-cat {
+      border-top: 1px solid #dcebe8;
+      padding: 0.1rem 0;
+    }
+    .se03-cat > summary {
+      cursor: pointer;
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      font-weight: 650;
+      color: #1e293b;
+    }
+    .se03-cat-count {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #0f766e;
+      background: #e6f6f4;
+      border-radius: 999px;
+      padding: 1px 7px;
+      flex: 0 0 auto;
+    }
+    .se03-cat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      padding: 0.15rem 0 0.5rem;
+    }
+    .se03-clarify {
+      display: none;
+      margin: 0.45rem 0 0.6rem;
+      padding: 0.7rem 0.75rem;
+      border-radius: 10px;
+      border: 1.5px solid #0f766e;
+      background: #f0fdfa;
+    }
+    .se03-clarify-title {
+      margin: 0 0 0.35rem;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #0f4c46;
+    }
+    .se03-clarify label {
+      display: block;
+      font-size: 0.8rem;
+      color: #334155;
+      margin: 0.3rem 0;
+    }
+    .se03-clarify input {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      min-height: 42px;
+      margin-top: 0.18rem;
+      padding: 0.4rem 0.6rem;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      background: #fff;
+    }
+    .se03-clarify-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.5rem;
+    }
+    .se03-followups-label {
+      width: 100%;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #0f4c46;
+      margin: 0.1rem 0 0.15rem;
     }`
         : ""
     }
@@ -3974,9 +4114,9 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `if(window.__mentorAbort_${idPrefix}){try{window.__mentorAbort_${idPrefix}.abort('reset');}catch(e){}window.__mentorAbort_${idPrefix}=null;}` +
     `(window.__mentorTimers_${idPrefix}||[]).forEach(function(t){clearTimeout(t);});window.__mentorTimers_${idPrefix}=[];` +
     `window.__mentorLastReq_${idPrefix}=null;window.__mentorRetryReq_${idPrefix}=null;` +
-    (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;if(window.__renderM9Discovery)window.__renderM9Discovery(null);if(window.__renderM9Filters)window.__renderM9Filters(null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp){if(typeof window.__m9QuickInit==='string')qp.innerHTML=window.__m9QuickInit;qp.style.display='flex';}document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
+    (idPrefix === "ai" ? `window.__m9Epoch=(window.__m9Epoch||0)+1;window.__m9LastTurn=0;window.__m9Preferences=null;if(window.__renderM9Discovery)window.__renderM9Discovery(null);if(window.__renderM9Filters)window.__renderM9Filters(null);var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp){qp.innerHTML='';qp.style.display='none';}var stBox=document.getElementById('mentor-ai-starters');if(stBox)stBox.style.display='flex';var clBox=document.getElementById('mentor-ai-clarify');if(clBox){clBox.style.display='none';clBox.innerHTML='';}var exBox=document.getElementById('mentor-ai-explorer');if(exBox){exBox.open=false;exBox.querySelectorAll('details').forEach(function(cd){cd.open=false;});}document.querySelectorAll('[data-m9-pref]').forEach(function(e){e.value='';});window.__m9ResetPromise=fetch('/api/mentor/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({m9Mode:true,resetTopic:true})});` : ``) +
     `window.__mentorPending_${idPrefix}=false;` +
-    `document.querySelectorAll('#mentor-${idPrefix}-quick button').forEach(function(pb){pb.disabled=false;pb.removeAttribute('aria-disabled');pb.style.opacity='';});` +
+    `document.querySelectorAll('#mentor-${idPrefix}-quick button, #mentor-ai-starters button, #mentor-ai-explorer button').forEach(function(pb){pb.disabled=false;pb.removeAttribute('aria-disabled');pb.style.opacity='';});` +
     `var q=document.getElementById('${qId}');` +
     `var sub=document.getElementById('${submitId}');` +
     `var th=document.getElementById('${threadId}');` +
@@ -4006,7 +4146,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `if(!txt){if(th){while(out.firstChild){if(out.firstChild.classList&&(out.firstChild.classList.contains('mentor-msg-user')||out.firstChild.classList.contains('mentor-msg-bot')))th.appendChild(out.firstChild);else out.removeChild(out.firstChild);}}out.textContent='${emptyMsg}';if(q)q.focus();return;}` +
     `if(retrySnap&&q&&!q.value.trim()){q.value=txt;}` +
     `window.__mentorPending_${idPrefix}=true;` +
-    `function setQuickDisabled(dis){document.querySelectorAll('#mentor-${idPrefix}-quick button').forEach(function(pb){pb.disabled=dis;if(dis){pb.setAttribute('aria-disabled','true');pb.style.opacity='0.6';}else{pb.removeAttribute('aria-disabled');pb.style.opacity='';}});}` +
+    `function setQuickDisabled(dis){document.querySelectorAll('#mentor-${idPrefix}-quick button, #mentor-ai-starters button, #mentor-ai-explorer button').forEach(function(pb){pb.disabled=dis;if(dis){pb.setAttribute('aria-disabled','true');pb.style.opacity='0.6';}else{pb.removeAttribute('aria-disabled');pb.style.opacity='';}});}` +
     `function clearTimers(){(window.__mentorTimers_${idPrefix}||[]).forEach(function(t){clearTimeout(t);});window.__mentorTimers_${idPrefix}=[];}` +
     `clearTimers();setQuickDisabled(true);` +
     `if(sub){sub.disabled=true;sub.classList.add('is-sending');sub.setAttribute('aria-label','${sendingLabel}');sub.setAttribute('title','${sendingLabel}');sub.setAttribute('aria-busy','true');}` +
@@ -4073,7 +4213,7 @@ function renderMentorPanel(input: MentorPanelInput): string {
     `if(d.officialEscalation&&d.officialEscalation.explanation){var ep=document.createElement('p');ep.textContent=d.officialEscalation.explanation;det.appendChild(ep);}` +
     `bDiv.appendChild(det);}` +
     `out.appendChild(bDiv);` +
-    (idPrefix === "ai" ? `if(window.__renderM9Filters)window.__renderM9Filters(d.m9Effective||null);if(window.__renderM9Discovery)window.__renderM9Discovery(d.m9Effective&&d.m9Effective.intent==='EDUCATIONAL_EXPLORATION'?(d.discovery||null):(d.discovery&&d.discovery.status==='READY'?d.discovery:null));var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp){if(typeof window.__m9QuickInit!=='string')window.__m9QuickInit=qp.innerHTML;var fups=(d.suggestedFollowUps||[]).slice(0,3);var tc=d.conversationState&&typeof d.conversationState.turnCount==='number'?d.conversationState.turnCount:0;if(tc>=8||fups.length===0){qp.style.display='none';}else{qp.innerHTML='';fups.forEach(function(pt){var pb=document.createElement('button');pb.type='button';pb.className='mentor-quick-pill';pb.style.cssText='font-size:0.78rem;padding:0.3rem 0.65rem;min-height:36px;border-radius:999px;border:1px solid #99e2da;background:#ffffff;color:#0f766e;cursor:pointer;text-align:left;';pb.textContent='💡 '+pt;pb.setAttribute('data-prompt',pt);pb.onclick=function(){var qi=document.getElementById('${qId}');var si=document.getElementById('${submitId}');if(qi){qi.value=pt;}if(si&&!si.disabled){si.click();}};qp.appendChild(pb);});qp.style.display='flex';}}` : ``) +
+    (idPrefix === "ai" ? `if(window.__renderM9Filters)window.__renderM9Filters(d.m9Effective||null);if(window.__renderM9Discovery)window.__renderM9Discovery(d.m9Effective&&d.m9Effective.intent==='EDUCATIONAL_EXPLORATION'?(d.discovery||null):(d.discovery&&d.discovery.status==='READY'?d.discovery:null));var stBox=document.getElementById('mentor-ai-starters');if(stBox)stBox.style.display='none';var exBox=document.getElementById('mentor-ai-explorer');if(exBox){exBox.open=false;exBox.querySelectorAll('details').forEach(function(cd){cd.open=false;});}var clBox=document.getElementById('mentor-ai-clarify');if(clBox){clBox.style.display='none';clBox.innerHTML='';}var qp=document.getElementById('mentor-${idPrefix}-quick');if(qp){var fups=(d.suggestedFollowUps||[]).slice(0,3);var tc=d.conversationState&&typeof d.conversationState.turnCount==='number'?d.conversationState.turnCount:0;if(tc>=8||fups.length===0){qp.innerHTML='';qp.style.display='none';}else{qp.innerHTML='';var fl=document.createElement('div');fl.className='se03-followups-label';fl.textContent='${esc(t("அடுத்து நீங்கள் கேட்கலாம்", "You can also ask"))}';qp.appendChild(fl);fups.forEach(function(pt){var pb=document.createElement('button');pb.type='button';pb.className='mentor-quick-pill';pb.style.cssText='font-size:0.78rem;padding:0.3rem 0.65rem;min-height:40px;border-radius:999px;border:1px solid #99e2da;background:#ffffff;color:#0f766e;cursor:pointer;text-align:left;';pb.textContent='💡 '+pt;pb.setAttribute('data-prompt',pt);pb.onclick=function(){if(window.__mentorPending_ai)return;var qi=document.getElementById('${qId}');var si=document.getElementById('${submitId}');if(qi){qi.value=pt;}if(si&&!si.disabled){si.click();}};qp.appendChild(pb);});qp.style.display='flex';}}` : ``) +
     `var reachedLimit=false;` +
     `if(turnEl&&d.conversationState&&typeof d.conversationState.turnCount==='number'){` +
     `turnEl.textContent='${esc(t("கேள்வி", "Question"))} '+d.conversationState.turnCount+'/${turnLimit}';` +
@@ -4152,6 +4292,24 @@ function renderMentorPanel(input: MentorPanelInput): string {
       <div id="${threadId}" class="mentor-thread" aria-label="${esc(t("முந்தைய உரையாடல்", "Previous turns"))}"></div>
       <div id="${outId}" class="mentor-thread" role="status" aria-live="polite" aria-label="${esc(t("உரையாடல்", "Conversation thread"))}"></div>
       ${idPrefix === "ai" ? `<div id="${actionsId}" class="mentor-actions-bar" style="margin-bottom: 0.5rem;"></div><div id="${filtersId}" class="m9-filters-host" aria-live="polite"></div>` : ""}
+      ${idPrefix === "ai"
+        ? (() => {
+            const starters = getStarterQuestions();
+            const cats = getCategorizedQuestions();
+            const btnOnClick = `window.__se03SelectQuestion && window.__se03SelectQuestion(this);`;
+            const renderItemBtn = (q: (typeof starters)[number]) => {
+              const label = lang === "ta" ? q.ta : q.en;
+              const tpl = lang === "ta" ? (q.templateTa ?? q.ta) : (q.templateEn ?? q.en);
+              return `<button type="button" class="se03-q-row" data-qid="${esc(q.id)}" data-prompt="${esc(label)}" data-req="${esc(q.requiredInputs.join(","))}" data-opt="${esc((q.optionalInputs ?? []).join(","))}" data-tpl="${esc(tpl)}" onclick="${btnOnClick}"><span>${esc(label)}</span><span class="se03-q-arrow" aria-hidden="true">→</span></button>`;
+            };
+            return `<section id="mentor-ai-starters" class="se03-starters" aria-label="${esc(t("எங்கிருந்து தொடங்கலாம்?", "Where would you like to start?"))}">
+              <h2 class="se03-starters-heading">${esc(t("எங்கிருந்து தொடங்கலாம்?", "Where would you like to start?"))}</h2>
+              <p class="se03-starters-sub">${esc(t("ஒரு கேள்வியைத் தேர்ந்தெடுக்கலாம் அல்லது நீங்களே எழுதலாம்.", "Choose a question or type your own."))}</p>
+              ${starters.map(renderItemBtn).join("")}
+            </section>
+            <div id="mentor-ai-clarify" class="se03-clarify" role="region" aria-live="polite"></div>`;
+          })()
+        : ""}
       <div id="mentor-${idPrefix}-composer" class="mentor-input-row mentor-composer">
         <label for="${qId}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">${t("கேள்வி", "Question")}</label>
         <input id="${qId}" type="text" maxlength="280" onkeydown="if(event.key==='Enter'){event.preventDefault();var s=document.getElementById('${submitId}');if(s&&!s.disabled)s.click();}" placeholder="${esc(idPrefix === "ai" ? t("கேள்வி கேளுங்கள்...", "Ask your question...") : t("எ.கா: இந்த இரண்டு தேர்வுகளை பெற்றோருக்கு எளிமையாக விளக்கவும்", "e.g. Explain these choices simply for a parent"))}">
@@ -4165,14 +4323,38 @@ function renderMentorPanel(input: MentorPanelInput): string {
       </div>
       ${idPrefix === "ai" && isVoiceInputEnabled() ? `<div id="mentor-ai-voice-bar" class="mentor-voice-bar"><div id="mentor-ai-voice-status" class="mentor-voice-status" role="status" aria-live="polite"></div><p class="mentor-voice-disclosure"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>${t("குரல் உள்ளீடு (விருப்பம்): ஒலி எழுத்தாக மாற்ற Azure-க்கு அனுப்பப்படும்; எங்கள் தளத்தில் சேமிக்கப்படாது. மதிப்பெண் மற்றும் தனிப்பட்ட விவரங்களைத் தட்டச்சு செய்யவும்.", "Optional voice: Audio is sent to Azure for transcription and is not retained by our site. Type marks or personal details directly.")}</span></p></div>` : ""}
       ${idPrefix === "ai" ? "" : `<div id="${actionsId}" class="mentor-actions-bar" style="margin-top: 0.5rem;"></div>`}
-      <div id="mentor-${idPrefix}-quick" class="mentor-quick-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.55rem;">
-        ${quickPrompts
-          .map(
-            (promptText) =>
-              `<button type="button" class="mentor-quick-pill" style="font-size: 0.78rem; padding: 0.3rem 0.65rem; min-height: 36px; border-radius: 999px; border: 1px solid #99e2da; background: #ffffff; color: #0f766e; cursor: pointer; text-align: left;" onclick="(function(b){var q=document.getElementById('${qId}');var s=document.getElementById('${submitId}');if(q){q.value=b.getAttribute('data-prompt')||'';}if(s&&!s.disabled){s.click();}})(this)" data-prompt="${esc(promptText)}">💡 ${esc(promptText)}</button>`
-          )
-          .join("")}
+      <div id="mentor-${idPrefix}-quick" class="mentor-quick-pills" style="display: ${idPrefix === "ai" ? "none" : "flex"}; flex-wrap: wrap; gap: 6px; margin-top: 0.55rem;">
+        ${idPrefix === "ai"
+          ? ""
+          : quickPrompts
+              .map(
+                (promptText) =>
+                  `<button type="button" class="mentor-quick-pill" style="font-size: 0.78rem; padding: 0.3rem 0.65rem; min-height: 36px; border-radius: 999px; border: 1px solid #99e2da; background: #ffffff; color: #0f766e; cursor: pointer; text-align: left;" onclick="(function(b){var q=document.getElementById('${qId}');var s=document.getElementById('${submitId}');if(q){q.value=b.getAttribute('data-prompt')||'';}if(s&&!s.disabled){s.click();}})(this)" data-prompt="${esc(promptText)}">💡 ${esc(promptText)}</button>`
+              )
+              .join("")}
       </div>
+      ${idPrefix === "ai"
+        ? (() => {
+            const cats = getCategorizedQuestions();
+            const btnOnClick = `window.__se03SelectQuestion && window.__se03SelectQuestion(this);`;
+            const renderItemBtn = (q: (typeof cats)[number]["questions"][number]) => {
+              const label = lang === "ta" ? q.ta : q.en;
+              const tpl = lang === "ta" ? (q.templateTa ?? q.ta) : (q.templateEn ?? q.en);
+              return `<button type="button" class="se03-q-row" data-qid="${esc(q.id)}" data-prompt="${esc(label)}" data-req="${esc(q.requiredInputs.join(","))}" data-opt="${esc((q.optionalInputs ?? []).join(","))}" data-tpl="${esc(tpl)}" onclick="${btnOnClick}"><span>${esc(label)}</span><span class="se03-q-arrow" aria-hidden="true">→</span></button>`;
+            };
+            return `<details id="mentor-ai-explorer" class="se03-explorer">
+              <summary>${esc(t("எல்லாக் கேள்விகளையும் பார்க்க →", "Explore all questions →"))}</summary>
+              ${cats
+                .map(
+                  (g) => `<details class="se03-cat" data-cat="${esc(g.category.id)}">
+                    <summary><span>${esc(lang === "ta" ? g.category.ta : g.category.en)}</span><span class="se03-cat-count">${g.questions.length}</span></summary>
+                    <div class="se03-cat-list">${g.questions.map(renderItemBtn).join("")}</div>
+                  </details>`,
+                )
+                .join("")}
+            </details>`;
+          })()
+        : ""}
       <div class="mentor-footer-row">
         <span style="font-size: 0.78rem; color: #64748b;">${t("மதிப்பெண் இல்லாமலும் பொதுவான கேள்விகள் கேட்கலாம்.", "Marks-free questions are supported.")}</span>
         <button type="button" id="${resetId}" class="btn-action" style="min-height: 44px; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.85rem; font-size: 0.82rem; cursor: pointer;" onclick="${resetJs}">
@@ -4183,6 +4365,117 @@ function renderMentorPanel(input: MentorPanelInput): string {
       ${idPrefix === "ai" ? `<details style="margin-top:0.65rem"><summary style="cursor:pointer;font-size:0.86rem;font-weight:650;color:#334155;min-height:40px;display:inline-flex;align-items:center">${t("என் விருப்பங்கள் — பார்க்க / திருத்த", "My preferences — review / correct")}</summary><p style="font-size:0.8rem;color:#475569;margin:0.35rem 0">${t("நீங்கள் பகிர்ந்த விருப்பங்கள் மட்டுமே; சரிபார்க்கப்பட்ட தகுதி அல்ல. பெயர், மதிப்பெண், முகவரி வேண்டாம். திருத்தங்கள் அடுத்த கேள்வியுடன் சேரும்.", "Self-reported preferences, not verified eligibility. Do not enter names, marks or addresses. Edits apply with your next question.")}</p>${[["interests", t("ஆர்வங்கள்", "Interests")], ["strengths", t("கற்றல் பலங்கள்", "Learning strengths")], ["concerns", t("கவலைகள்", "Concerns")], ["location", t("விரும்பும் பகுதி", "Preferred location")], ["constraints", t("நடைமுறைத் தேவைகள்", "Practical constraints")]].map(([key, label]) => `<label style="display:block;font-size:0.84rem;margin:0.35rem 0">${label}<input data-m9-pref="${key}" maxlength="80" style="display:block;width:100%;max-width:100%;min-height:44px;margin-top:0.2rem" oninput="window.__m9Preferences={};document.querySelectorAll('[data-m9-pref]').forEach(function(e){window.__m9Preferences[e.getAttribute('data-m9-pref')]=e.value;})"></label>`).join("")}</details>` : ""}
     </details>
     ${idPrefix === "ai" ? `<script>(function(){
+      window.__se03SelectQuestion = function(btn) {
+        if (!btn || window.__mentorPending_ai) return;
+        var qEl = document.getElementById('${qId}');
+        var subEl = document.getElementById('${submitId}');
+        var clBox = document.getElementById('mentor-ai-clarify');
+        var exBox = document.getElementById('mentor-ai-explorer');
+        var promptTxt = btn.getAttribute('data-prompt') || '';
+        var reqRaw = (btn.getAttribute('data-req') || '').trim();
+        var optRaw = (btn.getAttribute('data-opt') || '').trim();
+        var tpl = btn.getAttribute('data-tpl') || promptTxt;
+        var reqs = reqRaw ? reqRaw.split(',').filter(Boolean) : [];
+        var opts = optRaw ? optRaw.split(',').filter(Boolean) : [];
+        if (reqs.length === 0) {
+          if (clBox) { clBox.style.display = 'none'; clBox.innerHTML = ''; }
+          if (exBox) { exBox.open = false; exBox.querySelectorAll('details').forEach(function(cd){ cd.open = false; }); }
+          if (qEl) qEl.value = promptTxt;
+          if (subEl && !subEl.disabled) subEl.click();
+          return;
+        }
+        if (!clBox) return;
+        clBox.innerHTML = '';
+        var title = document.createElement('p');
+        title.className = 'se03-clarify-title';
+        title.textContent = promptTxt;
+        clBox.appendChild(title);
+        var inputs = {};
+        reqs.forEach(function(rk) {
+          var lb = document.createElement('label');
+          var lblTxt = rk === 'district'
+            ? '${esc(t("மாவட்டம் (கட்டாயம்)", "District (required)"))}'
+            : rk === 'colleges'
+              ? '${esc(t("ஒப்பிட வேண்டிய கல்லூரிகள் (கட்டாயம்)", "Colleges to compare (required)"))}'
+              : '${esc(t("பாடப்பிரிவு (கட்டாயம்)", "Programme (required)"))}';
+          lb.textContent = lblTxt;
+          var inp = document.createElement('input');
+          inp.type = 'text';
+          inp.maxLength = 120;
+          inp.setAttribute('data-se03-input', rk);
+          inp.placeholder = rk === 'district'
+            ? '${esc(t("எ.கா: Coimbatore, Erode, Madurai", "e.g., Coimbatore, Erode, Madurai"))}'
+            : rk === 'colleges'
+              ? '${esc(t("எ.கா: GCT Coimbatore vs CIT Coimbatore", "e.g., GCT Coimbatore vs CIT Coimbatore"))}'
+              : '${esc(t("எ.கா: CSE, ECE, Mechanical", "e.g., CSE, ECE, Mechanical"))}';
+          lb.appendChild(inp);
+          clBox.appendChild(lb);
+          inputs[rk] = inp;
+        });
+        opts.forEach(function(ok) {
+          if (ok === 'programme') {
+            var lb2 = document.createElement('label');
+            lb2.textContent = '${esc(t("பாடப்பிரிவு (விருப்பம்)", "Programme (optional)"))}';
+            var inp2 = document.createElement('input');
+            inp2.type = 'text';
+            inp2.maxLength = 80;
+            inp2.setAttribute('data-se03-input', 'programme');
+            inp2.placeholder = '${esc(t("எ.கா: CSE, ECE (விட்டுவிடலாம்)", "e.g., CSE, ECE (optional)"))}';
+            lb2.appendChild(inp2);
+            clBox.appendChild(lb2);
+            inputs.programme = inp2;
+          }
+        });
+        var errP = document.createElement('p');
+        errP.style.cssText = 'margin:0.25rem 0 0;font-size:0.78rem;color:#9e1f2d;display:none;';
+        clBox.appendChild(errP);
+        var actRow = document.createElement('div');
+        actRow.className = 'se03-clarify-actions';
+        var askBtn = document.createElement('button');
+        askBtn.type = 'button';
+        askBtn.textContent = '${esc(t("கேள்வி அனுப்பு", "Ask question"))}';
+        askBtn.style.cssText = 'min-height:42px;padding:0.4rem 0.9rem;border-radius:8px;border:1px solid #0f766e;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;';
+        askBtn.onclick = function() {
+          if (window.__mentorPending_ai) return;
+          for (var i = 0; i < reqs.length; i++) {
+            var val = (inputs[reqs[i]].value || '').trim();
+            if (!val) {
+              errP.textContent = '${esc(t("தயவுசெய்து தேவையான தகவலை உள்ளிடவும்.", "Please enter the required detail."))}';
+              errP.style.display = 'block';
+              inputs[reqs[i]].focus();
+              return;
+            }
+          }
+          var composed = tpl;
+          Object.keys(inputs).forEach(function(k) {
+            var v = (inputs[k].value || '').trim();
+            if (v) {
+              composed = composed.replaceAll('{' + k + '}', v);
+            } else {
+              composed = composed.replaceAll('{' + k + '} படிப்பு ', '').replaceAll('{' + k + '} ', '').replaceAll(' offer {' + k + '}', '').replaceAll('{' + k + '}', '');
+            }
+          });
+          composed = composed.replace(/\s+/g, ' ').replace(/\s+\?/g, '?').trim();
+          clBox.style.display = 'none';
+          clBox.innerHTML = '';
+          if (exBox) { exBox.open = false; exBox.querySelectorAll('details').forEach(function(cd){ cd.open = false; }); }
+          if (qEl) qEl.value = composed;
+          if (subEl && !subEl.disabled) subEl.click();
+        };
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = '${esc(t("ரத்து", "Cancel"))}';
+        cancelBtn.style.cssText = 'min-height:42px;padding:0.4rem 0.8rem;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;';
+        cancelBtn.onclick = function() {
+          clBox.style.display = 'none';
+          clBox.innerHTML = '';
+        };
+        actRow.appendChild(askBtn);
+        actRow.appendChild(cancelBtn);
+        clBox.appendChild(actRow);
+        clBox.style.display = 'block';
+        if (inputs[reqs[0]]) inputs[reqs[0]].focus();
+      };
       ${isVoiceInputEnabled() ? `(function initMentorVoice(){
         var vBtn=document.getElementById('mentor-ai-voice-btn');
         var cBtn=document.getElementById('mentor-ai-voice-cancel');

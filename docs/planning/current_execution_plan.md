@@ -1,6 +1,12 @@
 # Current execution plan
 
-## Active local correction branch — SE-02-E Execution Integrity (`fix/se02-student-experience`)
+## Active local feature branch — SE-03 Guided Question Discovery (`feature/se03-guided-question-discovery`)
+
+- **Baseline:** `89577b0e2744767e3ac849646966857fa4885276` (SE-02-E; GitHub `main` & Render unchanged at `fa9d1004`). Local only — zero merge, push, deploy, or paid Gemini calls.
+- **Delivered:** 48-question bilingual catalogue (`8 × 6`), 4 exact starters, collapsible category explorer, inline missing-input clarification, consolidated `selectContextualFollowUps()` with privacy-scrubbed deduplication, `se03-guided-question-discovery.test.mjs` (`3/3 PASS`), and Chrome `320/360/390px` review ZIP (`0px` overflow, `0` console errors).
+- **Documentation & next gate:** [SE-03-guided-question-discovery.md](SE-03-guided-question-discovery.md). Await owner review of `SE03-guided-question-owner-review.zip` before merge/deploy approval.
+
+## Previous local correction branch — SE-02-E Execution Integrity (`fix/se02-student-experience`)
 
 - **Baseline:** `ce4fef685045cd282aee34b1fa587ca9e1505712` (SE-02-D docs checkpoint `96dea99`; GitHub `main` & Render unchanged at `fa9d1004`). Local only — no merge, push, or deploy.
 - **SE-02-E Verification (`PASS`):** 5 shared execution-integrity fixes + `SE02-E1..E6` tests (`13/13` PASS). Clean clone `92/93` (`820/821`, `tsc=0`, `docs=0`, `diff=0`) + transliteration guard fix (`19/19` rerun PASS). Live 52-turn Chrome + `gemini-3.5-flash-lite` audit (`₹7.9757`, `0/52` overflow, `0/52` raw `Kxx`, `0/52` stale college injections): **Orig 30 `29/30`, Cats A/B/H `14/14`, Prev Fresh 10 `10/10`, New Unseen 10 `10/10`, Overall 50 `49/50` (`50/50` meaningful), Owner Mobile 2 `2/2`**.

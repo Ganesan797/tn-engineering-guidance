@@ -1,7 +1,9 @@
 import type { SupportedLanguage } from "../../m5/bilingual-copy.ts";
+import { selectContextualFollowUps } from "../guided-question-catalogue.ts";
 import type { MentorRequest, MentorStructuredPresentation } from "../types.ts";
 import { GeminiSystemBAdapter, SYSTEM_B_MODEL, type SystemBModelAdapter } from "./gemini-adapter.ts";
 import { runSystemBTurn, SystemBSessionStore } from "./orchestrator.ts";
+import { extractRequestLocalPrivateSignals, scrubQuestionForModel } from "./privacy.ts";
 import type { SystemBResponse } from "./types.ts";
 
 export type MentorEngineName = "system_a" | "system_b";
@@ -39,6 +41,33 @@ export function resolveMentorEngine(env: Readonly<Record<string, string | undefi
 
 /** Shared server-side System B session store (completely isolated from System A state!). */
 export const defaultSystemBSessionStore = new SystemBSessionStore();
+
+/**
+ * Scrubbed (marks-free, community-free, PII-free) recent question history per session,
+ * used strictly to avoid repeating recently answered contextual follow-up suggestions.
+ */
+const recentlyAskedByStore = new WeakMap<SystemBSessionStore, Map<string, string[]>>();
+
+function getRecentAsked(store: SystemBSessionStore, sessionId: string): string[] {
+  return recentlyAskedByStore.get(store)?.get(sessionId) ?? [];
+}
+
+function recordRecentAsked(store: SystemBSessionStore, sessionId: string, scrubbedText: string): void {
+  const clean = scrubbedText.trim();
+  if (!clean) return;
+  let map = recentlyAskedByStore.get(store);
+  if (!map) {
+    map = new Map();
+    recentlyAskedByStore.set(store, map);
+  }
+  const prev = map.get(sessionId) ?? [];
+  const next = [...prev, clean].slice(-12);
+  map.set(sessionId, next);
+}
+
+function clearRecentAsked(store: SystemBSessionStore, sessionId: string): void {
+  recentlyAskedByStore.get(store)?.delete(sessionId);
+}
 
 export interface SystemBEngineTurnOptions {
   readonly modelAdapter?: SystemBModelAdapter;
@@ -139,6 +168,7 @@ export async function runSystemBMentorTurn(
 
   if (request.resetTopic && !question) {
     store.clear(request.sessionId);
+    clearRecentAsked(store, request.sessionId);
     return {
       status: "ok",
       engine: "system_b",
@@ -260,6 +290,9 @@ export async function runSystemBMentorTurn(
   }
 
   const t0 = Date.now();
+  if (request.resetTopic) {
+    clearRecentAsked(store, request.sessionId);
+  }
   const res = await runSystemBTurn(
     {
       sessionId: request.sessionId,
@@ -271,66 +304,12 @@ export async function runSystemBMentorTurn(
   );
   const latencyMs = Date.now() - t0;
 
-function buildContextualFollowUps(res: SystemBResponse, language: SupportedLanguage): string[] {
-  const ta = language === "ta";
-  const ss = res.publicState.searchState;
-  const tools = new Set(res.toolExecutions.map((t) => t.toolName));
-  const fups: string[] = [];
-
-  if (res.activeTrack === "tn_awareness") {
-    fups.push(
-      ta ? "Allied Health மற்றும் Agriculture படிப்புகளை ஒப்பிடவும்" : "Compare Allied Health, Agriculture and B.Sc. options",
-      ta ? "அரசு கல்லூரி மற்றும் உதவித்தொகை வழிகளைச் சொல்லுங்கள்" : "Explain government institutions and scholarship portals",
-    );
-    return fups.slice(0, 3);
-  }
-  if (res.presentation?.kind === "historical_table" || tools.has("get_historical_admissions")) {
-    if (ss.institutionTypes.length === 0) {
-      fups.push(ta ? "அரசு மற்றும் அரசு உதவி பெறும் கல்லூரிகள் மட்டும் காட்டுங்க" : "Filter to government and aided colleges only");
-    }
-    if (ss.requestedProgrammeCodes.length > 0 && ss.explicitlySelectedCollegeCodes.length === 0) {
-      fups.push(ta ? "இந்தக் கல்லூரிகளில் கட்டணம் மற்றும் விடுதி விவரங்களை ஒப்பிடுவது எப்படி?" : "How should I compare fees and hostels across these colleges?");
-    }
-    fups.push(ta ? "இந்தப் பிரிவில் என்ன பாடங்கள் மற்றும் வேலை வாய்ப்புகள் உள்ளன?" : "What subjects and careers does this branch lead to?");
-    return fups.slice(0, 3);
-  }
-  if (res.presentation?.kind === "comparison_factors" || tools.has("get_college_facts")) {
-    fups.push(
-      ta ? "இந்தக் கல்லூரிகளின் முந்தைய ஒதுக்கீட்டுப் பதிவுகளைக் காட்டுங்கள்" : "Show historical allotment records for these colleges",
-      ta ? "இந்தக் கல்லூரிகளின் கட்டணம் மற்றும் உதவித்தொகைகளைச் சரிபார்க்க உதவுங்கள்" : "Explain how to check fees and scholarships for these colleges",
-    );
-    return fups.slice(0, 3);
-  }
-  if (tools.has("list_colleges_by_programme")) {
-    fups.push(
-      ta ? "இந்தப் பிரிவில் என்ன கற்கலாம், வேலை வாய்ப்புகள் என்ன?" : "What do students learn in this branch and what are its careers?",
-      ta ? "அரசு கல்லூரிகள் மட்டும் வடிகட்டிக் காட்டுங்கள்" : "Filter these offerings to government colleges only",
-    );
-    return fups.slice(0, 3);
-  }
-  if (tools.has("get_programme_guidance")) {
-    fups.push(
-      ta ? "இந்தப் பிரிவை வழங்கும் தமிழ்நாடு கல்லூரிகளைக் காட்டுங்கள்" : "Which governed colleges offer this branch?",
-      ta ? "என்னுடைய ஆர்வத்தின்படி பிரிவுகளை எப்படி ஒப்பிடுவது?" : "How should I compare this with another branch?",
-    );
-    return fups.slice(0, 3);
-  }
-  if (tools.has("get_financial_support")) {
-    fups.push(
-      ta ? "7.5% ஒதுக்கீடு மற்றும் புதுமைப் பெண் திட்ட விவரங்கள்" : "Does 7.5% quota cover hostel and mess fees?",
-      ta ? "சான்றிதழ் சரிபார்ப்புக்கு என்ன ஆவணங்கள் தேவை?" : "What documents are needed for TNEA verification?",
-    );
-    return fups.slice(0, 3);
-  }
-  if (res.responseStatus === "CLARIFICATION_REQUIRED") {
-    return [];
-  }
-  fups.push(
-    ta ? "கலந்தாய்வில் choice filling எப்படி வரிசைப்படுத்தணும்?" : "How should I plan my TNEA choice order?",
-    ta ? "கிடைக்கக்கூடிய உதவித்தொகைகளை விளக்கவும்" : "What scholarships should I check before joining?",
-  );
-  return fups.slice(0, 3);
-}
+  // Track ONLY the privacy-scrubbed question text (zero marks, community, or PII persisted)
+  // so contextual follow-ups never repeat a recently answered question.
+  const localPriv = extractRequestLocalPrivateSignals(question);
+  const scrubbedForDedup = scrubQuestionForModel(question, localPriv);
+  recordRecentAsked(store, request.sessionId, scrubbedForDedup);
+  const recentTexts = getRecentAsked(store, request.sessionId);
 
   const ss = res.publicState.searchState;
   const suggestedActions: SystemBApiResponse["suggestedActions"][number][] = [];
@@ -378,7 +357,18 @@ function buildContextualFollowUps(res: SystemBResponse, language: SupportedLangu
   const presentation = mapSourcesIntoPresentation(res.presentation, res);
   const validationResult =
     res.validationStatus === "RECOVERED" ? "FALLBACK" : res.validationStatus;
-  const contextualFollowUps = buildContextualFollowUps(res, res.language);
+  const contextualFollowUps = selectContextualFollowUps({
+    language: res.language,
+    activeTrack: res.activeTrack,
+    responseStatus: mapResponseStatus(res.responseStatus),
+    presentationKind: res.presentation?.kind ?? null,
+    toolNames: res.toolExecutions.map((t) => t.toolName),
+    branchCodes: ss.requestedProgrammeCodes,
+    collegeCodes: ss.explicitlySelectedCollegeCodes,
+    hasInstitutionTypeFilter: ss.institutionTypes.length > 0,
+    recentlyAskedTexts: recentTexts,
+    max: 3,
+  });
 
   return {
     status: "ok",
