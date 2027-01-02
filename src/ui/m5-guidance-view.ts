@@ -4307,6 +4307,17 @@ function renderMentorPanel(input: MentorPanelInput): string {
               <p class="se03-starters-sub">${esc(t("ஒரு கேள்வியைத் தேர்ந்தெடுக்கலாம் அல்லது நீங்களே எழுதலாம்.", "Choose a question or type your own."))}</p>
               ${starters.map(renderItemBtn).join("")}
             </section>
+            <details id="mentor-ai-explorer" class="se03-explorer" style="margin-bottom:0.55rem;">
+              <summary>${esc(t("எல்லாக் கேள்விகளையும் பார்க்க →", "Explore all questions →"))}</summary>
+              ${cats
+                .map(
+                  (g) => `<details class="se03-cat" data-cat="${esc(g.category.id)}">
+                    <summary><span>${esc(lang === "ta" ? g.category.ta : g.category.en)}</span><span class="se03-cat-count">${g.questions.length}</span></summary>
+                    <div class="se03-cat-list">${g.questions.map(renderItemBtn).join("")}</div>
+                  </details>`,
+                )
+                .join("")}
+            </details>
             <div id="mentor-ai-clarify" class="se03-clarify" role="region" aria-live="polite"></div>`;
           })()
         : ""}
@@ -4333,28 +4344,6 @@ function renderMentorPanel(input: MentorPanelInput): string {
               )
               .join("")}
       </div>
-      ${idPrefix === "ai"
-        ? (() => {
-            const cats = getCategorizedQuestions();
-            const btnOnClick = `window.__se03SelectQuestion && window.__se03SelectQuestion(this);`;
-            const renderItemBtn = (q: (typeof cats)[number]["questions"][number]) => {
-              const label = lang === "ta" ? q.ta : q.en;
-              const tpl = lang === "ta" ? (q.templateTa ?? q.ta) : (q.templateEn ?? q.en);
-              return `<button type="button" class="se03-q-row" data-qid="${esc(q.id)}" data-prompt="${esc(label)}" data-req="${esc(q.requiredInputs.join(","))}" data-opt="${esc((q.optionalInputs ?? []).join(","))}" data-tpl="${esc(tpl)}" onclick="${btnOnClick}"><span>${esc(label)}</span><span class="se03-q-arrow" aria-hidden="true">→</span></button>`;
-            };
-            return `<details id="mentor-ai-explorer" class="se03-explorer">
-              <summary>${esc(t("எல்லாக் கேள்விகளையும் பார்க்க →", "Explore all questions →"))}</summary>
-              ${cats
-                .map(
-                  (g) => `<details class="se03-cat" data-cat="${esc(g.category.id)}">
-                    <summary><span>${esc(lang === "ta" ? g.category.ta : g.category.en)}</span><span class="se03-cat-count">${g.questions.length}</span></summary>
-                    <div class="se03-cat-list">${g.questions.map(renderItemBtn).join("")}</div>
-                  </details>`,
-                )
-                .join("")}
-            </details>`;
-          })()
-        : ""}
       <div class="mentor-footer-row">
         <span style="font-size: 0.78rem; color: #64748b;">${t("மதிப்பெண் இல்லாமலும் பொதுவான கேள்விகள் கேட்கலாம்.", "Marks-free questions are supported.")}</span>
         <button type="button" id="${resetId}" class="btn-action" style="min-height: 44px; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.85rem; font-size: 0.82rem; cursor: pointer;" onclick="${resetJs}">

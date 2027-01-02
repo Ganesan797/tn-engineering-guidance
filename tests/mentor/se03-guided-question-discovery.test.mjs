@@ -10,6 +10,11 @@ import {
 } from "../../src/mentor/guided-question-catalogue.ts";
 import { runSystemBMentorTurn } from "../../src/mentor/system-b/engine-adapter.ts";
 import { SystemBSessionStore } from "../../src/mentor/system-b/orchestrator.ts";
+import {
+  stripContradictoryHistoricalUnavailability,
+} from "../../src/mentor/system-b/validator.ts";
+import { executeSystemBTool } from "../../src/mentor/system-b/tools.ts";
+import { HISTORICAL_OBSERVATIONS } from "../../src/m5/historical-data.ts";
 import { renderM5GuidancePage } from "../../src/ui/m5-guidance-view.ts";
 
 function makeFakeAdapter(planFn, explainFn) {
@@ -212,4 +217,73 @@ test("SE03-8, SE03-9, SE03-10, SE03-15 & SE03-17: contextual follow-ups align wi
   );
   assert.equal(rst.conversationState.turnCount, 0);
   assert.deepEqual(rst.suggestedFollowUps, []);
+});
+
+test("SE04-A1..A5: narrative consistency, unrelated entity exclusion, no ambiguous 'this branch', TA/EN duplicate suppression, and explorer placement", () => {
+  // A1: SE02_03 wording stripped while preserving surrounding guidance and year-specific gaps
+  const se0203 =
+    "Verified records show 1 historical admission row for Mechanical Engineering at Government College of Engineering, Salem (college code 2615) for the year 2024. " +
+    "Exact numerical cutoff marks are not listed here, but you can check the official TNEA counselling portal or local reference tables to view those specific marks.";
+  const fixed = stripContradictoryHistoricalUnavailability(se0203, true);
+  assert.ok(fixed.includes("1 historical admission row"));
+  assert.doesNotMatch(fixed, /not listed here/i);
+
+  // A2: Stray code 1512 passed alongside explicitly requested 3464/3465/5009 must NOT leak into results or unknowns
+  const histRes = executeSystemBTool(
+    "get_historical_admissions",
+    { collegeCodes: ["1512", "3464", "3465", "5009"], branchCodes: ["EC", "EE"] },
+    {
+      rawQuestion: "GCE Thanjavur, GCE Srirangam, மற்றும் GCE Bodinayakanur கல்லூரிகளை ஒப்பிடுங்கள்",
+      language: "ta",
+      privateSignals: { cutoffMark: null, community: null, suppliedInCurrentTurn: false },
+      repository: HISTORICAL_OBSERVATIONS,
+    },
+  );
+  assert.ok(!histRes.effectivePublicFilters.collegeCodes.includes("1512"));
+  assert.ok(histRes.unknowns.every((u) => !u.includes("1512")));
+
+  // A3: Zero branches or multiple branches must NEVER emit ambiguous "this branch" / "this programme"
+  const zeroBranch = selectContextualFollowUps({
+    language: "en",
+    activeTrack: "tnea",
+    responseStatus: "AI_ASSISTED",
+    presentationKind: "guided_explanation",
+    toolNames: [],
+    branchCodes: [],
+    collegeCodes: [],
+    hasInstitutionTypeFilter: false,
+  });
+  assert.ok(zeroBranch.every((f) => !/\bthis\s+(branch|programme)\b/i.test(f)));
+  const multiBranch = selectContextualFollowUps({
+    language: "en",
+    activeTrack: "tnea",
+    responseStatus: "AI_ASSISTED",
+    presentationKind: "guided_explanation",
+    toolNames: ["get_programme_guidance"],
+    branchCodes: ["CS", "IT"],
+    collegeCodes: [],
+    hasInstitutionTypeFilter: false,
+  });
+  assert.ok(multiBranch.every((f) => !/\bthis\s+(branch|programme)\b/i.test(f)));
+
+  // A4: Cross-language semantic duplicate suppression (EN asked -> TA suppressed)
+  const crossLang = selectContextualFollowUps({
+    language: "ta",
+    activeTrack: "tnea",
+    responseStatus: "AI_ASSISTED",
+    presentationKind: "guided_explanation",
+    toolNames: [],
+    branchCodes: [],
+    collegeCodes: [],
+    hasInstitutionTypeFilter: false,
+    recentlyAskedTexts: ["How does TNEA counselling work?"],
+  });
+  assert.ok(!crossLang.includes("TNEA கலந்தாய்வு எப்படி நடைபெறுகிறது?"));
+
+  // A5: Explorer sits below starters and above free-text composer
+  const html = renderAiTab("ta");
+  const idxStarters = html.indexOf('id="mentor-ai-starters"');
+  const idxExplorer = html.indexOf('id="mentor-ai-explorer"');
+  const idxComposer = html.indexOf('id="mentor-ai-composer"');
+  assert.ok(idxStarters > 0 && idxExplorer > idxStarters && idxComposer > idxExplorer);
 });

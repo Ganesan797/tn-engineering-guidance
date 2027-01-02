@@ -132,8 +132,19 @@ function chooseBestPresentation(
             rows: hist.rows,
           }
         : undefined;
-    const mergedUnknowns = [...new Set([...(cmp.unknowns ?? []), ...(hist?.unknowns ?? [])])];
-    const mergedUnknownDetails = [...new Set([...(cmp.unknownDetails ?? []), ...(hist?.unknownDetails ?? [])])];
+    // Filter any supporting-history footer notes so unrelated college codes never leak onto the comparison card.
+    const allowedCmpCodes = new Set(cmp.options.map((o) => String(o.id ?? "")));
+    const isScopedToCmp = (line: string): boolean => {
+      if (allowedCmpCodes.size === 0) return true;
+      const m = line.match(/\bCollege\s+(\d{1,4})\b/i) ?? line.match(/\((\d{1,4})\)/);
+      if (!m) return true;
+      const code = String(parseInt(m[1], 10));
+      return /^20[23]\d$/.test(code) || allowedCmpCodes.has(code);
+    };
+    const scopedHistUnknowns = (hist?.unknowns ?? []).filter(isScopedToCmp);
+    const scopedHistUnknownDetails = (hist?.unknownDetails ?? []).filter(isScopedToCmp);
+    const mergedUnknowns = [...new Set([...(cmp.unknowns ?? []), ...scopedHistUnknowns])];
+    const mergedUnknownDetails = [...new Set([...(cmp.unknownDetails ?? []), ...scopedHistUnknownDetails])];
     return {
       ...cmp,
       narrative: reply,

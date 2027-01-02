@@ -103,7 +103,7 @@ export function stripInternalKnowledgeIdPrefix(text: string): string {
 }
 
 const CONTRADICTORY_HIST_UNAVAIL_RE =
-  /(?:(?:exact\s+)?historical\s+(?:cut[- ]?offs?|allotment\s+(?:marks?|observations?|records?)|admission\s+numbers?).{0,80}(?:are\s+not|aren['’]t|is\s+not|isn['’]t|unavailable|not\s+available).{0,80}(?:verified\s+records|current\s+(?:records|dataset)|here)|(?:முந்தைய|வரலாற்று).{0,50}(?:கட்-?ஆஃப்|ஒதுக்கீட்டுப்?\s*பதிவுகள்|சேர்க்கை\s*எண்கள்).{0,50}(?:கிடைக்கவில்லை|கிடைக்காது|இல்லை))/i;
+  /(?:(?:exact\s+)?(?:numerical\s+)?(?:historical\s+)?(?:cut[- ]?offs?|allotment\s+(?:marks?|observations?|records?)|admission\s+numbers?)(?:\s+marks?)?.{0,80}(?:are\s+not|aren['’]t|is\s+not|isn['’]t|unavailable|not\s+(?:available|listed|shown|provided)).{0,80}(?:verified\s+records|current\s+(?:records|dataset)|here)|(?:முந்தைய|வரலாற்று).{0,50}(?:கட்-?ஆஃப்|ஒதுக்கீட்டுப்?\s*பதிவுகள்|சேர்க்கை\s*எண்கள்).{0,50}(?:கிடைக்கவில்லை|கிடைக்காது|இல்லை))/i;
 
 const SPECIFIC_MISSING_YEAR_RE = /\b202[0-9]\b/;
 

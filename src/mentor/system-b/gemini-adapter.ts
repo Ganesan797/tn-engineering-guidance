@@ -272,7 +272,7 @@ export class GeminiSystemBAdapter implements SystemBModelAdapter {
       ? ` Requested year(s) [${histUnsupportedYears.join(", ")}] are NOT in this governed dataset; explicitly note that absence while summarizing the available year(s) [${histYears.join(", ")}].`
       : "";
     const historicalRule = hasHistoricalRows
-      ? `- VERIFIED HISTORICAL ROWS PRESENT: ${histRowCount} verified observation(s) across ${histCollegeCount} college(s) for year(s) [${histYears.join(", ")}] ARE displayed in the table below. NEVER state that exact historical cutoffs or records are unavailable for those matched rows.${yearGapHint} Summarize what the table covers concisely without inventing cutoff numbers.`
+      ? `- VERIFIED HISTORICAL ROWS PRESENT: ${histRowCount} derived provisional allotment observation(s) across ${histCollegeCount} college(s) for year(s) [${histYears.join(", ")}] ARE displayed in the table directly below. NEVER state that exact numerical cutoff marks or historical records are unavailable, missing, or not listed here.${yearGapHint} Summarize what the table covers concisely without inventing extra numbers, and note that derived provisional observations are NOT official closing cutoffs.`
       : histEv
         ? `- Historical retrieval returned 0 verified observations for the applied filters. Honestly note that no matching verified rows were found.${yearGapHint}`
         : "- Do NOT claim that a historical cutoff table, card, or separate table is shown below.";

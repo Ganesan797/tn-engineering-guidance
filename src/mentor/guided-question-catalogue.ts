@@ -683,6 +683,11 @@ export function selectContextualFollowUps(input: ContextualFollowUpInput): strin
   const tools = new Set(input.toolNames);
   const recent = input.recentlyAskedTexts ?? [];
 
+  const branchLabel = input.branchCodes.length === 1 ? input.branchCodes[0] : null;
+  const hasMultipleBranches = input.branchCodes.length >= 2;
+  const hasSingleBranch = branchLabel !== null;
+  const BRANCH_PRONOUN_IDS = new Set(["GQ-BS-02", "GQ-CO-01", "GQ-COL-03"]);
+
   let candidateIds: string[] = [];
 
   if (input.activeTrack === "tn_awareness") {
@@ -692,20 +697,24 @@ export function selectContextualFollowUps(input: ContextualFollowUpInput): strin
   } else if (input.presentationKind === "historical_table" || tools.has("get_historical_admissions")) {
     if (!input.hasInstitutionTypeFilter) candidateIds.push("GQ-COL-02");
     if (input.collegeCodes.length === 0) candidateIds.push("GQ-CMP-02");
-    candidateIds.push("GQ-BS-02", "GQ-CO-01", "GQ-CD-01");
+    if (hasSingleBranch) candidateIds.push("GQ-BS-02", "GQ-CO-01");
+    else candidateIds.push("GQ-CD-01", "GQ-FS-04");
   } else if (tools.has("list_colleges_by_programme")) {
-    candidateIds = ["GQ-BS-02", "GQ-CO-01", "GQ-COL-02", "GQ-COL-04"];
+    if (hasSingleBranch) candidateIds = ["GQ-BS-02", "GQ-CO-01", "GQ-COL-02", "GQ-COL-04"];
+    else candidateIds = ["GQ-COL-02", "GQ-COL-04", "GQ-CMP-02", "GQ-FS-04"];
   } else if (tools.has("get_financial_support")) {
     candidateIds = ["GQ-FS-04", "GQ-FS-05", "GQ-FS-03", "GQ-FS-06"];
   } else if (tools.has("get_programme_guidance")) {
-    candidateIds = ["GQ-BS-02", "GQ-CO-01", "GQ-COL-03", "GQ-CO-05"];
+    if (hasSingleBranch) candidateIds = ["GQ-BS-02", "GQ-CO-01", "GQ-COL-03", "GQ-CO-05"];
+    else if (hasMultipleBranches) candidateIds = ["GQ-CO-05", "GQ-CMP-02", "GQ-CD-01", "GQ-FS-04"];
+    else candidateIds = ["GQ-BS-04", "GQ-BS-05", "GQ-CO-02", "GQ-CD-01"];
   } else if (tools.has("get_admission_rules")) {
     candidateIds = ["GQ-CD-01", "GQ-CD-02", "GQ-CD-04", "GQ-FS-04"];
   } else {
-    candidateIds = ["GQ-CD-01", "GQ-FS-04", "GQ-BS-02", "GQ-CO-01"];
+    // Broad beginner/overview turns (e.g. "What is Engineering?") — NEVER suggest ambiguous "this branch"
+    candidateIds = ["GQ-BA-02", "GQ-BS-03", "GQ-CO-02", "GQ-FS-04", "GQ-CD-01"];
   }
 
-  const branchLabel = input.branchCodes.length === 1 ? input.branchCodes[0] : null;
   const out: string[] = [];
   const seen = new Set<string>();
 
@@ -717,6 +726,8 @@ export function selectContextualFollowUps(input: ContextualFollowUpInput): strin
     if (item.pathway !== "both" && item.pathway !== input.activeTrack) continue;
     // Never suggest generic starter wording as a post-answer follow-up
     if (item.isStarter) continue;
+    // Never emit ambiguous "this branch" / "this programme" unless EXACTLY one branch is active
+    if (BRANCH_PRONOUN_IDS.has(id) && !hasSingleBranch) continue;
 
     let text = ta ? item.ta : item.en;
     // Preserve verified single-programme context cleanly when applicable
@@ -737,7 +748,13 @@ export function selectContextualFollowUps(input: ContextualFollowUpInput): strin
     }
 
     const norm = normalizeText(text);
-    if (seen.has(norm) || isRecentlyAsked(text, recent) || isRecentlyAsked(ta ? item.ta : item.en, recent)) {
+    // Cross-language semantic duplicate suppression (checks both TA and EN catalogue wording!)
+    if (
+      seen.has(norm) ||
+      isRecentlyAsked(text, recent) ||
+      isRecentlyAsked(item.ta, recent) ||
+      isRecentlyAsked(item.en, recent)
+    ) {
       continue;
     }
     seen.add(norm);

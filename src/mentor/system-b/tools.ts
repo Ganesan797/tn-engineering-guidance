@@ -520,8 +520,12 @@ export function executeSystemBTool(
     const years = rawYears.filter((y) => availableYears.has(y));
     const unsupportedYears = rawYears.filter((y) => !availableYears.has(y));
 
-    // Resolve target colleges strictly: explicit codes first, otherwise district + institutionTypes discovery
-    let targetCollegeCodes: string[] = [...new Set(rawColleges)];
+    // Resolve target colleges strictly: when the student explicitly names/codes 2+ governed
+    // colleges in the current turn, never let stray/incidental planner codes pollute results or footers.
+    const explicitInCurrentTurn = detectM9ExplicitCollegeCodes(ctx.rawQuestion);
+    let targetCollegeCodes: string[] = explicitInCurrentTurn.length >= 2
+      ? [...new Set(explicitInCurrentTurn)]
+      : [...new Set(rawColleges)];
     if (targetCollegeCodes.length === 0 && (districts.length > 0 || institutionTypes.length > 0)) {
       for (const [code, meta] of Object.entries(COHORT_300_METADATA)) {
         if (repo.isCollegeHeld(code)) continue;
@@ -725,7 +729,7 @@ export function executeSystemBTool(
         excludedCollegeCodes,
         matchingInstitutionsSample: safeSampleObjects,
         numericalSemanticsNote: "collegeCode values are 4-digit TNEA identifiers — NEVER founding/establishment years, fees, or intake counts.",
-        renderingNote: "Exact marks and paginated table are rendered locally outside the LLM. Do NOT invent cutoff numbers.",
+        renderingNote: "Verified derived provisional allotment marks ARE displayed in the paginated table directly below (not official closing cutoffs). Do NOT claim marks are unavailable or not listed, and do NOT invent cutoff numbers.",
       },
       requestLocalPrivate,
     };
